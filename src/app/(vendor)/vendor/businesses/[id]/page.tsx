@@ -34,8 +34,16 @@ export default function BusinessDetailPage() {
   const [latitude, setLatitude] = useState('');
   const [longitude, setLongitude] = useState('');
 
+  // KYC Verification Document Submission (mandatory expiresAt)
+  const [verificationInfo, setVerificationInfo] = useState<any>(null);
+  const [docType, setDocType] = useState('BUSINESS_LICENSE');
+  const [docUrl, setDocUrl] = useState('');
+  const [docExpiresAt, setDocExpiresAt] = useState('');
+  const [submittingKyc, setSubmittingKyc] = useState(false);
+
   useEffect(() => {
     if (!id) return;
+    vendorApi.getVerification(id).then((res: any) => setVerificationInfo(res?.data || res)).catch(() => null);
     vendorApi
       .getBusinessById(id)
       .then((data: any) => {
@@ -168,6 +176,32 @@ export default function BusinessDetailPage() {
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="details" />
+
+      {business.kycState ? (
+        <div
+          className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+            business.kycState === 'APPROVED_LIVE'
+              ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-300 text-emerald-900 dark:text-emerald-200'
+              : business.kycState === 'SUSPENDED_DOCS_EXPIRED' || business.kycState === 'REJECTED'
+              ? 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 text-rose-900 dark:text-rose-200'
+              : 'bg-amber-50 dark:bg-amber-950/20 border-amber-300 text-amber-900 dark:text-amber-200'
+          }`}
+        >
+          <div>
+            <p className="text-sm font-bold">KYC Lifecycle Status: {business.kycState}</p>
+            <p className="text-xs opacity-90">
+              {business.kycState === 'APPROVED_LIVE'
+                ? 'This listing meets mandatory KYC document checks and is live for travelers.'
+                : business.kycState === 'SUSPENDED_DOCS_EXPIRED'
+                ? 'One or more legal documents have expired. Upload renewed documents with a future expiry date below.'
+                : 'Submit required legal documents with expiry dates below to go live in regional search.'}
+            </p>
+          </div>
+          <Badge variant={business.kycState === 'APPROVED_LIVE' ? 'success' : 'warning'}>
+            {business.kycState}
+          </Badge>
+        </div>
+      ) : null}
 
       {successMsg && (
         <div className="p-3 bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200">
@@ -328,6 +362,112 @@ export default function BusinessDetailPage() {
             phone={phone || business.phone}
             cardTitle="Live Venue Pin Preview"
           />
+        </CardContent>
+      </Card>
+
+      {/* Legal KYC Documents & Expiry Submission */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Legal KYC Verification Documents (Expiry Required)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {Array.isArray(verificationInfo?.documents) && verificationInfo.documents.length > 0 ? (
+            <div className="space-y-2">
+              {verificationInfo.documents.map((doc: any, idx: number) => (
+                <div
+                  key={doc.id || idx}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-[var(--color-wakeru-border)] text-xs"
+                >
+                  <div>
+                    <span className="font-bold uppercase">{doc.documentType}</span>
+                    <span className="ml-2 text-[var(--color-wakeru-text-secondary)]">
+                      {doc.documentUrl}
+                    </span>
+                  </div>
+                  <Badge variant="default">
+                    Expires: {doc.expiresAt ? new Date(doc.expiresAt).toLocaleDateString() : 'Not set'}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!docUrl.trim() || !docExpiresAt) {
+                setErrorMsg('Document URL and expiry date are required for KYC verification.');
+                return;
+              }
+              setSubmittingKyc(true);
+              setErrorMsg(null);
+              setSuccessMsg(null);
+              try {
+                await vendorApi.submitVerification(id, [
+                  {
+                    documentType: docType,
+                    documentUrl: docUrl.trim(),
+                    expiresAt: new Date(`${docExpiresAt}T23:59:59.000Z`).toISOString(),
+                  },
+                ]);
+                setDocUrl('');
+                setDocExpiresAt('');
+                setSuccessMsg('KYC document submitted for review.');
+                const refreshed = await vendorApi.getVerification(id).catch(() => null);
+                setVerificationInfo(refreshed?.data || refreshed);
+              } catch (err: any) {
+                setErrorMsg(err?.message || 'Failed to submit KYC document.');
+              } finally {
+                setSubmittingKyc(false);
+              }
+            }}
+            className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
+          >
+            <div className="flex flex-col gap-1">
+              <label htmlFor="kyc-doc-type" className="text-xs font-semibold">Document Type *</label>
+              <select
+                id="kyc-doc-type"
+                value={docType}
+                onChange={e => setDocType(e.target.value)}
+                className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+              >
+                <option value="BUSINESS_LICENSE">Business License</option>
+                <option value="GST_CERTIFICATE">GST Certificate</option>
+                <option value="ID_PROOF">Government ID Proof</option>
+                <option value="FOOD_SAFETY_FSSAI">FSSAI Food Certificate</option>
+                <option value="VEHICLE_PERMIT">Commercial Vehicle Permit</option>
+                <option value="GUIDE_LICENSE">Licensed Guide Permit</option>
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="kyc-doc-url" className="text-xs font-semibold">Document URL *</label>
+              <input
+                id="kyc-doc-url"
+                type="url"
+                required
+                value={docUrl}
+                onChange={e => setDocUrl(e.target.value)}
+                placeholder="https://..."
+                className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="kyc-doc-exp" className="text-xs font-semibold">Expiry Date *</label>
+              <input
+                id="kyc-doc-exp"
+                type="date"
+                required
+                value={docExpiresAt}
+                onChange={e => setDocExpiresAt(e.target.value)}
+                className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+              />
+            </div>
+            <div className="md:col-span-3 flex justify-end">
+              <Button type="submit" variant="primary" isLoading={submittingKyc}>
+                Submit KYC Verification Document
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>

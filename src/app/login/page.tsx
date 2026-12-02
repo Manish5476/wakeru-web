@@ -32,28 +32,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleQuickDemo = async (role: 'traveler' | 'vendor' | 'admin') => {
-    setLoading(true);
-    setError(null);
-    try {
-      const demoEmail =
-        role === 'vendor'
-          ? 'vikram.goa.villas@wakeru.local'
-          : role === 'admin'
-          ? 'admin@wakeru.local'
-          : 'alex.traveler@wakeru.local';
-
-      await login(demoEmail);
-      if (role === 'vendor') router.push('/vendor');
-      else if (role === 'admin') router.push('/admin');
-      else router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.message || 'Demo login failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-screen flex items-center justify-center bg-[var(--color-wakeru-surface-muted)] px-4 py-12">
       <div className="w-full max-w-md space-y-6">
@@ -117,46 +95,6 @@ export default function LoginPage() {
                 Sign In
               </Button>
             </form>
-
-            <div className="relative text-center">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-[var(--color-wakeru-border)]"></div>
-              </div>
-              <span className="relative bg-[var(--color-wakeru-surface-elevated)] px-2 text-[10px] uppercase font-bold text-[var(--color-wakeru-text-tertiary)] tracking-wider">
-                Or One-Click Demo Profiles
-              </span>
-            </div>
-
-            {/* Quick Demo Switchers */}
-            <div className="grid grid-cols-3 gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-[11px]"
-                onClick={() => handleQuickDemo('traveler')}
-                disabled={loading}
-              >
-                Traveler ✈️
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-[11px]"
-                onClick={() => handleQuickDemo('vendor')}
-                disabled={loading}
-              >
-                Host 🏡
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                className="text-[11px]"
-                onClick={() => handleQuickDemo('admin')}
-                disabled={loading}
-              >
-                Admin 🛡️
-              </Button>
-            </div>
 
             <div className="text-center pt-2 border-t border-[var(--color-wakeru-border)] text-xs text-[var(--color-wakeru-text-secondary)]">
               Don&apos;t have an account?{' '}

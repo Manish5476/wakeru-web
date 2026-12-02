@@ -84,7 +84,7 @@ export default function AuditLogsPage() {
               {filteredLogs.map((log, i) => (
                 <TableRow key={log.id || i}>
                   <TableCell className="whitespace-nowrap text-xs text-[var(--color-wakeru-text-secondary)]">
-                    {log.timestamp ? new Date(log.timestamp).toLocaleString() : '-'}
+                    {(log.createdAt || log.timestamp) ? new Date(log.createdAt || log.timestamp).toLocaleString() : '-'}
                   </TableCell>
 
                   <TableCell>
@@ -94,19 +94,23 @@ export default function AuditLogsPage() {
                   </TableCell>
 
                   <TableCell className="font-mono text-xs font-bold text-[var(--color-wakeru-text-primary)]">
-                    {log.target || log.resource || '-'}
+                    {log.entityId || log.target || log.resource || '-'}
                   </TableCell>
 
                   <TableCell className="text-xs font-medium text-[var(--color-wakeru-text-primary)]">
-                    {log.actor || 'System'}
+                    {log.vendorId || log.actor || 'System'}
                   </TableCell>
 
                   <TableCell className="font-mono text-xs text-[var(--color-wakeru-text-muted)]">
-                    {log.ip || '127.0.0.1'}
+                    {log.entityType || log.ip || '-'}
                   </TableCell>
 
                   <TableCell className="text-xs text-[var(--color-wakeru-text-secondary)] max-w-sm">
-                    {log.details ? String(log.details) : '-'}
+                    {typeof log.details === 'string'
+                      ? log.details
+                      : log.details
+                      ? JSON.stringify(log.details)
+                      : '-'}
                   </TableCell>
                 </TableRow>
               ))}

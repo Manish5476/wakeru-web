@@ -17,17 +17,20 @@ export default function AdminDashboardPage() {
   });
   const [demandInsights, setDemandInsights] = useState<any>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [flags, setFlags] = useState<{ adsEnabled: boolean; marketplaceEnabled: boolean } | null>(null);
+  const [updatingFlag, setUpdatingFlag] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadDashboard() {
       try {
-        const [businessesRes, mediaRes, auditLogsRes, demandRes, vendorsRes] = await Promise.all([
+        const [businessesRes, mediaRes, auditLogsRes, demandRes, vendorsRes, flagsRes] = await Promise.all([
           adminApi.getBusinesses(1).catch(() => ({ data: [] })),
           adminApi.getMediaQueue().catch(() => ({ data: [] })),
           adminApi.getAuditLogs().catch(() => ({ data: [] })),
           adminApi.getDemandInsights().catch(() => null),
           adminApi.getVendors().catch(() => ({ data: [] })),
+          adminApi.getFlags().catch(() => null),
         ]);
 
         const bizList = (businessesRes as any)?.data || businessesRes || [];
@@ -43,7 +46,8 @@ export default function AdminDashboardPage() {
           activeCampaigns: 1,
         });
         setAuditLogs(auditList.slice(0, 5));
-        setDemandInsights(demandRes);
+        setDemandInsights((demandRes as any)?.data || demandRes);
+        if (flagsRes) setFlags(flagsRes);
       } catch (err) {
         console.error('Failed to load admin dashboard data', err);
       } finally {
@@ -206,18 +210,70 @@ export default function AdminDashboardPage() {
                   <div key={log.id} className="p-3 rounded-[var(--radius-control)] border border-[var(--color-wakeru-border)] space-y-1 text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-bold text-[var(--color-wakeru-primary)]">{log.action}</span>
-                      <span className="text-[var(--color-wakeru-text-muted)]">{new Date(log.timestamp).toLocaleTimeString()}</span>
+                      <span className="text-[var(--color-wakeru-text-muted)]">
+                        {new Date(log.createdAt || log.timestamp || Date.now()).toLocaleTimeString()}
+                      </span>
                     </div>
-                    <p className="text-[var(--color-wakeru-text-secondary)] line-clamp-1">{log.details}</p>
+                    <p className="text-[var(--color-wakeru-text-secondary)] line-clamp-1">
+                      {typeof log.details === 'string' ? log.details : JSON.stringify(log.details || {})}
+                    </p>
                     <div className="text-[10px] text-[var(--color-wakeru-text-muted)] flex items-center justify-between pt-0.5">
-                      <span>Actor: {log.actor}</span>
-                      <span className="font-mono">IP: {log.ip}</span>
+                      <span>Actor: {log.actor || log.vendorId || 'admin'}</span>
+                      <span className="font-mono">Target: {log.entityId || log.target || '-'}</span>
                     </div>
                   </div>
                 ))}
               </CardContent>
             </Card>
           </div>
+
+          {/* Runtime Platform Flags Control */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Runtime Feature Flags (/api/v1/admin/flags)</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {(['marketplaceEnabled', 'adsEnabled'] as const).map(flagKey => {
+                const enabled = Boolean(flags?.[flagKey]);
+                const label =
+                  flagKey === 'marketplaceEnabled'
+                    ? 'Marketplace Discovery & Booking Live'
+                    : 'Promoted Vendor Ad Campaigns';
+                return (
+                  <div
+                    key={flagKey}
+                    className="flex items-center justify-between p-4 rounded-lg border border-[var(--color-wakeru-border)]"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-[var(--color-wakeru-text-primary)]">
+                        {label}
+                      </p>
+                      <p className="text-xs text-[var(--color-wakeru-text-secondary)] font-mono">
+                        {flagKey}: {enabled ? 'true' : 'false'}
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant={enabled ? 'primary' : 'outline'}
+                      disabled={updatingFlag === flagKey || !flags}
+                      onClick={async () => {
+                        if (!flags) return;
+                        setUpdatingFlag(flagKey);
+                        try {
+                          const updated = await adminApi.updateFlags({ [flagKey]: !enabled });
+                          setFlags(updated);
+                        } finally {
+                          setUpdatingFlag(null);
+                        }
+                      }}
+                    >
+                      {enabled ? 'Disable' : 'Enable'}
+                    </Button>
+                  </div>
+                );
+              })}
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

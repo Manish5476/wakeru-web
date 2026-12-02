@@ -127,34 +127,87 @@ export default function VendorReservationsPage({ params }: { params: Promise<{ i
                   </TableCell>
 
                   <TableCell className="text-xs">
-                    {res.digitalKey ? (
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold bg-[var(--color-wakeru-surface-muted)] px-2 py-0.5 rounded border border-[var(--color-wakeru-border)]">
-                            PIN: {res.digitalKey.pin || '849204'}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopyPin(res.digitalKey?.pin || '849204')}
-                            className="text-[10px] text-[var(--color-wakeru-primary)] hover:underline"
-                          >
-                            {copiedPin === res.digitalKey.pin ? 'Copied!' : 'Copy'}
-                          </button>
-                        </div>
-                        {res.digitalKey.doorName && (
-                          <div className="text-[11px] text-[var(--color-wakeru-text-secondary)]">
-                            🚪 {res.digitalKey.doorName}
+                    {(() => {
+                      const fp = (res as any).fulfillmentPayload;
+                      const dk = res.digitalKey;
+                      // Strict security redaction: never display traveler rideStartOtp on vendor portal
+                      if (fp?.mode === 'OTP_START_END') {
+                        return (
+                          <div className="space-y-1">
+                            <span className="font-mono font-bold bg-[var(--color-wakeru-surface-muted)] px-2 py-0.5 rounded border border-[var(--color-wakeru-border)]">
+                              Ask traveler for 4-digit OTP at pickup
+                            </span>
+                            {fp.vehiclePlate || fp.vehicleModel ? (
+                              <div className="text-[11px] text-[var(--color-wakeru-text-secondary)]">
+                                {[fp.vehicleModel, fp.vehiclePlate].filter(Boolean).join(' · ')}
+                              </div>
+                            ) : null}
                           </div>
-                        )}
-                        {res.digitalKey.wifiSsid && (
-                          <div className="text-[10px] text-[var(--color-wakeru-text-muted)]">
-                            📶 {res.digitalKey.wifiSsid}
+                        );
+                      }
+                      if (fp?.mode === 'VAULT_UNLOCK' && fp.vaultPin) {
+                        return (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold bg-[var(--color-wakeru-surface-muted)] px-2 py-0.5 rounded border border-[var(--color-wakeru-border)]">
+                                Vault PIN: {fp.vaultPin}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPin(fp.vaultPin)}
+                                className="text-[10px] text-[var(--color-wakeru-primary)] hover:underline"
+                              >
+                                {copiedPin === fp.vaultPin ? 'Copied!' : 'Copy'}
+                              </button>
+                            </div>
+                            {fp.wifiSsid ? (
+                              <div className="text-[10px] text-[var(--color-wakeru-text-muted)]">
+                                Wi-Fi: {fp.wifiSsid}
+                              </div>
+                            ) : null}
                           </div>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-[var(--color-wakeru-text-muted)]">Standard Keycode</span>
-                    )}
+                        );
+                      }
+                      if (fp?.mode === 'QR_CHECKIN' || res.bookingReference) {
+                        const qrRef = fp?.qrReference || res.bookingReference || res.id;
+                        return (
+                          <div className="space-y-1">
+                            <span className="font-mono font-bold bg-[var(--color-wakeru-surface-muted)] px-2 py-0.5 rounded border border-[var(--color-wakeru-border)]">
+                              Pass: {qrRef}
+                            </span>
+                            {fp?.meetingPoint ? (
+                              <div className="text-[11px] text-[var(--color-wakeru-text-secondary)]">
+                                {fp.meetingPoint}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      }
+                      if (dk?.pin) {
+                        return (
+                          <div className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono font-bold bg-[var(--color-wakeru-surface-muted)] px-2 py-0.5 rounded border border-[var(--color-wakeru-border)]">
+                                PIN: {dk.pin}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyPin(dk.pin!)}
+                                className="text-[10px] text-[var(--color-wakeru-primary)] hover:underline"
+                              >
+                                {copiedPin === dk.pin ? 'Copied!' : 'Copy'}
+                              </button>
+                            </div>
+                            {dk.doorName ? (
+                              <div className="text-[11px] text-[var(--color-wakeru-text-secondary)]">
+                                {dk.doorName}
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      }
+                      return <span className="text-[var(--color-wakeru-text-muted)]">Post-confirmation key</span>;
+                    })()}
                   </TableCell>
 
                   <TableCell>

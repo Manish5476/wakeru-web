@@ -43,7 +43,7 @@ export default function ReservationDetailPage() {
           }
         }
       })
-      .catch((err) => {
+      .catch((err: any) => {
         console.error('Failed to load reservation', err);
         setError('Failed to load reservation details.');
       })
@@ -109,11 +109,11 @@ export default function ReservationDetailPage() {
   const venueLng = business?.longitude ?? reservation.longitude;
   const venuePhone = business?.phone || reservation.phone || '+91 98220 12345';
 
-  // Digital Key Data (with graceful luxury fallback)
-  const keyDoor = reservation.digitalKey?.doorName || 'Ocean View Villa · Suite 204';
-  const keyPin = reservation.digitalKey?.pin || '849204';
-  const wifiSsid = reservation.digitalKey?.wifiSsid || 'Wakeru_Luxury_Guest_5G';
-  const wifiPass = reservation.digitalKey?.wifiPassword || 'oceanbreeze2026';
+  const fp = (reservation as any).fulfillmentPayload;
+  const keyDoor = fp?.exactAddress || reservation.digitalKey?.doorName || reservation.businessName || 'Venue Check-In';
+  const keyPin = fp?.vaultPin || fp?.rideStartOtp || fp?.qrReference || reservation.digitalKey?.pin || reservation.bookingReference || 'Confirmed';
+  const wifiSsid = fp?.wifiSsid || reservation.digitalKey?.wifiSsid || 'Available at venue check-in';
+  const wifiPass = fp?.wifiPassword || reservation.digitalKey?.wifiPassword || '';
 
   return (
     <div className="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">

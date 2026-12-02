@@ -3,7 +3,7 @@ export class APIError extends Error {
     public status: number,
     public code: string,
     message: string,
-    public details?: any
+    public details?: any,
   ) {
     super(message);
     this.name = 'APIError';
@@ -25,6 +25,7 @@ export interface ApiResponse<T = any> {
     page: number;
     limit: number;
     pages: number;
+    totalPages?: number;
     hasMore?: boolean;
   };
 }
@@ -50,17 +51,56 @@ export interface PaginatedResponse<T> {
 export interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined | null>;
   idempotencyKey?: string;
+  regionCode?: string;
   body?: any;
 }
 
+export type RegionCode = 'IN' | 'US' | 'EU' | 'SEA';
+
+let activeRegionCode: RegionCode = 'IN';
+
+export function getRegionCode(): RegionCode {
+  if (typeof document !== 'undefined') {
+    const match = document.cookie.match(/(?:^|;\s*)wakeru_region_code=([^;]+)/);
+    if (match?.[1]) {
+      const code = decodeURIComponent(match[1]).toUpperCase();
+      if (code === 'IN' || code === 'US' || code === 'EU' || code === 'SEA') {
+        activeRegionCode = code;
+        return code;
+      }
+    }
+  }
+  return activeRegionCode;
+}
+
+export async function setRegionCode(regionCode: RegionCode): Promise<void> {
+  activeRegionCode = regionCode;
+  if (typeof window !== 'undefined') {
+    await fetch('/api/v1/region', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ regionCode }),
+    }).catch(() => null);
+  }
+}
+
 export const getApiBaseUrl = (): string => {
-  if (process.env.NEXT_PUBLIC_API_BASE_URL) {
-    return process.env.NEXT_PUBLIC_API_BASE_URL.replace(/\/+$/, '');
+  if (typeof window !== 'undefined') {
+    return '/api/v1';
+  }
+  const configured =
+    process.env.WAKERU_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (configured && /^https?:\/\//i.test(configured.trim())) {
+    return configured.trim().replace(/\/+$/, '');
   }
   return 'https://wakeru.onrender.com/api/v1';
 };
 
 function generateIdempotencyKey(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
     const r = (Math.random() * 16) | 0;
     const v = c === 'x' ? r : (r & 0x3) | 0x8;
@@ -68,42 +108,43 @@ function generateIdempotencyKey(): string {
   });
 }
 
-export async function fetchClient<T>(endpoint: string, options: RequestOptions = {}): Promise<T> {
-  const { params, idempotencyKey, ...customConfig } = options;
+export async function fetchClient<T>(
+  endpoint: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const { params, idempotencyKey, regionCode, ...customConfig } = options;
 
   const baseUrl = getApiBaseUrl();
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const url = new URL(`${baseUrl}${cleanEndpoint}`);
+  const fullPath = `${baseUrl}${cleanEndpoint}`;
+  const url = fullPath.startsWith('http')
+    ? new URL(fullPath)
+    : new URL(fullPath, typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000');
 
   if (params) {
     Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined && value !== null) {
+      if (value !== undefined && value !== null && value !== '') {
         url.searchParams.append(key, String(value));
       }
     });
   }
 
   const headers = new Headers(customConfig.headers);
-  const isFormData = typeof FormData !== 'undefined' && customConfig.body instanceof FormData;
+  const isFormData =
+    typeof FormData !== 'undefined' && customConfig.body instanceof FormData;
 
   if (!isFormData && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
   headers.set('Accept', 'application/json');
 
+  if (!headers.has('X-Region-Code')) {
+    headers.set('X-Region-Code', regionCode || getRegionCode());
+  }
+
   const method = (customConfig.method || 'GET').toUpperCase();
   if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
     headers.set('Idempotency-Key', idempotencyKey || generateIdempotencyKey());
-  }
-
-  // Retrieve token from storage
-  let token: string | null = null;
-  if (typeof window !== 'undefined') {
-    token = localStorage.getItem('token') || localStorage.getItem('tripsplit_access_token');
-  }
-
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
   }
 
   let body = customConfig.body;
@@ -111,13 +152,15 @@ export async function fetchClient<T>(endpoint: string, options: RequestOptions =
     body = JSON.stringify(body);
   }
 
-  const config: RequestInit = {
-    ...customConfig,
-    headers,
-    body,
-  };
-
-  const response = await fetch(url.toString(), config);
+  const response = await fetch(
+    fullPath.startsWith('http') ? url.toString() : `${url.pathname}${url.search}`,
+    {
+      ...customConfig,
+      credentials: 'include',
+      headers,
+      body,
+    },
+  );
 
   if (!response.ok) {
     let errorData: any;
@@ -131,9 +174,16 @@ export async function fetchClient<T>(endpoint: string, options: RequestOptions =
     const message =
       errorData?.message ||
       errorData?.error?.message ||
-      (response.status === 401 ? 'Session expired or unauthorized.' : 'An error occurred during request.');
+      (response.status === 401
+        ? 'Session expired or unauthorized.'
+        : 'An error occurred during request.');
 
-    throw new APIError(response.status, code, message, errorData?.details || errorData?.error?.details);
+    throw new APIError(
+      response.status,
+      code,
+      message,
+      errorData?.details || errorData?.error?.details,
+    );
   }
 
   if (response.status === 204) {
@@ -141,20 +191,16 @@ export async function fetchClient<T>(endpoint: string, options: RequestOptions =
   }
 
   const json = await response.json();
-  if (json && typeof json === 'object' && 'success' in json) {
-    if (!json.success) {
-      throw new APIError(
-        response.status,
-        json.error?.code || json.code || 'API_ERROR',
-        json.error?.message || json.message || 'Request failed.',
-        json.error?.details
-      );
-    }
-    // Return the response object, with .data conveniently accessible
-    return json as T;
+  if (json && typeof json === 'object' && 'success' in json && !json.success) {
+    throw new APIError(
+      response.status,
+      json.error?.code || json.code || 'API_ERROR',
+      json.error?.message || json.message || 'Request failed.',
+      json.error?.details,
+    );
   }
 
-  return json;
+  return json as T;
 }
 
 export const apiClient = {
@@ -173,7 +219,11 @@ export const apiClient = {
   delete: <T = any>(endpoint: string, options?: RequestOptions): Promise<T> =>
     fetchClient<T>(endpoint, { ...options, method: 'DELETE' }),
 
-  upload: <T = any>(endpoint: string, formData: FormData, options?: RequestOptions): Promise<T> =>
+  upload: <T = any>(
+    endpoint: string,
+    formData: FormData,
+    options?: RequestOptions,
+  ): Promise<T> =>
     fetchClient<T>(endpoint, { ...options, method: 'POST', body: formData }),
 };
 

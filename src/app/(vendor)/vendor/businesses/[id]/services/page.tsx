@@ -2,7 +2,9 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { vendorApi } from '@/api/vendor';
-import { BusinessService } from '@/types/api';
+import { masterApi } from '@/api/master';
+import type { BusinessService, ServiceBlueprint } from '@/types/api';
+import { DynamicSchemaForm, validateWebSchemaForm } from '@/features/vendor/DynamicSchemaForm';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
 import { Input } from '@/design-system/components/Input';
@@ -96,7 +98,25 @@ export default function ServicesPage() {
   const [maxCapacity, setMaxCapacity] = useState('2');
   const [selectedFacilities, setSelectedFacilities] = useState<string[]>([]);
   const [customFacility, setCustomFacility] = useState('');
+  const [blueprint, setBlueprint] = useState<ServiceBlueprint | null>(null);
+  const [blueprintAttrs, setBlueprintAttrs] = useState<Record<string, any>>({});
+  const [schemaErrors, setSchemaErrors] = useState<Record<string, string>>({});
   const [isCreating, setIsCreating] = useState(false);
+
+  useEffect(() => {
+    const slugMap: Record<string, string> = {
+      room: 'hotel',
+      table: 'restaurant',
+      rental_unit: 'bike_rental',
+      activity: 'activity_provider',
+      tour: 'tour_guide',
+    };
+    const slug = slugMap[serviceType] || serviceType || 'hotel';
+    masterApi
+      .getBlueprintBySlug(slug)
+      .then((res: any) => setBlueprint(res?.data || res || null))
+      .catch(() => setBlueprint(null));
+  }, [serviceType]);
 
   // Update default priceUnit when serviceType changes
   const handleTypeChange = (newType: string) => {
@@ -153,6 +173,13 @@ export default function ServicesPage() {
     e.preventDefault();
     if (!serviceName.trim() || !price.trim()) return;
 
+    const sErrs = validateWebSchemaForm(blueprint?.vendorFormSchema, blueprintAttrs);
+    setSchemaErrors(sErrs);
+    if (Object.keys(sErrs).length > 0) {
+      setError('Please complete the required blueprint fields.');
+      return;
+    }
+
     setIsCreating(true);
     setError(null);
     setSuccess(null);
@@ -172,6 +199,7 @@ export default function ServicesPage() {
         imageUrl: imageUrl.trim() || undefined,
         maxCapacity: isNaN(capacityNum as number) ? undefined : capacityNum,
         facilities: selectedFacilities.length > 0 ? selectedFacilities : undefined,
+        attributes: Object.keys(blueprintAttrs).length > 0 ? blueprintAttrs : undefined,
       });
 
       setSuccess(`Service "${serviceName.trim()}" added successfully!`);
@@ -181,6 +209,8 @@ export default function ServicesPage() {
       setImageUrl('');
       setMaxCapacity('2');
       setSelectedFacilities([]);
+      setBlueprintAttrs({});
+      setSchemaErrors({});
       loadServices();
     } catch (err: any) {
       console.error(err);
@@ -385,6 +415,14 @@ export default function ServicesPage() {
             </Button>
           </div>
         </div>
+
+        <DynamicSchemaForm
+          title="Blueprint Category Attributes"
+          schema={blueprint?.vendorFormSchema}
+          values={blueprintAttrs}
+          onChange={setBlueprintAttrs}
+          errors={schemaErrors}
+        />
 
         <div className="flex justify-end pt-3">
           <Button type="submit" disabled={isCreating} className="bg-emerald-600 hover:bg-emerald-700 text-white">

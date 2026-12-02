@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Card, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
-import { discoveryApi, MOCK_BUSINESSES } from '@/api/discover';
+import { discoveryApi } from '@/api/discover';
 import { Business } from '@/types/api';
 
 export default function SavedPage() {
@@ -16,11 +16,21 @@ export default function SavedPage() {
     loadSaved();
   }, []);
 
-  const loadSaved = () => {
-    const ids = discoveryApi.getSavedVenueIds();
-    const matched = MOCK_BUSINESSES.filter(b => ids.includes(b.id));
-    setSavedVenues(matched);
-    setLoading(false);
+  const loadSaved = async () => {
+    try {
+      const ids = discoveryApi.getSavedVenueIds();
+      if (ids.length === 0) {
+        setSavedVenues([]);
+        return;
+      }
+      const res = await discoveryApi.compareBusinesses(ids.join(','));
+      const list = Array.isArray((res as any)?.data) ? (res as any).data : [];
+      setSavedVenues(list);
+    } catch {
+      setSavedVenues([]);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleRemove = (e: React.MouseEvent, id: string) => {

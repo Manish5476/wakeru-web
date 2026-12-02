@@ -1,5 +1,5 @@
 import { fetchClient } from './client';
-import {
+import type {
   Business,
   BusinessMedia,
   BusinessOffer,
@@ -7,144 +7,116 @@ import {
   BookingRequest,
   Reservation,
   BusinessReview,
+  VendorOrganizationPortfolio,
+  VerificationDocumentInput,
+  ServiceAvailabilityOverride,
+  ServiceTimeSlot,
+  VendorWalletSummary,
+  VendorWalletLedgerEntry,
+  VendorGstStatement,
+  VendorPayoutAccount,
 } from '../types/api';
-import { MOCK_BUSINESSES } from './discover';
 
-const VENDOR_BOOKINGS_STORAGE_KEY = 'wakeru_web_bookings';
-
-function getStoredBookings(): BookingRequest[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(VENDOR_BOOKINGS_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return [];
+function unwrap<T>(res: any): T {
+  if (res && typeof res === 'object' && 'data' in res && res.data !== undefined) {
+    return res.data as T;
+  }
+  return res as T;
 }
 
-function updateStoredBooking(requestId: string, status: BookingRequest['status'], reason?: string): void {
-  if (typeof window === 'undefined') return;
+/** Ensures minor-unit BigInt strings format safely to major currency units without 32-bit overflow. */
+export function formatMinorBigIntToMajor(val?: string | number | bigint | null): number {
+  if (val === undefined || val === null || val === '') return 0;
   try {
-    const all = getStoredBookings();
-    const updated = all.map(b => (b.id === requestId ? { ...b, status, rejectionReason: reason, reason } : b));
-    localStorage.setItem(VENDOR_BOOKINGS_STORAGE_KEY, JSON.stringify(updated));
-  } catch {}
+    if (typeof val === 'bigint') return Number(val) / 100;
+    const clean = String(val).trim().split('.')[0] || '0';
+    return Number(BigInt(clean)) / 100;
+  } catch {
+    const n = Number(val);
+    return Number.isFinite(n) ? n / 100 : 0;
+  }
 }
 
 export const vendorApi = {
-  // Identity
-  getMe: async () => {
-    try {
-      return await fetchClient('/vendor/me');
-    } catch {
-      return {
-        id: 'ven_anjuna_host',
-        name: 'Vikram Joshi',
-        email: 'vikram.goa.villas@wakeru.local',
-        phone: '+91 98230 44521',
-        status: 'VERIFIED',
-      };
-    }
-  },
-
+  // Identity & Session
+  getMe: () => fetchClient<any>('/vendor/me'),
+  getSession: () => fetchClient<any>('/vendor/session'),
+  switchSession: (phone?: string) =>
+    fetchClient<any>('/vendor/session', {
+      method: 'POST',
+      body: JSON.stringify(phone ? { phone } : {}),
+    }),
+  getDashboard: () => fetchClient<any>('/vendor/dashboard'),
   updateProfile: (data: any) =>
     fetchClient('/vendor/me', { method: 'PATCH', body: JSON.stringify(data) }),
 
+  // Organization Portfolio
+  getOrganization: async (): Promise<VendorOrganizationPortfolio> => {
+    const res = await fetchClient<any>('/vendor/organization');
+    return unwrap<VendorOrganizationPortfolio>(res);
+  },
+  updateOrganization: async (
+    data: Partial<VendorOrganizationPortfolio>,
+  ): Promise<VendorOrganizationPortfolio> => {
+    const res = await fetchClient<any>('/vendor/organization', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+    return unwrap<VendorOrganizationPortfolio>(res);
+  },
+
   // Businesses
   createBusiness: async (data: any): Promise<Business> => {
-    try {
-      const res = await fetchClient<Business>('/vendor/businesses', {
-        method: 'POST',
-        body: JSON.stringify(data),
-      });
-      if (res?.id) return res;
-    } catch {}
-
-    const newBiz: Business = {
-      id: `biz_${Date.now()}`,
-      vendorId: 'ven_anjuna_host',
-      businessName: data.businessName || 'New Retreat',
-      category: data.category || 'STAY',
-      description: data.description || '',
-      address: data.address || '',
-      city: data.city || 'Goa',
-      country: data.country || 'India',
-      status: 'active',
-      verificationStatus: 'PENDING',
-      rating: 5.0,
-      reviewCount: 0,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
-    return newBiz;
+    const res = await fetchClient<any>('/vendor/businesses', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+    return unwrap<Business>(res);
   },
 
   getBusinesses: async (): Promise<{ data: Business[] }> => {
-    try {
-      const res = await fetchClient<{ data: Business[] }>('/vendor/businesses');
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
-
-    return { data: MOCK_BUSINESSES.slice(0, 3) };
+    const res = await fetchClient<any>('/vendor/businesses');
+    const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+    return { data: list };
   },
 
   getBusinessById: async (id: string): Promise<Business> => {
-    try {
-      const res = await fetchClient<Business>(`/vendor/businesses/${id}`);
-      if (res?.id) return res;
-    } catch {}
-
-    const match = MOCK_BUSINESSES.find(b => b.id === id);
-    if (match) return match;
-    return MOCK_BUSINESSES[0];
+    const res = await fetchClient<any>(`/vendor/businesses/${id}`);
+    return unwrap<Business>(res);
   },
 
   updateBusiness: async (id: string, data: any): Promise<Business> => {
-    try {
-      const res = await fetchClient<Business>(`/vendor/businesses/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(data),
-      });
-      if (res?.id) return res;
-    } catch {}
-
-    const match = MOCK_BUSINESSES.find(b => b.id === id) || MOCK_BUSINESSES[0];
-    return { ...match, ...data, updatedAt: new Date().toISOString() };
+    const res = await fetchClient<any>(`/vendor/businesses/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    });
+    return unwrap<Business>(res);
   },
 
-  getBusinessOverview: async (id: string) => {
-    try {
-      return await fetchClient<any>(`/vendor/businesses/${id}/overview`);
-    } catch {
-      return {
-        totalRevenueMinor: 48000000,
-        monthlyBookings: 24,
-        averageRating: 4.9,
-        occupancyRate: 86,
-      };
-    }
-  },
+  getBusinessOverview: (id: string) =>
+    fetchClient<any>(`/vendor/businesses/${id}/overview`),
 
-  checkCompleteness: async (id: string) => {
-    try {
-      return await fetchClient<any>(`/vendor/businesses/${id}/completeness`);
-    } catch {
-      return {
-        score: 95,
-        missingFields: [],
-        readyForPublishing: true,
-      };
-    }
-  },
+  checkCompleteness: (id: string) =>
+    fetchClient<any>(`/vendor/businesses/${id}/completeness`),
+
+  // Legal KYC Verification & Expiry Documents
+  getVerification: (businessId: string) =>
+    fetchClient<any>(`/vendor/businesses/${businessId}/verification`),
+
+  submitVerification: (
+    businessId: string,
+    documents: VerificationDocumentInput[],
+    enforceRequiredDocs = true,
+  ) =>
+    fetchClient<any>(`/vendor/businesses/${businessId}/verification`, {
+      method: 'POST',
+      body: JSON.stringify({ documents, enforceRequiredDocs }),
+    }),
 
   // Media
   getMedia: async (businessId: string): Promise<{ data: BusinessMedia[] }> => {
-    try {
-      const res = await fetchClient<{ data: BusinessMedia[] }>(`/vendor/businesses/${businessId}/media`);
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
-
-    const match = MOCK_BUSINESSES.find(b => b.id === businessId);
-    return { data: match?.media || [] };
+    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/media`);
+    return { data: Array.isArray(res?.data) ? res.data : [] };
   },
 
   uploadMedia: (businessId: string, data: any) =>
@@ -170,37 +142,8 @@ export const vendorApi = {
 
   // Offers
   getOffers: async (businessId: string): Promise<{ data: BusinessOffer[] }> => {
-    try {
-      const res = await fetchClient<{ data: BusinessOffer[] }>(`/vendor/businesses/${businessId}/offers`);
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
-
-    return {
-      data: [
-        {
-          id: 'off_early_bird',
-          businessId,
-          title: 'Early Bird Sunset Package - 15% OFF',
-          description: 'Book 14 days in advance for direct beach villa access and private plunge pool.',
-          discountType: 'percentage',
-          discountValue: 15,
-          startAt: '2026-10-01',
-          endAt: '2026-12-31',
-          status: 'active',
-        },
-        {
-          id: 'off_group_stay',
-          businessId,
-          title: 'TripSplit Squad Special - Free Welcome Mezze & Wine',
-          description: 'Complementary Aegean sunset appetizers for groups of 4 or more.',
-          discountType: 'percentage',
-          discountValue: 10,
-          startAt: '2026-10-01',
-          endAt: '2026-11-30',
-          status: 'active',
-        },
-      ],
-    };
+    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/offers`);
+    return { data: Array.isArray(res?.data) ? res.data : [] };
   },
 
   createOffer: (businessId: string, data: any) =>
@@ -218,15 +161,10 @@ export const vendorApi = {
   deleteOffer: (offerId: string) =>
     fetchClient(`/vendor/offers/${offerId}`, { method: 'DELETE' }),
 
-  // Services
+  // Services & Universal Blueprint Attributes
   getServices: async (businessId: string): Promise<{ data: BusinessService[] }> => {
-    try {
-      const res = await fetchClient<{ data: BusinessService[] }>(`/vendor/businesses/${businessId}/services`);
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
-
-    const match = MOCK_BUSINESSES.find(b => b.id === businessId);
-    return { data: match?.services || MOCK_BUSINESSES[0].services || [] };
+    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/services`);
+    return { data: Array.isArray(res?.data) ? res.data : [] };
   },
 
   createService: (businessId: string, data: any) =>
@@ -235,173 +173,151 @@ export const vendorApi = {
       body: JSON.stringify(data),
     }),
 
+  updateService: (serviceId: string, data: any) =>
+    fetchClient<BusinessService>(`/vendor/services/${serviceId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+
   deleteService: (serviceId: string) =>
     fetchClient(`/vendor/services/${serviceId}`, { method: 'DELETE' }),
 
-  // CRM: Leads, Bookings & Reservations
-  getLeads: async (businessId: string) => {
-    try {
-      return await fetchClient<any>(`/vendor/businesses/${businessId}/leads`);
-    } catch {
-      return {
-        data: [
-          {
-            id: 'lead_1',
-            travelerName: 'Sarah Jenkins',
-            email: 'sarah.j@gmail.com',
-            phone: '+91 99823 11094',
-            inquiry: 'Interested in booking the entire 4-bedroom villa for 6 nights in November.',
-            status: 'NEW',
-            createdAt: '2026-10-21T09:30:00Z',
-          },
-        ],
-      };
-    }
+  // Bulk Availability Overrides & Recurring Time Slots
+  getAvailabilityOverrides: async (
+    businessId: string,
+  ): Promise<{ data: ServiceAvailabilityOverride[] }> => {
+    const res = await fetchClient<any>(
+      `/vendor/businesses/${businessId}/availability-overrides`,
+    );
+    return { data: Array.isArray(res?.data) ? res.data : [] };
   },
 
-  getBookingRequests: async (businessId: string): Promise<{ data: BookingRequest[] }> => {
-    try {
-      const res = await fetchClient<{ data: BookingRequest[] }>(`/vendor/businesses/${businessId}/booking-requests`);
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
+  upsertAvailabilityOverride: (
+    businessId: string,
+    payload: {
+      serviceId?: string | null;
+      startDate: string;
+      endDate?: string;
+      inclusiveEnd?: boolean;
+      isBlocked?: boolean;
+      priceOverrideMinor?: number | null;
+      unitsAvailableOverride?: number | null;
+      note?: string | null;
+    },
+  ) =>
+    fetchClient<any>(`/vendor/businesses/${businessId}/availability-overrides`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
-    const stored = getStoredBookings();
-    if (stored.length > 0) {
-      const matching = stored.filter(b => !businessId || b.businessId === businessId);
-      return { data: matching.length > 0 ? matching : stored };
-    }
+  deleteAvailabilityOverride: (overrideId: string) =>
+    fetchClient<any>(`/vendor/availability-overrides/${overrideId}`, {
+      method: 'DELETE',
+    }),
 
-    return {
-      data: [
-        {
-          id: 'res_default_1',
-          bookingReference: 'BK-ANJUNA-9921',
-          businessId,
-          travelerHash: 'usr_alex_7492',
-          status: 'ACCEPTED',
-          priceSnapshotMinor: 2400000,
-          currency: 'INR',
-          serviceName: 'Anjuna Beachfront Sunset Villa (3 Nights)',
-          businessName: 'Anjuna Luxury Coastal Villa',
-          bookingDate: '2026-11-14',
-          createdAt: '2026-10-15T10:00:00Z',
-        },
-        {
-          id: 'br_default_2',
-          bookingReference: 'BK-THALASSA-4412',
-          businessId,
-          travelerHash: 'usr_alex_7492',
-          status: 'REQUESTED',
-          priceSnapshotMinor: 960000,
-          currency: 'INR',
-          serviceName: 'Cliffside Sunset Mezze Table (4 Guests)',
-          businessName: 'Thalassa Siolim',
-          bookingDate: '2026-11-15',
-          createdAt: '2026-10-16T14:00:00Z',
-        },
-      ],
-    };
+  getTimeSlots: async (
+    serviceId: string,
+    params?: { from?: string; to?: string },
+  ): Promise<{ data: ServiceTimeSlot[] }> => {
+    const res = await fetchClient<any>(`/vendor/services/${serviceId}/time-slots`, {
+      params,
+    });
+    return { data: Array.isArray(res?.data) ? res.data : [] };
+  },
+
+  upsertTimeSlots: (
+    serviceId: string,
+    slots: Array<{
+      slotDate: string;
+      startTime: string;
+      endTime?: string;
+      totalSeats: number;
+      isBlocked?: boolean;
+    }>,
+  ) =>
+    fetchClient<any>(`/vendor/services/${serviceId}/time-slots`, {
+      method: 'POST',
+      body: JSON.stringify({ slots }),
+    }),
+
+  // CRM: Leads, Bookings & Reservations
+  getLeads: (businessId: string) =>
+    fetchClient<any>(`/vendor/businesses/${businessId}/leads`),
+
+  updateLeadStatus: (leadId: string, status: string, notes?: string) =>
+    fetchClient<any>(`/vendor/leads/${leadId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, notes }),
+    }),
+
+  getBookingRequests: async (
+    businessId: string,
+  ): Promise<{ data: BookingRequest[] }> => {
+    const res = await fetchClient<any>(
+      `/vendor/businesses/${businessId}/booking-requests`,
+    );
+    return { data: Array.isArray(res?.data) ? res.data : [] };
+  },
+
+  reviewBookingRequest: async (
+    requestId: string,
+    action: 'accept' | 'decline' | 'confirm' | 'complete' | 'cancel',
+    reason?: string,
+  ): Promise<BookingRequest> => {
+    const res = await fetchClient<any>(`/vendor/booking-requests/${requestId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action, ...(reason ? { reason, rejectionReason: reason } : {}) }),
+    });
+    return unwrap<BookingRequest>(res);
   },
 
   acceptBookingRequest: async (requestId: string): Promise<BookingRequest> => {
-    try {
-      const res = await fetchClient<BookingRequest>(`/vendor/booking-requests/${requestId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'ACCEPTED' }),
-      });
-      if (res?.id) {
-        updateStoredBooking(requestId, 'ACCEPTED');
-        return res;
-      }
-    } catch {}
-
-    updateStoredBooking(requestId, 'ACCEPTED');
-    return {
-      id: requestId,
-      bookingReference: `BK-${requestId.slice(-4).toUpperCase()}`,
-      businessId: 'biz_anjuna_villa',
-      travelerHash: 'usr_alex_7492',
-      status: 'ACCEPTED',
-      priceSnapshotMinor: 2400000,
-      currency: 'INR',
-      serviceName: 'Anjuna Beachfront Sunset Villa',
-      bookingDate: '2026-11-14',
-      createdAt: new Date().toISOString(),
-    };
+    return vendorApi.reviewBookingRequest(requestId, 'accept');
   },
 
-  declineBookingRequest: async (requestId: string, reason?: string): Promise<BookingRequest> => {
-    try {
-      const res = await fetchClient<BookingRequest>(`/vendor/booking-requests/${requestId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'DECLINED', reason, rejectionReason: reason }),
-      });
-      if (res?.id) {
-        updateStoredBooking(requestId, 'DECLINED', reason);
-        return res;
-      }
-    } catch {}
-
-    updateStoredBooking(requestId, 'DECLINED', reason);
-    return {
-      id: requestId,
-      bookingReference: `BK-${requestId.slice(-4).toUpperCase()}`,
-      businessId: 'biz_anjuna_villa',
-      travelerHash: 'usr_alex_7492',
-      status: 'DECLINED',
-      rejectionReason: reason || 'Dates unavailable',
-      priceSnapshotMinor: 2400000,
-      currency: 'INR',
-      serviceName: 'Anjuna Beachfront Sunset Villa',
-      bookingDate: '2026-11-14',
-      createdAt: new Date().toISOString(),
-    };
+  declineBookingRequest: async (
+    requestId: string,
+    reason?: string,
+  ): Promise<BookingRequest> => {
+    return vendorApi.reviewBookingRequest(requestId, 'decline', reason || 'Dates unavailable');
   },
 
   getReservations: async (businessId: string): Promise<{ data: Reservation[] }> => {
-    try {
-      const res = await fetchClient<{ data: Reservation[] }>(`/vendor/businesses/${businessId}/reservations`);
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
-
-    return {
-      data: [
-        {
-          id: 'res_default_1',
-          bookingRequestId: 'br_default_1',
-          businessId,
-          businessName: 'Anjuna Luxury Coastal Villa',
-          serviceName: 'Anjuna Beachfront Sunset Villa (3 Nights)',
-          currency: 'INR',
-          priceMinor: 2400000,
-          status: 'CONFIRMED',
-          vendorConfirmedAt: '2026-10-15T10:00:00Z',
-          bookingDate: '2026-11-14',
-          digitalKey: {
-            code: 'VILLA-204-KEY',
-            pin: '849204',
-            doorName: 'Ocean Suite 204 · Private Gate',
-            validUntil: '2026-11-17T11:00:00Z',
-            wifiSsid: 'Anjuna_Luxury_Guests_5G',
-            wifiPassword: 'sunsetparadise2026',
-          },
-        },
-      ],
-    };
+    const res = await fetchClient<any>(
+      `/vendor/businesses/${businessId}/reservations`,
+    );
+    return { data: Array.isArray(res?.data) ? res.data : [] };
   },
 
   completeReservation: (reservationId: string) =>
-    fetchClient<Reservation>(`/vendor/reservations/${reservationId}/complete`, { method: 'PATCH' }),
+    fetchClient<Reservation>(`/vendor/reservations/${reservationId}/complete`, {
+      method: 'PATCH',
+    }),
+
+  // Inbox Two-Way Chat
+  getInboxConversations: (businessId?: string) =>
+    fetchClient<any>('/vendor/inbox/conversations', {
+      params: businessId ? { businessId } : undefined,
+    }),
+
+  getInboxMessages: (conversationId: string) =>
+    fetchClient<any>(`/vendor/inbox/conversations/${conversationId}/messages`),
+
+  sendInboxMessage: (conversationId: string, body: string) =>
+    fetchClient<any>(`/vendor/inbox/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    }),
+
+  markInboxRead: (conversationId: string) =>
+    fetchClient<any>(`/vendor/inbox/conversations/${conversationId}/read`, {
+      method: 'PATCH',
+    }),
 
   // Reviews
   getReviews: async (businessId: string): Promise<{ data: BusinessReview[] }> => {
-    try {
-      const res = await fetchClient<{ data: BusinessReview[] }>(`/vendor/businesses/${businessId}/reviews`);
-      if (res?.data && res.data.length > 0) return res;
-    } catch {}
-
-    const match = MOCK_BUSINESSES.find(b => b.id === businessId);
-    return { data: match?.reviews || [] };
+    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/reviews`);
+    return { data: Array.isArray(res?.data) ? res.data : [] };
   },
 
   replyToReview: (reviewId: string, reply: string) =>
@@ -411,26 +327,8 @@ export const vendorApi = {
     }),
 
   // Advertising Campaigns
-  getCampaigns: async (businessId: string) => {
-    try {
-      return await fetchClient<any>(`/vendor/businesses/${businessId}/campaigns`);
-    } catch {
-      return {
-        data: [
-          {
-            id: 'camp_1',
-            businessId,
-            name: 'Goa Sunset Luxury Villa Reach',
-            status: 'ACTIVE',
-            dailyBudgetMinor: 50000,
-            impressions: 4820,
-            clicks: 342,
-            conversions: 18,
-          },
-        ],
-      };
-    }
-  },
+  getCampaigns: (businessId: string) =>
+    fetchClient<any>(`/vendor/businesses/${businessId}/campaigns`),
 
   createCampaign: (businessId: string, data: any) =>
     fetchClient<any>(`/vendor/businesses/${businessId}/campaigns`, {
@@ -444,27 +342,71 @@ export const vendorApi = {
       body: JSON.stringify({ status }),
     }),
 
-  addFunds: (vendorId: string, amount: number) =>
-    fetchClient<any>(`/vendor/${vendorId}/funds`, {
-      method: 'POST',
-      body: JSON.stringify({ amount }),
+  // Analytics
+  getAnalytics: (businessId: string, timeframe: string) =>
+    fetchClient<any>(`/vendor/businesses/${businessId}/analytics`, {
+      params: { timeframe },
     }),
 
-  // Analytics
-  getAnalytics: async (businessId: string, timeframe: string) => {
-    try {
-      return await fetchClient<any>(`/vendor/businesses/${businessId}/analytics`, {
-        params: { timeframe },
-      });
-    } catch {
-      return {
-        views: 1420,
-        uniqueVisitors: 980,
-        inquiries: 46,
-        confirmedBookings: 24,
-        avgStayDurationNights: 3.4,
-        topLocations: ['Mumbai', 'Bengaluru', 'Delhi', 'Dubai', 'London'],
-      };
-    }
+  // Live BigInt Wallet, Ledger, Payout Step-Up & GST Statements
+  getPayoutSettings: () =>
+    fetchClient<{ success: boolean; data: { payoutAccount: VendorPayoutAccount | null; summary: any } }>(
+      '/vendor/payouts',
+    ),
+
+  verifyPayoutStepUp: (payload: {
+    password?: string;
+    idToken?: string;
+    confirmEmail?: string;
+    confirmPhrase?: string;
+  }) =>
+    fetchClient<{ success: boolean; data: { verified: boolean; expiresInSeconds: number } }>(
+      '/vendor/payouts/step-up',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  updatePayoutSettings: (payload: {
+    accountHolderName: string;
+    upiId?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    payoutSchedule: 'daily' | 'weekly' | 'monthly';
+  }) =>
+    fetchClient<any>('/vendor/payouts', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  getWallet: async (): Promise<VendorWalletSummary> => {
+    const res = await fetchClient<any>('/vendor/wallet');
+    return unwrap<VendorWalletSummary>(res);
+  },
+
+  getLedger: async (
+    page = 1,
+    limit = 25,
+  ): Promise<{ items: VendorWalletLedgerEntry[]; pagination: any }> => {
+    const res = await fetchClient<any>('/vendor/ledger', {
+      params: { page, limit },
+    });
+    return unwrap<{ items: VendorWalletLedgerEntry[]; pagination: any }>(res);
+  },
+
+  createPayoutBatch: (amountMinor?: string | number) =>
+    fetchClient<any>('/vendor/payouts/batch', {
+      method: 'POST',
+      body: JSON.stringify(amountMinor ? { amountMinor: String(amountMinor) } : {}),
+    }),
+
+  getGstStatements: async (params?: {
+    from?: string;
+    to?: string;
+  }): Promise<VendorGstStatement> => {
+    const res = await fetchClient<any>('/vendor/gst-statements', { params });
+    return unwrap<VendorGstStatement>(res);
   },
 };

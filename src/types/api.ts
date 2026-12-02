@@ -39,8 +39,18 @@ export interface Business {
   phone?: string;
   whatsapp?: string;
   googleMapsUrl?: string;
-  status: 'active' | 'suspended' | 'closed';
+  status: 'active' | 'suspended' | 'closed' | 'draft';
   verificationStatus: VerificationStatus;
+  kycState?:
+    | 'DRAFT'
+    | 'KYC_SUBMITTED'
+    | 'UNDER_REVIEW'
+    | 'APPROVED_LIVE'
+    | 'REJECTED'
+    | 'SUSPENDED_DOCS_EXPIRED'
+    | string;
+  organizationId?: string | null;
+  blueprintId?: string | null;
   createdAt: string;
   updatedAt: string;
   rating?: number;
@@ -133,7 +143,18 @@ export interface BookingRequest {
   bookingReference: string;
   businessId: string;
   travelerHash: string;
-  status: 'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
+  status:
+    | 'REQUESTED'
+    | 'ACCEPTED'
+    | 'DECLINED'
+    | 'CANCELLED'
+    | 'EXPIRED'
+    | 'pending'
+    | 'accepted'
+    | 'confirmed'
+    | 'declined'
+    | 'cancelled'
+    | 'completed';
   priceSnapshotMinor: number;
   currency: string;
   serviceId?: string;
@@ -143,6 +164,13 @@ export interface BookingRequest {
   serviceName?: string;
   rejectionReason?: string;
   reason?: string;
+  guestCount?: number;
+  unitsCount?: number;
+  paymentMode?: 'ONLINE_ESCROW' | 'PAY_AT_HOST' | string;
+  fulfillmentMode?: 'VAULT_UNLOCK' | 'OTP_START_END' | 'QR_CHECKIN' | 'DELIVERY_PROOF' | string;
+  fulfillmentPayload?: FulfillmentPayload | null;
+  customInputs?: Record<string, any> | null;
+  tripId?: string | null;
 }
 
 export interface DigitalKey {
@@ -182,5 +210,202 @@ export interface Vendor {
   id: string;
   email: string;
   name: string;
-  status: 'ACTIVE' | 'SUSPENDED';
+  status: 'ACTIVE' | 'SUSPENDED' | 'active' | 'suspended';
+}
+
+export interface BlueprintFieldDef {
+  key: string;
+  label: string;
+  type: 'string' | 'number' | 'boolean' | 'enum' | 'date';
+  required?: boolean;
+  options?: string[];
+  min?: number;
+  max?: number;
+  unit?: string;
+}
+
+export interface BlueprintFormSchema {
+  fields: BlueprintFieldDef[];
+}
+
+export interface ServiceBlueprint {
+  id: string;
+  masterItemId: string;
+  masterItemSlug: string;
+  schedulingMode:
+    | 'DATE_RANGE'
+    | 'TIME_SLOT'
+    | 'ROUTE_DISPATCH'
+    | 'QUANTITY_ORDER'
+    | 'QUOTE_MILESTONE';
+  pricingModel: string;
+  fulfillmentMode: 'QR_CHECKIN' | 'OTP_START_END' | 'VAULT_UNLOCK' | 'DELIVERY_PROOF';
+  bookingFlowMode: string;
+  requiredKycDocs: string[];
+  vendorFormSchema: BlueprintFormSchema;
+  travelerFormSchema: BlueprintFormSchema;
+  cancellationDefault: string;
+  version: number;
+  isActive: boolean;
+}
+
+export interface VendorOrganizationPortfolio {
+  id: string;
+  regionCode: string;
+  slug: string;
+  displayName: string;
+  legalName?: string | null;
+  legalStatus: string;
+  logoUrl?: string | null;
+  bio?: string | null;
+  aggregateRating: number;
+  totalVerifiedReviews: number;
+  yearsActive: number;
+  businessesCount?: number;
+  businesses?: Business[];
+}
+
+export interface VerificationDocumentInput {
+  documentType: string;
+  documentUrl: string;
+  issuedAt?: string;
+  expiresAt: string;
+}
+
+export interface ServiceAvailabilityOverride {
+  id: string;
+  businessId: string;
+  serviceId?: string | null;
+  startDate: string;
+  endDate: string;
+  isBlocked: boolean;
+  priceOverrideMinor?: number | null;
+  unitsAvailableOverride?: number | null;
+  note?: string | null;
+  service?: {
+    id: string;
+    serviceName: string;
+    serviceType?: string;
+  } | null;
+}
+
+export interface ServiceTimeSlot {
+  id: string;
+  regionCode: string;
+  serviceId: string;
+  slotDate: string;
+  startTime: string;
+  endTime?: string | null;
+  totalSeats: number;
+  heldSeats: number;
+  bookedSeats: number;
+  availableSeats: number;
+  isBlocked: boolean;
+}
+
+export interface FulfillmentPayload {
+  mode: 'VAULT_UNLOCK' | 'OTP_START_END' | 'QR_CHECKIN' | 'DELIVERY_PROOF';
+  vaultPin?: string;
+  wifiSsid?: string | null;
+  wifiPassword?: string | null;
+  exactAddress?: string | null;
+  checkInInstructions?: string;
+  vehiclePlate?: string | null;
+  vehicleModel?: string | null;
+  driverName?: string | null;
+  driverPhone?: string | null;
+  qrReference?: string;
+  meetingPoint?: string | null;
+  checkInWindow?: string;
+  reference?: string;
+  instructions?: string;
+  // Intentionally never populated in vendor-facing DTOs:
+  rideStartOtp?: never;
+}
+
+export interface VendorPayoutAccount {
+  id: string;
+  vendorAccountId: string;
+  accountHolderName?: string | null;
+  upiId?: string | null;
+  bankName?: string | null;
+  accountNumberLast4?: string | null;
+  ifscCode?: string | null;
+  razorpayLinkedAccountId?: string | null;
+  kycStatus?: string;
+  walletBalanceMinor?: string;
+  pendingEscrowMinor?: string;
+  payoutSchedule: 'daily' | 'weekly' | 'monthly' | string;
+  isVerified: boolean;
+}
+
+export interface VendorWalletSummary {
+  vendorAccountId: string;
+  currency: string;
+  walletBalanceMinor: string;
+  pendingEscrowMinor: string;
+  razorpayLinkedAccountId?: string | null;
+  kycStatus?: string;
+  isVerified: boolean;
+  recentPayoutBatches: Array<{
+    id: string;
+    totalAmountMinor: string;
+    currency: string;
+    status: string;
+    processedAt?: string | null;
+    createdAt: string;
+  }>;
+}
+
+export interface VendorWalletLedgerEntry {
+  id: string;
+  entryType: string;
+  bucket: string;
+  amountMinor: string;
+  balanceAfterMinor: string;
+  currency: string;
+  bookingPaymentId?: string | null;
+  reservationId?: string | null;
+  metadata?: Record<string, any> | null;
+  createdAt: string;
+}
+
+export interface VendorGstStatement {
+  vendorAccountId: string;
+  currency: string;
+  totals: {
+    bookingsCount: number;
+    grossVolumeMinor: string;
+    platformFeeTotalMinor: string;
+    taxTotalMinor: string;
+    hostNetTotalMinor: string;
+  };
+  sacSummary: Array<{
+    sacHsnCode: string;
+    count: number;
+    grossMinor: string;
+    platformFeeMinor: string;
+    taxMinor: string;
+    hostNetMinor: string;
+  }>;
+  lineItems: Array<{
+    bookingPaymentId: string;
+    bookingReference?: string | null;
+    businessId: string;
+    businessName?: string | null;
+    sacHsnCode: string;
+    paymentMode: string;
+    currency: string;
+    grossAmountMinor: string;
+    platformFeeMinor: string;
+    taxMinor: string;
+    hostReceivesMinor: string;
+    capturedAt: string;
+  }>;
+}
+
+export interface PlatformFlags {
+  adsEnabled: boolean;
+  marketplaceEnabled: boolean;
+  updatedAt?: string;
 }

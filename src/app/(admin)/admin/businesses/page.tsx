@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { adminApi } from "@/api/admin";
 import { Business } from "@/types/api";
 import { Table, TableHeader, TableRow, TableHead, TableCell } from "@/design-system/components/Table";
@@ -9,10 +9,15 @@ import { Button } from "@/design-system/components/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/design-system/components/Card";
 
 export default function BusinessesPage() {
+  const rejectDialogRef = useRef<HTMLDialogElement | null>(null);
+  const rejectHeadingId = useId();
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED'>('ALL');
   const [selectedBusiness, setSelectedBusiness] = useState<Business | null>(null);
+  const [rejectTargetId, setRejectTargetId] = useState<string | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadBusinesses = async () => {
     setLoading(true);
@@ -30,23 +35,42 @@ export default function BusinessesPage() {
     loadBusinesses();
   }, []);
 
-  const handleVerify = async (id: string, status: string) => {
+  const handleVerify = async (id: string, action: 'approve' | 'reject', reason?: string) => {
+    setActionError(null);
     try {
-      await adminApi.verifyBusiness(id, status);
-      setBusinesses(businesses.map(b => 
-        b.id === id ? { ...b, verificationStatus: status as any } : b
-      ));
+      await adminApi.verifyBusiness(id, action, reason);
+      const nextVerif = action === 'approve' ? 'VERIFIED' : 'REJECTED';
+      const nextKyc = action === 'approve' ? 'APPROVED_LIVE' : 'REJECTED';
+      setBusinesses(prev =>
+        prev.map(b =>
+          b.id === id ? { ...b, verificationStatus: nextVerif as any, kycState: nextKyc } : b,
+        ),
+      );
       if (selectedBusiness && selectedBusiness.id === id) {
-        setSelectedBusiness({ ...selectedBusiness, verificationStatus: status as any });
+        setSelectedBusiness({
+          ...selectedBusiness,
+          verificationStatus: nextVerif as any,
+          kycState: nextKyc,
+        });
       }
-    } catch (err) {
-      console.error("Failed to verify business", err);
+      rejectDialogRef.current?.close();
+      setRejectTargetId(null);
+      setRejectReason('');
+    } catch (err: any) {
+      setActionError(err?.message || 'Failed to update business verification status.');
     }
+  };
+
+  const openRejectDialog = (id: string) => {
+    setRejectTargetId(id);
+    setRejectReason('');
+    setActionError(null);
+    rejectDialogRef.current?.showModal();
   };
 
   const filteredBusinesses = businesses.filter((b) => {
     if (filter === 'ALL') return true;
-    return b.verificationStatus === filter;
+    return (b.verificationStatus || '').toUpperCase() === filter;
   });
 
   return (
@@ -128,12 +152,12 @@ export default function BusinessesPage() {
                       <Button size="sm" variant="secondary" onClick={() => setSelectedBusiness(business)}>
                         Inspect
                       </Button>
-                      {business.verificationStatus === 'PENDING' && (
+                      {(business.verificationStatus || '').toUpperCase() === 'PENDING' && (
                         <>
-                          <Button size="sm" variant="primary" onClick={() => handleVerify(business.id, 'VERIFIED')}>
+                          <Button size="sm" variant="primary" onClick={() => handleVerify(business.id, 'approve')}>
                             Approve
                           </Button>
-                          <Button size="sm" variant="destructive" onClick={() => handleVerify(business.id, 'REJECTED')}>
+                          <Button size="sm" variant="destructive" onClick={() => openRejectDialog(business.id)}>
                             Reject
                           </Button>
                         </>
@@ -205,12 +229,12 @@ export default function BusinessesPage() {
               </div>
 
               <div className="flex justify-end gap-2 pt-4 border-t">
-                {selectedBusiness.verificationStatus === 'PENDING' ? (
+                {(selectedBusiness.verificationStatus || '').toUpperCase() === 'PENDING' ? (
                   <>
-                    <Button variant="destructive" onClick={() => handleVerify(selectedBusiness.id, 'REJECTED')}>
+                    <Button variant="destructive" onClick={() => openRejectDialog(selectedBusiness.id)}>
                       Reject Business
                     </Button>
-                    <Button variant="primary" onClick={() => handleVerify(selectedBusiness.id, 'VERIFIED')}>
+                    <Button variant="primary" onClick={() => handleVerify(selectedBusiness.id, 'approve')}>
                       Approve & Verify Business
                     </Button>
                   </>
@@ -224,6 +248,55 @@ export default function BusinessesPage() {
           </Card>
         </div>
       )}
+
+      <dialog
+        ref={rejectDialogRef}
+        aria-labelledby={rejectHeadingId}
+        className="m-auto w-full max-w-md rounded-xl border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface-elevated)] p-6 text-[var(--color-wakeru-text-primary)] shadow-2xl backdrop:bg-black/50"
+      >
+        <h2 id={rejectHeadingId} className="text-lg font-bold">
+          Reject Business Verification
+        </h2>
+        <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-1">
+          A rejection reason is required by the backend KYC review pipeline.
+        </p>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (rejectTargetId && rejectReason.trim()) {
+              handleVerify(rejectTargetId, 'reject', rejectReason.trim());
+            }
+          }}
+          className="mt-4 space-y-3"
+        >
+          <div className="flex flex-col gap-1">
+            <label htmlFor="admin-reject-reason" className="text-xs font-semibold">
+              Rejection Reason *
+            </label>
+            <textarea
+              id="admin-reject-reason"
+              required
+              autoFocus
+              rows={3}
+              value={rejectReason}
+              onChange={e => setRejectReason(e.target.value)}
+              placeholder="Explain missing or expired KYC documents..."
+              className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+            />
+          </div>
+          {actionError ? (
+            <p role="status" className="text-xs font-semibold text-rose-600">{actionError}</p>
+          ) : null}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => rejectDialogRef.current?.close()}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="destructive">
+              Confirm Rejection
+            </Button>
+          </div>
+        </form>
+      </dialog>
     </div>
   );
 }

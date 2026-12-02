@@ -288,3 +288,11 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
   .mask-line > span { transform: none !important; transition: none !important; }
   *, *::before, *::after { transition-duration: 0.01ms !important; }
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

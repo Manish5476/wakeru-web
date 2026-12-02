@@ -49,17 +49,22 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
     }
   };
 
-  const handleAccept = async (requestId: string) => {
+  const handleTransition = async (
+    requestId: string,
+    action: 'accept' | 'confirm' | 'complete' | 'cancel',
+  ) => {
     try {
       setSubmittingAction(true);
-      await vendorApi.acceptBookingRequest(requestId);
+      await vendorApi.reviewBookingRequest(requestId, action);
       await loadBookings();
     } catch (err) {
-      console.error('Accept action failed', err);
+      console.error(`Action ${action} failed`, err);
     } finally {
       setSubmittingAction(false);
     }
   };
+
+  const handleAccept = async (requestId: string) => handleTransition(requestId, 'accept');
 
   const handleOpenDeclineModal = (requestId: string) => {
     setDeclineTargetId(requestId);
@@ -185,7 +190,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                       {req.currency} {(req.priceSnapshotMinor / 100).toFixed(2)}
                     </TableCell>
                     <TableCell className="text-right space-x-2">
-                      {req.status === 'REQUESTED' && (
+                      {(req.status === 'REQUESTED' || req.status === 'pending') && (
                         <>
                           <Button
                             variant="outline"
@@ -203,9 +208,42 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                             onClick={() => handleAccept(req.id)}
                             className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
                           >
-                            Accept &amp; Confirm
+                            Accept Request
                           </Button>
                         </>
+                      )}
+                      {(req.status === 'ACCEPTED' || req.status === 'accepted') && (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={submittingAction}
+                            onClick={() => handleTransition(req.id, 'cancel')}
+                            className="text-xs text-red-600 hover:bg-red-50"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={submittingAction}
+                            onClick={() => handleTransition(req.id, 'confirm')}
+                            className="text-xs"
+                          >
+                            Confirm &amp; Issue Pass
+                          </Button>
+                        </>
+                      )}
+                      {req.status === 'confirmed' && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          disabled={submittingAction}
+                          onClick={() => handleTransition(req.id, 'complete')}
+                          className="text-xs"
+                        >
+                          Mark Completed
+                        </Button>
                       )}
                     </TableCell>
                   </TableRow>

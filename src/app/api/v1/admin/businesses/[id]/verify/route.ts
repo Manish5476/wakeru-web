@@ -1,42 +1,26 @@
 import { NextRequest } from 'next/server';
-import { authenticateRequest } from '@/server/auth';
-import { jsonSuccess, jsonError } from '@/server/response';
-import { db } from '@/server/db';
+import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { getSessionTokensFromRequest } from '@/server/auth';
 
-export async function POST(
+async function forwardVerify(
   req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
+  context: { params: Promise<{ id: string }> },
 ) {
-  const auth = authenticateRequest(req, ['ADMIN']);
-  if ('response' in auth) {
-    return auth.response;
-  }
-
-  const { id } = await params;
-  const business = db.businesses.find(b => b.id === id);
-
-  if (!business) {
-    return jsonError('NOT_FOUND', `Business with ID "${id}" was not found`, 404);
-  }
-
-  try {
-    const body = await req.json();
-    const status = body.status === 'REJECTED' ? 'REJECTED' : 'VERIFIED';
-    business.verificationStatus = status;
-
-    // Audit log
-    db.auditLogs.unshift({
-      id: `log_${Date.now()}`,
-      action: status === 'VERIFIED' ? 'VERIFICATION_APPROVED' : 'VERIFICATION_REJECTED',
-      actorId: auth.user.id,
-      actorRole: auth.user.role,
-      targetId: business.id,
-      details: `Administrator ${auth.user.name} marked business "${business.businessName}" as ${status}`,
-      createdAt: new Date().toISOString(),
-    });
-
-    return jsonSuccess({ business });
-  } catch (err: any) {
-    return jsonError('BAD_REQUEST', err?.message || 'Failed to update verification', 400);
-  }
+  const { id } = await context.params;
+  const { accessToken, regionCode } = getSessionTokensFromRequest(req);
+  const body = await req.json().catch(() => ({}));
+  const upstream = await callWakeruUpstream(`/admin/businesses/${id}/verify`, {
+    method: 'PATCH',
+    body,
+    accessToken,
+    regionCode,
+    idempotencyKey: req.headers.get('idempotency-key') || undefined,
+  });
+  return new Response(JSON.stringify(upstream.data || {}), {
+    status: upstream.status,
+    headers: { 'Content-Type': 'application/json', 'X-Region-Code': regionCode },
+  });
 }
+
+export const PATCH = forwardVerify;
+export const POST = forwardVerify;
