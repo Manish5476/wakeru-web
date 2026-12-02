@@ -20,6 +20,11 @@ import {
 } from '@/api/client';
 import { firebaseSignIn, firebaseSignUp, firebaseSendPasswordReset } from '@/lib/firebaseAuth';
 
+export interface LoginStepResult {
+  requires2FA?: boolean;
+  pending2faToken?: string;
+}
+
 interface AuthContextValue {
   user: IUser | null;
   vendor: any | null;
@@ -28,7 +33,8 @@ interface AuthContextValue {
   regionCode: RegionCode;
   isAuthenticated: boolean;
   loading: boolean;
-  login: (email: string, password?: string) => Promise<void>;
+  login: (email: string, password?: string) => Promise<LoginStepResult | void>;
+  verifyTwoFactor: (pending2faToken: string, code: string, isBackupCode?: boolean) => Promise<void>;
   register: (email: string, password: string, name: string, phone?: string) => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -124,7 +130,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     initAuth();
   }, [initAuth]);
 
-  const login = async (email: string, password?: string) => {
+  const applyAuthenticatedPayload = async (payload: any) => {
+    const accessToken = payload?.tokens?.accessToken || payload?.accessToken;
+    const refreshToken = payload?.tokens?.refreshToken || payload?.refreshToken;
+    const resolvedUser = payload?.user || null;
+
+    if (!getApiBaseUrl().startsWith('/') && !accessToken) {
+      throw new Error('Authentication failed: missing access token.');
+    }
+    if (accessToken) {
+      setStoredAccessToken(String(accessToken));
+    }
+    if (refreshToken) {
+      setStoredRefreshToken(String(refreshToken));
+    }
+
+    setUser(resolvedUser);
+
+    if (payload?.vendor !== undefined || payload?.hasVendorAccount !== undefined) {
+      setVendor(payload?.vendor || null);
+      setHasVendorAccount(Boolean(payload?.hasVendorAccount || payload?.vendor));
+    } else {
+      const vsRes = await vendorApi.getSession().catch(() => null);
+      const vsData = vsRes?.data || vsRes;
+      if (vsData?.token) {
+        setStoredVendorToken(String(vsData.token));
+      }
+      setVendor(vsData?.vendor || null);
+      setHasVendorAccount(Boolean(vsData?.hasVendorAccount || vsData?.vendor || vsData?.token));
+    }
+  };
+
+  const login = async (email: string, password?: string): Promise<LoginStepResult | void> => {
     if (!email || !password) {
       throw new Error('Email and password are required to sign in.');
     }
@@ -143,34 +180,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (idToken) {
         const res = await authApi.login(idToken);
         const payload = (res as any)?.data || res;
-        const accessToken = payload?.tokens?.accessToken || payload?.accessToken;
-        const refreshToken = payload?.tokens?.refreshToken || payload?.refreshToken;
-        const resolvedUser = payload?.user || null;
-
-        if (!getApiBaseUrl().startsWith('/') && !accessToken) {
-          throw new Error('Authentication failed: missing access token.');
+        if (payload?.requires2FA && payload?.pending2faToken) {
+          return {
+            requires2FA: true,
+            pending2faToken: String(payload.pending2faToken),
+          };
         }
-        if (accessToken) {
-          setStoredAccessToken(String(accessToken));
-        }
-        if (refreshToken) {
-          setStoredRefreshToken(String(refreshToken));
-        }
-
-        setUser(resolvedUser);
-
-        if (payload?.vendor !== undefined || payload?.hasVendorAccount !== undefined) {
-          setVendor(payload?.vendor || null);
-          setHasVendorAccount(Boolean(payload?.hasVendorAccount || payload?.vendor));
-        } else {
-          const vsRes = await vendorApi.getSession().catch(() => null);
-          const vsData = vsRes?.data || vsRes;
-          if (vsData?.token) {
-            setStoredVendorToken(String(vsData.token));
-          }
-          setVendor(vsData?.vendor || null);
-          setHasVendorAccount(Boolean(vsData?.hasVendorAccount || vsData?.vendor || vsData?.token));
-        }
+        await applyAuthenticatedPayload(payload);
         return;
       }
 
@@ -201,6 +217,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             } as IUser)
           : null,
       );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyTwoFactor = async (
+    pending2faToken: string,
+    code: string,
+    isBackupCode = false,
+  ) => {
+    setLoading(true);
+    try {
+      const res = await authApi.verify2FALogin({
+        pending2faToken,
+        code: code.trim(),
+        isBackupCode,
+      });
+      const payload = (res as any)?.data || res;
+      await applyAuthenticatedPayload(payload);
     } finally {
       setLoading(false);
     }
@@ -276,6 +311,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isAuthenticated: Boolean(user),
         loading,
         login,
+        verifyTwoFactor,
         register,
         forgotPassword,
         logout,

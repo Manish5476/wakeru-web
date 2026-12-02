@@ -1,17 +1,13 @@
 import { NextRequest } from 'next/server';
 import {
-  ACCESS_TOKEN_COOKIE,
-  REFRESH_TOKEN_COOKIE,
   REGION_COOKIE,
   VENDOR_TOKEN_COOKIE,
   buildCookieHeader,
   clearAllSessionCookieHeaders,
   normalizeRegionCode,
 } from '@/server/auth';
-import {
-  callWakeruUpstream,
-  exchangeVendorToken,
-} from '@/server/wakeruApiClient';
+import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { buildAuthSessionResponse } from '@/server/sessionResponse';
 import { jsonError } from '@/server/response';
 
 export async function POST(req: NextRequest) {
@@ -40,47 +36,22 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const payload = upstream.data?.data || upstream.data;
-      const accessToken = payload?.tokens?.accessToken || payload?.accessToken;
-      const refreshToken = payload?.tokens?.refreshToken || payload?.refreshToken;
-      const user = payload?.user || null;
-
-      if (!accessToken) {
-        return jsonError('AUTH_INVALID_RESPONSE', 'Upstream auth did not return an access token', 502);
+      const payload = (upstream.data?.data || upstream.data || {}) as Record<string, any>;
+      if (payload?.requires2FA && payload?.pending2faToken) {
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              requires2FA: true,
+              pending2faToken: payload.pending2faToken,
+              regionCode,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
       }
 
-      const headers = new Headers({ 'Content-Type': 'application/json' });
-      headers.append('Set-Cookie', buildCookieHeader(ACCESS_TOKEN_COOKIE, accessToken));
-      if (refreshToken) {
-        headers.append('Set-Cookie', buildCookieHeader(REFRESH_TOKEN_COOKIE, refreshToken, 30 * 24 * 60 * 60));
-      }
-      headers.append('Set-Cookie', buildCookieHeader(REGION_COOKIE, regionCode, 30 * 24 * 60 * 60, false));
-
-      let vendorInfo: any = null;
-      const vendorSession = await callWakeruUpstream('/vendor/session', {
-        method: 'GET',
-        accessToken,
-        regionCode,
-      }).catch(() => null);
-
-      const sessionData = vendorSession?.data?.data || vendorSession?.data;
-      if (sessionData?.token) {
-        headers.append('Set-Cookie', buildCookieHeader(VENDOR_TOKEN_COOKIE, sessionData.token));
-        vendorInfo = sessionData.vendor || null;
-      }
-
-      return new Response(
-        JSON.stringify({
-          success: true,
-          data: {
-            user,
-            vendor: vendorInfo,
-            hasVendorAccount: Boolean(sessionData?.hasVendorAccount || vendorInfo),
-            regionCode,
-          },
-        }),
-        { status: 200, headers },
-      );
+      return buildAuthSessionResponse(payload, regionCode);
     }
 
     // 2. Direct Vendor email + password login against wakeru /vendor/login

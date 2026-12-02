@@ -11,6 +11,14 @@ export const authApi = {
     return apiClient.post('/auth/login', { idToken });
   },
 
+  verify2FALogin: async (payload: {
+    pending2faToken: string;
+    code: string;
+    isBackupCode?: boolean;
+  }): Promise<ApiResponse<AuthResult>> => {
+    return apiClient.post('/auth/2fa/verify-login', payload);
+  },
+
   forgotPassword: async (email: string): Promise<ApiResponse<void>> => {
     return apiClient.post('/auth/send-password-reset', { email });
   },
