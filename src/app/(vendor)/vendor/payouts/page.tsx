@@ -37,6 +37,11 @@ export default function VendorPayoutsPage() {
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [ifscCode, setIfscCode] = useState('');
+  const [stripeConnectedAccountId, setStripeConnectedAccountId] = useState('');
+  const [iban, setIban] = useState('');
+  const [swiftCode, setSwiftCode] = useState('');
+  const [bankCountry, setBankCountry] = useState('');
+  const [payoutCurrency, setPayoutCurrency] = useState('INR');
   const [payoutSchedule, setPayoutSchedule] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
 
   const [stepUpEmail, setStepUpEmail] = useState('');
@@ -66,6 +71,10 @@ export default function VendorPayoutsPage() {
         setUpiId(acc.upiId || '');
         setBankName(acc.bankName || '');
         setIfscCode(acc.ifscCode || '');
+        setStripeConnectedAccountId(acc.stripeConnectedAccountId || '');
+        setSwiftCode(acc.swiftCode || '');
+        setBankCountry(acc.bankCountry || '');
+        setPayoutCurrency(acc.payoutCurrency || 'INR');
         if (acc.payoutSchedule === 'daily' || acc.payoutSchedule === 'weekly' || acc.payoutSchedule === 'monthly') {
           setPayoutSchedule(acc.payoutSchedule);
         }
@@ -97,6 +106,10 @@ export default function VendorPayoutsPage() {
           setUpiId(acc.upiId || '');
           setBankName(acc.bankName || '');
           setIfscCode(acc.ifscCode || '');
+          setStripeConnectedAccountId(acc.stripeConnectedAccountId || '');
+          setSwiftCode(acc.swiftCode || '');
+          setBankCountry(acc.bankCountry || '');
+          setPayoutCurrency(acc.payoutCurrency || 'INR');
           if (acc.payoutSchedule === 'daily' || acc.payoutSchedule === 'weekly' || acc.payoutSchedule === 'monthly') {
             setPayoutSchedule(acc.payoutSchedule);
           }
@@ -163,11 +176,17 @@ export default function VendorPayoutsPage() {
         bankName: bankName.trim() || undefined,
         accountNumber: accountNumber.trim() || undefined,
         ifscCode: ifscCode.trim() ? ifscCode.trim().toUpperCase() : undefined,
+        stripeConnectedAccountId: stripeConnectedAccountId.trim() || undefined,
+        iban: iban.trim() ? iban.replace(/\s+/g, '').toUpperCase() : undefined,
+        swiftCode: swiftCode.trim() ? swiftCode.trim().toUpperCase() : undefined,
+        bankCountry: bankCountry.trim() ? bankCountry.trim().toUpperCase() : undefined,
+        payoutCurrency: payoutCurrency.trim() ? payoutCurrency.trim().toUpperCase() : undefined,
         payoutSchedule,
       });
 
       stepUpDialogRef.current?.close();
       setAccountNumber('');
+      setIban('');
       setFeedback('Payout account updated after server-side step-up verification.');
       await loadFinanceData();
     } catch (err: unknown) {
@@ -356,6 +375,81 @@ export default function VendorPayoutsPage() {
                   </div>
                 </div>
 
+                <div className="pt-2 border-t border-[var(--color-wakeru-border)] space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+                    Global Settlement Rails (Stripe Connect, IBAN &amp; SWIFT — EU / US / SEA)
+                  </p>
+                  <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="acc-currency" className="text-xs font-semibold">
+                        Payout Currency
+                      </label>
+                      <select
+                        id="acc-currency"
+                        value={payoutCurrency}
+                        onChange={e => setPayoutCurrency(e.target.value)}
+                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm font-mono"
+                      >
+                        <option value="INR">INR</option>
+                        <option value="USD">USD</option>
+                        <option value="EUR">EUR</option>
+                        <option value="GBP">GBP</option>
+                        <option value="SGD">SGD</option>
+                      </select>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="acc-stripe" className="text-xs font-semibold">
+                        Stripe Connect ID
+                      </label>
+                      <input
+                        id="acc-stripe"
+                        value={stripeConnectedAccountId}
+                        onChange={e => setStripeConnectedAccountId(e.target.value)}
+                        placeholder="acct_1..."
+                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="acc-iban" className="text-xs font-semibold">
+                        IBAN (masked on read)
+                      </label>
+                      <input
+                        id="acc-iban"
+                        value={iban}
+                        onChange={e => setIban(e.target.value.toUpperCase())}
+                        placeholder={payoutAccount?.iban || 'DE89370400440532013000'}
+                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="acc-swift" className="text-xs font-semibold">
+                        SWIFT / BIC
+                      </label>
+                      <input
+                        id="acc-swift"
+                        maxLength={11}
+                        value={swiftCode}
+                        onChange={e => setSwiftCode(e.target.value.toUpperCase())}
+                        placeholder="COBADEFFXXX"
+                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm font-mono"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="acc-country" className="text-xs font-semibold">
+                        Bank Country
+                      </label>
+                      <input
+                        id="acc-country"
+                        maxLength={2}
+                        value={bankCountry}
+                        onChange={e => setBankCountry(e.target.value.toUpperCase())}
+                        placeholder="DE"
+                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm font-mono"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 <div className="flex justify-end">
                   <Button type="submit" variant="primary">
                     Verify &amp; Save Payout Account
@@ -394,7 +488,16 @@ export default function VendorPayoutsPage() {
                           <TableCell className="text-xs whitespace-nowrap">
                             {new Date(entry.createdAt).toLocaleString()}
                           </TableCell>
-                          <TableCell className="font-mono text-xs">{entry.entryType}</TableCell>
+                          <TableCell className="font-mono text-xs">
+                            <span>{entry.entryType}</span>
+                            {entry.bookingCurrency &&
+                            entry.settlementCurrency &&
+                            entry.bookingCurrency !== entry.settlementCurrency ? (
+                              <span className="ml-2 inline-block rounded bg-[var(--color-wakeru-surface-muted)] px-1.5 py-0.5 text-[10px]">
+                                FX {entry.bookingCurrency}→{entry.settlementCurrency} @ {entry.fxRate ?? 1}
+                              </span>
+                            ) : null}
+                          </TableCell>
                           <TableCell className="text-xs">{entry.bucket}</TableCell>
                           <TableCell className="font-bold text-xs">
                             {formatMoney(formatMinorBigIntToMajor(entry.amountMinor), entry.currency || currency)}

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { adminApi } from '@/api/admin';
+import type { RegionLaunchConfig } from '@/types/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -18,19 +19,22 @@ export default function AdminDashboardPage() {
   const [demandInsights, setDemandInsights] = useState<any>(null);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
   const [flags, setFlags] = useState<{ adsEnabled: boolean; marketplaceEnabled: boolean } | null>(null);
+  const [regions, setRegions] = useState<RegionLaunchConfig[]>([]);
   const [updatingFlag, setUpdatingFlag] = useState<string | null>(null);
+  const [updatingRegionKey, setUpdatingRegionKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function loadDashboard() {
       try {
-        const [businessesRes, mediaRes, auditLogsRes, demandRes, vendorsRes, flagsRes] = await Promise.all([
+        const [businessesRes, mediaRes, auditLogsRes, demandRes, vendorsRes, flagsRes, regionsRes] = await Promise.all([
           adminApi.getBusinesses(1).catch(() => ({ data: [] })),
           adminApi.getMediaQueue().catch(() => ({ data: [] })),
           adminApi.getAuditLogs().catch(() => ({ data: [] })),
           adminApi.getDemandInsights().catch(() => null),
           adminApi.getVendors().catch(() => ({ data: [] })),
           adminApi.getFlags().catch(() => null),
+          adminApi.getRegions().catch(() => []),
         ]);
 
         const bizList = (businessesRes as any)?.data || businessesRes || [];
@@ -48,6 +52,7 @@ export default function AdminDashboardPage() {
         setAuditLogs(auditList.slice(0, 5));
         setDemandInsights((demandRes as any)?.data || demandRes);
         if (flagsRes) setFlags(flagsRes);
+        if (Array.isArray(regionsRes)) setRegions(regionsRes);
       } catch (err) {
         console.error('Failed to load admin dashboard data', err);
       } finally {
@@ -272,6 +277,81 @@ export default function AdminDashboardPage() {
                   </div>
                 );
               })}
+            </CardContent>
+          </Card>
+
+          {/* Per-Region Commercial Launch & Shard Gate Controls */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">
+                Regional Rollout &amp; Shard Launch Controls (/api/v1/admin/regions)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {regions.length === 0 ? (
+                <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
+                  No regional shard entries found in control plane yet. Run blueprint/region seeds to initialize IN, EU, US, SEA.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {regions.map(region => (
+                    <div
+                      key={region.regionCode}
+                      className="p-4 rounded-lg border border-[var(--color-wakeru-border)] space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-sm font-bold text-[var(--color-wakeru-text-primary)]">
+                            {region.displayName} ({region.regionCode}) · {region.defaultCurrency}
+                          </p>
+                          <p className="text-[11px] font-mono text-[var(--color-wakeru-text-secondary)]">
+                            {region.dbShardUrlEnvKey}
+                          </p>
+                        </div>
+                        <Badge variant={region.readOnlyMode ? 'default' : region.checkoutEnabled ? 'success' : 'default'}>
+                          {region.readOnlyMode ? 'Read-Only' : region.checkoutEnabled ? 'Checkout Live' : 'Staged'}
+                        </Badge>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2">
+                        {(['marketplaceEnabled', 'checkoutEnabled', 'readOnlyMode'] as const).map(field => {
+                          const active = Boolean(region[field]);
+                          const busyKey = `${region.regionCode}:${field}`;
+                          const label =
+                            field === 'marketplaceEnabled'
+                              ? 'Marketplace'
+                              : field === 'checkoutEnabled'
+                                ? 'Checkout'
+                                : 'Read-Only';
+                          return (
+                            <Button
+                              key={field}
+                              size="sm"
+                              variant={active ? 'primary' : 'outline'}
+                              disabled={updatingRegionKey === busyKey}
+                              onClick={async () => {
+                                setUpdatingRegionKey(busyKey);
+                                try {
+                                  const updated = await adminApi.updateRegionFlags(region.regionCode, {
+                                    [field]: !active,
+                                  });
+                                  setRegions(prev =>
+                                    prev.map(r => (r.regionCode === updated.regionCode ? updated : r))
+                                  );
+                                } finally {
+                                  setUpdatingRegionKey(null);
+                                }
+                              }}
+                            >
+                              {label}: {active ? 'ON' : 'OFF'}
+                            </Button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
         </>

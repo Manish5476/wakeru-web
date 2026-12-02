@@ -332,6 +332,12 @@ export interface VendorPayoutAccount {
   accountNumberLast4?: string | null;
   ifscCode?: string | null;
   razorpayLinkedAccountId?: string | null;
+  stripeConnectedAccountId?: string | null;
+  payoutsEnabled?: boolean;
+  iban?: string | null;
+  swiftCode?: string | null;
+  bankCountry?: string | null;
+  payoutCurrency?: string;
   kycStatus?: string;
   walletBalanceMinor?: string;
   pendingEscrowMinor?: string;
@@ -364,6 +370,10 @@ export interface VendorWalletLedgerEntry {
   amountMinor: string;
   balanceAfterMinor: string;
   currency: string;
+  bookingCurrency?: string | null;
+  settlementCurrency?: string | null;
+  fxRate?: number | null;
+  fxQuoteId?: string | null;
   bookingPaymentId?: string | null;
   reservationId?: string | null;
   metadata?: Record<string, any> | null;
@@ -404,8 +414,31 @@ export interface VendorGstStatement {
   }>;
 }
 
+export interface RegionLaunchConfig {
+  regionCode: string;
+  countryCodes: string[];
+  displayName: string;
+  defaultCurrency: string;
+  dbShardUrlEnvKey: string;
+  isActive: boolean;
+  readOnlyMode: boolean;
+  marketplaceEnabled: boolean;
+  checkoutEnabled: boolean;
+  updatedAt?: string;
+}
+
 export interface PlatformFlags {
   adsEnabled: boolean;
   marketplaceEnabled: boolean;
+  regions?: Record<
+    string,
+    {
+      isActive: boolean;
+      readOnlyMode: boolean;
+      marketplaceEnabled: boolean;
+      checkoutEnabled: boolean;
+      defaultCurrency: string;
+    }
+  >;
   updatedAt?: string;
 }

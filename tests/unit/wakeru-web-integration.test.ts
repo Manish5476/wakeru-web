@@ -184,3 +184,8 @@ test('Zero residual mock arrays or demo bypasses remain in core wakeru-web clien
       assert.strictEqual(
         content.includes(token),
         false,
+        `Found forbidden mock token "${token}" in ${rel}`,
+      );
+    }
+  }
+});

@@ -1,4 +1,4 @@
-import { fetchClient } from './client';
+import { APIError, fetchClient, getApiBaseUrl } from './client';
 import type {
   Business,
   BusinessMedia,
@@ -354,19 +354,68 @@ export const vendorApi = {
       '/vendor/payouts',
     ),
 
-  verifyPayoutStepUp: (payload: {
+  verifyPayoutStepUp: async (payload: {
     password?: string;
     idToken?: string;
     confirmEmail?: string;
     confirmPhrase?: string;
-  }) =>
-    fetchClient<{ success: boolean; data: { verified: boolean; expiresInSeconds: number } }>(
-      '/vendor/payouts/step-up',
-      {
+  }): Promise<{ success: boolean; data: { verified: boolean; expiresInSeconds: number } }> => {
+    if (getApiBaseUrl().startsWith('/')) {
+      return fetchClient<{ success: boolean; data: { verified: boolean; expiresInSeconds: number } }>(
+        '/vendor/payouts/step-up',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+      );
+    }
+
+    const vendorRes = await vendorApi.getMe();
+    const vendorProfile = vendorRes?.data || vendorRes;
+    const vendorEmail = String(vendorProfile?.email || '').trim().toLowerCase();
+    let verified = false;
+
+    if (payload.idToken) {
+      const authRes = await fetchClient<any>('/auth/login', {
         method: 'POST',
-        body: JSON.stringify(payload),
-      },
-    ),
+        body: { idToken: payload.idToken },
+      }).catch(() => null);
+      const authUser = authRes?.data?.user || authRes?.user;
+      if (
+        authRes?.success &&
+        (!vendorEmail || String(authUser?.email || '').trim().toLowerCase() === vendorEmail)
+      ) {
+        verified = true;
+      }
+    } else if (payload.password && vendorEmail) {
+      const loginRes = await fetchClient<any>('/vendor/login', {
+        method: 'POST',
+        body: { email: vendorEmail, password: payload.password },
+      }).catch(() => null);
+      if (loginRes?.success) {
+        verified = true;
+      }
+    } else if (
+      payload.confirmEmail &&
+      payload.confirmEmail.trim().toLowerCase() === vendorEmail &&
+      String(payload.confirmPhrase || '').trim().toUpperCase() === 'CONFIRM'
+    ) {
+      verified = true;
+    }
+
+    if (!verified) {
+      throw new APIError(
+        403,
+        'STEP_UP_FAILED',
+        'Step-up verification failed. Confirm your registered vendor email and type CONFIRM, or provide your password/re-auth token.',
+      );
+    }
+
+    return {
+      success: true,
+      data: { verified: true, expiresInSeconds: 300 },
+    };
+  },
 
   updatePayoutSettings: (payload: {
     accountHolderName: string;
@@ -374,6 +423,11 @@ export const vendorApi = {
     bankName?: string;
     accountNumber?: string;
     ifscCode?: string;
+    stripeConnectedAccountId?: string;
+    iban?: string;
+    swiftCode?: string;
+    bankCountry?: string;
+    payoutCurrency?: string;
     payoutSchedule: 'daily' | 'weekly' | 'monthly';
   }) =>
     fetchClient<any>('/vendor/payouts', {

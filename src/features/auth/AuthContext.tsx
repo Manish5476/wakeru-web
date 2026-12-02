@@ -3,9 +3,19 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import type { IUser } from '@/types/user.types';
 import { authApi } from '@/api/auth';
+import { vendorApi } from '@/api/vendor';
 import {
+  clearStoredAuthTokens,
+  fetchClient,
+  getApiBaseUrl,
   getRegionCode,
+  getStoredAccessToken,
+  getStoredRefreshToken,
+  getStoredVendorToken,
   setRegionCode as setClientRegionCode,
+  setStoredAccessToken,
+  setStoredRefreshToken,
+  setStoredVendorToken,
   type RegionCode,
 } from '@/api/client';
 import { firebaseSignIn, firebaseSignUp, firebaseSendPasswordReset } from '@/lib/firebaseAuth';
@@ -39,29 +49,69 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const initAuth = useCallback(async () => {
     try {
-      const res = await fetch('/api/v1/auth/me', {
-        method: 'GET',
-        credentials: 'include',
-        headers: { Accept: 'application/json', 'X-Region-Code': getRegionCode() },
-        cache: 'no-store',
-      });
+      const accessToken = getStoredAccessToken();
+      const vendorToken = getStoredVendorToken();
 
-      if (!res.ok) {
+      if (!accessToken && !vendorToken && !getApiBaseUrl().startsWith('/')) {
         setUser(null);
         setVendor(null);
         setHasVendorAccount(false);
         return;
       }
 
-      const json = (await res.json()) as any;
-      const payload = json?.data || json;
-      setUser(payload?.user || null);
-      setVendor(payload?.vendor || null);
-      setHasVendorAccount(Boolean(payload?.hasVendorAccount || payload?.vendor));
-      if (payload?.regionCode) {
-        setRegionState(payload.regionCode);
+      if (accessToken || getApiBaseUrl().startsWith('/')) {
+        const meRes = await authApi.getProfile();
+        const payload = (meRes as any)?.data || meRes;
+        const resolvedUser = payload?.user || null;
+
+        if (!resolvedUser) {
+          clearStoredAuthTokens();
+          setUser(null);
+          setVendor(null);
+          setHasVendorAccount(false);
+          return;
+        }
+
+        setUser(resolvedUser);
+
+        if (payload?.vendor !== undefined || payload?.hasVendorAccount !== undefined) {
+          setVendor(payload?.vendor || null);
+          setHasVendorAccount(Boolean(payload?.hasVendorAccount || payload?.vendor));
+        } else {
+          const vsRes = await vendorApi.getSession().catch(() => null);
+          const vsData = vsRes?.data || vsRes;
+          if (vsData?.token) {
+            setStoredVendorToken(String(vsData.token));
+          }
+          const hasVendor = Boolean(vsData?.hasVendorAccount || vsData?.vendor || vsData?.token);
+          setVendor(vsData?.vendor || null);
+          setHasVendorAccount(hasVendor);
+        }
+
+        if (payload?.regionCode) {
+          setRegionState(payload.regionCode);
+        }
+        return;
+      }
+
+      if (vendorToken) {
+        const vendorRes = await vendorApi.getMe();
+        const v = vendorRes?.data || vendorRes;
+        if (v) {
+          setUser({
+            _id: v.mongoUserId || v.id,
+            id: v.id,
+            email: v.email,
+            name: v.name,
+            displayName: v.name,
+            role: 'business',
+          } as IUser);
+          setVendor(v);
+          setHasVendorAccount(true);
+        }
       }
     } catch {
+      clearStoredAuthTokens();
       setUser(null);
       setVendor(null);
       setHasVendorAccount(false);
@@ -90,31 +140,67 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         idToken = undefined;
       }
 
-      const res = await fetch('/api/v1/auth/login', {
+      if (idToken) {
+        const res = await authApi.login(idToken);
+        const payload = (res as any)?.data || res;
+        const accessToken = payload?.tokens?.accessToken || payload?.accessToken;
+        const refreshToken = payload?.tokens?.refreshToken || payload?.refreshToken;
+        const resolvedUser = payload?.user || null;
+
+        if (!getApiBaseUrl().startsWith('/') && !accessToken) {
+          throw new Error('Authentication failed: missing access token.');
+        }
+        if (accessToken) {
+          setStoredAccessToken(String(accessToken));
+        }
+        if (refreshToken) {
+          setStoredRefreshToken(String(refreshToken));
+        }
+
+        setUser(resolvedUser);
+
+        if (payload?.vendor !== undefined || payload?.hasVendorAccount !== undefined) {
+          setVendor(payload?.vendor || null);
+          setHasVendorAccount(Boolean(payload?.hasVendorAccount || payload?.vendor));
+        } else {
+          const vsRes = await vendorApi.getSession().catch(() => null);
+          const vsData = vsRes?.data || vsRes;
+          if (vsData?.token) {
+            setStoredVendorToken(String(vsData.token));
+          }
+          setVendor(vsData?.vendor || null);
+          setHasVendorAccount(Boolean(vsData?.hasVendorAccount || vsData?.vendor || vsData?.token));
+        }
+        return;
+      }
+
+      const vendorRes = await fetchClient<any>('/vendor/login', {
         method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          'X-Region-Code': regionCode,
-        },
-        body: JSON.stringify(
-          idToken ? { idToken, regionCode } : { email, password, regionCode },
-        ),
+        body: { email: email.trim(), password },
       });
+      const payload = vendorRes?.data || vendorRes;
+      const vendorToken = payload?.token;
+      const v = payload?.vendor || null;
 
-      const json = (await res.json().catch(() => null)) as any;
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.error?.message || json?.message || 'Invalid credentials');
+      if (!vendorToken) {
+        throw new Error(vendorRes?.error?.message || vendorRes?.message || 'Invalid credentials');
       }
 
-      const payload = json.data || json;
-      setUser(payload.user || null);
-      setVendor(payload.vendor || null);
-      setHasVendorAccount(Boolean(payload.hasVendorAccount || payload.vendor));
-      if (payload.regionCode) {
-        setRegionState(payload.regionCode);
-      }
+      setStoredVendorToken(String(vendorToken));
+      setVendor(v);
+      setHasVendorAccount(true);
+      setUser(
+        v
+          ? ({
+              _id: v.mongoUserId || v.id,
+              id: v.id,
+              email: v.email,
+              name: v.name,
+              displayName: v.name,
+              role: 'business',
+            } as IUser)
+          : null,
+      );
     } finally {
       setLoading(false);
     }
@@ -140,11 +226,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
-    await fetch('/api/v1/auth/logout', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-    }).catch(() => null);
+    const accessToken = getStoredAccessToken();
+    const refreshToken = getStoredRefreshToken();
+    if (accessToken || getApiBaseUrl().startsWith('/')) {
+      await authApi.logout(refreshToken || undefined).catch(() => null);
+    }
+    clearStoredAuthTokens();
     setUser(null);
     setVendor(null);
     setHasVendorAccount(false);
@@ -155,21 +242,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchToVendorSession = async (phone?: string) => {
-    const res = await fetch('/api/v1/vendor/session', {
-      method: 'POST',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Region-Code': regionCode,
-      },
-      body: JSON.stringify(phone ? { phone } : {}),
-    });
-    const json = (await res.json().catch(() => null)) as any;
-    if (!res.ok || !json?.success) {
-      throw new Error(json?.error?.message || json?.message || 'Could not activate vendor session');
+    const res = await vendorApi.switchSession(phone);
+    const payload = res?.data || res;
+    if (payload?.token) {
+      setStoredVendorToken(String(payload.token));
     }
-    const payload = json.data || json;
-    setVendor(payload.vendor || null);
+    setVendor(payload?.vendor || null);
     setHasVendorAccount(true);
     await initAuth();
   };

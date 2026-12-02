@@ -1,5 +1,5 @@
 import { fetchClient } from './client';
-import type { Business, BusinessMedia, PlatformFlags, Vendor } from '../types/api';
+import type { Business, BusinessMedia, PlatformFlags, RegionLaunchConfig, Vendor } from '../types/api';
 
 function unwrap<T>(res: any): T {
   if (res && typeof res === 'object' && 'data' in res && res.data !== undefined) {
@@ -144,5 +144,21 @@ export const adminApi = {
       body: JSON.stringify(payload),
     });
     return unwrap<PlatformFlags>(res);
+  },
+
+  getRegions: async (): Promise<RegionLaunchConfig[]> => {
+    const res = await fetchClient<any>('/admin/regions');
+    return unwrap<RegionLaunchConfig[]>(res);
+  },
+
+  updateRegionFlags: async (
+    regionCode: string,
+    payload: Partial<Pick<RegionLaunchConfig, 'marketplaceEnabled' | 'checkoutEnabled' | 'isActive' | 'readOnlyMode'>>,
+  ): Promise<RegionLaunchConfig> => {
+    const res = await fetchClient<any>(`/admin/regions/${encodeURIComponent(regionCode)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return unwrap<RegionLaunchConfig>(res);
   },
 };

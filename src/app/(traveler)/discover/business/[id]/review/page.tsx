@@ -28,9 +28,9 @@ const RATING_DESCRIPTIONS: Record<number, string> = {
   1: 'Unsatisfactory — Would not recommend.',
 };
 
-export default function WriteReviewPage({ params }: { params: Promise<{ id: string }> | { id: string } }) {
+export default function WriteReviewPage({ params }: { params: Promise<{ id: string }> }) {
   const router = useRouter();
-  const unwrappedParams = React.use(params as any) as { id: string };
+  const unwrappedParams = React.use(params);
   const businessId = unwrappedParams?.id;
 
   const [business, setBusiness] = useState<Business | null>(null);
