@@ -37,6 +37,16 @@ function getInquiry(lead: Lead) {
   return lead.inquiry || lead.message || lead.notes || 'No message was included with this inquiry.';
 }
 
+function getInteractionLabel(interactionType: Lead['interactionType']) {
+  const labels: Record<Lead['interactionType'], string> = {
+    call: 'Call',
+    whatsapp: 'WhatsApp',
+    directions: 'Directions',
+    enquiry: 'Enquiry',
+  };
+  return labels[interactionType];
+}
+
 function getStatusVariant(status: LeadStatus) {
   if (status === 'CONVERTED') return 'success' as const;
   if (status === 'CLOSED') return 'neutral' as const;
@@ -53,6 +63,7 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'ALL' | LeadStatus>('ALL');
+  const [search, setSearch] = useState('');
   const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
   const [updatingLeadId, setUpdatingLeadId] = useState<string | null>(null);
 
@@ -84,10 +95,17 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
     }, {});
   }, [leads]);
 
-  const filteredLeads = leads.filter(
-    (lead) => statusFilter === 'ALL' || lead.status === statusFilter,
-  );
+  const filteredLeads = leads.filter((lead) => {
+    const matchesStatus = statusFilter === 'ALL' || lead.status === statusFilter;
+    const term = search.trim().toLowerCase();
+    const matchesSearch =
+      !term ||
+      [getLeadName(lead), lead.travelerEmail, lead.travelerPhone, getInquiry(lead), lead.travelerHash]
+        .some((value) => value?.toLowerCase().includes(term));
+    return matchesStatus && matchesSearch;
+  });
   const selectedLead = filteredLeads.find((lead) => lead.id === selectedLeadId);
+  const activeCount = (counts.CONTACTED || 0) + (counts.INTERESTED || 0);
 
   const handleUpdateStatus = async (lead: Lead, nextStatus: LeadStatus) => {
     setUpdatingLeadId(lead.id);
@@ -117,27 +135,51 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-secondary">
+          <div className="mb-2 flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-tertiary">
             <button type="button" onClick={() => router.push('/vendor')} className="cursor-pointer hover:underline">
-              Businesses
+              Workspace
             </button>
             <AppIcon name="chevron-right" size={12} />
-            <span>Customer inquiries</span>
+            <span className="text-accent">Customer inquiries</span>
           </div>
-          <h1 className="text-xl font-bold text-primary">Traveler inquiries</h1>
-          <p className="mt-1 text-xs text-secondary">
-            Review contact details, read the full request, and update follow-up status.
+          <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">Inquiries</h1>
+          <p className="mt-1.5 max-w-xl text-sm text-secondary">
+            Every customer request, contact detail, and follow-up in one place.
           </p>
         </div>
-        <Badge variant="secondary">{leads.length} total</Badge>
+        <Badge variant="secondary">{counts.NEW || 0} new to review</Badge>
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="leads" />
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          { label: 'New inquiries', value: counts.NEW || 0, note: 'Need a first response' },
+          { label: 'In follow-up', value: activeCount, note: 'Contacted or interested' },
+          { label: 'Converted', value: counts.CONVERTED || 0, note: 'Successfully resolved' },
+          { label: 'Total requests', value: leads.length, note: 'All customer inquiries' },
+        ].map((metric) => (
+          <div
+            key={metric.label}
+            className="rounded-xl border px-4 py-3"
+            style={{
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            }}
+          >
+            <p className="text-xs font-medium text-secondary">{metric.label}</p>
+            <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-primary">{metric.value}</p>
+            <p className="mt-1 text-[11px] text-tertiary">{metric.note}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-3 border-b pb-3 sm:flex-row sm:items-center sm:justify-between"
+        style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+        <div className="flex flex-wrap items-center gap-1">
         {LEAD_STATUSES.map((status) => (
           <button
             key={status}
@@ -147,26 +189,47 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
               setSelectedLeadId(null);
             }}
             aria-pressed={statusFilter === status}
-            className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors"
+            className="rounded-lg border px-3 py-2 text-xs font-semibold capitalize transition-colors"
             style={{
               backgroundColor:
                 statusFilter === status
-                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  ? 'var(--token-semantic-colors-surface-sunken)'
                   : 'var(--token-semantic-colors-surface-raised)',
               borderColor:
                 statusFilter === status
-                  ? 'var(--token-semantic-colors-interaction-primary-default)'
-                  : 'var(--token-semantic-colors-border-default)',
+                  ? 'var(--token-semantic-colors-border-default)'
+                  : 'transparent',
               color:
                 statusFilter === status
-                  ? 'var(--token-semantic-colors-interaction-on-primary)'
+                  ? 'var(--token-semantic-colors-text-primary)'
                   : 'var(--token-semantic-colors-text-secondary)',
             }}
           >
-            {status === 'ALL' ? 'All' : status.replace(/_/g, ' ')}{' '}
-            <span className="ml-1 tabular-nums">{counts[status] || 0}</span>
+            {status === 'ALL' ? 'All' : status.toLowerCase().replace(/_/g, ' ')}{' '}
+            <span className="ml-1 font-mono text-[10px] tabular-nums text-tertiary">{counts[status] || 0}</span>
           </button>
         ))}
+        </div>
+        <label
+          className="flex min-h-10 items-center gap-2 rounded-lg border px-3 sm:w-72"
+          style={{
+            borderColor: 'var(--token-semantic-colors-border-default)',
+            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+          }}
+        >
+          <AppIcon name="search" size={15} color="var(--token-semantic-colors-text-tertiary)" />
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setSelectedLeadId(null);
+            }}
+            placeholder="Search customers or messages"
+            aria-label="Search customer inquiries"
+            className="min-w-0 flex-1 bg-transparent text-xs text-primary outline-none placeholder:text-tertiary"
+          />
+        </label>
       </div>
 
       {error ? (
@@ -188,21 +251,26 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
       ) : filteredLeads.length === 0 ? (
         <Card variant="outlined">
           <CardContent className="py-10 text-center">
-            <h2 className="text-sm font-bold text-primary">No inquiries in this status</h2>
+            <h2 className="text-sm font-bold text-primary">
+              {search ? 'No matching inquiries' : 'No inquiries in this status'}
+            </h2>
             <p className="mt-1 text-xs text-secondary">
-              New customer requests will appear here with their contact details and message.
+              {search
+                ? 'Try another customer name, contact detail, or phrase from the message.'
+                : 'New customer requests will appear here with their contact details and message.'}
             </p>
           </CardContent>
         </Card>
       ) : (
         <div>
-          <Table className="min-w-[700px]">
+          <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Customer</TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Request</TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Received</TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Status</TableHead>
+                <TableHead className="!h-10 !px-4 !py-2 text-[10px] uppercase tracking-wider">Customer</TableHead>
+                <TableHead className="!h-10 !px-4 !py-2 text-[10px] uppercase tracking-wider">Inquiry</TableHead>
+                <TableHead className="!h-10 !px-4 !py-2 text-[10px] uppercase tracking-wider">Channel</TableHead>
+                <TableHead className="!h-10 !px-4 !py-2 text-[10px] uppercase tracking-wider">Received</TableHead>
+                <TableHead className="!h-10 !px-4 !py-2 text-[10px] uppercase tracking-wider">Status</TableHead>
                 <TableHead className="!h-9 !px-2 !py-2">
                   <span className="sr-only">View details</span>
                 </TableHead>
@@ -229,24 +297,24 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
                         : undefined,
                   }}
                 >
-                  <TableCell className="!px-3 !py-2.5">
+                  <TableCell className="!px-4 !py-3">
                     <p className="text-xs font-semibold text-primary">{getLeadName(lead)}</p>
                     <p className="mt-0.5 text-[10px] text-tertiary">
                       {lead.travelerEmail || lead.travelerPhone || `Guest · ${lead.travelerHash?.slice(-6) || '—'}`}
                     </p>
                   </TableCell>
-                  <TableCell className="max-w-[420px] !px-3 !py-2.5">
+                  <TableCell className="max-w-[380px] !px-4 !py-3">
                     <p className="truncate text-xs text-primary">{getInquiry(lead)}</p>
-                    <p className="mt-0.5 text-[10px] capitalize text-tertiary">
-                      {lead.interactionType.replace(/_/g, ' ')}
-                    </p>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-xs text-secondary">
+                  <TableCell className="whitespace-nowrap !px-4 !py-3 text-xs capitalize text-secondary">
+                    {getInteractionLabel(lead.interactionType)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-4 !py-3 text-xs text-secondary">
                     {formatDate(lead.createdAt)}
                   </TableCell>
-                  <TableCell className="!px-3 !py-2.5">
+                  <TableCell className="!px-4 !py-3">
                     <Badge variant={getStatusVariant(lead.status)} size="sm">
-                      {lead.status}
+                      {lead.status.toLowerCase()}
                     </Badge>
                   </TableCell>
                   <TableCell className="!px-2 !py-2.5">
@@ -264,7 +332,7 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
 
       {selectedLead ? (
         <BusinessDetailDrawer
-          eyebrow={`Customer inquiry · ${selectedLead.interactionType}`}
+          eyebrow={`Customer inquiry · ${getInteractionLabel(selectedLead.interactionType)}`}
           title={getLeadName(selectedLead)}
           subtitle={`Received ${formatDate(selectedLead.createdAt)}`}
           onClose={() => setSelectedLeadId(null)}
@@ -345,6 +413,9 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
                 {selectedLead.travelerHash ? (
                   <p className="text-tertiary">Traveler ID: {selectedLead.travelerHash.slice(-8)}</p>
                 ) : null}
+                {!selectedLead.travelerEmail && !selectedLead.travelerPhone && !selectedLead.travelerHash ? (
+                  <p className="text-secondary">No customer contact details were included with this inquiry.</p>
+                ) : null}
               </div>
             </section>
 
@@ -364,7 +435,9 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
             <dl className="grid grid-cols-2 gap-2">
               <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
                 <dt className="text-[10px] uppercase tracking-wide text-tertiary">Inquiry type</dt>
-                <dd className="mt-1 text-xs font-semibold capitalize text-primary">{selectedLead.interactionType}</dd>
+                <dd className="mt-1 text-xs font-semibold text-primary">
+                  {getInteractionLabel(selectedLead.interactionType)}
+                </dd>
               </div>
               <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
                 <dt className="text-[10px] uppercase tracking-wide text-tertiary">Received</dt>
