@@ -1,6 +1,39 @@
 import type { Metadata } from 'next';
+import {
+  Bricolage_Grotesque,
+  IBM_Plex_Mono,
+  Instrument_Sans,
+  Inter,
+} from 'next/font/google';
 import './globals.css';
 import { AuthProvider } from '@/features/auth/AuthContext';
+
+const displayFont = Bricolage_Grotesque({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-loaded-display',
+});
+
+const bodyFont = Instrument_Sans({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-loaded-body',
+});
+
+const monoFont = IBM_Plex_Mono({
+  weight: ['400', '500', '600'],
+  subsets: ['latin'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-loaded-mono',
+});
+
+const sansFont = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  preload: false,
+  variable: '--font-loaded-sans',
+});
 
 export const metadata: Metadata = {
   title: 'TripSplit — Group Travel Expenses & Smart Bill Splitting OS',
@@ -17,16 +50,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Sans:ital,wght@0,400..700;1,400..600&display=swap"
-          rel="stylesheet"
-        />
-      </head>
-      <body className="antialiased min-h-screen bg-[var(--color-wakeru-bg)] text-[var(--color-wakeru-text-primary)]">
+    <html
+      lang="en"
+      className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${sansFont.variable}`}
+      suppressHydrationWarning
+    >
+      <body className="antialiased min-h-screen">
         <AuthProvider>
           <div className="min-h-screen flex flex-col">{children}</div>
         </AuthProvider>
