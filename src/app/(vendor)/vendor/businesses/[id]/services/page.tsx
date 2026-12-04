@@ -6,11 +6,15 @@ import { vendorApi } from '@/api/vendor';
 import { masterApi } from '@/api/master';
 import type { BusinessService, ServiceBlueprint } from '@/types/api';
 import { DynamicSchemaForm, validateWebSchemaForm } from '@/features/vendor/DynamicSchemaForm';
+import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
+import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { useParams, useRouter } from 'next/navigation';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+import { formatCurrency } from '@/lib/formatters';
 
 const CATEGORY_FACILITIES_MAP: Record<string, string[]> = {
   room: [
@@ -111,6 +115,8 @@ export default function ServicesPage() {
   const [blueprintAttrs, setBlueprintAttrs] = useState<Record<string, unknown>>({});
   const [schemaErrors, setSchemaErrors] = useState<Record<string, string>>({});
   const [isCreating, setIsCreating] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
 
   useEffect(() => {
     const slugMap: Record<string, string> = {
@@ -148,6 +154,7 @@ export default function ServicesPage() {
   const availableFacilities = useMemo(() => {
     return CATEGORY_FACILITIES_MAP[serviceType] || CATEGORY_FACILITIES_MAP.other;
   }, [serviceType]);
+  const selectedService = services.find((service) => service.id === selectedServiceId);
 
   const toggleFacility = (facility: string) => {
     setSelectedFacilities(prev =>
@@ -231,6 +238,7 @@ export default function ServicesPage() {
       });
 
       setSuccess(`Service "${serviceName.trim()}" added successfully!`);
+      setShowCreateForm(false);
       setServiceName('');
       setPrice('');
       setDescription('');
@@ -253,6 +261,7 @@ export default function ServicesPage() {
     if (!confirm('Are you sure you want to delete this service?')) return;
     try {
       await vendorApi.deleteService(serviceId);
+      setSelectedServiceId(null);
       await reloadServices();
     } catch (err: unknown) {
       console.error(err);
@@ -261,21 +270,27 @@ export default function ServicesPage() {
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-4">
           <Button variant="ghost" onClick={() => router.push('/vendor')}>
             &larr; Businesses
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
-              Services &amp; Offerings Catalogue
-            </h1>
-            <p className="text-xs text-secondary mt-0.5">
-              Add accommodations, rentals, tours, and dining packages with rich amenities and photos.
+            <h1 className="text-xl font-bold text-primary">Services &amp; pricing</h1>
+            <p className="mt-1 text-xs text-secondary">
+              Review the services travelers can book and their current prices.
             </p>
           </div>
         </div>
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={() => setShowCreateForm((open) => !open)}
+          leftIcon={<AppIcon name={showCreateForm ? 'x' : 'plus'} size={14} />}
+        >
+          {showCreateForm ? 'Close form' : 'Add service'}
+        </Button>
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="services" />
@@ -292,7 +307,8 @@ export default function ServicesPage() {
         </div>
       )}
 
-      <form onSubmit={handleCreateService} className="space-y-5 p-5 border border-default rounded-xl bg-surface shadow-sm">
+      {showCreateForm ? (
+      <form onSubmit={handleCreateService} className="space-y-5 rounded-xl border border-default bg-surface p-4 shadow-sm">
         <div className="border-b border-default pb-3">
           <h2 className="text-lg font-bold text-primary">
             + Add New Service or Offering
@@ -461,104 +477,112 @@ export default function ServicesPage() {
           </Button>
         </div>
       </form>
+      ) : null}
 
       {loading ? (
         <p className="text-secondary">Loading catalogue...</p>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-primary">
-              Active Services ({services.length})
-            </h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-bold text-primary">Services</h2>
+            <span className="text-xs text-secondary">{services.length} listed</span>
           </div>
 
-          <Table>
+          <Table className="min-w-[760px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Service / Image</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>Capacity</TableHead>
-                <TableHead>Facilities &amp; Description</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Service</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Type</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Price</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Capacity</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Status</TableHead>
+                <TableHead className="!h-9 !px-2 !py-2">
+                  <span className="sr-only">View details</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {services.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-secondary py-8">
-                    No services found. Add your first service above to begin taking bookings.
+                  <TableCell colSpan={6} className="!py-8 text-center text-xs text-secondary">
+                    No services yet. Add a service to make it available for booking.
                   </TableCell>
                 </TableRow>
               ) : (
                 services.map(service => {
                   const sName = service.serviceName || service.name || 'Unnamed';
                   const pMinor = service.basePriceMinor ?? service.priceMinor ?? 0;
-                  const facilitiesList = Array.isArray(service.facilities) ? service.facilities : [];
 
                   return (
-                    <TableRow key={service.id}>
-                      <TableCell className="font-medium">
+                    <TableRow
+                      key={service.id}
+                      tabIndex={0}
+                      aria-selected={selectedServiceId === service.id}
+                      onClick={() => setSelectedServiceId(service.id)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setSelectedServiceId(service.id);
+                        }
+                      }}
+                      className="cursor-pointer outline-none hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset"
+                      style={{
+                        backgroundColor:
+                          selectedServiceId === service.id
+                            ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                            : undefined,
+                      }}
+                    >
+                      <TableCell className="!px-3 !py-2">
                         <div className="flex items-center gap-3">
                           {service.imageUrl ? (
                             <Image
                               src={service.imageUrl}
                               alt={sName}
-                              width={40}
-                              height={40}
+                              width={30}
+                              height={30}
                               unoptimized
-                              className="w-10 h-10 object-cover rounded-lg border border-default shrink-0"
+                              className="h-8 w-8 shrink-0 rounded-md border border-default object-cover"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-lg bg-surface-muted flex items-center justify-center text-sm shrink-0">
-                              #
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-muted text-xs">
+                              <AppIcon name="package" size={14} />
                             </div>
                           )}
-                          <span className="font-semibold text-sm">{sName}</span>
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-semibold text-primary">{sName}</p>
+                            <p className="mt-0.5 max-w-56 truncate text-[10px] text-tertiary">
+                              {service.description || 'No description'}
+                            </p>
+                          </div>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <span className="capitalize px-2 py-0.5 text-xs rounded bg-surface-muted font-mono">
+                      <TableCell className="!px-3 !py-2">
+                        <span className="rounded-full bg-surface-muted px-2 py-1 text-[10px] capitalize text-secondary">
                           {service.serviceType || 'other'}
                         </span>
                       </TableCell>
-                      <TableCell className="font-bold">
-                        ₹{(pMinor / 100).toLocaleString('en-IN')}
-                        <span className="text-xs font-normal text-muted block">
+                      <TableCell className="whitespace-nowrap !px-3 !py-2">
+                        <p className="text-xs font-semibold text-primary">
+                          {formatCurrency(pMinor / 100, service.currency || 'INR')}
+                        </p>
+                        <p className="mt-0.5 text-[10px] text-tertiary">
                           {service.priceUnit || 'per unit'}
-                        </span>
+                        </p>
                       </TableCell>
-                      <TableCell className="text-xs text-secondary">
-                        {service.maxCapacity ? `${service.maxCapacity} guests` : '-'}
+                      <TableCell className="!px-3 !py-2 text-xs text-secondary">
+                        {service.maxCapacity ?? service.capacity ?? '—'}
                       </TableCell>
-                      <TableCell className="max-w-xs">
-                        {service.description && (
-                          <p className="text-xs text-secondary truncate mb-1">
-                            {service.description}
-                          </p>
-                        )}
-                        {facilitiesList.length > 0 && (
-                          <div className="flex flex-wrap gap-1">
-                            {facilitiesList.slice(0, 3).map((f, i) => (
-                              <span
-                                key={i}
-                                className="text-xs px-1.5 py-0.5 rounded bg-success/10 text-success border border-success/20"
-                              >
-                                {f}
-                              </span>
-                            ))}
-                            {facilitiesList.length > 3 && (
-                              <span className="text-xs text-muted">
-                                +{facilitiesList.length - 3} more
-                              </span>
-                            )}
-                          </div>
-                        )}
+                      <TableCell className="!px-3 !py-2">
+                        <Badge
+                          variant={service.status === 'paused' || service.isAvailable === false ? 'warning' : 'success'}
+                          size="sm"
+                        >
+                          {service.status || (service.isAvailable === false ? 'Paused' : 'Available')}
+                        </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="danger" size="sm" onClick={() => handleDelete(service.id)}>
-                          Delete
-                        </Button>
+                      <TableCell className="!px-2 !py-2">
+                        <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-tertiary)" />
                       </TableCell>
                     </TableRow>
                   );
@@ -568,6 +592,115 @@ export default function ServicesPage() {
           </Table>
         </div>
       )}
+
+      {selectedService ? (
+        <BusinessDetailDrawer
+          eyebrow={`Service details · ${selectedService.serviceType || 'other'}`}
+          title={selectedService.serviceName || selectedService.name || 'Unnamed service'}
+          subtitle={`Service ID ${selectedService.id}`}
+          onClose={() => setSelectedServiceId(null)}
+          headerActions={
+            <Badge
+              variant={selectedService.status === 'paused' || selectedService.isAvailable === false ? 'warning' : 'success'}
+              size="sm"
+            >
+              {selectedService.status || (selectedService.isAvailable === false ? 'Paused' : 'Available')}
+            </Badge>
+          }
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setSelectedServiceId(null)}>
+                Close
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => void handleDelete(selectedService.id)}>
+                Delete service
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            {selectedService.imageUrl ? (
+              <Image
+                src={selectedService.imageUrl}
+                alt={selectedService.serviceName || selectedService.name || 'Service'}
+                width={800}
+                height={420}
+                unoptimized
+                className="h-44 w-full rounded-xl border border-default object-cover"
+              />
+            ) : null}
+
+            <dl className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Price</dt>
+                <dd className="mt-1 text-sm font-bold text-primary">
+                  {formatCurrency(
+                    (selectedService.basePriceMinor ?? selectedService.priceMinor ?? 0) / 100,
+                    selectedService.currency || 'INR',
+                  )}
+                  <span className="ml-1 text-xs font-normal text-secondary">
+                    {selectedService.priceUnit || 'per unit'}
+                  </span>
+                </dd>
+              </div>
+              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Capacity</dt>
+                <dd className="mt-1 text-sm font-semibold text-primary">
+                  {selectedService.maxCapacity ?? selectedService.capacity ?? 'Not specified'}
+                </dd>
+              </div>
+              {selectedService.totalInventory !== undefined ? (
+                <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                  <dt className="text-[10px] uppercase tracking-wide text-tertiary">Inventory</dt>
+                  <dd className="mt-1 text-sm font-semibold text-primary">{selectedService.totalInventory}</dd>
+                </div>
+              ) : null}
+              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Booking</dt>
+                <dd className="mt-1 text-sm font-semibold text-primary">
+                  {selectedService.instantBook ? 'Instant booking' : 'Request to book'}
+                </dd>
+              </div>
+            </dl>
+
+            <section>
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Description</h3>
+              <p className="whitespace-pre-wrap rounded-xl border p-3 text-sm leading-relaxed text-primary"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                {selectedService.description || 'No description provided.'}
+              </p>
+            </section>
+
+            {Array.isArray(selectedService.facilities) && selectedService.facilities.length > 0 ? (
+              <section>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Facilities &amp; amenities</h3>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedService.facilities.map((facility) => (
+                    <Badge key={facility} variant="secondary" size="sm">{facility}</Badge>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+
+            {selectedService.attributes && Object.keys(selectedService.attributes).length > 0 ? (
+              <section>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Additional attributes</h3>
+                <dl className="space-y-2 rounded-xl border p-3"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                  {Object.entries(selectedService.attributes).map(([label, value]) => (
+                    <div key={label} className="flex items-start justify-between gap-4 text-xs">
+                      <dt className="capitalize text-secondary">{label.replace(/([A-Z])/g, ' $1')}</dt>
+                      <dd className="text-right font-medium text-primary">
+                        {Array.isArray(value) ? value.join(', ') : String(value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
+          </div>
+        </BusinessDetailDrawer>
+      ) : null}
     </div>
   );
 }

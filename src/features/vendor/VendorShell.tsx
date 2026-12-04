@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { RoleGuard } from '@/features/auth/RoleGuard';
@@ -8,14 +8,34 @@ import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { showToast } from '@/stores/toast.store';
+import { useTheme } from '@/features/appearance/ThemeProvider';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
 
 export function VendorShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, vendor, regionCode, setRegionCode, logout } = useAuth();
+  const { user, vendor, regionCode, setRegionCode, logout, switchActiveMode } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const regionSelectId = useId();
+  const [switchingToTraveler, setSwitchingToTraveler] = useState(false);
+
+  const openTravelerMode = async () => {
+    if (switchingToTraveler) return;
+    setSwitchingToTraveler(true);
+    try {
+      await switchActiveMode('customer');
+      router.push('/dashboard');
+    } catch (error) {
+      showToast.error(
+        'Could not switch modes',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    } finally {
+      setSwitchingToTraveler(false);
+    }
+  };
 
   const navLinks = [
     { href: '/vendor', label: 'Vendor Hub', icon: 'briefcase' as const },
@@ -156,13 +176,28 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
               className="flex items-center justify-between gap-2 border-t pt-2.5"
               style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
             >
-              <Link
-                href="/trips"
-                className="font-semibold hover:underline"
+              <button
+                type="button"
+                onClick={() => void openTravelerMode()}
+                disabled={switchingToTraveler}
+                className="font-semibold hover:underline cursor-pointer disabled:opacity-60"
                 style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
               >
-                Traveler Mode
-              </Link>
+                {switchingToTraveler ? 'Switching…' : 'Traveler Mode'}
+              </button>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border cursor-pointer"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name={isDark ? 'sun' : 'moon'} size={15} />
+              </button>
               <button
                 type="button"
                 onClick={async () => {
@@ -195,14 +230,29 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
             <span className="truncate">Partner Portal</span>
           </Link>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+              title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border cursor-pointer"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                color: 'var(--token-semantic-colors-text-secondary)',
+              }}
+            >
+              <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
+            </button>
             <PwaInstallButton compact />
-            <Link
-              href="/trips"
-              className="text-xs font-semibold"
+            <button
+              type="button"
+              onClick={() => void openTravelerMode()}
+              disabled={switchingToTraveler}
+              className="text-xs font-semibold cursor-pointer disabled:opacity-60"
               style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
             >
-              Traveler Mode
-            </Link>
+              {switchingToTraveler ? 'Switching…' : 'Traveler Mode'}
+            </button>
           </div>
         </header>
 

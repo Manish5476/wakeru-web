@@ -1,15 +1,21 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, use } from 'react';
-import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
 import { vendorApi } from '@/api/vendor';
 import type { BookingRequest } from '@/types/api';
-import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
-import { Button } from '@/design-system/components/Button';
+import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
+import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card, CardContent } from '@/design-system/components/Card';
+import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { Modal } from '@/design-system/components/Modal';
-import { Table, TableHeader, TableRow, TableHead, TableCell } from '@/design-system/components/Table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
+import { formatCurrency, formatDate, formatDateRange } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
+
+type BookingFilter = 'ALL' | 'REQUESTED' | 'ACCEPTED' | 'DECLINED' | 'COMPLETED';
 
 const DECLINE_PRESETS = [
   'Fully booked for this date/time',
@@ -18,27 +24,51 @@ const DECLINE_PRESETS = [
   'Travel party size exceeds capacity',
 ];
 
-export default function BusinessBookingsPage({ params }: { params: Promise<{ id: string }> }) {
-  const resolvedParams = use(params);
-  const id = resolvedParams.id;
-  const router = useRouter();
+function getStatus(booking: BookingRequest) {
+  return String(booking.status || 'REQUESTED').toUpperCase();
+}
 
+function getStatusVariant(status: string) {
+  if (['ACCEPTED', 'CONFIRMED', 'COMPLETED'].includes(status)) return 'success' as const;
+  if (['DECLINED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(status)) return 'danger' as const;
+  if (status === 'REQUESTED' || status === 'PENDING') return 'warning' as const;
+  return 'neutral' as const;
+}
+
+function getTravelerName(booking: BookingRequest) {
+  return booking.travelerName || booking.travelerEmail || `Traveler ${booking.travelerHash.slice(-6)}`;
+}
+
+function displayValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (Array.isArray(value)) return value.map(displayValue).join(', ');
+  return JSON.stringify(value);
+}
+
+export default function BusinessBookingsPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = use(params);
   const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState<string>('ALL');
-
+  const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<BookingFilter>('ALL');
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
   const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState<string>('');
   const [customReason, setCustomReason] = useState<string>('');
-  const [submittingAction, setSubmittingAction] = useState<boolean>(false);
+  const [submittingAction, setSubmittingAction] = useState(false);
 
   const loadBookings = useCallback(async () => {
+    setLoading(true);
+    setError(null);
     try {
-      setLoading(true);
       const res = await vendorApi.getBookingRequests(id);
       setBookings(res.data || []);
-    } catch (err) {
-      console.error('Failed to load vendor bookings', err);
+    } catch (loadError) {
+      console.error('Failed to load vendor bookings', loadError);
+      setError('Could not load booking requests. Try refreshing the page.');
     } finally {
       setLoading(false);
     }
@@ -48,12 +78,12 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
     let active = true;
     vendorApi
       .getBookingRequests(id)
-      .then(res => {
-        if (!active) return;
-        setBookings(res.data || []);
+      .then((res) => {
+        if (active) setBookings(res.data || []);
       })
-      .catch(err => {
-        console.error('Failed to load vendor bookings', err);
+      .catch((loadError: unknown) => {
+        console.error('Failed to load vendor bookings', loadError);
+        if (active) setError('Could not load booking requests. Try refreshing the page.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -63,24 +93,63 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
     };
   }, [id]);
 
+  const filteredBookings = useMemo(() => {
+    if (statusFilter === 'ALL') return bookings;
+    return bookings.filter((booking) => {
+      const status = getStatus(booking);
+      if (statusFilter === 'REQUESTED') return status === 'REQUESTED' || status === 'PENDING';
+      if (statusFilter === 'ACCEPTED') return status === 'ACCEPTED' || status === 'CONFIRMED';
+      if (statusFilter === 'DECLINED') {
+        return ['DECLINED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(status);
+      }
+      return status === 'COMPLETED';
+    });
+  }, [bookings, statusFilter]);
+  const selectedBooking = filteredBookings.find((booking) => booking.id === selectedBookingId);
+
+  const counts = useMemo(() => {
+    return bookings.reduce(
+      (result, booking) => {
+        const status = getStatus(booking);
+        result.ALL += 1;
+        if (status === 'REQUESTED' || status === 'PENDING') result.REQUESTED += 1;
+        else if (status === 'ACCEPTED' || status === 'CONFIRMED') result.ACCEPTED += 1;
+        else if (status === 'COMPLETED') result.COMPLETED += 1;
+        else if (['DECLINED', 'REJECTED', 'CANCELLED', 'EXPIRED'].includes(status)) result.DECLINED += 1;
+        return result;
+      },
+      { ALL: 0, REQUESTED: 0, ACCEPTED: 0, DECLINED: 0, COMPLETED: 0 },
+    );
+  }, [bookings]);
+
   const handleTransition = async (
     requestId: string,
     action: 'accept' | 'confirm' | 'complete' | 'cancel',
   ) => {
+    setSubmittingAction(true);
+    setError(null);
     try {
-      setSubmittingAction(true);
       await vendorApi.reviewBookingRequest(requestId, action);
+      const actionLabel: Record<typeof action, string> = {
+        accept: 'accepted',
+        confirm: 'confirmed',
+        complete: 'marked complete',
+        cancel: 'cancelled',
+      };
+      showToast.success('Booking updated', `Request ${actionLabel[action]}.`);
       await loadBookings();
-    } catch (err) {
-      console.error(`Action ${action} failed`, err);
+    } catch (actionError) {
+      console.error(`Action ${action} failed`, actionError);
+      showToast.error(
+        'Could not update booking',
+        actionError instanceof Error ? actionError.message : 'Please try again.',
+      );
     } finally {
       setSubmittingAction(false);
     }
   };
 
-  const handleAccept = async (requestId: string) => handleTransition(requestId, 'accept');
-
-  const handleOpenDeclineModal = (requestId: string) => {
+  const handleOpenDecline = (requestId: string) => {
     setDeclineTargetId(requestId);
     setDeclineReason(DECLINE_PRESETS[0]);
     setCustomReason('');
@@ -88,272 +157,420 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
 
   const handleConfirmDecline = async () => {
     if (!declineTargetId) return;
+    setSubmittingAction(true);
     try {
-      setSubmittingAction(true);
-      const finalReason = declineReason === 'Other' ? customReason : declineReason;
-      await vendorApi.declineBookingRequest(declineTargetId, finalReason || 'Dates unavailable');
+      const reason = declineReason === 'Other' ? customReason.trim() : declineReason;
+      await vendorApi.declineBookingRequest(declineTargetId, reason || 'Dates unavailable');
       setDeclineTargetId(null);
+      setSelectedBookingId(null);
+      showToast.info('Request declined', 'The traveler has been notified.');
       await loadBookings();
-    } catch (err) {
-      console.error('Decline action failed', err);
+    } catch (declineError) {
+      console.error('Decline action failed', declineError);
+      showToast.error(
+        'Could not decline booking',
+        declineError instanceof Error ? declineError.message : 'Please try again.',
+      );
     } finally {
       setSubmittingAction(false);
     }
   };
 
-  const filteredBookings = bookings.filter(b => {
-    if (statusFilter === 'ALL') return true;
-    return b.status === statusFilter;
-  });
+  const selectedStatus = selectedBooking ? getStatus(selectedBooking) : '';
+  const bookingActions = selectedBooking ? (
+    <>
+      {selectedStatus === 'REQUESTED' || selectedStatus === 'PENDING' ? (
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={submittingAction}
+            onClick={() => handleOpenDecline(selectedBooking.id)}
+          >
+            Decline
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            isLoading={submittingAction}
+            onClick={() => void handleTransition(selectedBooking.id, 'accept')}
+          >
+            Accept request
+          </Button>
+        </>
+      ) : null}
+      {selectedStatus === 'ACCEPTED' ? (
+        <>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={submittingAction}
+            onClick={() => void handleTransition(selectedBooking.id, 'cancel')}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            isLoading={submittingAction}
+            onClick={() => void handleTransition(selectedBooking.id, 'confirm')}
+          >
+            Confirm &amp; issue pass
+          </Button>
+        </>
+      ) : null}
+      {selectedStatus === 'CONFIRMED' ? (
+        <Button
+          variant="primary"
+          size="sm"
+          isLoading={submittingAction}
+          onClick={() => void handleTransition(selectedBooking.id, 'complete')}
+        >
+          Mark completed
+        </Button>
+      ) : null}
+    </>
+  ) : null;
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" onClick={() => router.back()}>&larr; Back</Button>
+    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-primary">Booking Requests</h1>
-          <p className="text-xs text-secondary mt-0.5">Manage customer inquiries, confirmations, and rejections with reasons.</p>
+          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-secondary">
+            Customer requests
+          </p>
+          <h1 className="text-xl font-bold text-primary">Booking requests</h1>
+          <p className="mt-1 text-xs text-secondary">
+            Review customer details and booking requirements before responding.
+          </p>
         </div>
+        <Button variant="outline" size="sm" onClick={() => void loadBookings()} isLoading={loading}>
+          <AppIcon name="refresh-cw" size={14} />
+          Refresh
+        </Button>
       </div>
 
-      <div className="flex gap-4 border-b border-default pb-4 text-sm font-semibold">
-        <Link href={`/vendor/businesses/${id}`} className="text-secondary hover:text-primary px-2">
-          Details
-        </Link>
-        <Link href={`/vendor/businesses/${id}/media`} className="text-secondary hover:text-primary px-2">
-          Media
-        </Link>
-        <Link href={`/vendor/businesses/${id}/bookings`} className="text-accent border-b-2 border-accent px-2 pb-4 -mb-4">
-          Bookings ({bookings.length})
-        </Link>
-        <Link href={`/vendor/businesses/${id}/reservations`} className="text-secondary hover:text-primary px-2">
-          Reservations
-        </Link>
-      </div>
+      <BusinessNavTabs businessId={id} activeTab="bookings" />
 
-      <div className="flex items-center gap-2">
-        {['ALL', 'REQUESTED', 'ACCEPTED', 'DECLINED'].map(tab => (
+      <div className="flex flex-wrap items-center gap-2">
+        {(['ALL', 'REQUESTED', 'ACCEPTED', 'DECLINED', 'COMPLETED'] as const).map((filter) => (
           <button
-            key={tab}
+            key={filter}
             type="button"
-            onClick={() => setStatusFilter(tab)}
-            className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-              statusFilter === tab
-                ? 'bg-primary text-inverse'
-                : 'bg-surface-muted text-secondary hover:text-primary'
-            }`}
+            onClick={() => {
+              setStatusFilter(filter);
+              setSelectedBookingId(null);
+            }}
+            aria-pressed={statusFilter === filter}
+            className="rounded-full border px-3 py-1.5 text-xs font-semibold"
+            style={{
+              backgroundColor:
+                statusFilter === filter
+                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  : 'var(--token-semantic-colors-surface-raised)',
+              borderColor:
+                statusFilter === filter
+                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  : 'var(--token-semantic-colors-border-default)',
+              color:
+                statusFilter === filter
+                  ? 'var(--token-semantic-colors-interaction-on-primary)'
+                  : 'var(--token-semantic-colors-text-secondary)',
+            }}
           >
-            {tab === 'ALL' ? `All Requests (${bookings.length})` : `${tab} (${bookings.filter(b => b.status === tab).length})`}
+            {filter === 'ALL' ? 'All requests' : filter.toLowerCase()} <span className="ml-1 tabular-nums">{counts[filter]}</span>
           </button>
         ))}
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Inquiries &amp; Requests</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <p className="text-secondary">Loading requests...</p>
-          ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Reference &amp; Service</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Traveler</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+      {error ? (
+        <p role="alert" className="rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-xs text-error">
+          {error}
+        </p>
+      ) : null}
+
+      {loading && bookings.length === 0 ? (
+        <Skeleton height={280} />
+      ) : filteredBookings.length === 0 ? (
+        <Card variant="outlined">
+          <CardContent className="py-10 text-center">
+            <EmptyState
+              icon="calendar"
+              title="No booking requests in this status"
+              description="New customer requests will appear here with their guest count, dates, and contact details."
+            />
+          </CardContent>
+        </Card>
+      ) : (
+        <div>
+          <Table className="min-w-[760px]">
+            <TableHeader>
+              <TableRow>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Customer / reference</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Service</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Dates</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Party</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-right text-[10px] uppercase tracking-wider">Total</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Status</TableHead>
+                <TableHead className="!h-9 !px-2 !py-2"><span className="sr-only">View details</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filteredBookings.map((booking) => (
+                <TableRow
+                  key={booking.id}
+                  tabIndex={0}
+                  aria-selected={selectedBookingId === booking.id}
+                  onClick={() => setSelectedBookingId(booking.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelectedBookingId(booking.id);
+                    }
+                  }}
+                  className="cursor-pointer outline-none hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset"
+                  style={{
+                    backgroundColor:
+                      selectedBookingId === booking.id
+                        ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                        : undefined,
+                  }}
+                >
+                  <TableCell className="!px-3 !py-2.5">
+                    <p className="text-xs font-semibold text-primary">{getTravelerName(booking)}</p>
+                    <p className="mt-0.5 text-[10px] text-tertiary">
+                      #{booking.bookingReference || booking.id.slice(-6)}
+                    </p>
+                  </TableCell>
+                  <TableCell className="!px-3 !py-2.5">
+                    <p className="max-w-48 truncate text-xs font-medium text-primary">
+                      {booking.serviceName || booking.service?.serviceName || 'Booking request'}
+                    </p>
+                    <p className="mt-0.5 text-[10px] capitalize text-tertiary">
+                      {booking.bookingType || booking.service?.serviceType || 'Service'}
+                    </p>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-xs text-secondary">
+                    {formatDateRange(booking.checkInDate || booking.bookingDate, booking.checkOutDate)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-xs text-secondary">
+                    {booking.guestCount ?? 1} guests
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-right text-xs font-semibold tabular-nums">
+                    {formatCurrency((booking.priceSnapshotMinor ?? 0) / 100, booking.currency || 'INR')}
+                  </TableCell>
+                  <TableCell className="!px-3 !py-2.5">
+                    <Badge variant={getStatusVariant(getStatus(booking))} size="sm">{getStatus(booking)}</Badge>
+                  </TableCell>
+                  <TableCell className="!px-2 !py-2.5">
+                    <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-tertiary)" />
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <tbody>
-                {filteredBookings.map((req) => (
-                  <TableRow key={req.id}>
-                    <TableCell>
-                      <div className="font-mono text-xs font-bold text-primary">
-                        {req.bookingReference}
-                      </div>
-                      {req.serviceName && (
-                        <div className="text-xs text-secondary">
-                          {req.serviceName}
-                        </div>
-                      )}
-                      {req.rejectionReason && (
-                        <div className="mt-1 text-xs text-error bg-error/10 px-2 py-0.5 rounded border border-error/20 max-w-xs">
-                          <strong>Declined:</strong> {req.rejectionReason}
-                        </div>
-                      )}
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      {new Date(req.bookingDate).toLocaleDateString()}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs text-secondary">
-                      {req.travelerHash.substring(0, 10)}...
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={
-                        req.status === 'REQUESTED' ? 'warning' :
-                        req.status === 'ACCEPTED' ? 'success' :
-                        req.status === 'DECLINED' ? 'danger' : 'default'
-                      }>
-                        {req.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="font-mono font-bold text-xs">
-                      {req.currency} {(req.priceSnapshotMinor / 100).toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right space-x-2">
-                      {(req.status === 'REQUESTED' || req.status === 'pending') && (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={submittingAction}
-                            onClick={() => handleOpenDeclineModal(req.id)}
-                            className="text-xs text-error"
-                          >
-                            Decline...
-                          </Button>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            disabled={submittingAction}
-                            onClick={() => handleAccept(req.id)}
-                            className="text-xs"
-                          >
-                            Accept Request
-                          </Button>
-                        </>
-                      )}
-                      {(req.status === 'ACCEPTED' || req.status === 'accepted') && (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={submittingAction}
-                            onClick={() => handleTransition(req.id, 'cancel')}
-                            className="text-xs text-error"
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            variant="primary"
-                            size="sm"
-                            disabled={submittingAction}
-                            onClick={() => handleTransition(req.id, 'confirm')}
-                            className="text-xs"
-                          >
-                            Confirm &amp; Issue Pass
-                          </Button>
-                        </>
-                      )}
-                      {req.status === 'confirmed' && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          disabled={submittingAction}
-                          onClick={() => handleTransition(req.id, 'complete')}
-                          className="text-xs"
-                        >
-                          Mark Completed
-                        </Button>
-                      )}
-                    </TableCell>
-                  </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <p className="px-3 pt-2 text-xs text-tertiary">
+            Showing {filteredBookings.length} of {bookings.length} requests
+          </p>
+        </div>
+      )}
+
+      {selectedBooking ? (
+        <BusinessDetailDrawer
+          eyebrow={`Booking request · ${getStatus(selectedBooking)}`}
+          title={getTravelerName(selectedBooking)}
+          subtitle={`Ref #${selectedBooking.bookingReference || selectedBooking.id.slice(-6)}`}
+          onClose={() => setSelectedBookingId(null)}
+          headerActions={<Badge variant={getStatusVariant(selectedStatus)}>{getStatus(selectedBooking)}</Badge>}
+          footer={bookingActions}
+        >
+          <div className="space-y-4">
+            <section className="rounded-xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-tertiary">Customer contact</h3>
+              <div className="mt-2 space-y-2 text-xs">
+                {selectedBooking.travelerEmail ? (
+                  <a href={`mailto:${selectedBooking.travelerEmail}`} className="flex items-center gap-2 text-primary hover:underline">
+                    <AppIcon name="mail" size={14} />
+                    {selectedBooking.travelerEmail}
+                  </a>
+                ) : null}
+                {selectedBooking.travelerPhone ? (
+                  <a href={`tel:${selectedBooking.travelerPhone}`} className="flex items-center gap-2 text-primary hover:underline">
+                    <AppIcon name="phone" size={14} />
+                    {selectedBooking.travelerPhone}
+                  </a>
+                ) : null}
+                {!selectedBooking.travelerName && !selectedBooking.travelerEmail && !selectedBooking.travelerPhone ? (
+                  <p className="text-secondary">Customer contact details were not shared for this request.</p>
+                ) : null}
+              </div>
+            </section>
+
+            <section>
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Booking details</h3>
+              <dl className="grid grid-cols-2 gap-2">
+                {[
+                  ['Service', selectedBooking.serviceName || selectedBooking.service?.serviceName || '—'],
+                  ['Category', selectedBooking.bookingType || selectedBooking.service?.serviceType || '—'],
+                  ['Dates', formatDateRange(selectedBooking.checkInDate || selectedBooking.bookingDate, selectedBooking.checkOutDate)],
+                  ['Start time', selectedBooking.startAt ? formatDate(selectedBooking.startAt) : '—'],
+                  ['Guests', String(selectedBooking.guestCount ?? 1)],
+                  ['Units', String(selectedBooking.unitsCount ?? 1)],
+                  ['Requested', formatDate(selectedBooking.createdAt)],
+                  ['Payment', selectedBooking.paymentMode?.replace(/_/g, ' ').toLowerCase() || '—'],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                    <dt className="text-[10px] uppercase tracking-wide text-tertiary">{label}</dt>
+                    <dd className="mt-1 text-xs font-semibold text-primary">{value}</dd>
+                  </div>
                 ))}
-                {filteredBookings.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-secondary">
-                      No booking requests found for this filter.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </tbody>
-            </Table>
-          )}
-        </CardContent>
-      </Card>
+              </dl>
+            </section>
+
+            <section>
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Customer request</h3>
+              <p className="whitespace-pre-wrap rounded-xl border p-3 text-sm leading-relaxed text-primary"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                {selectedBooking.notes || selectedBooking.travelerNote || selectedBooking.requestedDates?.notes || 'No note was included with this request.'}
+              </p>
+            </section>
+
+            {selectedBooking.customInputs && Object.keys(selectedBooking.customInputs).length > 0 ? (
+              <section>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Additional answers</h3>
+                <dl className="space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                  {Object.entries(selectedBooking.customInputs).map(([label, value]) => (
+                    <div key={label} className="flex items-start justify-between gap-4 text-xs">
+                      <dt className="text-secondary">{label}</dt>
+                      <dd className="text-right font-medium text-primary">{displayValue(value)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            ) : null}
+
+            <section className="rounded-xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs text-secondary">Booking total</span>
+                <span className="text-base font-bold tabular-nums text-primary">
+                  {formatCurrency((selectedBooking.priceSnapshotMinor ?? 0) / 100, selectedBooking.currency || 'INR')}
+                </span>
+              </div>
+              {selectedBooking.priceBreakdown ? (
+                <dl className="mt-3 space-y-1.5 border-t pt-2 text-xs" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                  {[
+                    ['Subtotal', selectedBooking.priceBreakdown.subtotalMinor],
+                    ['Tax', selectedBooking.priceBreakdown.taxMinor],
+                    ['Discount', -selectedBooking.priceBreakdown.discountMinor],
+                    ['Platform fee', selectedBooking.priceBreakdown.platformFeeMinor],
+                  ].map(([label, amount]) => (
+                    <div key={String(label)} className="flex justify-between gap-3">
+                      <dt className="text-secondary">{label}</dt>
+                      <dd className="font-medium text-primary">
+                        {amount === undefined ? '—' : formatCurrency(Number(amount) / 100, selectedBooking.currency || 'INR')}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </section>
+
+            {selectedBooking.rejectionReason || selectedBooking.cancellationReason ? (
+              <section className="rounded-xl border p-3"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-feedback-error-border)',
+                  backgroundColor: 'var(--token-semantic-colors-feedback-error-background)',
+                }}>
+                <h3 className="text-[10px] font-bold uppercase tracking-wider text-error">Status note</h3>
+                <p className="mt-1 text-xs text-primary">
+                  {selectedBooking.rejectionReason || selectedBooking.cancellationReason}
+                </p>
+              </section>
+            ) : null}
+
+            {selectedBooking.statusHistory?.length ? (
+              <section>
+                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Request history</h3>
+                <ol className="space-y-3 border-l pl-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                  {[...selectedBooking.statusHistory].reverse().map((entry, index) => (
+                    <li key={`${entry.timestamp}-${index}`} className="relative">
+                      <p className="text-xs font-semibold text-primary">{entry.status}</p>
+                      <p className="mt-0.5 text-[10px] text-tertiary">
+                        {entry.actor} · {formatDate(entry.timestamp)}
+                      </p>
+                      {entry.reason ? <p className="mt-1 text-xs text-secondary">{entry.reason}</p> : null}
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ) : null}
+          </div>
+        </BusinessDetailDrawer>
+      ) : null}
 
       <Modal
         isOpen={Boolean(declineTargetId)}
         onClose={() => setDeclineTargetId(null)}
-        title="Decline Booking Request"
-        description="Provide a clear reason for declining so the traveler is notified promptly."
+        title="Decline booking request"
+        description="Select a reason so the traveler knows why the request cannot be accepted."
         maxWidth="md"
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDeclineTargetId(null)}>
-              Cancel
-            </Button>
-            <Button
-              variant="danger"
-              isLoading={submittingAction}
-              onClick={handleConfirmDecline}
-            >
-              Confirm Decline
+            <Button variant="ghost" onClick={() => setDeclineTargetId(null)}>Cancel</Button>
+            <Button variant="danger" isLoading={submittingAction} onClick={() => void handleConfirmDecline()}>
+              Confirm decline
             </Button>
           </>
         }
       >
-        <div className="space-y-4 text-xs">
-          <div>
-            <label className="block font-bold text-primary mb-2 uppercase tracking-wider text-xs">
-              Select Reason
-            </label>
-            <div className="space-y-2">
-              {DECLINE_PRESETS.map(preset => (
-                <label
-                  key={preset}
-                  className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
-                    declineReason === preset
-                      ? 'border-accent bg-surface font-semibold text-primary'
-                      : 'border-default bg-surface-muted text-secondary'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="declinePreset"
-                    checked={declineReason === preset}
-                    onChange={() => setDeclineReason(preset)}
-                    className="accent-primary"
-                  />
-                  <span>{preset}</span>
-                </label>
-              ))}
-              <label
-                className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
-                  declineReason === 'Other'
-                    ? 'border-accent bg-surface font-semibold text-primary'
-                    : 'border-default bg-surface-muted text-secondary'
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="declinePreset"
-                  checked={declineReason === 'Other'}
-                  onChange={() => setDeclineReason('Other')}
-                  className="accent-primary"
-                />
-                <span>Other reason...</span>
-              </label>
-            </div>
-          </div>
-
-          {declineReason === 'Other' && (
-            <div>
-              <label className="block font-bold text-primary mb-1">
-                Custom Explanation
-              </label>
-              <textarea
-                rows={3}
-                placeholder="Explain why this booking cannot be accepted..."
-                value={customReason}
-                onChange={e => setCustomReason(e.target.value)}
-                className="w-full p-2.5 bg-surface-muted border border-default rounded text-xs text-primary focus:outline-none focus:ring-1"
+        <div className="space-y-2 text-xs">
+          {DECLINE_PRESETS.map((preset) => (
+            <label
+              key={preset}
+              className="flex cursor-pointer items-center gap-2.5 rounded-lg border p-3"
+              style={{
+                borderColor:
+                  declineReason === preset
+                    ? 'var(--token-semantic-colors-border-focus)'
+                    : 'var(--token-semantic-colors-border-default)',
+                backgroundColor:
+                  declineReason === preset
+                    ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                    : 'var(--token-semantic-colors-surface-raised)',
+              }}
+            >
+              <input
+                type="radio"
+                name="declinePreset"
+                checked={declineReason === preset}
+                onChange={() => setDeclineReason(preset)}
               />
-            </div>
-          )}
+              <span>{preset}</span>
+            </label>
+          ))}
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border p-3"
+            style={{
+              borderColor: declineReason === 'Other'
+                ? 'var(--token-semantic-colors-border-focus)'
+                : 'var(--token-semantic-colors-border-default)',
+            }}>
+            <input
+              type="radio"
+              name="declinePreset"
+              checked={declineReason === 'Other'}
+              onChange={() => setDeclineReason('Other')}
+            />
+            <span>Other reason</span>
+          </label>
+          {declineReason === 'Other' ? (
+            <textarea
+              rows={3}
+              placeholder="Explain why this booking cannot be accepted"
+              value={customReason}
+              onChange={(event) => setCustomReason(event.target.value)}
+              className="w-full rounded-lg border border-default bg-surface px-3 py-2 text-xs text-primary"
+            />
+          ) : null}
         </div>
       </Modal>
     </div>

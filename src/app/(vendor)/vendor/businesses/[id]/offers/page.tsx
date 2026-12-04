@@ -5,11 +5,25 @@ import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
 import type { BusinessOffer } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
+import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+import { formatCurrency, formatDate } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
+
+function getDiscountLabel(offer: BusinessOffer) {
+  const value = offer.discountValue;
+  if (value === undefined) return 'Special deal';
+  if (offer.discountType === 'PERCENTAGE') return `${value}% off`;
+  if (offer.discountType === 'FIXED' || offer.discountType === 'FIXED_AMOUNT') {
+    return `${formatCurrency(value, offer.currency || 'INR')} off`;
+  }
+  return 'Special deal';
+}
 
 export default function OffersPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
@@ -18,6 +32,8 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
 
   const [offers, setOffers] = useState<BusinessOffer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -25,6 +41,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
   const [discountValue, setDiscountValue] = useState('15');
   const [isCreating, setIsCreating] = useState(false);
   const [showForm, setShowForm] = useState(false);
+  const selectedOffer = offers.find((offer) => offer.id === selectedOfferId);
 
   const reloadOffers = useCallback(async () => {
     setLoading(true);
@@ -49,6 +66,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
       })
       .catch(err => {
         console.error(err);
+        setError('Could not load offers. Try refreshing the page.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -63,6 +81,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
     if (!title.trim()) return;
 
     setIsCreating(true);
+    setError(null);
     try {
       await vendorApi.createOffer(id, {
         title: title.trim(),
@@ -76,8 +95,10 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
       setDiscountValue('15');
       setShowForm(false);
       await reloadOffers();
+      showToast.success('Offer created', 'The offer is now available to travelers.');
     } catch (error) {
       console.error(error);
+      setError(error instanceof Error ? error.message : 'Could not create offer.');
     } finally {
       setIsCreating(false);
     }
@@ -87,9 +108,12 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
     if (!confirm('Are you sure you want to delete this special offer?')) return;
     try {
       await vendorApi.deleteOffer(offerId);
+      setSelectedOfferId(null);
       await reloadOffers();
+      showToast.info('Offer deleted', 'The offer has been removed.');
     } catch (error) {
       console.error(error);
+      setError(error instanceof Error ? error.message : 'Could not delete offer.');
     }
   };
 
@@ -98,24 +122,24 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
     try {
       await vendorApi.updateOfferStatus(offerId, newStatus);
       await reloadOffers();
+      showToast.success('Offer updated', `Offer ${newStatus}.`);
     } catch (error) {
       console.error(error);
+      setError(error instanceof Error ? error.message : 'Could not update offer status.');
     }
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button variant="ghost" onClick={() => router.push('/vendor')}>
             &larr; Back
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
-              Special Offers &amp; Group Discounts
-            </h1>
-            <p className="text-xs text-secondary mt-0.5">
-              Incentivize group getaways and advance bookings with promotional badges.
+            <h1 className="text-xl font-bold text-primary">Offers &amp; discounts</h1>
+            <p className="mt-1 text-xs text-secondary">
+              Review promotions, discount values, and availability.
             </p>
           </div>
         </div>
@@ -130,6 +154,12 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="offers" />
+
+      {error ? (
+        <p role="alert" className="rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-xs text-error">
+          {error}
+        </p>
+      ) : null}
 
       {showForm && (
         <Card className="border-default shadow-md">
@@ -198,74 +228,144 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
       {loading ? (
         <Card className="animate-pulse h-48 bg-surface-muted" />
       ) : (
-        <Card className="overflow-hidden">
-          <Table>
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-primary">Promotions</h2>
+            <span className="text-xs text-secondary">{offers.length} total</span>
+          </div>
+          <Table className="min-w-[620px]">
             <TableHeader>
               <TableRow>
-                <TableHead>Promotion Details</TableHead>
-                <TableHead>Discount</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Offer</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Discount</TableHead>
+                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">Status</TableHead>
+                <TableHead className="!h-9 !px-2 !py-2">
+                  <span className="sr-only">View details</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {offers.map(offer => (
-                <TableRow key={offer.id}>
-                  <TableCell>
-                    <div className="font-bold text-sm text-primary">
-                      {offer.title}
-                    </div>
-                    {offer.description && (
-                      <div className="text-xs text-secondary mt-0.5">
-                        {offer.description}
-                      </div>
-                    )}
+                <TableRow
+                  key={offer.id}
+                  tabIndex={0}
+                  aria-selected={selectedOfferId === offer.id}
+                  onClick={() => setSelectedOfferId(offer.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      setSelectedOfferId(offer.id);
+                    }
+                  }}
+                  className="cursor-pointer outline-none hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset"
+                  style={{
+                    backgroundColor:
+                      selectedOfferId === offer.id
+                        ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                        : undefined,
+                  }}
+                >
+                  <TableCell className="!px-3 !py-2.5">
+                    <p className="text-xs font-semibold text-primary">{offer.title}</p>
+                    <p className="mt-0.5 max-w-lg truncate text-[10px] text-tertiary">
+                      {offer.description || offer.terms || 'No conditions listed'}
+                    </p>
                   </TableCell>
-
-                  <TableCell className="font-bold text-xs text-success">
-                    {offer.discountValue
-                      ? `${offer.discountValue}${offer.discountType === 'FIXED_AMOUNT' ? '₹' : '%'}`
-                      : 'Special Deal'}
+                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-xs font-semibold text-primary">
+                    {getDiscountLabel(offer)}
                   </TableCell>
-
-                  <TableCell>
-                    <Badge variant={offer.status === 'active' ? 'success' : 'default'} className="text-xs">
+                  <TableCell className="!px-3 !py-2.5">
+                    <Badge variant={offer.status === 'active' ? 'success' : offer.status === 'expired' ? 'danger' : 'neutral'} size="sm">
                       {offer.status}
                     </Badge>
                   </TableCell>
-
-                  <TableCell className="text-right space-x-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleToggleStatus(offer.id, offer.status)}
-                      className="text-xs"
-                    >
-                      {offer.status === 'active' ? 'Pause' : 'Activate'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={() => handleDelete(offer.id)}
-                      className="text-xs"
-                    >
-                      Delete
-                    </Button>
+                  <TableCell className="!px-2 !py-2.5">
+                    <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-tertiary)" />
                   </TableCell>
                 </TableRow>
               ))}
 
               {offers.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-12 text-xs text-secondary">
-                    No active offers yet. Create your first promotion to boost booking volume!
+                  <TableCell colSpan={4} className="!py-8 text-center text-xs text-secondary">
+                    No offers yet. Add a promotion to show it to travelers.
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </Card>
+          <p className="px-3 pt-2 text-xs text-tertiary">Showing {offers.length} offers</p>
+        </div>
       )}
+
+      {selectedOffer ? (
+        <BusinessDetailDrawer
+          eyebrow="Offer details"
+          title={selectedOffer.title}
+          subtitle={`Created ${selectedOffer.createdAt ? formatDate(selectedOffer.createdAt) : 'date unavailable'}`}
+          onClose={() => setSelectedOfferId(null)}
+          headerActions={
+            <Badge variant={selectedOffer.status === 'active' ? 'success' : selectedOffer.status === 'expired' ? 'danger' : 'neutral'}>
+              {selectedOffer.status}
+            </Badge>
+          }
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setSelectedOfferId(null)}>
+                Close
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void handleToggleStatus(selectedOffer.id, selectedOffer.status)}
+              >
+                {selectedOffer.status === 'active' ? 'Pause offer' : 'Activate offer'}
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => void handleDelete(selectedOffer.id)}>
+                Delete
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-4">
+            <div className="rounded-xl border p-4" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-tertiary">Discount</p>
+              <p className="mt-1 text-2xl font-bold text-primary">{getDiscountLabel(selectedOffer)}</p>
+              <p className="mt-1 text-xs text-secondary">
+                {selectedOffer.discountType.replace(/_/g, ' ').toLowerCase()}
+              </p>
+            </div>
+            <section>
+              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Description</h3>
+              <p className="whitespace-pre-wrap rounded-xl border p-3 text-sm leading-relaxed text-primary"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                {selectedOffer.description || 'No description provided.'}
+              </p>
+            </section>
+            <section className="space-y-2">
+              <h3 className="text-[10px] font-bold uppercase tracking-wider text-tertiary">Conditions</h3>
+              <p className="rounded-xl border p-3 text-xs leading-relaxed text-secondary"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                {selectedOffer.terms || 'No conditions listed.'}
+              </p>
+              <p className="rounded-xl border p-3 text-xs leading-relaxed text-secondary"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                {selectedOffer.redemptionInstructions || 'No redemption instructions listed.'}
+              </p>
+            </section>
+            <dl className="grid grid-cols-2 gap-2">
+              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Starts</dt>
+                <dd className="mt-1 text-xs font-semibold text-primary">{formatDate(selectedOffer.startAt)}</dd>
+              </div>
+              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Ends</dt>
+                <dd className="mt-1 text-xs font-semibold text-primary">{formatDate(selectedOffer.endAt)}</dd>
+              </div>
+            </dl>
+          </div>
+        </BusinessDetailDrawer>
+      ) : null}
     </div>
   );
 }
