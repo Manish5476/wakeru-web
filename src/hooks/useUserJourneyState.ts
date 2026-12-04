@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useMyTrips } from './useTrips';
 import { useDashboard } from './useDashboard';
@@ -61,22 +61,29 @@ function writeBoolPref(key: string, value: boolean | null): void {
   }
 }
 
+const emptySubscribe = () => () => {};
+
 export function useUserJourneyState(): UserJourneyInfo {
   const { user } = useAuth();
   const { data: tripsData } = useMyTrips();
   const { data: dashboardData } = useDashboard();
-  const [dismissedOverride, setDismissedOverride] = useState<boolean>(() =>
-    readBoolPref('dismiss_onboarding'),
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
   );
+  const [localDismissed, setLocalDismissed] = useState<boolean | null>(null);
+  const dismissedOverride =
+    localDismissed ?? (isHydrated ? readBoolPref('dismiss_onboarding') : false);
 
   const dismissOnboarding = useCallback(() => {
     writeBoolPref('dismiss_onboarding', true);
-    setDismissedOverride(true);
+    setLocalDismissed(true);
   }, []);
 
   const resetOnboarding = useCallback(() => {
     writeBoolPref('dismiss_onboarding', null);
-    setDismissedOverride(false);
+    setLocalDismissed(false);
   }, []);
 
   return useMemo(() => {

@@ -1,6 +1,7 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import Image from 'next/image';
 import { vendorApi } from '@/api/vendor';
 import { masterApi } from '@/api/master';
 import type { BusinessService, ServiceBlueprint } from '@/types/api';
@@ -8,7 +9,6 @@ import { DynamicSchemaForm, validateWebSchemaForm } from '@/features/vendor/Dyna
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
 import { Input } from '@/design-system/components/Input';
-import { Badge } from '@/design-system/components/Badge';
 import { useParams, useRouter } from 'next/navigation';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 
@@ -79,6 +79,15 @@ const CATEGORY_FACILITIES_MAP: Record<string, string[]> = {
   ],
 };
 
+function extractErrMsg(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === 'object' && 'response' in err) {
+    const resp = (err as { response?: { data?: { message?: string } } }).response;
+    if (resp?.data?.message) return resp.data.message;
+  }
+  return fallback;
+}
+
 export default function ServicesPage() {
   const params = useParams();
   const router = useRouter();
@@ -88,18 +97,18 @@ export default function ServicesPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // Form state
   const [serviceName, setServiceName] = useState('');
   const [serviceType, setServiceType] = useState('room');
   const [price, setPrice] = useState('');
   const [priceUnit, setPriceUnit] = useState('per night');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [maxCapacity, setMaxCapacity] = useState('2');
   const [selectedFacilities, setSelectedFacilities] = useState<string[]>([]);
   const [customFacility, setCustomFacility] = useState('');
   const [blueprint, setBlueprint] = useState<ServiceBlueprint | null>(null);
-  const [blueprintAttrs, setBlueprintAttrs] = useState<Record<string, any>>({});
+  const [blueprintAttrs, setBlueprintAttrs] = useState<Record<string, unknown>>({});
   const [schemaErrors, setSchemaErrors] = useState<Record<string, string>>({});
   const [isCreating, setIsCreating] = useState(false);
 
@@ -114,11 +123,16 @@ export default function ServicesPage() {
     const slug = slugMap[serviceType] || serviceType || 'hotel';
     masterApi
       .getBlueprintBySlug(slug)
-      .then((res: any) => setBlueprint(res?.data || res || null))
+      .then((res: unknown) => {
+        const bp =
+          res && typeof res === 'object' && 'data' in res
+            ? (res as { data: ServiceBlueprint | null }).data
+            : (res as ServiceBlueprint | null);
+        setBlueprint(bp || null);
+      })
       .catch(() => setBlueprint(null));
   }, [serviceType]);
 
-  // Update default priceUnit when serviceType changes
   const handleTypeChange = (newType: string) => {
     setServiceType(newType);
     if (newType === 'room') setPriceUnit('per night');
@@ -128,7 +142,6 @@ export default function ServicesPage() {
     else if (newType === 'menu_item') setPriceUnit('per portion');
     else setPriceUnit('per unit');
 
-    // Reset facilities for new type
     setSelectedFacilities([]);
   };
 
@@ -151,22 +164,37 @@ export default function ServicesPage() {
     setCustomFacility('');
   };
 
-  const loadServices = () => {
+  const reloadServices = useCallback(async () => {
     setLoading(true);
+    try {
+      const res = await vendorApi.getServices(id);
+      setServices(res.data || []);
+    } catch (err) {
+      console.error(err);
+      setError('Failed to load services.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
     vendorApi
       .getServices(id)
       .then(res => {
-        setServices(res.data);
+        if (!active) return;
+        setServices(res.data || []);
       })
       .catch(err => {
         console.error(err);
-        setError('Failed to load services.');
+        if (active) setError('Failed to load services.');
       })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    loadServices();
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const handleCreateService = async (e: React.FormEvent) => {
@@ -197,7 +225,7 @@ export default function ServicesPage() {
         priceUnit: priceUnit.trim() || 'per unit',
         description: description.trim() || undefined,
         imageUrl: imageUrl.trim() || undefined,
-        maxCapacity: isNaN(capacityNum as number) ? undefined : capacityNum,
+        maxCapacity: Number.isNaN(capacityNum as number) ? undefined : capacityNum,
         facilities: selectedFacilities.length > 0 ? selectedFacilities : undefined,
         attributes: Object.keys(blueprintAttrs).length > 0 ? blueprintAttrs : undefined,
       });
@@ -207,14 +235,15 @@ export default function ServicesPage() {
       setPrice('');
       setDescription('');
       setImageUrl('');
+      setPreviewFailed(false);
       setMaxCapacity('2');
       setSelectedFacilities([]);
       setBlueprintAttrs({});
       setSchemaErrors({});
-      loadServices();
-    } catch (err: any) {
+      await reloadServices();
+    } catch (err: unknown) {
       console.error(err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to create service.');
+      setError(extractErrMsg(err, 'Failed to create service.'));
     } finally {
       setIsCreating(false);
     }
@@ -224,10 +253,10 @@ export default function ServicesPage() {
     if (!confirm('Are you sure you want to delete this service?')) return;
     try {
       await vendorApi.deleteService(serviceId);
-      loadServices();
-    } catch (err: any) {
+      await reloadServices();
+    } catch (err: unknown) {
       console.error(err);
-      setError(err?.response?.data?.message || 'Failed to delete service.');
+      setError(extractErrMsg(err, 'Failed to delete service.'));
     }
   };
 
@@ -239,10 +268,10 @@ export default function ServicesPage() {
             &larr; Businesses
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
-              Services & Offerings Catalogue
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
+              Services &amp; Offerings Catalogue
             </h1>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-0.5">
+            <p className="text-xs text-secondary mt-0.5">
               Add accommodations, rentals, tours, and dining packages with rich amenities and photos.
             </p>
           </div>
@@ -252,35 +281,34 @@ export default function ServicesPage() {
       <BusinessNavTabs businessId={id} activeTab="services" />
 
       {error && (
-        <div className="p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
+        <div className="p-3 bg-error/10 text-error rounded-md border border-error/20">
           {error}
         </div>
       )}
 
       {success && (
-        <div className="p-3 bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200">
-          ✓ {success}
+        <div className="p-3 bg-success/10 text-success rounded-md border border-success/20">
+          {success}
         </div>
       )}
 
-      {/* Service Creation Form */}
-      <form onSubmit={handleCreateService} className="space-y-5 p-5 border border-[var(--color-wakeru-border)] rounded-xl bg-white dark:bg-[var(--color-wakeru-surface)] shadow-sm">
-        <div className="border-b pb-3">
-          <h2 className="text-lg font-bold text-[var(--color-wakeru-text-primary)]">
+      <form onSubmit={handleCreateService} className="space-y-5 p-5 border border-default rounded-xl bg-surface shadow-sm">
+        <div className="border-b border-default pb-3">
+          <h2 className="text-lg font-bold text-primary">
             + Add New Service or Offering
           </h2>
-          <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
+          <p className="text-xs text-secondary">
             Configure pricing, category-specific facilities, and visual representations for travelers.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Input 
-            label="Service Name *" 
-            value={serviceName} 
-            onChange={e => setServiceName(e.target.value)} 
+          <Input
+            label="Service Name *"
+            value={serviceName}
+            onChange={e => setServiceName(e.target.value)}
             placeholder="e.g. Deluxe Sea-View Room, Yamaha Aerox 155, Scuba Intro Dive"
-            required 
+            required
           />
 
           <div>
@@ -288,65 +316,70 @@ export default function ServicesPage() {
             <select
               value={serviceType}
               onChange={e => handleTypeChange(e.target.value)}
-              className="w-full px-3 py-2 border rounded-md bg-transparent text-sm"
+              className="w-full px-3 py-2 border border-default rounded-md bg-surface text-primary text-sm"
             >
-              <option value="room">🏨 Room / Accommodation</option>
-              <option value="table">🍽️ Table Reservation / Dining</option>
-              <option value="rental_unit">🚗 Rental Unit (Bike, Scooter, Car)</option>
-              <option value="activity">🏄 Water Sports / Outdoor Activity</option>
-              <option value="tour">🎒 Guided Tour / Sightseeing</option>
-              <option value="package">📦 Complete Experience Package</option>
-              <option value="menu_item">🍹 Special Menu Item / Tasting</option>
-              <option value="other">✨ Other Custom Service</option>
+              <option value="room">Room / Accommodation</option>
+              <option value="table">Table Reservation / Dining</option>
+              <option value="rental_unit">Rental Unit (Bike, Scooter, Car)</option>
+              <option value="activity">Water Sports / Outdoor Activity</option>
+              <option value="tour">Guided Tour / Sightseeing</option>
+              <option value="package">Complete Experience Package</option>
+              <option value="menu_item">Special Menu Item / Tasting</option>
+              <option value="other">Other Custom Service</option>
             </select>
           </div>
 
-          <Input 
-            label="Price (INR ₹) *" 
+          <Input
+            label="Price (INR ₹) *"
             type="number"
             step="1"
             min="0"
-            value={price} 
-            onChange={e => setPrice(e.target.value)} 
+            value={price}
+            onChange={e => setPrice(e.target.value)}
             placeholder="e.g. 2400"
-            required 
+            required
           />
 
-          <Input 
-            label="Price Unit" 
-            value={priceUnit} 
-            onChange={e => setPriceUnit(e.target.value)} 
+          <Input
+            label="Price Unit"
+            value={priceUnit}
+            onChange={e => setPriceUnit(e.target.value)}
             placeholder="e.g. per night, per person, per 24 hours"
           />
 
-          <Input 
-            label="Max Guests / Capacity" 
+          <Input
+            label="Max Guests / Capacity"
             type="number"
             min="1"
-            value={maxCapacity} 
-            onChange={e => setMaxCapacity(e.target.value)} 
+            value={maxCapacity}
+            onChange={e => setMaxCapacity(e.target.value)}
             placeholder="e.g. 2"
           />
 
-          <Input 
-            label="Service Photo URL (optional)" 
-            value={imageUrl} 
-            onChange={e => setImageUrl(e.target.value)} 
+          <Input
+            label="Service Photo URL (optional)"
+            value={imageUrl}
+            onChange={e => {
+              setImageUrl(e.target.value);
+              setPreviewFailed(false);
+            }}
             placeholder="https://images.unsplash.com/..."
           />
         </div>
 
-        {/* Thumbnail Preview */}
-        {imageUrl.trim() && (
-          <div className="flex items-center gap-3 p-3 bg-[var(--color-wakeru-surface-muted)] rounded-lg">
-            <img
+        {imageUrl.trim() && !previewFailed && (
+          <div className="flex items-center gap-3 p-3 bg-surface-muted rounded-lg">
+            <Image
               src={imageUrl}
               alt="Preview"
-              className="w-16 h-16 object-cover rounded-md border"
-              onError={(e) => ((e.target as any).style.display = 'none')}
+              width={64}
+              height={64}
+              unoptimized
+              className="w-16 h-16 object-cover rounded-md border border-default"
+              onError={() => setPreviewFailed(true)}
             />
-            <div className="text-xs text-[var(--color-wakeru-text-secondary)]">
-              <span className="font-semibold block text-[var(--color-wakeru-text-primary)]">Photo Preview</span>
+            <div className="text-xs text-secondary">
+              <span className="font-semibold block text-primary">Photo Preview</span>
               This image will be showcased to travelers on the booking card and digital voucher.
             </div>
           </div>
@@ -358,18 +391,17 @@ export default function ServicesPage() {
             value={description}
             onChange={e => setDescription(e.target.value)}
             rows={2}
-            className="w-full px-3 py-2 border rounded-md bg-transparent text-sm"
+            className="w-full px-3 py-2 border border-default rounded-md bg-surface text-primary text-sm"
             placeholder="Detail what is included, check-in timings, policies, or gear provided..."
           />
         </div>
 
-        {/* Category Facilities & Amenities Selector */}
-        <div className="space-y-2 pt-2 border-t">
+        <div className="space-y-2 pt-2 border-t border-default">
           <div className="flex items-center justify-between">
-            <label className="block text-sm font-semibold text-[var(--color-wakeru-text-primary)]">
-              Facilities & Included Amenities ({selectedFacilities.length} selected)
+            <label className="block text-sm font-semibold text-primary">
+              Facilities &amp; Included Amenities ({selectedFacilities.length} selected)
             </label>
-            <span className="text-xs text-[var(--color-wakeru-text-muted)]">
+            <span className="text-xs text-muted">
               Tap chips to toggle
             </span>
           </div>
@@ -384,8 +416,8 @@ export default function ServicesPage() {
                   onClick={() => toggleFacility(facility)}
                   className={`text-xs px-3 py-1.5 rounded-full transition-all border font-medium flex items-center gap-1 ${
                     isSelected
-                      ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
-                      : 'bg-[var(--color-wakeru-surface-muted)] text-[var(--color-wakeru-text-secondary)] border-transparent hover:border-gray-300'
+                      ? 'bg-primary text-inverse border-primary shadow-sm'
+                      : 'bg-surface-muted text-secondary border-default hover:text-primary'
                   }`}
                 >
                   <span>{isSelected ? '✓' : '+'}</span>
@@ -395,14 +427,13 @@ export default function ServicesPage() {
             })}
           </div>
 
-          {/* Add custom facility */}
           <div className="flex items-center gap-2 pt-2">
             <input
               type="text"
               value={customFacility}
               onChange={e => setCustomFacility(e.target.value)}
               placeholder="Add other custom amenity..."
-              className="text-xs px-3 py-1.5 border rounded-lg bg-transparent flex-1 max-w-xs"
+              className="text-xs px-3 py-1.5 border border-default rounded-lg bg-surface text-primary flex-1 max-w-xs"
               onKeyDown={e => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
@@ -425,19 +456,18 @@ export default function ServicesPage() {
         />
 
         <div className="flex justify-end pt-3">
-          <Button type="submit" disabled={isCreating} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+          <Button type="submit" variant="primary" disabled={isCreating}>
             {isCreating ? 'Adding Service...' : 'Add Service to Catalogue'}
           </Button>
         </div>
       </form>
 
-      {/* Services List Table */}
       {loading ? (
-        <p className="text-[var(--color-wakeru-text-secondary)]">Loading catalogue...</p>
+        <p className="text-secondary">Loading catalogue...</p>
       ) : (
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-[var(--color-wakeru-text-primary)]">
+            <h2 className="text-lg font-bold text-primary">
               Active Services ({services.length})
             </h2>
           </div>
@@ -449,14 +479,14 @@ export default function ServicesPage() {
                 <TableHead>Type</TableHead>
                 <TableHead>Price</TableHead>
                 <TableHead>Capacity</TableHead>
-                <TableHead>Facilities & Description</TableHead>
+                <TableHead>Facilities &amp; Description</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {services.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center text-[var(--color-wakeru-text-secondary)] py-8">
+                  <TableCell colSpan={6} className="text-center text-secondary py-8">
                     No services found. Add your first service above to begin taking bookings.
                   </TableCell>
                 </TableRow>
@@ -471,36 +501,39 @@ export default function ServicesPage() {
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-3">
                           {service.imageUrl ? (
-                            <img
+                            <Image
                               src={service.imageUrl}
                               alt={sName}
-                              className="w-10 h-10 object-cover rounded-lg border shrink-0"
+                              width={40}
+                              height={40}
+                              unoptimized
+                              className="w-10 h-10 object-cover rounded-lg border border-default shrink-0"
                             />
                           ) : (
-                            <div className="w-10 h-10 rounded-lg bg-[var(--color-wakeru-surface-muted)] flex items-center justify-center text-sm shrink-0">
-                              🏷️
+                            <div className="w-10 h-10 rounded-lg bg-surface-muted flex items-center justify-center text-sm shrink-0">
+                              #
                             </div>
                           )}
                           <span className="font-semibold text-sm">{sName}</span>
                         </div>
                       </TableCell>
                       <TableCell>
-                        <span className="capitalize px-2 py-0.5 text-xs rounded bg-gray-100 dark:bg-gray-800 font-mono">
+                        <span className="capitalize px-2 py-0.5 text-xs rounded bg-surface-muted font-mono">
                           {service.serviceType || 'other'}
                         </span>
                       </TableCell>
                       <TableCell className="font-bold">
                         ₹{(pMinor / 100).toLocaleString('en-IN')}
-                        <span className="text-xs font-normal text-[var(--color-wakeru-text-muted)] block">
+                        <span className="text-xs font-normal text-muted block">
                           {service.priceUnit || 'per unit'}
                         </span>
                       </TableCell>
-                      <TableCell className="text-xs text-[var(--color-wakeru-text-secondary)]">
-                        {service.maxCapacity ? `👥 ${service.maxCapacity} guests` : '-'}
+                      <TableCell className="text-xs text-secondary">
+                        {service.maxCapacity ? `${service.maxCapacity} guests` : '-'}
                       </TableCell>
                       <TableCell className="max-w-xs">
                         {service.description && (
-                          <p className="text-xs text-[var(--color-wakeru-text-secondary)] truncate mb-1">
+                          <p className="text-xs text-secondary truncate mb-1">
                             {service.description}
                           </p>
                         )}
@@ -509,13 +542,13 @@ export default function ServicesPage() {
                             {facilitiesList.slice(0, 3).map((f, i) => (
                               <span
                                 key={i}
-                                className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200/50"
+                                className="text-xs px-1.5 py-0.5 rounded bg-success/10 text-success border border-success/20"
                               >
                                 {f}
                               </span>
                             ))}
                             {facilitiesList.length > 3 && (
-                              <span className="text-[10px] text-gray-500">
+                              <span className="text-xs text-muted">
                                 +{facilitiesList.length - 3} more
                               </span>
                             )}
@@ -538,4 +571,3 @@ export default function ServicesPage() {
     </div>
   );
 }
-

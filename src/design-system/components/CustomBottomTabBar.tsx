@@ -55,7 +55,7 @@ export function CustomBottomTabBar({
   return (
     <nav
       aria-label="Mobile primary navigation"
-      className="md:hidden fixed bottom-0 inset-x-0 glass-panel-prominent border-t flex items-center justify-around safe-pb"
+      className="md:hidden fixed bottom-0 inset-x-0 glass-panel-prominent border-t flex items-center justify-around safe-pb safe-pl safe-pr"
       style={{
         zIndex: 'var(--token-semantic-z-index-overlay)',
         minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',

@@ -7,24 +7,37 @@ import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { Card } from '@/design-system/components/Card';
 
+interface AdminCampaign {
+  id: string;
+  title?: string;
+  name?: string;
+  businessId?: string;
+  dailyBudgetMinor?: number;
+  moderationStatus?: string;
+  status?: string;
+}
+
 export default function AdminCampaignsPage() {
-  const [campaigns, setCampaigns] = useState<any[]>([]);
+  const [campaigns, setCampaigns] = useState<AdminCampaign[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchCampaigns = async () => {
-    setLoading(true);
-    try {
-      const res = await adminApi.getCampaigns();
-      setCampaigns(Array.isArray(res?.data) ? res.data : []);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchCampaigns();
+    let active = true;
+    async function load() {
+      try {
+        const res = await adminApi.getCampaigns();
+        if (!active) return;
+        setCampaigns(Array.isArray(res?.data) ? (res.data as AdminCampaign[]) : []);
+      } catch (e) {
+        console.error(e);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleReview = async (id: string, status: string) => {
@@ -40,21 +53,20 @@ export default function AdminCampaignsPage() {
 
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
       <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-bold uppercase tracking-wider mb-2">
-          🚀 Promotional Placements
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
+          Promotional Placements
         </div>
-        <h1 className="text-3xl font-extrabold text-[var(--color-wakeru-text-primary)]">
+        <h1 className="text-3xl font-extrabold text-primary">
           Ad Campaign Moderation
         </h1>
-        <p className="text-sm text-[var(--color-wakeru-text-secondary)] mt-1">
+        <p className="text-sm text-secondary mt-1">
           Review and approve sponsored vendor visibility across Discover search feeds and travel blueprints.
         </p>
       </div>
 
       {loading ? (
-        <Card className="animate-pulse h-64 bg-[var(--color-wakeru-surface-muted)]" />
+        <Card className="animate-pulse h-64 bg-surface-muted" />
       ) : (
         <Card className="overflow-hidden">
           <Table>
@@ -70,22 +82,22 @@ export default function AdminCampaignsPage() {
             <TableBody>
               {campaigns.map(campaign => (
                 <TableRow key={campaign.id}>
-                  <TableCell className="font-mono font-bold text-xs text-[var(--color-wakeru-text-primary)]">
+                  <TableCell className="font-mono font-bold text-xs text-primary">
                     {campaign.id}
                   </TableCell>
 
                   <TableCell>
-                    <div className="font-bold text-sm text-[var(--color-wakeru-text-primary)]">
+                    <div className="font-bold text-sm text-primary">
                       {campaign.title || campaign.name || 'Targeted Promo'}
                     </div>
                     {campaign.businessId && (
-                      <div className="text-[10px] text-[var(--color-wakeru-text-muted)] font-mono">
+                      <div className="text-xs text-muted font-mono">
                         Venue: {campaign.businessId}
                       </div>
                     )}
                   </TableCell>
 
-                  <TableCell className="font-bold text-xs text-[var(--color-wakeru-text-primary)]">
+                  <TableCell className="font-bold text-xs text-primary">
                     ₹{campaign.dailyBudgetMinor ? (campaign.dailyBudgetMinor / 100).toLocaleString('en-IN') : '500'} / day
                   </TableCell>
 
@@ -98,7 +110,7 @@ export default function AdminCampaignsPage() {
                           ? 'danger'
                           : 'warning'
                       }
-                      className="text-[10px]"
+                      className="text-xs"
                     >
                       {campaign.moderationStatus || campaign.status || 'PENDING'}
                     </Badge>
@@ -111,7 +123,7 @@ export default function AdminCampaignsPage() {
                       onClick={() => handleReview(campaign.id, 'APPROVED')}
                       className="text-xs"
                     >
-                      Approve ✓
+                      Approve
                     </Button>
                     <Button
                       variant="danger"
@@ -127,7 +139,7 @@ export default function AdminCampaignsPage() {
 
               {campaigns.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-12 text-xs text-[var(--color-wakeru-text-secondary)]">
+                  <TableCell colSpan={5} className="text-center py-12 text-xs text-secondary">
                     No active advertising campaigns pending review.
                   </TableCell>
                 </TableRow>

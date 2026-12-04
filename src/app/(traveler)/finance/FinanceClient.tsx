@@ -1,0 +1,1109 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { SimpleBarChart, SimpleDonut } from '@/components/charts/Charts';
+import {
+  useBills,
+  useBudget,
+  useContributeToGoal,
+  useCreateBill,
+  useCreateGoal,
+  useCreateLending,
+  useDebtSummary,
+  useFinanceAnalytics,
+  useFinanceDashboard,
+  useGoals,
+  useLendingList,
+  usePayBill,
+  useRecordRepayment,
+  useSetBudget,
+  useSkipBill,
+  useSyncTripExpenses,
+} from '@/hooks/useFinance';
+import { formatCurrency, formatDate, formatShortDate } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import {
+  EmptyState,
+  ProgressBar,
+  RetryErrorState,
+  Skeleton,
+} from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
+import {
+  ScrollableTabs,
+  SegmentedTabs,
+} from '@/design-system/components/SegmentedControl';
+import { Typography } from '@/design-system/components/Typography';
+
+type FinanceTabId =
+  | 'Overview'
+  | 'Analytics'
+  | 'Budget'
+  | 'Bills'
+  | 'Goals'
+  | 'Debts';
+
+const FINANCE_TABS: Array<{
+  key: FinanceTabId;
+  label: string;
+  icon: AppIconName;
+}> = [
+  { key: 'Overview', label: 'Overview', icon: 'home' },
+  { key: 'Analytics', label: 'Analytics', icon: 'bar-chart-2' },
+  { key: 'Budget', label: 'Budget', icon: 'pie-chart' },
+  { key: 'Bills', label: 'Bills', icon: 'file-text' },
+  { key: 'Goals', label: 'Goals', icon: 'sparkles' },
+  { key: 'Debts', label: 'Debts', icon: 'users' },
+];
+
+const PERIOD_TABS = new Set<FinanceTabId>(['Overview', 'Analytics', 'Budget']);
+
+function currentYM(): string {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function shiftMonth(ym: string, delta: number): string {
+  const [y, m] = ym.split('-').map(Number);
+  const total = y * 12 + (m - 1) + delta;
+  const ny = Math.floor(total / 12);
+  const nm = (total % 12) + 1;
+  return `${ny}-${String(nm).padStart(2, '0')}`;
+}
+
+function monthLabel(ym: string): string {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-IN', {
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+const CHART_PALETTE = [
+  'var(--token-domain-colors-expense-category-food)',
+  'var(--token-domain-colors-expense-category-stay)',
+  'var(--token-domain-colors-expense-category-transport)',
+  'var(--token-domain-colors-expense-category-activity)',
+  'var(--token-domain-colors-expense-category-shopping)',
+  'var(--token-domain-colors-expense-category-other)',
+];
+
+export function FinanceClient() {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<FinanceTabId>('Overview');
+  const [includeTripExpenses, setIncludeTripExpenses] = useState(false);
+  const [month, setMonth] = useState<string>(currentYM);
+
+  const [budgetModalOpen, setBudgetModalOpen] = useState(false);
+  const [budgetInput, setBudgetInput] = useState('50000');
+
+  const [billModalOpen, setBillModalOpen] = useState(false);
+  const [billTitle, setBillTitle] = useState('');
+  const [billAmount, setBillAmount] = useState('');
+  const [billDueDate, setBillDueDate] = useState(() =>
+    new Date().toISOString().split('T')[0],
+  );
+
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
+  const [goalTitle, setGoalTitle] = useState('');
+  const [goalTarget, setGoalTarget] = useState('');
+
+  const [lendingModalOpen, setLendingModalOpen] = useState(false);
+  const [lendingType, setLendingType] = useState<'lent' | 'borrowed'>('lent');
+  const [lendingPerson, setLendingPerson] = useState('');
+  const [lendingAmount, setLendingAmount] = useState('');
+
+  const {
+    data: dashboard,
+    isLoading,
+    isError,
+    error,
+    isFetching,
+    refetch,
+  } = useFinanceDashboard({ month, includeTripExpenses });
+
+  const { data: analytics } = useFinanceAnalytics({
+    period: 'month',
+    includeTripExpenses,
+  });
+  const { data: budget } = useBudget({ month, includeTripExpenses });
+  const { data: bills = [] } = useBills();
+  const { data: goals = [] } = useGoals();
+  const { data: debtSummary } = useDebtSummary({ includeTrips: true });
+  const { data: lendingData } = useLendingList({ limit: 50 });
+
+  const syncTripsMutation = useSyncTripExpenses();
+  const setBudgetMutation = useSetBudget();
+  const createBillMutation = useCreateBill();
+  const payBillMutation = usePayBill();
+  const skipBillMutation = useSkipBill();
+  const createGoalMutation = useCreateGoal();
+  const contributeGoalMutation = useContributeToGoal();
+  const createLendingMutation = useCreateLending();
+  const recordRepaymentMutation = useRecordRepayment();
+
+  const lendingRecords = useMemo(() => {
+    if (!lendingData) return [];
+    const obj = lendingData as unknown as Record<string, unknown>;
+    if (Array.isArray(obj.records)) return obj.records as Array<Record<string, unknown>>;
+    if (Array.isArray(obj.lending)) return obj.lending as Array<Record<string, unknown>>;
+    if (Array.isArray(obj.items)) return obj.items as Array<Record<string, unknown>>;
+    return [];
+  }, [lendingData]);
+
+  const mo = dashboard?.monthlyOverview;
+  const spent = Number(mo?.totalExpense ?? 0);
+  const income = Number(mo?.totalIncome ?? 0);
+  const budgetCap = Number(mo?.budget ?? budget?.totalBudget ?? 0);
+  const dailyAvg = Number(mo?.averageDailyExpense ?? 0);
+  const hasBudget = budgetCap > 0;
+  const isOver = hasBudget && spent > budgetCap;
+  const left = Math.max(budgetCap - spent, 0);
+  const over = Math.max(spent - budgetCap, 0);
+  const percent = hasBudget ? (spent / budgetCap) * 100 : 0;
+  const txCount = Number(dashboard?.stats?.transactionCount ?? 0);
+  const pendingDebtsCount = Number(
+    dashboard?.stats?.pendingDebtsCount ?? dashboard?.debts?.length ?? 0,
+  );
+
+  const showPeriodControls = PERIOD_TABS.has(activeTab);
+
+  const handleSaveBudget = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Number(budgetInput);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      showToast.warning('Invalid Amount', 'Enter a positive monthly budget amount.');
+      return;
+    }
+    try {
+      await setBudgetMutation.mutateAsync({
+        month,
+        totalBudget: numeric,
+        categoryBudgets: budget?.categoryBudgets || [],
+      });
+      showToast.success('Budget Saved', `Monthly cap updated for ${monthLabel(month)}.`);
+      setBudgetModalOpen(false);
+    } catch (err) {
+      showToast.fromError(err, 'Budget Update Failed');
+    }
+  };
+
+  const handleCreateBill = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Number(billAmount);
+    if (!billTitle.trim() || !Number.isFinite(numeric) || numeric <= 0) {
+      showToast.warning('Required Fields', 'Enter bill title and amount.');
+      return;
+    }
+    try {
+      await createBillMutation.mutateAsync({
+        title: billTitle.trim(),
+        amount: numeric,
+        currency: 'INR',
+        dueDate: billDueDate,
+        frequency: 'monthly',
+        category: 'bills',
+        autoPay: false,
+        reminderDays: 3,
+      });
+      showToast.success('Bill Added', `${billTitle.trim()} scheduled.`);
+      setBillTitle('');
+      setBillAmount('');
+      setBillModalOpen(false);
+    } catch (err) {
+      showToast.fromError(err, 'Bill Creation Failed');
+    }
+  };
+
+  const handleCreateGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Number(goalTarget);
+    if (!goalTitle.trim() || !Number.isFinite(numeric) || numeric <= 0) {
+      showToast.warning('Required Fields', 'Enter goal title and target amount.');
+      return;
+    }
+    try {
+      await createGoalMutation.mutateAsync({
+        title: goalTitle.trim(),
+        targetAmount: numeric,
+        currency: 'INR',
+        targetDate: new Date(Date.now() + 90 * 86_400_000).toISOString(),
+        category: 'travel',
+      });
+      showToast.success('Goal Created', `${goalTitle.trim()} added to savings goals.`);
+      setGoalTitle('');
+      setGoalTarget('');
+      setGoalModalOpen(false);
+    } catch (err) {
+      showToast.fromError(err, 'Goal Creation Failed');
+    }
+  };
+
+  const handleCreateLending = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const numeric = Number(lendingAmount);
+    if (!lendingPerson.trim() || !Number.isFinite(numeric) || numeric <= 0) {
+      showToast.warning('Required Fields', 'Enter person name and amount.');
+      return;
+    }
+    try {
+      await createLendingMutation.mutateAsync({
+        type: lendingType,
+        personName: lendingPerson.trim(),
+        amount: numeric,
+        date: new Date().toISOString(),
+      });
+      showToast.success('Entry Saved', 'Lending record logged cleanly.');
+      setLendingPerson('');
+      setLendingAmount('');
+      setLendingModalOpen(false);
+    } catch (err) {
+      showToast.fromError(err, 'Lending Entry Failed');
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <Typography variant="h1" weight="bold" color="textPrimary">
+            Regular Expenses
+          </Typography>
+          <Typography variant="bodySm" color="textSecondary">
+            Track monthly spending, budgets, bills, savings goals, and IOUs.
+          </Typography>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isFetching}
+            onClick={() => void refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={16} />}
+          >
+            Refresh
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push('/finance/transactions')}
+            leftIcon={<AppIcon name="file-text" size={16} />}
+          >
+            Transactions
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push('/finance/timeline')}
+            leftIcon={<AppIcon name="clock" size={16} />}
+          >
+            Timeline
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => router.push('/finance/add')}
+            leftIcon={<AppIcon name="plus" size={16} />}
+          >
+            Log Expense
+          </Button>
+        </div>
+      </div>
+
+      {/* Period & Lens Controls */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ScrollableTabs
+          tabs={FINANCE_TABS}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          variant="pill"
+          size="sm"
+          ariaLabel="Finance views"
+        />
+
+        {showPeriodControls ? (
+          <div className="flex flex-wrap items-center gap-3">
+            <SegmentedTabs<'personal' | 'trips'>
+              tabs={[
+                { key: 'personal', label: 'Personal' },
+                { key: 'trips', label: 'Include trips' },
+              ]}
+              activeKey={includeTripExpenses ? 'trips' : 'personal'}
+              onChange={(key) => setIncludeTripExpenses(key === 'trips')}
+              size="sm"
+            />
+
+            <div
+              className="inline-flex items-center gap-1 rounded-xl border px-2 py-1"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-surface-elevated)',
+                borderColor: 'var(--token-semantic-colors-border-default)',
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Previous month"
+                onClick={() => setMonth((prev) => shiftMonth(prev, -1))}
+                className="p-1.5 rounded-lg cursor-pointer"
+                style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+              >
+                <AppIcon name="chevron-left" size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMonth(currentYM())}
+                className="px-2 text-xs font-bold cursor-pointer"
+                style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+              >
+                {monthLabel(month)}
+              </button>
+              <button
+                type="button"
+                aria-label="Next month"
+                onClick={() => setMonth((prev) => shiftMonth(prev, 1))}
+                className="p-1.5 rounded-lg cursor-pointer"
+                style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+              >
+                <AppIcon name="chevron-right" size={16} />
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {/* 4 KPI Quick Stats */}
+      {isLoading && !dashboard ? (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <Skeleton height={100} />
+          <Skeleton height={100} />
+          <Skeleton height={100} />
+          <Skeleton height={100} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <Card
+            variant="outlined"
+            padding="md"
+            interactive
+            onPress={() => setActiveTab('Analytics')}
+            className="space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Typography variant="caption" color="textTertiary">
+                SPENT
+              </Typography>
+              {hasBudget ? (
+                <Badge
+                  variant={isOver ? 'danger' : 'neutral'}
+                  label={`${Math.round(percent)}%`}
+                />
+              ) : null}
+            </div>
+            <Typography
+              variant="h3"
+              weight="bold"
+              color={isOver ? 'danger' : 'textPrimary'}
+            >
+              {formatCurrency(spent, 'INR')}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {hasBudget
+                ? `of ${formatCurrency(budgetCap, 'INR')} limit`
+                : `Avg ${formatCurrency(dailyAvg, 'INR')}/day`}
+            </Typography>
+            {hasBudget ? (
+              <ProgressBar
+                progress={percent / 100}
+                variant={isOver ? 'danger' : 'accent'}
+              />
+            ) : null}
+          </Card>
+
+          <Card
+            variant="outlined"
+            padding="md"
+            interactive
+            onPress={() =>
+              hasBudget ? setActiveTab('Budget') : setBudgetModalOpen(true)
+            }
+            className="space-y-1.5"
+          >
+            <Typography variant="caption" color="textTertiary">
+              {isOver ? 'OVER BUDGET' : hasBudget ? 'LEFT TO SPEND' : 'BUDGET'}
+            </Typography>
+            <Typography
+              variant="h3"
+              weight="bold"
+              color={
+                hasBudget ? (isOver ? 'danger' : 'success') : 'primary'
+              }
+            >
+              {hasBudget
+                ? formatCurrency(isOver ? over : left, 'INR')
+                : 'Set cap'}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {hasBudget
+                ? isOver
+                  ? 'Above monthly cap'
+                  : 'Remaining this month'
+                : 'Click to configure'}
+            </Typography>
+          </Card>
+
+          <Card
+            variant="outlined"
+            padding="md"
+            interactive
+            onPress={() => setActiveTab('Analytics')}
+            className="space-y-1.5"
+          >
+            <Typography variant="caption" color="textTertiary">
+              {income > 0 ? 'INCOME' : 'TRANSACTIONS'}
+            </Typography>
+            <Typography
+              variant="h3"
+              weight="bold"
+              color={income > 0 ? 'success' : 'textPrimary'}
+            >
+              {income > 0 ? formatCurrency(income, 'INR') : String(txCount)}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {txCount} logged entr{txCount === 1 ? 'y' : 'ies'}
+            </Typography>
+          </Card>
+
+          <Card
+            variant="outlined"
+            padding="md"
+            interactive
+            onPress={() => setActiveTab('Debts')}
+            className="space-y-1.5"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <Typography variant="caption" color="textTertiary">
+                SPLITS &amp; DEBTS
+              </Typography>
+              {pendingDebtsCount > 0 ? (
+                <Badge variant="warning" label="Pending" />
+              ) : null}
+            </div>
+            <Typography
+              variant="h3"
+              weight="bold"
+              color={pendingDebtsCount > 0 ? 'warning' : 'success'}
+            >
+              {pendingDebtsCount > 0 ? String(pendingDebtsCount) : 'Settled'}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {pendingDebtsCount > 0
+                ? 'Awaiting settlement'
+                : 'No pending balances'}
+            </Typography>
+          </Card>
+        </div>
+      )}
+
+      {isError ? (
+        <RetryErrorState
+          title="Could not load Finance Dashboard"
+          message={
+            error instanceof Error
+              ? error.message
+              : 'Check your connection and retry.'
+          }
+          onRetry={() => void refetch()}
+        />
+      ) : null}
+
+      {/* Tab Content */}
+      {activeTab === 'Overview' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div className="lg:col-span-7 space-y-5">
+            <GlassCard padding="lg" className="space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Recent Transactions
+                </Typography>
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    loading={syncTripsMutation.isPending}
+                    onClick={() => void syncTripsMutation.mutateAsync(undefined)}
+                  >
+                    Sync Trip Expenses
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => router.push('/finance/transactions')}
+                  >
+                    View All
+                  </Button>
+                </div>
+              </div>
+
+              {(dashboard?.recentTransactions ?? []).length === 0 ? (
+                <EmptyState
+                  icon="wallet"
+                  title="No transactions recorded"
+                  description="Log personal income, daily expenses, or sync your shared trip expenses."
+                  actionLabel="Add Transaction"
+                  onAction={() => router.push('/finance/transaction/create')}
+                />
+              ) : (
+                <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                  {(dashboard?.recentTransactions ?? []).slice(0, 8).map((tx) => {
+                    const isIncome = tx.type === 'income' || tx.type === 'settlement_received';
+                    return (
+                      <button
+                        key={tx._id}
+                        type="button"
+                        onClick={() => router.push(`/finance/transaction/${tx._id}`)}
+                        className="w-full flex items-center justify-between py-3 gap-3 text-left cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                            {tx.title}
+                          </Typography>
+                          <Typography variant="caption" color="textSecondary">
+                            {tx.category} · {tx.paymentMethod} ·{' '}
+                            {tx.date ? formatShortDate(tx.date) : ''}
+                          </Typography>
+                        </div>
+                        <Typography
+                          variant="bodySm"
+                          weight="bold"
+                          color={isIncome ? 'success' : 'textPrimary'}
+                        >
+                          {isIncome ? '+' : '-'}
+                          {formatCurrency(tx.amount, tx.currency || 'INR')}
+                        </Typography>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </GlassCard>
+          </div>
+
+          <div className="lg:col-span-5 space-y-5">
+            <Card variant="outlined" padding="lg" className="space-y-4">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Category Breakdown
+              </Typography>
+              {(dashboard?.categoryBreakdown ?? []).length === 0 ? (
+                <Typography variant="bodySm" color="textSecondary">
+                  No category spend recorded for {monthLabel(month)}.
+                </Typography>
+              ) : (
+                <div className="space-y-3">
+                  {(dashboard?.categoryBreakdown ?? []).map((item, idx) => (
+                    <div key={item.category} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <Typography variant="caption" weight="semibold" color="textPrimary">
+                          {item.category}
+                        </Typography>
+                        <Typography
+                          variant="caption"
+                          weight="bold"
+                          color={item.isOverBudget ? 'danger' : 'textPrimary'}
+                        >
+                          {formatCurrency(item.spent, 'INR')}
+                        </Typography>
+                      </div>
+                      <ProgressBar
+                        progress={Math.min((item.percentOfTotal || 0) / 100, 1)}
+                        variant={item.isOverBudget ? 'danger' : idx === 0 ? 'accent' : 'default'}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </div>
+      ) : null}
+
+      {activeTab === 'Analytics' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <GlassCard padding="lg" className="space-y-4">
+            <Typography variant="subtitle" weight="bold" color="textPrimary">
+              Category Share
+            </Typography>
+            {(dashboard?.categoryBreakdown ?? []).length === 0 ? (
+              <EmptyState
+                icon="pie-chart"
+                title="No analytics yet"
+                description="Add expenses for this period to view category breakdowns."
+              />
+            ) : (
+              <SimpleDonut
+                data={(dashboard?.categoryBreakdown ?? []).slice(0, 6).map((c, idx) => ({
+                  label: c.category,
+                  value: c.spent,
+                  percentage: c.percentOfTotal || 0,
+                  color: CHART_PALETTE[idx % CHART_PALETTE.length],
+                }))}
+                totalValue={formatCurrency(spent, 'INR')}
+                totalLabel="Total Spend"
+              />
+            )}
+          </GlassCard>
+
+          <GlassCard padding="lg" className="space-y-4">
+            <Typography variant="subtitle" weight="bold" color="textPrimary">
+              Income vs Expense Summary
+            </Typography>
+            <SimpleBarChart
+              data={[
+                {
+                  label: 'Income',
+                  value: income,
+                  color: 'var(--token-semantic-colors-feedback-success)',
+                },
+                {
+                  label: 'Expense',
+                  value: spent,
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                },
+                {
+                  label: 'Budget',
+                  value: budgetCap,
+                  color: 'var(--token-semantic-colors-feedback-warning)',
+                },
+              ]}
+              height={180}
+            />
+            {analytics ? (
+              <Typography variant="caption" color="textSecondary">
+                Includes {includeTripExpenses ? 'personal + trip' : 'personal only'} entries.
+              </Typography>
+            ) : null}
+          </GlassCard>
+        </div>
+      ) : null}
+
+      {activeTab === 'Budget' ? (
+        <GlassCard padding="lg" className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Monthly Budget — {monthLabel(month)}
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Monitor total cap &amp; category limits.
+              </Typography>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push('/finance/budget')}
+              >
+                Full Budget Editor
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setBudgetInput(String(budgetCap || 50000));
+                  setBudgetModalOpen(true);
+                }}
+              >
+                Update Cap
+              </Button>
+            </div>
+          </div>
+
+          <ProgressBar
+            progress={hasBudget ? percent / 100 : 0}
+            showLabel
+            label={`${formatCurrency(spent, 'INR')} spent of ${formatCurrency(budgetCap, 'INR')}`}
+            variant={isOver ? 'danger' : 'accent'}
+          />
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(budget?.categoryBudgets ?? []).map((cb) => {
+              const ratio = cb.amount > 0 ? cb.spent / cb.amount : 0;
+              return (
+                <Card key={cb.category} variant="outlined" padding="md" className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Typography variant="bodySm" weight="bold" color="textPrimary">
+                      {cb.category}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {formatCurrency(cb.spent, 'INR')} / {formatCurrency(cb.amount, 'INR')}
+                    </Typography>
+                  </div>
+                  <ProgressBar
+                    progress={ratio}
+                    variant={ratio > 1 ? 'danger' : ratio > 0.8 ? 'warning' : 'success'}
+                  />
+                </Card>
+              );
+            })}
+          </div>
+        </GlassCard>
+      ) : null}
+
+      {activeTab === 'Bills' ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <Typography variant="subtitle" weight="bold" color="textPrimary">
+              Recurring Bills ({bills.length})
+            </Typography>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setBillModalOpen(true)}
+              leftIcon={<AppIcon name="plus" size={16} />}
+            >
+              Add Bill
+            </Button>
+          </div>
+
+          {bills.length === 0 ? (
+            <EmptyState
+              icon="file-text"
+              title="No recurring bills"
+              description="Track rent, subscriptions, or recurring EMIs with due-date reminders."
+              actionLabel="Add First Bill"
+              onAction={() => setBillModalOpen(true)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {bills.map((bill) => (
+                <Card key={bill._id} variant="outlined" padding="md" className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <Typography variant="subtitle" weight="bold" color="textPrimary">
+                        {bill.title}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {bill.frequency} · Due{' '}
+                        {bill.dueDate ? formatDate(bill.dueDate) : '--'}
+                      </Typography>
+                    </div>
+                    <Badge
+                      variant={bill.paidThisMonth || bill.isPaid ? 'success' : 'warning'}
+                      label={bill.paidThisMonth || bill.isPaid ? 'Paid' : 'Upcoming'}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <Typography variant="h3" weight="bold" color="textPrimary">
+                      {formatCurrency(bill.amount, bill.currency || 'INR')}
+                    </Typography>
+                    {!(bill.paidThisMonth || bill.isPaid) ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void skipBillMutation.mutateAsync(bill._id)}
+                        >
+                          Skip
+                        </Button>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() =>
+                            void payBillMutation.mutateAsync({
+                              id: bill._id,
+                              data: { paidAmount: bill.amount },
+                            })
+                          }
+                        >
+                          Mark Paid
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === 'Goals' ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <Typography variant="subtitle" weight="bold" color="textPrimary">
+              Savings Goals ({goals.length})
+            </Typography>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => setGoalModalOpen(true)}
+              leftIcon={<AppIcon name="plus" size={16} />}
+            >
+              New Goal
+            </Button>
+          </div>
+
+          {goals.length === 0 ? (
+            <EmptyState
+              icon="sparkles"
+              title="No savings goals yet"
+              description="Set savings milestones for your upcoming international or group trip."
+              actionLabel="Create Savings Goal"
+              onAction={() => setGoalModalOpen(true)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {goals.map((goal) => {
+                const pct =
+                  goal.targetAmount > 0 ? goal.savedAmount / goal.targetAmount : 0;
+                return (
+                  <Card key={goal._id} variant="outlined" padding="md" className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <Typography variant="subtitle" weight="bold" color="textPrimary">
+                        {goal.title}
+                      </Typography>
+                      <Badge
+                        variant={goal.isCompleted ? 'success' : 'info'}
+                        label={`${Math.round(pct * 100)}%`}
+                      />
+                    </div>
+                    <ProgressBar progress={pct} variant="accent" />
+                    <div className="flex items-center justify-between gap-2">
+                      <Typography variant="caption" color="textSecondary">
+                        {formatCurrency(goal.savedAmount, goal.currency || 'INR')} of{' '}
+                        {formatCurrency(goal.targetAmount, goal.currency || 'INR')}
+                      </Typography>
+                      {!goal.isCompleted ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void contributeGoalMutation.mutateAsync({
+                              id: goal._id,
+                              data: { amount: 1000 },
+                            })
+                          }
+                        >
+                          +₹1,000
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {activeTab === 'Debts' ? (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Personal Lending &amp; Group Debts
+              </Typography>
+              {debtSummary ? (
+                <Badge
+                  variant="neutral"
+                  label={`Owed to you: ${formatCurrency(debtSummary.totalOwed ?? 0, 'INR')}`}
+                />
+              ) : null}
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push('/settlements')}
+              >
+                Open Trip Settlements
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setLendingModalOpen(true)}
+                leftIcon={<AppIcon name="plus" size={16} />}
+              >
+                Add IOU
+              </Button>
+            </div>
+          </div>
+
+          {lendingRecords.length === 0 ? (
+            <EmptyState
+              icon="users"
+              title="No lending or borrowing IOUs"
+              description="Keep track of informal loans with friends alongside your trip settlements."
+              actionLabel="Record IOU"
+              onAction={() => setLendingModalOpen(true)}
+            />
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {lendingRecords.map((rec) => {
+                const id = String(rec._id || '');
+                const type = rec.type === 'borrowed' ? 'borrowed' : 'lent';
+                const remaining = Number(rec.remainingAmount ?? rec.amount ?? 0);
+                const status = String(rec.status || 'pending');
+                return (
+                  <Card key={id} variant="outlined" padding="md" className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <Typography variant="subtitle" weight="bold" color="textPrimary">
+                          {String(rec.personName || 'Friend')}
+                        </Typography>
+                        <Typography variant="caption" color="textSecondary">
+                          {type === 'lent' ? 'You lent' : 'You borrowed'}
+                        </Typography>
+                      </div>
+                      <Badge
+                        variant={
+                          status === 'settled'
+                            ? 'success'
+                            : type === 'lent'
+                              ? 'info'
+                              : 'warning'
+                        }
+                        label={status}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <Typography
+                        variant="h3"
+                        weight="bold"
+                        color={type === 'lent' ? 'success' : 'danger'}
+                      >
+                        {formatCurrency(remaining, 'INR')}
+                      </Typography>
+                      {status !== 'settled' && remaining > 0 ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() =>
+                            void recordRepaymentMutation.mutateAsync({
+                              id,
+                              data: { amount: remaining },
+                            })
+                          }
+                        >
+                          Mark Settled
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {/* Budget Modal */}
+      <Modal
+        isOpen={budgetModalOpen}
+        onClose={() => setBudgetModalOpen(false)}
+        title={`Set Budget (${monthLabel(month)})`}
+        size="sm"
+      >
+        <form onSubmit={(e) => void handleSaveBudget(e)} className="space-y-4">
+          <Input
+            label="Monthly Budget Limit (INR)"
+            type="number"
+            min="1"
+            value={budgetInput}
+            onChangeText={setBudgetInput}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setBudgetModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={setBudgetMutation.isPending}>
+              Save Budget
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Bill Modal */}
+      <Modal
+        isOpen={billModalOpen}
+        onClose={() => setBillModalOpen(false)}
+        title="Add Recurring Bill"
+        size="sm"
+      >
+        <form onSubmit={(e) => void handleCreateBill(e)} className="space-y-4">
+          <Input label="Bill Name" value={billTitle} onChangeText={setBillTitle} required />
+          <Input label="Amount (INR)" type="number" value={billAmount} onChangeText={setBillAmount} required />
+          <Input label="Due Date" type="date" value={billDueDate} onChangeText={setBillDueDate} required />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setBillModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={createBillMutation.isPending}>
+              Create Bill
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Goal Modal */}
+      <Modal
+        isOpen={goalModalOpen}
+        onClose={() => setGoalModalOpen(false)}
+        title="Create Savings Goal"
+        size="sm"
+      >
+        <form onSubmit={(e) => void handleCreateGoal(e)} className="space-y-4">
+          <Input label="Goal Title" value={goalTitle} onChangeText={setGoalTitle} required />
+          <Input label="Target Amount (INR)" type="number" value={goalTarget} onChangeText={setGoalTarget} required />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setGoalModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={createGoalMutation.isPending}>
+              Create Goal
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Lending IOU Modal */}
+      <Modal
+        isOpen={lendingModalOpen}
+        onClose={() => setLendingModalOpen(false)}
+        title="Record Personal IOU"
+        size="sm"
+      >
+        <form onSubmit={(e) => void handleCreateLending(e)} className="space-y-4">
+          <SegmentedTabs<'lent' | 'borrowed'>
+            tabs={[
+              { key: 'lent', label: 'I Lent' },
+              { key: 'borrowed', label: 'I Borrowed' },
+            ]}
+            activeKey={lendingType}
+            onChange={setLendingType}
+            size="sm"
+          />
+          <Input label="Friend Name" value={lendingPerson} onChangeText={setLendingPerson} required />
+          <Input label="Amount (INR)" type="number" value={lendingAmount} onChangeText={setLendingAmount} required />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setLendingModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={createLendingMutation.isPending}>
+              Save IOU
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

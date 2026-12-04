@@ -153,7 +153,9 @@ export interface DashboardData {
   stats: {
     transactionCount: number;
     daysWithExpenses: number;
+    pendingDebtsCount?: number;
   };
+  debts?: LendingRecord[];
 }
 
 export interface LendingRecord {
@@ -182,16 +184,32 @@ export interface LendingRecord {
   updatedAt?: string;
 }
 
+export interface FinanceOverviewPerson {
+  userId?: string;
+  name: string;
+  net: number;
+  direction: 'they_owe_you' | 'you_owe' | string;
+}
+
 export interface FinanceOverviewData {
   month: string;
+  monthLabel?: string;
+  currency?: string;
   totalIncome: number;
   totalExpense: number;
   netBalance: number;
+  totalPaidByMe?: number;
+  myShareTotal?: number;
+  amountLent?: number;
+  amountBorrowed?: number;
+  totalTransactions?: number;
+  totalExpenses?: number;
   tripExpensesTotal?: number;
   lendingTotal?: number;
   borrowingTotal?: number;
   budgetTotal?: number;
   budgetSpent?: number;
   transactionsCount?: number;
+  peopleBreakdown?: FinanceOverviewPerson[];
 }
 

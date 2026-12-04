@@ -26,7 +26,6 @@ export function Finance() {
 
   const R = 54;
   const C = 2 * Math.PI * R;
-  let acc = 0;
 
   return (
     <section id="finance" className="relative bg-ink text-cream noise overflow-hidden">
@@ -130,7 +129,8 @@ export function Finance() {
                   <div className="relative mx-auto">
                     <svg viewBox="0 0 140 140" className="w-56 h-56 -rotate-90">
                       {CATS.map((c, i) => {
-                        const seg = (
+                        const acc = CATS.slice(0, i).reduce((s, item) => s + (item.pct / 100) * C, 0);
+                        return (
                           <circle
                             key={c.name}
                             cx="70" cy="70" r={R}
@@ -145,8 +145,6 @@ export function Finance() {
                             opacity={active === i ? 1 : 0.55}
                           />
                         );
-                        acc += (c.pct / 100) * C;
-                        return seg;
                       })}
                     </svg>
                     <div className="absolute inset-0 grid place-items-center text-center">
@@ -310,7 +308,7 @@ export function Settlement() {
               <div className={`mt-6 rounded-xl border px-4 py-3.5 text-center transition-all duration-500 ${allDone ? "bg-sea/12 border-sea/40 text-ink" : "bg-cream border-ink/8 text-ink/55"}`}>
                 {allDone ? (
                   <p className="font-display font-bold text-[1.02rem] flex items-center justify-center gap-2">
-                    <IconCheck size={17} className="text-sea" /> Trip fully settled — everyone's square. 🎉
+                    <IconCheck size={17} className="text-sea" /> Trip fully settled — everyone&apos;s square. 🎉
                   </p>
                 ) : (
                   <p className="font-mono text-[11px] uppercase tracking-[0.18em]">Tap “Mark settled” as payments land</p>

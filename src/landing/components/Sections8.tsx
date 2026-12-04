@@ -1,10 +1,8 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, CountUp, inr, Avatar, Kicker, MaskLines } from "../lib/ui";
+import { SectionHead, Reveal, CountUp, inr, Avatar } from "../lib/ui";
 import {
-  IconCheck, IconCross, IconArrow, IconPin, IconShield, IconChart, IconUsers,
-  IconWallet, IconCamera, IconBell, IconReceipt, IconMap, IconSpark, IconLock,
-  IconTicket, IconPlus, IconEye, IconCalendar,
+  IconCheck, IconArrow, IconPin, IconShield, IconLock, IconTicket,
 } from "../lib/icons";
 
 /* ═══════════════════════════════════════════════════════════════
@@ -557,7 +555,7 @@ export function DirectBooking() {
             <SectionHead
               dark={false}
               kicker="Direct booking commerce"
-              title={[<>Book the trip.</>, <><span className="underline-stroke">Don't just track it.</span></>]}
+              title={[<>Book the trip.</>, <><span className="underline-stroke">Don&apos;t just track it.</span></>]}
               copy="TripSplit × Wakeru connects you directly with verified villas, local guides, dive schools, beach clubs and experiences. No middlemen. No 15% commission. No hidden convenience fees. The price you see is the price you pay."
             />
 

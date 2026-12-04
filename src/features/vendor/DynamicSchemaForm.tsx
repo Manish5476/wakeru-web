@@ -66,9 +66,9 @@ export function DynamicSchemaForm({
       return (
         <div
           key={field.key}
-          className="flex items-center justify-between rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3.5 py-2.5"
+          className="flex items-center justify-between rounded-lg border border-default bg-surface px-3.5 py-2.5"
         >
-          <label htmlFor={inputId} className="text-sm font-medium text-[var(--color-wakeru-text-primary)]">
+          <label htmlFor={inputId} className="text-sm font-medium text-primary">
             {field.label}
             {field.required ? <span aria-hidden="true"> *</span> : null}
           </label>
@@ -78,7 +78,7 @@ export function DynamicSchemaForm({
             type="checkbox"
             checked={Boolean(current)}
             onChange={e => setValue(field.key, e.target.checked)}
-            className="h-4 w-4 accent-[var(--color-wakeru-primary)]"
+            className="h-4 w-4 accent-primary"
           />
         </div>
       );
@@ -88,7 +88,7 @@ export function DynamicSchemaForm({
       const options = field.options ?? [];
       return (
         <div key={field.key} className="flex flex-col gap-1.5">
-          <label htmlFor={inputId} className="text-xs font-semibold text-[var(--color-wakeru-text-secondary)]">
+          <label htmlFor={inputId} className="text-xs font-semibold text-secondary">
             {field.label}
             {field.required ? <span aria-hidden="true"> *</span> : null}
           </label>
@@ -100,7 +100,7 @@ export function DynamicSchemaForm({
             aria-invalid={errMsg ? 'true' : undefined}
             aria-describedby={errMsg ? errId : undefined}
             onChange={e => setValue(field.key, e.target.value || undefined)}
-            className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm text-[var(--color-wakeru-text-primary)]"
+            className="rounded-lg border border-default bg-surface px-3 py-2 text-sm text-primary"
           >
             <option value="">Select {field.label}...</option>
             {options.map(opt => (
@@ -110,7 +110,7 @@ export function DynamicSchemaForm({
             ))}
           </select>
           {errMsg ? (
-            <p id={errId} role="status" className="text-xs text-rose-600">
+            <p id={errId} role="status" className="text-xs text-error">
               {errMsg}
             </p>
           ) : null}
@@ -120,7 +120,7 @@ export function DynamicSchemaForm({
 
     return (
       <div key={field.key} className="flex flex-col gap-1">
-        <label htmlFor={inputId} className="text-xs font-semibold text-[var(--color-wakeru-text-secondary)]">
+        <label htmlFor={inputId} className="text-xs font-semibold text-secondary">
           {field.label}
           {field.unit ? ` (${field.unit})` : ''}
           {field.required ? <span aria-hidden="true"> *</span> : null}
@@ -143,10 +143,10 @@ export function DynamicSchemaForm({
               setValue(field.key, val);
             }
           }}
-          className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm text-[var(--color-wakeru-text-primary)]"
+          className="rounded-lg border border-default bg-surface px-3 py-2 text-sm text-primary"
         />
         {errMsg ? (
-          <p id={errId} role="status" className="text-xs text-rose-600">
+          <p id={errId} role="status" className="text-xs text-error">
             {errMsg}
           </p>
         ) : null}
@@ -155,9 +155,9 @@ export function DynamicSchemaForm({
   };
 
   return (
-    <fieldset className="rounded-xl border border-[var(--color-wakeru-border)] p-4 space-y-3">
+    <fieldset className="rounded-xl border border-default p-4 space-y-3">
       {title ? (
-        <legend className="px-2 text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+        <legend className="px-2 text-xs font-bold uppercase tracking-wider text-secondary">
           {title}
         </legend>
       ) : null}

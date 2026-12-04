@@ -21,7 +21,7 @@ export interface ExpenseCardData {
   paidBy?: string;
   isSettled?: boolean;
   tripName?: string;
-  tripId?: { _id: string; title: string };
+  tripId?: string | { _id: string; title: string };
   splits?: unknown[];
 }
 

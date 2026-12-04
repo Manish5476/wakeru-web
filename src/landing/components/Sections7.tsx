@@ -1,6 +1,7 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, MaskLines, Avatar, BtnLink, inr } from "../lib/ui";
+import Image from "next/image";
+import { SectionHead, Reveal, MaskLines, Avatar, inr } from "../lib/ui";
 import {
   IconArrow, IconCheck, IconRoute, IconReceipt, IconSplit, IconWallet, IconChart, IconUsers,
   IconCamera, IconMap, IconCompass, IconBell, IconTrophy, IconMedal, IconPin, IconSpark,
@@ -178,7 +179,7 @@ export function Pricing() {
               <p className="mt-3 font-display font-bold text-[2.6rem] text-paper leading-none">
                 {inr(149)} <span className="text-[1rem] font-body font-medium text-cream/55">per trip</span>
               </p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-cream/45">split it — that's the point</p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-cream/45">split it — that&apos;s the point</p>
               <div className="my-6 flex items-center gap-4" aria-hidden>
                 <span className="h-px flex-1 bg-cream/10" />
                 <span className="perf-y h-6" />
@@ -278,7 +279,7 @@ export function Faq() {
 export function FinalCta() {
   return (
     <section id="get-started" className="relative overflow-hidden noise">
-      <img src={IMG.ctaFinal} alt="Friends walking along a shoreline at dusk" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+      <Image src={IMG.ctaFinal} alt="Friends walking along a shoreline at dusk" fill unoptimized className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/45" />
       <div className="relative z-10 mx-auto max-w-5xl px-5 sm:px-8 py-28 lg:py-40 text-center">
         <Reveal>
@@ -289,7 +290,7 @@ export function FinalCta() {
         <MaskLines
           as="h2"
           className="font-display font-bold tracking-tight text-paper mt-6 text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.05] text-balance"
-          lines={[<>The best trips aren't remembered</>, <>for the spreadsheets.</>]}
+          lines={[<>The best trips aren&apos;t remembered</>, <>for the spreadsheets.</>]}
         />
         <Reveal delay={200}>
           <p className="mt-6 text-[1.15rem] text-cream/85 max-w-xl mx-auto">

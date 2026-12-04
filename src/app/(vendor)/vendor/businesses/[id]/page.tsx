@@ -1,476 +1,518 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { vendorApi } from '@/api/vendor';
-import { Business } from '@/types/api';
-import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
-import { Input } from '@/design-system/components/Input';
-import { Button } from '@/design-system/components/Button';
+import {
+  useCreateVendorOffer,
+  useCreateVendorService,
+  useReplyToReview,
+  useRequestBusinessVerification,
+  useUpdateBookingRequestStatus,
+  useVendorBookingRequests,
+  useVendorBusinessDetail,
+  useVendorLeads,
+  useVendorOffers,
+  useVendorReviews,
+  useVendorServices,
+} from '@/hooks/useLocal';
+import { formatCurrency, formatDate } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
-import { VenueLocationMapCard } from '@/design-system/components/VenueLocationMapCard';
-import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { Typography } from '@/design-system/components/Typography';
 
-export default function BusinessDetailPage() {
+type PortalTab = 'overview' | 'services' | 'offers' | 'bookings' | 'reviews' | 'leads';
+
+export default function VendorBusinessManagePage() {
   const params = useParams();
-  const id = params.id as string;
   const router = useRouter();
+  const businessId = typeof params.id === 'string' ? params.id : '';
 
-  const [business, setBusiness] = useState<Business | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [tab, setTab] = useState<PortalTab>('overview');
+  const [serviceModalOpen, setServiceModalOpen] = useState(false);
+  const [svcName, setSvcName] = useState('');
+  const [svcPrice, setSvcPrice] = useState('');
+  const [svcDesc, setSvcDesc] = useState('');
 
-  // Form state
-  const [businessName, setBusinessName] = useState('');
-  const [city, setCity] = useState('');
-  const [country, setCountry] = useState('India');
-  const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [description, setDescription] = useState('');
-  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
-  const [latitude, setLatitude] = useState('');
-  const [longitude, setLongitude] = useState('');
+  const [offerModalOpen, setOfferModalOpen] = useState(false);
+  const [offerTitle, setOfferTitle] = useState('');
+  const [offerDiscount, setOfferDiscount] = useState('15');
 
-  // KYC Verification Document Submission (mandatory expiresAt)
-  const [verificationInfo, setVerificationInfo] = useState<any>(null);
-  const [docType, setDocType] = useState('BUSINESS_LICENSE');
-  const [docUrl, setDocUrl] = useState('');
-  const [docExpiresAt, setDocExpiresAt] = useState('');
-  const [submittingKyc, setSubmittingKyc] = useState(false);
+  const [replyReviewId, setReplyReviewId] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState('');
 
-  useEffect(() => {
-    if (!id) return;
-    vendorApi.getVerification(id).then((res: any) => setVerificationInfo(res?.data || res)).catch(() => null);
-    vendorApi
-      .getBusinessById(id)
-      .then((data: any) => {
-        const b = data?.data || data;
-        setBusiness(b);
-        if (b) {
-          setBusinessName(b.businessName || '');
-          setCity(b.city || '');
-          setCountry(b.country || 'India');
-          setAddress(b.address || '');
-          setPhone(b.phone || '');
-          setWhatsapp(b.whatsapp || '');
-          setDescription(b.description || '');
-          setGoogleMapsUrl(b.googleMapsUrl || '');
-          setLatitude(b.latitude ? String(b.latitude) : '');
-          setLongitude(b.longitude ? String(b.longitude) : '');
-        }
-        setLoading(false);
-      })
-      .catch((err) => {
-        console.error(err);
-        setLoading(false);
-      });
-  }, [id]);
+  const { data: business, isLoading, refetch } = useVendorBusinessDetail(businessId);
+  const { data: services = [] } = useVendorServices(businessId);
+  const { data: offers = [] } = useVendorOffers(businessId);
+  const { data: bookings = [] } = useVendorBookingRequests(businessId);
+  const { data: reviews = [] } = useVendorReviews(businessId);
+  const { data: leads = [] } = useVendorLeads(businessId);
 
-  const handleUseCurrentLocation = () => {
-    if (typeof window === 'undefined' || !navigator.geolocation) {
-      alert('Geolocation is not supported by your browser.');
-      return;
-    }
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLatitude(pos.coords.latitude.toFixed(6));
-        setLongitude(pos.coords.longitude.toFixed(6));
-        setSuccessMsg('GPS coordinates captured from your current location! Click "Save Changes" to apply.');
-      },
-      (err) => {
-        console.warn('Geolocation error', err);
-        setErrorMsg('Could not detect location: ' + err.message);
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
+  const requestVerify = useRequestBusinessVerification();
+  const createService = useCreateVendorService();
+  const createOffer = useCreateVendorOffer();
+  const replyReview = useReplyToReview();
+  const updateBooking = useUpdateBookingRequestStatus();
+
+  if (isLoading && !business) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4">
+        <Skeleton height={48} />
+        <Skeleton height={200} />
+      </div>
     );
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!businessName.trim() || !city.trim()) {
-      setErrorMsg('Business name and city are required.');
-      return;
-    }
-
-    setSaving(true);
-    setSuccessMsg(null);
-    setErrorMsg(null);
-
-    try {
-      const payload: any = {
-        businessName: businessName.trim(),
-        city: city.trim(),
-        country: country.trim(),
-        address: address.trim(),
-        phone: phone.trim() || undefined,
-        whatsapp: whatsapp.trim() || undefined,
-        description: description.trim() || undefined,
-        googleMapsUrl: googleMapsUrl.trim() || undefined,
-        latitude: latitude ? parseFloat(latitude) : undefined,
-        longitude: longitude ? parseFloat(longitude) : undefined,
-      };
-
-      const res: any = await vendorApi.updateBusiness(id, payload);
-      const updated = res?.data || res;
-      setBusiness(updated);
-      setSuccessMsg('Business details updated successfully!');
-    } catch (err: any) {
-      console.error(err);
-      setErrorMsg(err?.response?.data?.message || err?.message || 'Failed to update business details.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading business profile...</div>;
   }
 
   if (!business) {
-    return <div className="p-8 text-center text-red-500">Business not found.</div>;
+    return (
+      <Card variant="outlined" padding="lg">
+        <EmptyState
+          icon="briefcase"
+          title="Business Not Found"
+          description="Could not load this business portal."
+          actionLabel="Vendor Hub"
+          onAction={() => router.push('/vendor')}
+        />
+      </Card>
+    );
   }
 
-  const parsedLat = latitude ? parseFloat(latitude) : business.latitude;
-  const parsedLng = longitude ? parseFloat(longitude) : business.longitude;
+  const handleAddService = (e: React.FormEvent) => {
+    e.preventDefault();
+    const major = Number.parseFloat(svcPrice || '0') || 0;
+    createService.mutate(
+      {
+        businessId,
+        data: {
+          name: svcName.trim(),
+          serviceName: svcName.trim(),
+          description: svcDesc.trim() || undefined,
+          basePriceMinor: Math.round(major * 100),
+          priceMinor: Math.round(major * 100),
+          currency: 'INR',
+        },
+      },
+      {
+        onSuccess: () => {
+          setServiceModalOpen(false);
+          setSvcName('');
+          setSvcPrice('');
+          setSvcDesc('');
+          showToast.success('Service Added', 'Published to listing services.');
+        },
+      },
+    );
+  };
+
+  const handleAddOffer = (e: React.FormEvent) => {
+    e.preventDefault();
+    createOffer.mutate(
+      {
+        businessId,
+        data: {
+          title: offerTitle.trim(),
+          discountType: 'PERCENTAGE',
+          discountValue: Number.parseFloat(offerDiscount || '10') || 10,
+        },
+      },
+      {
+        onSuccess: () => {
+          setOfferModalOpen(false);
+          setOfferTitle('');
+          showToast.success('Offer Created', 'Promotional deal is active.');
+        },
+      },
+    );
+  };
+
+  const handleReplyReview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!replyReviewId || !replyText.trim()) return;
+    replyReview.mutate(
+      { reviewId: replyReviewId, reply: replyText.trim() },
+      {
+        onSuccess: () => {
+          setReplyReviewId(null);
+          setReplyText('');
+          showToast.success('Replied', 'Host response posted publicly.');
+        },
+      },
+    );
+  };
+
+  const verified = String(business.verificationStatus || '').toUpperCase() === 'VERIFIED';
 
   return (
-    <div className="p-4 sm:p-8 max-w-5xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Businesses
+    <div className="mx-auto max-w-6xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push('/vendor')}
+            leftIcon={<AppIcon name="arrow-left" size={18} />}
+          >
+            Vendor Hub
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
+            <Typography variant="h1" weight="bold" color="textPrimary">
               {business.businessName}
-            </h1>
-            <div className="flex items-center gap-2 mt-1 flex-wrap">
-              <Badge variant="default" className="capitalize">
-                {business.category}
-              </Badge>
-              <Badge
-                variant={
-                  business.verificationStatus === 'VERIFIED'
-                    ? 'default'
-                    : business.verificationStatus === 'REJECTED'
-                    ? 'destructive'
-                    : 'secondary'
-                }
-              >
-                {business.verificationStatus === 'VERIFIED'
-                  ? '✓ Verified Business'
-                  : business.verificationStatus === 'PENDING'
-                  ? '⏳ Pending Admin Verification'
-                  : business.verificationStatus}
-              </Badge>
-            </div>
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {business.city}, {business.country} · {String(business.category).toUpperCase()}
+            </Typography>
           </div>
         </div>
 
-        <Button variant="secondary" onClick={() => window.open(`/discover/business/${id}`, '_blank')}>
-          Preview Public Page ↗
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push(`/discover/business/${business.id}?preview=vendor`)}
+          >
+            Customer Preview
+          </Button>
+          {!verified && (
+            <Button
+              variant="primary"
+              size="sm"
+              isLoading={requestVerify.isPending}
+              onClick={() =>
+                requestVerify.mutate(
+                  { businessId: business.id },
+                  {
+                    onSuccess: () => {
+                      showToast.success('Verification Submitted', 'KYC review requested.');
+                      void refetch();
+                    },
+                  },
+                )
+              }
+            >
+              Submit for Verification
+            </Button>
+          )}
+        </div>
       </div>
 
-      <BusinessNavTabs businessId={id} activeTab="details" />
+      <ScrollableTabs<PortalTab>
+        tabs={[
+          { key: 'overview', label: 'Overview' },
+          { key: 'services', label: `Services (${services.length})` },
+          { key: 'offers', label: `Offers (${offers.length})` },
+          { key: 'bookings', label: `Bookings (${bookings.length})` },
+          { key: 'reviews', label: `Reviews (${reviews.length})` },
+          { key: 'leads', label: `Leads (${leads.length})` },
+        ]}
+        activeKey={tab}
+        onChange={setTab}
+      />
 
-      {business.kycState ? (
-        <div
-          className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
-            business.kycState === 'APPROVED_LIVE'
-              ? 'bg-emerald-50 dark:bg-emerald-950/20 border-emerald-300 text-emerald-900 dark:text-emerald-200'
-              : business.kycState === 'SUSPENDED_DOCS_EXPIRED' || business.kycState === 'REJECTED'
-              ? 'bg-rose-50 dark:bg-rose-950/20 border-rose-300 text-rose-900 dark:text-rose-200'
-              : 'bg-amber-50 dark:bg-amber-950/20 border-amber-300 text-amber-900 dark:text-amber-200'
-          }`}
-        >
-          <div>
-            <p className="text-sm font-bold">KYC Lifecycle Status: {business.kycState}</p>
-            <p className="text-xs opacity-90">
-              {business.kycState === 'APPROVED_LIVE'
-                ? 'This listing meets mandatory KYC document checks and is live for travelers.'
-                : business.kycState === 'SUSPENDED_DOCS_EXPIRED'
-                ? 'One or more legal documents have expired. Upload renewed documents with a future expiry date below.'
-                : 'Submit required legal documents with expiry dates below to go live in regional search.'}
-            </p>
+      {tab === 'overview' && (
+        <GlassCard variant="prominent" padding="lg">
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                VERIFICATION
+              </Typography>
+              <Badge variant={verified ? 'success' : 'warning'} size="sm" className="mt-1">
+                {business.verificationStatus || 'PENDING'}
+              </Badge>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                SERVICES
+              </Typography>
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {services.length}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                PENDING REQUESTS
+              </Typography>
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {bookings.filter((b) => b.status === 'REQUESTED' || b.status === 'PENDING').length}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                RATING
+              </Typography>
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {business.rating ? `★ ${business.rating.toFixed(1)}` : '—'}
+              </Typography>
+            </div>
           </div>
-          <Badge variant={business.kycState === 'APPROVED_LIVE' ? 'success' : 'warning'}>
-            {business.kycState}
-          </Badge>
-        </div>
-      ) : null}
-
-      {successMsg && (
-        <div className="p-3 bg-emerald-50 text-emerald-800 rounded-md border border-emerald-200">
-          ✓ {successMsg}
-        </div>
+        </GlassCard>
       )}
 
-      {errorMsg && (
-        <div className="p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
-          {errorMsg}
-        </div>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Business Information & Contact Details</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSave} className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <Input
-                label="Business Name *"
-                value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
-                required
-              />
-
-              <div>
-                <label className="block text-sm font-medium mb-1">Category</label>
-                <input
-                  type="text"
-                  value={business.category}
-                  disabled
-                  className="w-full px-3 py-2 border rounded-md bg-gray-100 dark:bg-gray-800 cursor-not-allowed capitalize text-sm"
-                />
-              </div>
-
-              <Input
-                label="City *"
-                value={city}
-                onChange={(e) => setCity(e.target.value)}
-                required
-              />
-
-              <Input
-                label="Country *"
-                value={country}
-                onChange={(e) => setCountry(e.target.value)}
-                required
-              />
-
-              <div className="md:col-span-2">
-                <Input
-                  label="Full Street Address"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Plot/Shop number, Street, Landmark"
-                />
-              </div>
-
-              <Input
-                label="Primary Phone Number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 98765 43210"
-              />
-
-              <Input
-                label="WhatsApp Number (for travelers)"
-                value={whatsapp}
-                onChange={(e) => setWhatsapp(e.target.value)}
-                placeholder="+91 98765 43210"
-              />
-
-              <div className="md:col-span-2">
-                <Input
-                  label="Google Maps Location URL"
-                  value={googleMapsUrl}
-                  onChange={(e) => setGoogleMapsUrl(e.target.value)}
-                  placeholder="https://maps.google.com/..."
-                />
-              </div>
-
-              <div>
-                <Input
-                  label="GPS Latitude"
-                  type="number"
-                  step="any"
-                  value={latitude}
-                  onChange={(e) => setLatitude(e.target.value)}
-                  placeholder="e.g. 15.2993"
-                />
-              </div>
-
-              <div>
-                <Input
-                  label="GPS Longitude"
-                  type="number"
-                  step="any"
-                  value={longitude}
-                  onChange={(e) => setLongitude(e.target.value)}
-                  placeholder="e.g. 74.1240"
-                />
-              </div>
-
-              <div className="md:col-span-2 flex justify-start">
-                <button
-                  type="button"
-                  onClick={handleUseCurrentLocation}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200/60 font-semibold hover:bg-emerald-100 transition-colors flex items-center gap-1.5"
-                >
-                  📍 Capture Current Device GPS
-                </button>
-              </div>
-
-              <div className="md:col-span-2">
-                <label className="block text-sm font-medium mb-1">About the Business</label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  rows={4}
-                  className="w-full px-3 py-2 border rounded-md bg-transparent text-sm"
-                  placeholder="Describe your property, offerings, ambiance, and why travelers love visiting..."
-                />
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-3 pt-4 border-t">
-              <Button type="button" variant="secondary" onClick={() => router.push('/vendor')}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" disabled={saving}>
-                {saving ? 'Saving Changes...' : 'Save Changes'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Live Map Preview Section */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Traveler Map & Pin Preview</CardTitle>
-          <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
-            This is how your venue pin, category icon, and coordinates appear to travelers exploring on the discovery map.
-          </p>
-        </CardHeader>
-        <CardContent>
-          <VenueLocationMapCard
-            venueName={businessName || business.businessName}
-            category={business.category}
-            address={address || business.address}
-            city={city || business.city}
-            country={country || business.country}
-            latitude={parsedLat}
-            longitude={parsedLng}
-            googleMapsUrl={googleMapsUrl || business.googleMapsUrl}
-            phone={phone || business.phone}
-            cardTitle="Live Venue Pin Preview"
-          />
-        </CardContent>
-      </Card>
-
-      {/* Legal KYC Documents & Expiry Submission */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Legal KYC Verification Documents (Expiry Required)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {Array.isArray(verificationInfo?.documents) && verificationInfo.documents.length > 0 ? (
-            <div className="space-y-2">
-              {verificationInfo.documents.map((doc: any, idx: number) => (
+      {tab === 'services' && (
+        <Card variant="outlined" padding="md" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Bookable Services & Packages
+            </Typography>
+            <Button variant="primary" size="sm" onClick={() => setServiceModalOpen(true)}>
+              + Add Service
+            </Button>
+          </div>
+          {services.length === 0 ? (
+            <EmptyState
+              icon="tag"
+              title="No Services Published"
+              description="Add rooms, menus, rentals, or tour packages for travelers to book."
+              actionLabel="Add Service"
+              onAction={() => setServiceModalOpen(true)}
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {services.map((svc) => (
                 <div
-                  key={doc.id || idx}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-[var(--color-wakeru-border)] text-xs"
+                  key={svc.id}
+                  className="flex items-center justify-between rounded-xl border p-3"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                 >
                   <div>
-                    <span className="font-bold uppercase">{doc.documentType}</span>
-                    <span className="ml-2 text-[var(--color-wakeru-text-secondary)]">
-                      {doc.documentUrl}
-                    </span>
+                    <Typography variant="body" weight="bold" color="textPrimary">
+                      {svc.name || svc.serviceName}
+                    </Typography>
+                    {svc.description && (
+                      <Typography variant="caption" color="textSecondary">
+                        {svc.description}
+                      </Typography>
+                    )}
                   </div>
-                  <Badge variant="default">
-                    Expires: {doc.expiresAt ? new Date(doc.expiresAt).toLocaleDateString() : 'Not set'}
+                  <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                    {formatCurrency((svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100, 'INR')}
+                  </Typography>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {tab === 'offers' && (
+        <Card variant="outlined" padding="md" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Promotional Offers
+            </Typography>
+            <Button variant="primary" size="sm" onClick={() => setOfferModalOpen(true)}>
+              + New Offer
+            </Button>
+          </div>
+          {offers.length === 0 ? (
+            <Typography variant="caption" color="textSecondary">
+              No active deals configured yet.
+            </Typography>
+          ) : (
+            <div className="space-y-2.5">
+              {offers.map((off) => (
+                <div
+                  key={off.id}
+                  className="flex items-center justify-between rounded-xl border p-3"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                >
+                  <Typography variant="body" weight="semibold" color="textPrimary">
+                    {off.title}
+                  </Typography>
+                  <Badge variant="success" size="sm">
+                    {off.discountValue}% OFF
                   </Badge>
                 </div>
               ))}
             </div>
-          ) : null}
+          )}
+        </Card>
+      )}
 
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!docUrl.trim() || !docExpiresAt) {
-                setErrorMsg('Document URL and expiry date are required for KYC verification.');
-                return;
-              }
-              setSubmittingKyc(true);
-              setErrorMsg(null);
-              setSuccessMsg(null);
-              try {
-                await vendorApi.submitVerification(id, [
-                  {
-                    documentType: docType,
-                    documentUrl: docUrl.trim(),
-                    expiresAt: new Date(`${docExpiresAt}T23:59:59.000Z`).toISOString(),
-                  },
-                ]);
-                setDocUrl('');
-                setDocExpiresAt('');
-                setSuccessMsg('KYC document submitted for review.');
-                const refreshed = await vendorApi.getVerification(id).catch(() => null);
-                setVerificationInfo(refreshed?.data || refreshed);
-              } catch (err: any) {
-                setErrorMsg(err?.message || 'Failed to submit KYC document.');
-              } finally {
-                setSubmittingKyc(false);
-              }
-            }}
-            className="grid grid-cols-1 md:grid-cols-3 gap-3 items-end"
-          >
-            <div className="flex flex-col gap-1">
-              <label htmlFor="kyc-doc-type" className="text-xs font-semibold">Document Type *</label>
-              <select
-                id="kyc-doc-type"
-                value={docType}
-                onChange={e => setDocType(e.target.value)}
-                className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
-              >
-                <option value="BUSINESS_LICENSE">Business License</option>
-                <option value="GST_CERTIFICATE">GST Certificate</option>
-                <option value="ID_PROOF">Government ID Proof</option>
-                <option value="FOOD_SAFETY_FSSAI">FSSAI Food Certificate</option>
-                <option value="VEHICLE_PERMIT">Commercial Vehicle Permit</option>
-                <option value="GUIDE_LICENSE">Licensed Guide Permit</option>
-              </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="kyc-doc-url" className="text-xs font-semibold">Document URL *</label>
-              <input
-                id="kyc-doc-url"
-                type="url"
-                required
-                value={docUrl}
-                onChange={e => setDocUrl(e.target.value)}
-                placeholder="https://..."
-                className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+      {tab === 'bookings' && (
+        <div className="space-y-3">
+          {bookings.length === 0 ? (
+            <Card variant="outlined" padding="lg">
+              <EmptyState
+                icon="calendar"
+                title="No Booking Requests"
+                description="Incoming booking inquiries for this listing appear here."
               />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="kyc-doc-exp" className="text-xs font-semibold">Expiry Date *</label>
-              <input
-                id="kyc-doc-exp"
-                type="date"
-                required
-                value={docExpiresAt}
-                onChange={e => setDocExpiresAt(e.target.value)}
-                className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+            </Card>
+          ) : (
+            bookings.map((bk) => (
+              <Card key={bk.id} variant="outlined" padding="md">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <Typography variant="body" weight="bold" color="textPrimary">
+                      Ref #{bk.bookingReference || bk.id.slice(-6)} · {bk.guestCount ?? 1} guests
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {bk.bookingDate ? formatDate(bk.bookingDate) : ''} · Status: {bk.status}
+                    </Typography>
+                  </div>
+                  {(bk.status === 'REQUESTED' || bk.status === 'PENDING') && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => updateBooking.mutate({ requestId: bk.id, status: 'DECLINED' })}
+                      >
+                        Decline
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => updateBooking.mutate({ requestId: bk.id, status: 'ACCEPTED' })}
+                      >
+                        Accept
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'reviews' && (
+        <div className="space-y-3">
+          {reviews.length === 0 ? (
+            <Card variant="outlined" padding="lg">
+              <EmptyState
+                icon="message-circle"
+                title="No Reviews Yet"
+                description="Traveler feedback after stays appears here."
               />
-            </div>
-            <div className="md:col-span-3 flex justify-end">
-              <Button type="submit" variant="primary" isLoading={submittingKyc}>
-                Submit KYC Verification Document
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+            </Card>
+          ) : (
+            reviews.map((rev) => (
+              <Card key={rev.id} variant="outlined" padding="md" className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Badge variant="success" size="sm">
+                    {rev.rating} / 5 ★
+                  </Badge>
+                  {!rev.vendorReply && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setReplyReviewId(rev.id)}
+                    >
+                      Reply
+                    </Button>
+                  )}
+                </div>
+                {rev.comment && (
+                  <Typography variant="body" color="textPrimary">
+                    {rev.comment}
+                  </Typography>
+                )}
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {tab === 'leads' && (
+        <div className="space-y-3">
+          {leads.length === 0 ? (
+            <Card variant="outlined" padding="lg">
+              <EmptyState
+                icon="users"
+                title="No Leads Yet"
+                description="Traveler inquiries and callback requests appear here."
+              />
+            </Card>
+          ) : (
+            leads.map((lead, idx) => (
+              <Card key={lead.id || idx} variant="outlined" padding="md">
+                <Typography variant="body" weight="semibold" color="textPrimary">
+                  Traveler Inquiry · {lead.status}
+                </Typography>
+              </Card>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Service Modal */}
+      <Modal
+        isOpen={serviceModalOpen}
+        onClose={() => setServiceModalOpen(false)}
+        title="Add Service Package"
+      >
+        <form onSubmit={handleAddService} className="space-y-4">
+          <Input label="Service Name" value={svcName} onChangeText={setSvcName} />
+          <Input label="Price (INR)" type="number" min="0" value={svcPrice} onChangeText={setSvcPrice} />
+          <Input label="Description" value={svcDesc} onChangeText={setSvcDesc} />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setServiceModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isLoading={createService.isPending}>
+              Create Service
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Offer Modal */}
+      <Modal
+        isOpen={offerModalOpen}
+        onClose={() => setOfferModalOpen(false)}
+        title="Create Offer"
+      >
+        <form onSubmit={handleAddOffer} className="space-y-4">
+          <Input label="Offer Title" value={offerTitle} onChangeText={setOfferTitle} />
+          <Input
+            label="Discount (%)"
+            type="number"
+            min="1"
+            max="90"
+            value={offerDiscount}
+            onChangeText={setOfferDiscount}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOfferModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isLoading={createOffer.isPending}>
+              Publish Offer
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reply Review Modal */}
+      <Modal
+        isOpen={Boolean(replyReviewId)}
+        onClose={() => setReplyReviewId(null)}
+        title="Reply to Review"
+      >
+        <form onSubmit={handleReplyReview} className="space-y-4">
+          <Input
+            label="Host Response"
+            placeholder="Thank you for staying with us..."
+            value={replyText}
+            onChangeText={setReplyText}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setReplyReviewId(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isLoading={replyReview.isPending}>
+              Post Reply
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
-

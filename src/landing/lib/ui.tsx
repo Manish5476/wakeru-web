@@ -1,15 +1,21 @@
 'use client';
-import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type CSSProperties } from "react";
 
 /* ---------- helpers ---------- */
 export const inr = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
+function subscribeReducedMotion(callback: () => void) {
+  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
 export function usePrefersReduced() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-  }, []);
-  return reduced;
+  return useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false,
+  );
 }
 
 export function useInView<T extends HTMLElement>(threshold = 0.18, once = true) {
@@ -113,11 +119,7 @@ export function CountUp({
   const [val, setVal] = useState(0);
   const raf = useRef(0);
   useEffect(() => {
-    if (!on) return;
-    if (reduced) {
-      setVal(to);
-      return;
-    }
+    if (!on || reduced) return;
     const t0 = performance.now();
     const tick = (t: number) => {
       const p = Math.min(1, (t - t0) / duration);
@@ -127,9 +129,10 @@ export function CountUp({
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
   }, [on, to, duration, reduced]);
+  const effectiveVal = on && reduced ? to : val;
   const display = decimals
-    ? val.toFixed(decimals)
-    : Math.round(val).toLocaleString("en-IN");
+    ? effectiveVal.toFixed(decimals)
+    : Math.round(effectiveVal).toLocaleString("en-IN");
   return (
     <span ref={ref} className={className}>
       {prefix}

@@ -41,19 +41,26 @@ const TABS: { key: BusinessTabKey; label: string; href: (id: string) => string; 
 
 export function BusinessNavTabs({ businessId, activeTab }: BusinessNavTabsProps) {
   return (
-    <div className="border-b border-[var(--color-wakeru-border-strong)] overflow-x-auto scrollbar-none">
-      <nav className="flex space-x-1 min-w-max pb-2">
+    <div
+      className="overflow-x-auto border-b scrollbar-none"
+      style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+    >
+      <nav className="flex min-w-max space-x-1 pb-2">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
             <Link
               key={tab.key}
               href={tab.href(businessId)}
-              className={`px-3 py-2 text-sm font-medium rounded-lg transition-colors flex items-center gap-1.5 ${
-                isActive
-                  ? 'bg-[var(--color-wakeru-primary)] text-white shadow-sm'
-                  : 'text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-text-primary)] hover:bg-[var(--color-wakeru-surface-muted)]'
-              }`}
+              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+              style={{
+                backgroundColor: isActive
+                  ? 'var(--token-semantic-colors-accent)'
+                  : 'transparent',
+                color: isActive
+                  ? 'var(--token-semantic-colors-accent-on)'
+                  : 'var(--token-semantic-colors-text-secondary)',
+              }}
             >
               <span>{tab.icon}</span>
               <span>{tab.label}</span>

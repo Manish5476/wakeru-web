@@ -1,10 +1,7 @@
 'use client';
 import { useState, useMemo } from "react";
-import { SectionHead, Reveal, CountUp, inr, Avatar, MaskLines, Kicker } from "../lib/ui";
-import {
-  IconCheck, IconArrow, IconCamera, IconReceipt, IconSpark, IconWallet,
-  IconSplit, IconMap, IconPin, IconPlus, IconCross,
-} from "../lib/icons";
+import { SectionHead, Reveal, inr, Avatar } from "../lib/ui";
+import { IconCheck, IconCamera } from "../lib/icons";
 
 /* ═══════════════════════════════════════════════════════════════
    AI RECEIPT OCR — 4-stage visual recognition
@@ -24,8 +21,6 @@ const LINE_ITEMS = [
   { name: "Prawn Biryani", price: 520, assigned: ["Rahul"] },
   { name: "Sol Kadhi × 4", price: 320, assigned: ["Rahul", "Sarah", "Arjun", "Nehal", "Priya"] },
 ];
-
-const CREW = ["Rahul", "Sarah", "Arjun", "Nehal", "Priya"];
 
 export function AIReceipt() {
   const [stage, setStage] = useState(0);

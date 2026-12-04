@@ -1,0 +1,586 @@
+'use client';
+
+import React, { useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { fallbackCoverImages } from '@/constants/coverImages';
+import { themePresets, type ThemePreset } from '@/design-system/tokens/generated';
+import { showConfirmDialog } from '@/stores/dialog.store';
+import {
+  THEME_PRESET_META,
+  useThemeStore,
+  type CardStyle,
+  type FontPreset,
+  type ThemeMode,
+} from '@/stores/theme.store';
+import { showToast } from '@/stores/toast.store';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
+import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
+import { Typography } from '@/design-system/components/Typography';
+
+type AppearanceTab = 'theme' | 'canvas' | 'typography';
+
+const CARD_STYLES: Array<{ key: CardStyle; label: string; description: string }> = [
+  { key: 'solid', label: 'Solid', description: 'Opaque crisp elevated surfaces' },
+  { key: 'glass', label: 'Frosted Glass', description: 'Translucent blur layer' },
+  { key: 'soft', label: 'Soft Tint', description: 'Warm subtle tinted fill' },
+  { key: 'outlined', label: 'Outlined', description: 'Minimal 1px bordered container' },
+];
+
+const FONT_PRESETS: Array<{ key: FontPreset; label: string; sample: string }> = [
+  { key: 'system', label: 'System Sans', sample: 'Clean & sharp default' },
+  { key: 'rounded', label: 'Rounded UI', sample: 'Friendly geometric cadence' },
+  { key: 'serif', label: 'Editorial Serif', sample: 'Warm magazine contrast' },
+  { key: 'mono', label: 'Monospace', sample: 'Tabular fintech precision' },
+];
+
+export function AppearanceClient() {
+  const router = useRouter();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const {
+    mode,
+    preset,
+    fontPreset,
+    cardStyle,
+    backgroundType,
+    backgroundImage,
+    backgroundBlur,
+    backgroundImagePosition,
+    setMode,
+    setPreset,
+    setFontPreset,
+    setCardStyle,
+    setBackgroundType,
+    setBackgroundImage,
+    setBackgroundBlur,
+    setBackgroundImagePosition,
+    resetToDefaults,
+  } = useThemeStore();
+
+  const [activeTab, setActiveTab] = useState<AppearanceTab>('theme');
+  const [imageUrlInput, setImageUrlInput] = useState('');
+  const [repositionOpen, setRepositionOpen] = useState(false);
+
+  const [dragPos, setDragPos] = useState<{ x: number; y: number; scale: number }>(
+    () => backgroundImagePosition,
+  );
+  const dragStartRef = useRef<{ clientX: number; clientY: number; x: number; y: number } | null>(
+    null,
+  );
+
+  const presetKeys = useMemo(() => Object.keys(themePresets) as ThemePreset[], []);
+
+  const coverEntries = useMemo(
+    () =>
+      fallbackCoverImages.slice(0, 12).map((url, idx) => ({
+        id: `cover_${idx + 1}`,
+        url,
+      })),
+    [],
+  );
+
+  const resolvedPreviewUrl = useMemo(() => {
+    if (!backgroundImage) return coverEntries[0]?.url || '';
+    if (backgroundImage.startsWith('http') || backgroundImage.startsWith('data:')) {
+      return backgroundImage;
+    }
+    const matched = coverEntries.find((c) => c.id === backgroundImage);
+    return matched?.url || coverEntries[0]?.url || '';
+  }, [backgroundImage, coverEntries]);
+
+  const handleUploadWallpaper = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      showToast.warning('Invalid File', 'Please pick an image file for wallpaper.');
+      return;
+    }
+    if (file.size > 4 * 1024 * 1024) {
+      showToast.warning('Image Too Large', 'Keep custom wallpapers under 4 MB.');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const dataUrl = String(reader.result || '');
+      if (dataUrl) {
+        setBackgroundImage(dataUrl);
+        setBackgroundType('image');
+        showToast.success('Wallpaper Applied', 'Custom background image saved.');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleApplyUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      showToast.warning('Invalid URL', 'Enter a valid http(s) image URL.');
+      return;
+    }
+    setBackgroundImage(trimmed);
+    setBackgroundType('image');
+    setImageUrlInput('');
+    showToast.success('Wallpaper Updated', 'Remote wallpaper URL applied.');
+  };
+
+  const handleOpenReposition = () => {
+    setDragPos(backgroundImagePosition);
+    setRepositionOpen(true);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragStartRef.current = {
+      clientX: e.clientX,
+      clientY: e.clientY,
+      x: dragPos.x,
+      y: dragPos.y,
+    };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start) return;
+    const dx = e.clientX - start.clientX;
+    const dy = e.clientY - start.clientY;
+    setDragPos((prev) => ({
+      ...prev,
+      x: Math.max(-180, Math.min(180, Math.round(start.x + dx))),
+      y: Math.max(-180, Math.min(180, Math.round(start.y + dy))),
+    }));
+  };
+
+  const handlePointerUp = () => {
+    dragStartRef.current = null;
+  };
+
+  const handleSaveReposition = () => {
+    setBackgroundImagePosition(dragPos);
+    setRepositionOpen(false);
+    showToast.success('Saved', 'Background focal alignment updated.');
+  };
+
+  const handleReset = () => {
+    showConfirmDialog({
+      title: 'Reset Appearance?',
+      message: 'Restore default theme preset, typography, card surface, and canvas.',
+      confirmLabel: 'Reset Defaults',
+      destructive: true,
+      onConfirm: () => {
+        resetToDefaults();
+        showToast.info('Reset Complete', 'Restored default appearance settings.');
+      },
+    });
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.back()}
+            leftIcon={<AppIcon name="arrow-left" size={18} />}
+          >
+            Back
+          </Button>
+          <div>
+            <Typography variant="h1" weight="bold" color="textPrimary">
+              Appearance Studio
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Customize 14 curated color themes, glass cards, typography, and backdrop art.
+            </Typography>
+          </div>
+        </div>
+
+        <Button variant="outline" size="sm" onClick={handleReset}>
+          Reset Defaults
+        </Button>
+      </div>
+
+      {/* Live Preview Banner */}
+      <GlassCard variant="prominent" padding="lg">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <Badge variant="info" size="sm">
+              ACTIVE PRESET
+            </Badge>
+            <Typography variant="h2" weight="bold" color="textPrimary" className="mt-1">
+              {THEME_PRESET_META[preset]?.name || preset}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {THEME_PRESET_META[preset]?.description} · Mode: {mode.toUpperCase()} · Card:{' '}
+              {cardStyle.toUpperCase()}
+            </Typography>
+          </div>
+
+          <div className="flex gap-2">
+            {(['system', 'light', 'dark'] as ThemeMode[]).map((m) => (
+              <Button
+                key={m}
+                size="sm"
+                variant={mode === m ? 'primary' : 'outline'}
+                onClick={() => setMode(m)}
+              >
+                {m.charAt(0).toUpperCase() + m.slice(1)}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </GlassCard>
+
+      <SegmentedTabs<AppearanceTab>
+        tabs={[
+          { key: 'theme', label: '14 Theme Presets' },
+          { key: 'canvas', label: 'Backdrop & Wallpaper' },
+          { key: 'typography', label: 'Cards & Typography' },
+        ]}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+      />
+
+      {activeTab === 'theme' && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {presetKeys.map((presetKey) => {
+            const meta = THEME_PRESET_META[presetKey];
+            const selected = preset === presetKey;
+            return (
+              <div
+                key={presetKey}
+                data-theme={presetKey}
+                className="rounded-2xl border p-4 transition-all"
+                style={{
+                  backgroundColor: 'var(--token-semantic-colors-surface)',
+                  borderColor: selected
+                    ? 'var(--token-semantic-colors-accent)'
+                    : 'var(--token-semantic-colors-border)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setPreset(presetKey)}
+                  className="flex w-full items-start justify-between gap-3 text-left"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="h-3.5 w-3.5 rounded-full"
+                        style={{ backgroundColor: 'var(--token-semantic-colors-accent)' }}
+                      />
+                      <span
+                        className="text-sm font-bold"
+                        style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                      >
+                        {meta?.name || presetKey}
+                      </span>
+                    </div>
+                    <p
+                      className="text-xs"
+                      style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                    >
+                      {meta?.description || 'Semantic theme preset'}
+                    </p>
+                  </div>
+
+                  {selected && (
+                    <AppIcon
+                      name="check-circle"
+                      size={18}
+                      color="var(--token-semantic-colors-accent)"
+                    />
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {activeTab === 'canvas' && (
+        <div className="space-y-5">
+          <Card variant="outlined" padding="md" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Typography variant="h3" weight="bold" color="textPrimary">
+                  Background Mode
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Switch between clean solid theme canvas or ambient cover photography.
+                </Typography>
+              </div>
+
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant={backgroundType === 'color' ? 'primary' : 'outline'}
+                  onClick={() => setBackgroundType('color')}
+                >
+                  Solid Canvas
+                </Button>
+                <Button
+                  size="sm"
+                  variant={backgroundType === 'image' ? 'primary' : 'outline'}
+                  onClick={() => setBackgroundType('image')}
+                >
+                  Wallpaper Image
+                </Button>
+              </div>
+            </div>
+
+            {backgroundType === 'image' && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadWallpaper}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => fileInputRef.current?.click()}
+                    leftIcon={<AppIcon name="upload" size={16} />}
+                  >
+                    Upload Custom Image
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={handleOpenReposition}
+                    leftIcon={<AppIcon name="move" size={16} />}
+                  >
+                    Reposition & Zoom
+                  </Button>
+                </div>
+
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <Input
+                      label="Custom Image URL"
+                      placeholder="https://..."
+                      value={imageUrlInput}
+                      onChangeText={setImageUrlInput}
+                    />
+                  </div>
+                  <Button variant="primary" size="sm" onClick={handleApplyUrl}>
+                    Apply URL
+                  </Button>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs">
+                    <Typography variant="caption" color="textSecondary">
+                      Backdrop Blur / Dimming
+                    </Typography>
+                    <Typography variant="caption" weight="bold" color="textPrimary" className="tabular-nums">
+                      {backgroundBlur}%
+                    </Typography>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={backgroundBlur}
+                    onChange={(e) => setBackgroundBlur(Number(e.target.value))}
+                    className="w-full"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+                  {coverEntries.map((item) => {
+                    const active = backgroundImage === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setBackgroundImage(item.id)}
+                        className="overflow-hidden rounded-xl border p-0.5"
+                        style={{
+                          borderColor: active
+                            ? 'var(--token-semantic-colors-accent)'
+                            : 'var(--token-semantic-colors-border-light)',
+                        }}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={item.url}
+                          alt={item.id}
+                          className="h-16 w-full rounded-lg object-cover"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
+
+      {activeTab === 'typography' && (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <Card variant="outlined" padding="md" className="space-y-3">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Card Surface Treatment
+            </Typography>
+            <div className="space-y-2">
+              {CARD_STYLES.map((styleOpt) => {
+                const selected = cardStyle === styleOpt.key;
+                return (
+                  <button
+                    key={styleOpt.key}
+                    type="button"
+                    onClick={() => setCardStyle(styleOpt.key)}
+                    className="flex w-full items-center justify-between rounded-xl border p-3 text-left"
+                    style={{
+                      borderColor: selected
+                        ? 'var(--token-semantic-colors-accent)'
+                        : 'var(--token-semantic-colors-border-light)',
+                      backgroundColor: selected
+                        ? 'var(--token-semantic-colors-accent-soft)'
+                        : 'var(--token-semantic-colors-surface)',
+                    }}
+                  >
+                    <div>
+                      <Typography variant="body" weight="semibold" color="textPrimary">
+                        {styleOpt.label}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {styleOpt.description}
+                      </Typography>
+                    </div>
+                    {selected && (
+                      <AppIcon name="check" size={16} color="var(--token-semantic-colors-accent)" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <Card variant="outlined" padding="md" className="space-y-3">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Typography Family
+            </Typography>
+            <div className="space-y-2">
+              {FONT_PRESETS.map((font) => {
+                const selected = fontPreset === font.key;
+                return (
+                  <button
+                    key={font.key}
+                    type="button"
+                    onClick={() => setFontPreset(font.key)}
+                    className="flex w-full items-center justify-between rounded-xl border p-3 text-left"
+                    style={{
+                      borderColor: selected
+                        ? 'var(--token-semantic-colors-accent)'
+                        : 'var(--token-semantic-colors-border-light)',
+                      backgroundColor: selected
+                        ? 'var(--token-semantic-colors-accent-soft)'
+                        : 'var(--token-semantic-colors-surface)',
+                    }}
+                  >
+                    <div>
+                      <Typography variant="body" weight="semibold" color="textPrimary">
+                        {font.label}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {font.sample}
+                      </Typography>
+                    </div>
+                    {selected && (
+                      <AppIcon name="check" size={16} color="var(--token-semantic-colors-accent)" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Drag & Zoom Wallpaper Reposition Modal */}
+      <Modal
+        isOpen={repositionOpen}
+        onClose={() => setRepositionOpen(false)}
+        title="Reposition & Zoom Wallpaper"
+        description="Drag inside the preview frame to adjust focal crop, then adjust zoom."
+      >
+        <div className="space-y-4">
+          <div
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            className="relative h-64 w-full cursor-move overflow-hidden rounded-xl border select-none"
+            style={{ borderColor: 'var(--token-semantic-colors-border)' }}
+          >
+            {resolvedPreviewUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={resolvedPreviewUrl}
+                alt="Wallpaper crop preview"
+                draggable={false}
+                className="h-full w-full object-cover"
+                style={{
+                  transform: `translate(${dragPos.x}px, ${dragPos.y}px) scale(${dragPos.scale})`,
+                }}
+              />
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <div className="flex justify-between text-xs">
+              <Typography variant="caption" color="textSecondary">
+                Zoom Scale
+              </Typography>
+              <Typography variant="caption" weight="bold" color="textPrimary" className="tabular-nums">
+                {dragPos.scale.toFixed(2)}x
+              </Typography>
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={2.4}
+              step={0.05}
+              value={dragPos.scale}
+              onChange={(e) =>
+                setDragPos((prev) => ({ ...prev, scale: Number(e.target.value) }))
+              }
+              className="w-full"
+            />
+          </div>
+
+          <div className="flex justify-between gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setDragPos({ x: 0, y: 0, scale: 1 })}
+            >
+              Reset Position
+            </Button>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" onClick={() => setRepositionOpen(false)}>
+                Cancel
+              </Button>
+              <Button variant="primary" size="sm" onClick={handleSaveReposition}>
+                Save Position
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Modal>
+    </div>
+  );
+}

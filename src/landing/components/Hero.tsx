@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { CountUp, MaskLines, Reveal, inr, Avatar, Dot, usePrefersReduced } from "../lib/ui";
 import { IconArrow, IconCheck, IconPin, IconPlane, IconTicket } from "../lib/icons";
 import { IMG } from "../lib/images";
@@ -111,13 +112,15 @@ export default function Hero() {
       {/* cinematic backdrop */}
       <div ref={bgRef} className="absolute inset-0 will-change-transform" style={{ transform: reduced ? undefined : `translateY(${y * 0.28}px)` }}>
         {DESTS.map((dest, i) => (
-          <img
+          <Image
             key={dest.id}
             src={dest.img}
             alt=""
             aria-hidden
-            loading={i === 0 ? "eager" : "lazy"}
-            className={`absolute inset-0 h-[118%] w-full object-cover transition-opacity duration-[1400ms] ease-out ${
+            fill
+            unoptimized
+            priority={i === 0}
+            className={`object-cover transition-opacity duration-[1400ms] ease-out ${
               i === di ? "opacity-100" : "opacity-0"
             }`}
           />

@@ -1,7 +1,7 @@
 'use client';
 import { useMemo, useState } from "react";
 import { SectionHead, Reveal, Avatar, inr } from "../lib/ui";
-import { IconPin, IconCalendar, IconArrow, IconCheck, IconCross, IconPlane } from "../lib/icons";
+import { IconCalendar, IconArrow, IconCheck, IconCross, IconPlane } from "../lib/icons";
 
 /* ================= TRIP PLANNER ================= */
 type Day = { label: string; city: string; emoji: string; stops: { icon: string; title: string; detail: string }[] };
@@ -349,7 +349,7 @@ export function Splitter() {
                     onClick={() => setWeights([4, 2, 5, 1, 3])}
                     className="mt-3 text-[0.78rem] font-mono text-coral2 hover:text-coral underline underline-offset-4 transition-colors"
                   >
-                    ↳ Try the brief's uneven split
+                    ↳ Try the brief&apos;s uneven split
                   </button>
                 )}
               </div>
@@ -360,7 +360,7 @@ export function Splitter() {
           <Reveal delay={140}>
             <div className="h-full rounded-[1.5rem] border border-coral/25 bg-gradient-to-b from-ink3 to-ink2 p-6 sm:p-8 relative overflow-hidden">
               <div className="absolute -top-16 -right-16 h-52 w-52 rounded-full bg-coral/12 blur-3xl" aria-hidden />
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-cream/50">Everyone's share · updates live</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-cream/50">Everyone&apos;s share · updates live</p>
               <h3 className="mt-2 font-display font-bold text-[1.5rem] text-paper">
                 {inr(amount)} <span className="text-cream/50 text-[1rem] font-body font-medium">paid by {payer}</span>
               </h3>
@@ -430,7 +430,6 @@ const CATS = ["All", "Food", "Transport", "Stay", "Fun"];
 export function Timeline() {
   const [cat, setCat] = useState("All");
   const list = TXNS.filter((t) => cat === "All" || t.cat === cat);
-  let lastDay = "";
 
   return (
     <section id="timeline" className="relative bg-cream text-ink noise overflow-hidden">
@@ -473,8 +472,7 @@ export function Timeline() {
             <div className="absolute left-[7px] top-3 bottom-3 w-px bg-ink/15 border-l border-dashed border-ink/25" aria-hidden />
             <ul className="space-y-4">
               {list.map((t, i) => {
-                const showDay = t.day !== lastDay;
-                lastDay = t.day;
+                const showDay = i === 0 || list[i - 1]?.day !== t.day;
                 return (
                   <li key={cat + t.time + t.title}>
                     {showDay && (

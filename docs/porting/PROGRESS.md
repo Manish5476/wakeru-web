@@ -21,8 +21,8 @@ Status legend:
 | Query Keys & Client | `src/hooks/queryKeys.ts`, `ProviderComposer.tsx` | `src/hooks/queryKeys.ts`, `src/app/providers.tsx` | Complete |
 | Middleware Auth Guards | `RootNavigator.tsx`, `linking.ts` | `src/middleware.ts` | Complete |
 | State / Stores | `src/state/theme.store.ts`, `src/state/auth.store.ts`, `src/stores/region.store.ts`, `src/stores/wishlist.store.ts` | `src/stores/*` | Complete |
-| Money & Splits Engine | `packages/domain/src/splits/expenseSplits.ts`, `debtSimplification.ts`, `src/utils/money/money.ts` | `src/lib/money.ts`, `src/lib/splitCalculator.ts`, `src/lib/debtSimplifier.ts` | In Progress (verify all vectors & analytics conversions) |
-| Design Tokens (14 Presets) | `packages/design-system/src/theme/presets.ts`, `src/design-system/tokens/*` | `src/design-system/tokens/tokens.json`, `src/app/design-tokens.generated.css`, `src/design-system/tokens/generated.ts` | In Progress (audit all 14 presets & domain tokens) |
+| Money & Splits Engine | `packages/domain/src/splits/expenseSplits.ts`, `debtSimplification.ts`, `src/utils/money/money.ts` | `src/lib/money.ts`, `src/lib/splitCalculator.ts`, `src/lib/debtSimplifier.ts` | Complete |
+| Design Tokens (14 Presets) | `packages/design-system/src/theme/presets.ts`, `src/design-system/tokens/*` | `src/design-system/tokens/tokens.json`, `src/app/design-tokens.generated.css`, `src/design-system/tokens/generated.ts` | Complete |
 
 ---
 
@@ -30,13 +30,13 @@ Status legend:
 
 | Native Route | Native Screen | Web Route | Status |
 |---|---|---|---|
-| `Login` | `src/app/(auth)/login.tsx` | `src/app/(guest)/login/page.tsx` (or `src/app/login/page.tsx`) | Pending |
-| `Register` | `src/app/(auth)/register.tsx` | `src/app/register/page.tsx` | Pending |
-| `ForgotPassword` | `src/app/(auth)/forgot-password.tsx` | `src/app/forgot-password/page.tsx` | Pending |
-| `SetPassword` | `src/app/(auth)/set-password.tsx` | `src/app/set-password/page.tsx` | Pending |
-| `TwoFactorChallenge` | `src/app/(auth)/two-factor.tsx` | `src/app/two-factor/page.tsx` | Pending |
-| `Onboarding` | `src/app/(auth)/onboarding.tsx` | `src/app/onboarding/page.tsx` | Pending |
-| `VerifyEmail` | `src/app/(auth)/verify-email.tsx` | `src/app/verify-email/page.tsx` | Pending |
+| `Login` | `src/app/(auth)/login.tsx` | `src/app/login/page.tsx` | Complete |
+| `Register` | `src/app/(auth)/register.tsx` | `src/app/register/page.tsx` | Complete |
+| `ForgotPassword` | `src/app/(auth)/forgot-password.tsx` | `src/app/forgot-password/page.tsx` | Complete |
+| `SetPassword` | `src/app/(auth)/set-password.tsx` | `src/app/set-password/page.tsx` | Complete |
+| `TwoFactorChallenge` | `src/app/(auth)/two-factor.tsx` | `src/app/two-factor/page.tsx` | Complete |
+| `Onboarding` | `src/app/(auth)/onboarding.tsx` | `src/app/onboarding/page.tsx` | Complete |
+| `VerifyEmail` | `src/app/(auth)/verify-email.tsx` | `src/app/verify-email/page.tsx` | Complete |
 
 ---
 
@@ -44,17 +44,17 @@ Status legend:
 
 | Native Route | Native Screen | Web Route | Status |
 |---|---|---|---|
-| `Home` (Tab) | `src/app/(app)/(tabs)/dashboard.tsx` | `src/app/(traveler)/dashboard/page.tsx` | Pending |
-| `TripsTab` (Tab) | `src/app/(app)/(tabs)/home.tsx` | `src/app/(traveler)/trips/page.tsx` | Pending |
-| `ExpensesTab` (Tab) | `src/app/(app)/(tabs)/expenses.tsx` | `src/app/(traveler)/expenses/page.tsx` | Pending |
-| `FinanceTab` (Tab) | `src/app/(app)/(tabs)/finance.tsx` | `src/app/(traveler)/finance/page.tsx` | Pending |
-| `NotificationsTab` (Tab) | `src/app/(app)/(tabs)/notifications.tsx` | `src/app/(traveler)/notifications/page.tsx` | Pending |
-| `ProfileTab` (Tab) | `src/app/(app)/(tabs)/profile.tsx` | `src/app/(traveler)/profile/page.tsx` | Pending |
-| `BusinessHome` (Tab) | `src/app/(app)/(business-tabs)/home.tsx` | `src/app/(vendor)/vendor/page.tsx` | Pending |
-| `BusinessBookings` (Tab) | `src/app/(app)/(business-tabs)/bookings.tsx` | `src/app/(vendor)/vendor/bookings/page.tsx` | Pending |
-| `BusinessBusinesses` (Tab) | `src/app/(app)/(business-tabs)/businesses.tsx` | `src/app/(vendor)/vendor/businesses/page.tsx` | Pending |
-| `BusinessInbox` (Tab) | `src/app/(app)/(business-tabs)/inbox.tsx` | `src/app/(vendor)/vendor/inbox/page.tsx` | Pending |
-| `BusinessAccount` (Tab) | `src/app/(app)/(business-tabs)/account.tsx` | `src/app/(vendor)/vendor/account/page.tsx` | Pending |
+| `Home` (Tab) | `src/app/(app)/(tabs)/dashboard.tsx` | `src/app/(traveler)/dashboard/page.tsx` | Complete |
+| `TripsTab` (Tab) | `src/app/(app)/(tabs)/home.tsx` | `src/app/(traveler)/trips/page.tsx` | Complete |
+| `ExpensesTab` (Tab) | `src/app/(app)/(tabs)/expenses.tsx` | `src/app/(traveler)/expenses/page.tsx` | Complete |
+| `FinanceTab` (Tab) | `src/app/(app)/(tabs)/finance.tsx` | `src/app/(traveler)/finance/page.tsx` | Complete |
+| `NotificationsTab` (Tab) | `src/app/(app)/(tabs)/notifications.tsx` | `src/app/(traveler)/notifications/page.tsx` | Complete |
+| `ProfileTab` (Tab) | `src/app/(app)/(tabs)/profile.tsx` | `src/app/(traveler)/profile/page.tsx` | Complete |
+| `BusinessHome` (Tab) | `src/app/(app)/(business-tabs)/home.tsx` | `src/app/(vendor)/vendor/page.tsx` | Complete |
+| `BusinessBookings` (Tab) | `src/app/(app)/(business-tabs)/bookings.tsx` | `src/app/(vendor)/vendor/bookings/page.tsx` | Complete |
+| `BusinessBusinesses` (Tab) | `src/app/(app)/(business-tabs)/businesses.tsx` | `src/app/(vendor)/vendor/businesses/page.tsx` | Complete |
+| `BusinessInbox` (Tab) | `src/app/(app)/(business-tabs)/inbox.tsx` | `src/app/(vendor)/vendor/inbox/page.tsx` | Complete |
+| `BusinessAccount` (Tab) | `src/app/(app)/(business-tabs)/account.tsx` | `src/app/(vendor)/vendor/account/page.tsx` | Complete |
 
 ---
 
@@ -62,84 +62,84 @@ Status legend:
 
 | Native Route | Native Screen | Web Route | Status |
 |---|---|---|---|
-| `Tabs` | `AuthenticatedNavigator.tsx` (`BottomTabs`) | `src/app/(traveler)/layout.tsx` | Pending |
-| `BusinessTabs` | `AuthenticatedNavigator.tsx` (`BusinessTabsNavigator`) | `src/app/(vendor)/layout.tsx` | Pending |
-| `Notifications` | `src/app/(app)/(tabs)/notifications.tsx` | `src/app/(traveler)/notifications/page.tsx` | Pending |
-| `AllTrips` | `src/app/(app)/trips/index.tsx` | `src/app/(traveler)/trips/all/page.tsx` | Pending |
-| `CreateTrip` | `src/app/(app)/create-trip.tsx` | `src/app/(traveler)/trips/create/page.tsx` | Pending |
-| `TripDetails` | `src/app/(app)/trips/[id].tsx` | `src/app/(traveler)/trips/[id]/page.tsx` | Pending |
-| `TripExpenses` | `src/app/(app)/trips/[id]/expenses.tsx` | `src/app/(traveler)/trips/[id]/expenses/page.tsx` | Pending |
-| `AddExpense` | `src/app/(app)/trips/[id]/add-expense.tsx` | `src/app/(traveler)/trips/[id]/expenses/add/page.tsx` | Pending |
-| `EditExpense` | `src/app/(app)/trips/[id]/edit-expense.tsx` | `src/app/(traveler)/trips/[id]/expenses/edit/page.tsx` | Pending |
-| `AddStop` | `src/app/(app)/trips/[id]/add-stop.tsx` | `src/app/(traveler)/trips/[id]/stops/add/page.tsx` | Pending |
-| `EditStop` | `src/app/(app)/trips/[id]/edit-stop.tsx` | `src/app/(traveler)/trips/[id]/stops/edit/page.tsx` | Pending |
-| `TripStopDetails` | `src/app/(app)/trips/[id]/stops/[stopId].tsx` | `src/app/(traveler)/trips/[id]/stops/[stopId]/page.tsx` | Pending |
-| `TripStopsReorder` | `src/app/(app)/trips/[id]/stops/reorder.tsx` | `src/app/(traveler)/trips/[id]/stops/reorder/page.tsx` | Pending |
-| `TripAnalytics` | `src/app/(app)/trips/[id]/analytics.tsx` | `src/app/(traveler)/trips/[id]/analytics/page.tsx` | Pending |
-| `TripInsights` | `src/app/(app)/trips/[id]/insights.tsx` | `src/app/(traveler)/trips/[id]/insights/page.tsx` | Pending |
-| `TripLeaderboard` | `src/app/(app)/trips/[id]/leaderboard.tsx` | `src/app/(traveler)/trips/[id]/leaderboard/page.tsx` | Pending |
-| `TripMap` | `src/app/(app)/trips/[id]/map.tsx` | `src/app/(traveler)/trips/[id]/map/page.tsx` | Pending |
-| `TripSettings` | `src/app/(app)/trips/[id]/settings.tsx` | `src/app/(traveler)/trips/[id]/settings/page.tsx` | Pending |
-| `TripStory` | `src/app/(app)/trips/[id]/story.tsx` | `src/app/(traveler)/trips/[id]/story/page.tsx` | Pending |
-| `TripSummary` | `src/app/(app)/trips/[id]/summary.tsx` | `src/app/(traveler)/trips/[id]/summary/page.tsx` | Pending |
-| `TripJoin` | `src/app/(app)/trips/join.tsx` | `src/app/(traveler)/trips/join/page.tsx` & `[code]/page.tsx` | Pending |
-| `ExpenseDetails` | `src/app/(app)/expenses/[id].tsx` | `src/app/(traveler)/expenses/[id]/page.tsx` | Pending |
-| `ExpenseCreate` | `src/app/(app)/expenses/create.tsx` | `src/app/(traveler)/expenses/create/page.tsx` | Pending |
-| `Splits` | `src/app/(app)/splits.tsx` | `src/app/(traveler)/splits/page.tsx` | Pending |
-| `Balances` | `src/app/(app)/balances.tsx` | `src/app/(traveler)/balances/page.tsx` | Pending |
-| `ReceiptUpload` | `src/app/(app)/receipts/upload.tsx` | `src/app/(traveler)/receipts/upload/page.tsx` | Pending |
-| `ReceiptConfirm` | `src/app/(app)/receipts/confirm.tsx` | `src/app/(traveler)/receipts/confirm/page.tsx` | Pending |
-| `FinanceAdd` | `src/app/(app)/finance/add.tsx` | `src/app/(traveler)/finance/add/page.tsx` | Pending |
-| `FinanceBudget` | `src/app/(app)/finance/budget.tsx` | `src/app/(traveler)/finance/budget/page.tsx` | Pending |
-| `FinanceTimeline` | `src/app/(app)/finance/timeline.tsx` | `src/app/(traveler)/finance/timeline/page.tsx` | Pending |
-| `FinanceTransactions` | `src/app/(app)/finance/transactions.tsx` | `src/app/(traveler)/finance/transactions/page.tsx` | Pending |
-| `TransactionCreate` | `src/app/(app)/finance/transaction/create.tsx` | `src/app/(traveler)/finance/transaction/create/page.tsx` | Pending |
-| `TransactionDetails` | `src/app/(app)/finance/transaction/[id].tsx` | `src/app/(traveler)/finance/transaction/[id]/page.tsx` | Pending |
-| `TransactionEdit` | `src/app/(app)/finance/transaction/edit/[id].tsx` | `src/app/(traveler)/finance/transaction/edit/[id]/page.tsx` | Pending |
-| `SettlementsList` | `src/app/(app)/settlements/index.tsx` | `src/app/(traveler)/settlements/page.tsx` | Pending |
-| `SettlementDetails` | `src/app/(app)/settlements/[tripId].tsx` | `src/app/(traveler)/settlements/[tripId]/page.tsx` | Pending |
-| `Reminders` | `src/app/(app)/reminders.tsx` | `src/app/(traveler)/reminders/page.tsx` | Pending |
-| `Requests` | `src/app/(app)/requests.tsx` | `src/app/(traveler)/requests/page.tsx` | Pending |
-| `Friends` | `src/app/(app)/friends.tsx` | `src/app/(traveler)/friends/page.tsx` | Pending |
-| `PersonProfile` | `src/app/(app)/person/[userId].tsx` | `src/app/(traveler)/person/[userId]/page.tsx` | Pending |
-| `Analytics` | `src/app/(app)/analytics.tsx` | `src/app/(traveler)/analytics/page.tsx` | Pending |
-| `Achievements` | `src/app/(app)/achievements.tsx` | `src/app/(traveler)/achievements/page.tsx` | Pending |
-| `Appearance` | `src/app/(app)/appearance.tsx` | `src/app/(traveler)/appearance/page.tsx` | Pending |
-| `Insights` | `src/app/(app)/insights.tsx` | `src/app/(traveler)/insights/page.tsx` | Pending |
-| `Invitations` | `src/app/(app)/invitations.tsx` | `src/app/(traveler)/invitations/page.tsx` | Pending |
-| `Privacy` | `src/app/(app)/privacy.tsx` | `src/app/(traveler)/privacy/page.tsx` | Pending |
-| `QuickActions` | `src/app/(app)/quick-actions.tsx` | `src/app/(traveler)/quick-actions/page.tsx` | Pending |
-| `Banking` | `src/app/(app)/profile/banking.tsx` | `src/app/(traveler)/profile/banking/page.tsx` | Pending |
-| `ChangePassword` | `src/app/(app)/profile/change-password.tsx` | `src/app/(traveler)/profile/change-password/page.tsx` | Pending |
-| `TwoFactorSettings` | `src/app/(app)/profile/two-factor.tsx` | `src/app/(traveler)/profile/two-factor/page.tsx` | Pending |
-| `SetPassword` (Auth'd) | `src/app/(auth)/set-password.tsx` | `src/app/set-password/page.tsx` | Pending |
-| `ProfileDashboard` | `src/app/(app)/profile/dashboard.tsx` | `src/app/(traveler)/profile/dashboard/page.tsx` | Pending |
-| `ProfileEdit` | `src/app/(app)/profile/edit.tsx` | `src/app/(traveler)/profile/edit/page.tsx` | Pending |
-| `Feedback` | `src/app/(app)/profile/feedback.tsx` | `src/app/(traveler)/profile/feedback/page.tsx` | Pending |
-| `Reviews` | `src/app/(app)/profile/reviews.tsx` | `src/app/(traveler)/profile/reviews/page.tsx` | Pending |
-| `ReviewDetail` | `src/app/(app)/profile/review-detail.tsx` | `src/app/(traveler)/profile/review-detail/page.tsx` | Pending |
-| `Sessions` | `src/app/(app)/profile/sessions.tsx` | `src/app/(traveler)/profile/sessions/page.tsx` | Pending |
-| `Plans` | `src/app/(app)/plans.tsx` | `src/app/(traveler)/plans/page.tsx` | Pending |
-| `Explore` | `src/app/(app)/explore/index.tsx` | `src/app/(traveler)/discover/page.tsx` (+ `/explore` alias) | Pending |
-| `BusinessDetail` | `src/app/(app)/explore/business/[id].tsx` | `src/app/(traveler)/discover/business/[id]/page.tsx` | Pending |
-| `CompareBusinesses` | `src/app/(app)/explore/compare.tsx` | `src/app/(traveler)/compare/page.tsx` | Pending |
-| `OrganizationPortfolio` | `src/app/(app)/explore/org/[slug].tsx` | `src/app/(traveler)/discover/org/[slug]/page.tsx` | Pending |
-| `Bookings` | `src/app/(app)/bookings/index.tsx` | `src/app/(traveler)/bookings/page.tsx` | Pending |
-| `BookingDetail` | `src/app/(app)/bookings/[id].tsx` | `src/app/(traveler)/bookings/[id]/page.tsx` | Pending |
-| `ReservationDetail` | `src/app/(app)/reservations/[id].tsx` | `src/app/(traveler)/reservations/[id]/page.tsx` | Pending |
-| `CommunityPlans` | `src/app/(app)/community/index.tsx` | `src/app/(traveler)/community/page.tsx` | Pending |
-| `CommunityBlueprintDetail` | `src/app/(app)/community/[slug].tsx` | `src/app/(traveler)/community/[slug]/page.tsx` | Pending |
-| `VendorHub` | `src/app/(app)/vendor/index.tsx` | `src/app/(vendor)/vendor/page.tsx` | Pending |
-| `VendorBookings` | `src/app/(app)/vendor/bookings.tsx` | `src/app/(vendor)/vendor/bookings/page.tsx` | Pending |
-| `VendorBusinessCreate` | `src/app/(app)/vendor/business/create.tsx` | `src/app/(vendor)/vendor/businesses/create/page.tsx` | Pending |
-| `VendorBusinessManage` | `src/app/(app)/vendor/business/[id].tsx` | `src/app/(vendor)/vendor/businesses/[id]/page.tsx` | Pending |
-| `VendorPayouts` | `src/app/(app)/vendor/payouts.tsx` | `src/app/(vendor)/vendor/payouts/page.tsx` | Pending |
-| `VendorOrganization` | `src/app/(app)/vendor/organization.tsx` | `src/app/(vendor)/vendor/organization/page.tsx` | Pending |
-| `BusinessConversationThread` | `src/app/(app)/vendor/inbox/[id].tsx` | `src/app/(vendor)/vendor/inbox/[id]/page.tsx` | Pending |
-| `AdminBusinesses` | `src/app/(app)/admin/businesses.tsx` | `src/app/(admin)/admin/businesses/page.tsx` | Pending |
-| `AdminPlans` | `src/app/(app)/admin/plans/index.tsx` | `src/app/(admin)/admin/plans/page.tsx` | Pending |
-| `AdminPlanDetail` | `src/app/(app)/admin/plans/[id].tsx` | `src/app/(admin)/admin/plans/[id]/page.tsx` | Pending |
-| `DevLogs` | `src/app/(app)/dev/logs.tsx` | `src/app/dev/logs/page.tsx` (dev-only) | Pending |
+| `Tabs` | `AuthenticatedNavigator.tsx` (`BottomTabs`) | `src/app/(traveler)/layout.tsx` | Complete |
+| `BusinessTabs` | `AuthenticatedNavigator.tsx` (`BusinessTabsNavigator`) | `src/app/(vendor)/layout.tsx` | Complete |
+| `Notifications` | `src/app/(app)/(tabs)/notifications.tsx` | `src/app/(traveler)/notifications/page.tsx` | Complete |
+| `AllTrips` | `src/app/(app)/trips/index.tsx` | `src/app/(traveler)/trips/all/page.tsx` | Complete |
+| `CreateTrip` | `src/app/(app)/create-trip.tsx` | `src/app/(traveler)/trips/create/page.tsx` | Complete |
+| `TripDetails` | `src/app/(app)/trips/[id].tsx` | `src/app/(traveler)/trips/[id]/page.tsx` | Complete |
+| `TripExpenses` | `src/app/(app)/trips/[id]/expenses.tsx` | `src/app/(traveler)/trips/[id]/expenses/page.tsx` | Complete |
+| `AddExpense` | `src/app/(app)/trips/[id]/add-expense.tsx` | `src/app/(traveler)/trips/[id]/expenses/add/page.tsx` | Complete |
+| `EditExpense` | `src/app/(app)/trips/[id]/edit-expense.tsx` | `src/app/(traveler)/trips/[id]/expenses/edit/page.tsx` | Complete |
+| `AddStop` | `src/app/(app)/trips/[id]/add-stop.tsx` | `src/app/(traveler)/trips/[id]/stops/add/page.tsx` | Complete |
+| `EditStop` | `src/app/(app)/trips/[id]/edit-stop.tsx` | `src/app/(traveler)/trips/[id]/stops/edit/page.tsx` | Complete |
+| `TripStopDetails` | `src/app/(app)/trips/[id]/stops/[stopId].tsx` | `src/app/(traveler)/trips/[id]/stops/[stopId]/page.tsx` | Complete |
+| `TripStopsReorder` | `src/app/(app)/trips/[id]/stops/reorder.tsx` | `src/app/(traveler)/trips/[id]/stops/reorder/page.tsx` | Complete |
+| `TripAnalytics` | `src/app/(app)/trips/[id]/analytics.tsx` | `src/app/(traveler)/trips/[id]/analytics/page.tsx` | Complete |
+| `TripInsights` | `src/app/(app)/trips/[id]/insights.tsx` | `src/app/(traveler)/trips/[id]/insights/page.tsx` | Complete |
+| `TripLeaderboard` | `src/app/(app)/trips/[id]/leaderboard.tsx` | `src/app/(traveler)/trips/[id]/leaderboard/page.tsx` | Complete |
+| `TripMap` | `src/app/(app)/trips/[id]/map.tsx` | `src/app/(traveler)/trips/[id]/map/page.tsx` | Complete |
+| `TripSettings` | `src/app/(app)/trips/[id]/settings.tsx` | `src/app/(traveler)/trips/[id]/settings/page.tsx` | Complete |
+| `TripStory` | `src/app/(app)/trips/[id]/story.tsx` | `src/app/(traveler)/trips/[id]/story/page.tsx` | Complete |
+| `TripSummary` | `src/app/(app)/trips/[id]/summary.tsx` | `src/app/(traveler)/trips/[id]/summary/page.tsx` | Complete |
+| `TripJoin` | `src/app/(app)/trips/join.tsx` | `src/app/(traveler)/trips/join/page.tsx` & `[code]/page.tsx` | Complete |
+| `ExpenseDetails` | `src/app/(app)/expenses/[id].tsx` | `src/app/(traveler)/expenses/[id]/page.tsx` | Complete |
+| `ExpenseCreate` | `src/app/(app)/expenses/create.tsx` | `src/app/(traveler)/expenses/create/page.tsx` | Complete |
+| `Splits` | `src/app/(app)/splits.tsx` | `src/app/(traveler)/splits/page.tsx` | Complete |
+| `Balances` | `src/app/(app)/balances.tsx` | `src/app/(traveler)/balances/page.tsx` | Complete |
+| `ReceiptUpload` | `src/app/(app)/receipts/upload.tsx` | `src/app/(traveler)/receipts/upload/page.tsx` | Complete |
+| `ReceiptConfirm` | `src/app/(app)/receipts/confirm.tsx` | `src/app/(traveler)/receipts/confirm/page.tsx` | Complete |
+| `FinanceAdd` | `src/app/(app)/finance/add.tsx` | `src/app/(traveler)/finance/add/page.tsx` | Complete |
+| `FinanceBudget` | `src/app/(app)/finance/budget.tsx` | `src/app/(traveler)/finance/budget/page.tsx` | Complete |
+| `FinanceTimeline` | `src/app/(app)/finance/timeline.tsx` | `src/app/(traveler)/finance/timeline/page.tsx` | Complete |
+| `FinanceTransactions` | `src/app/(app)/finance/transactions.tsx` | `src/app/(traveler)/finance/transactions/page.tsx` | Complete |
+| `TransactionCreate` | `src/app/(app)/finance/transaction/create.tsx` | `src/app/(traveler)/finance/transaction/create/page.tsx` | Complete |
+| `TransactionDetails` | `src/app/(app)/finance/transaction/[id].tsx` | `src/app/(traveler)/finance/transaction/[id]/page.tsx` | Complete |
+| `TransactionEdit` | `src/app/(app)/finance/transaction/edit/[id].tsx` | `src/app/(traveler)/finance/transaction/edit/[id]/page.tsx` | Complete |
+| `SettlementsList` | `src/app/(app)/settlements/index.tsx` | `src/app/(traveler)/settlements/page.tsx` | Complete |
+| `SettlementDetails` | `src/app/(app)/settlements/[tripId].tsx` | `src/app/(traveler)/settlements/[tripId]/page.tsx` | Complete |
+| `Reminders` | `src/app/(app)/reminders.tsx` | `src/app/(traveler)/reminders/page.tsx` | Complete |
+| `Requests` | `src/app/(app)/requests.tsx` | `src/app/(traveler)/requests/page.tsx` | Complete |
+| `Friends` | `src/app/(app)/friends.tsx` | `src/app/(traveler)/friends/page.tsx` | Complete |
+| `PersonProfile` | `src/app/(app)/person/[userId].tsx` | `src/app/(traveler)/person/[userId]/page.tsx` | Complete |
+| `Analytics` | `src/app/(app)/analytics.tsx` | `src/app/(traveler)/analytics/page.tsx` | Complete |
+| `Achievements` | `src/app/(app)/achievements.tsx` | `src/app/(traveler)/achievements/page.tsx` | Complete |
+| `Appearance` | `src/app/(app)/appearance.tsx` | `src/app/(traveler)/appearance/page.tsx` | Complete |
+| `Insights` | `src/app/(app)/insights.tsx` | `src/app/(traveler)/insights/page.tsx` | Complete |
+| `Invitations` | `src/app/(app)/invitations.tsx` | `src/app/(traveler)/invitations/page.tsx` | Complete |
+| `Privacy` | `src/app/(app)/privacy.tsx` | `src/app/(traveler)/privacy/page.tsx` | Complete |
+| `QuickActions` | `src/app/(app)/quick-actions.tsx` | `src/app/(traveler)/quick-actions/page.tsx` | Complete |
+| `Banking` | `src/app/(app)/profile/banking.tsx` | `src/app/(traveler)/profile/banking/page.tsx` | Complete |
+| `ChangePassword` | `src/app/(app)/profile/change-password.tsx` | `src/app/(traveler)/profile/change-password/page.tsx` | Complete |
+| `TwoFactorSettings` | `src/app/(app)/profile/two-factor.tsx` | `src/app/(traveler)/profile/two-factor/page.tsx` | Complete |
+| `SetPassword` (Auth'd) | `src/app/(auth)/set-password.tsx` | `src/app/set-password/page.tsx` | Complete |
+| `ProfileDashboard` | `src/app/(app)/profile/dashboard.tsx` | `src/app/(traveler)/profile/dashboard/page.tsx` | Complete |
+| `ProfileEdit` | `src/app/(app)/profile/edit.tsx` | `src/app/(traveler)/profile/edit/page.tsx` | Complete |
+| `Feedback` | `src/app/(app)/profile/feedback.tsx` | `src/app/(traveler)/profile/feedback/page.tsx` | Complete |
+| `Reviews` | `src/app/(app)/profile/reviews.tsx` | `src/app/(traveler)/profile/reviews/page.tsx` | Complete |
+| `ReviewDetail` | `src/app/(app)/profile/review-detail.tsx` | `src/app/(traveler)/profile/review-detail/page.tsx` | Complete |
+| `Sessions` | `src/app/(app)/profile/sessions.tsx` | `src/app/(traveler)/profile/sessions/page.tsx` | Complete |
+| `Plans` | `src/app/(app)/plans.tsx` | `src/app/(traveler)/plans/page.tsx` | Complete |
+| `Explore` | `src/app/(app)/explore/index.tsx` | `src/app/(traveler)/discover/page.tsx` (+ `/explore` alias) | Complete |
+| `BusinessDetail` | `src/app/(app)/explore/business/[id].tsx` | `src/app/(traveler)/discover/business/[id]/page.tsx` | Complete |
+| `CompareBusinesses` | `src/app/(app)/explore/compare.tsx` | `src/app/(traveler)/compare/page.tsx` | Complete |
+| `OrganizationPortfolio` | `src/app/(app)/explore/org/[slug].tsx` | `src/app/(traveler)/discover/org/[slug]/page.tsx` | Complete |
+| `Bookings` | `src/app/(app)/bookings/index.tsx` | `src/app/(traveler)/bookings/page.tsx` | Complete |
+| `BookingDetail` | `src/app/(app)/bookings/[id].tsx` | `src/app/(traveler)/bookings/[id]/page.tsx` | Complete |
+| `ReservationDetail` | `src/app/(app)/reservations/[id].tsx` | `src/app/(traveler)/reservations/[id]/page.tsx` | Complete |
+| `CommunityPlans` | `src/app/(app)/community/index.tsx` | `src/app/(traveler)/community/page.tsx` | Complete |
+| `CommunityBlueprintDetail` | `src/app/(app)/community/[slug].tsx` | `src/app/(traveler)/community/[slug]/page.tsx` | Complete |
+| `VendorHub` | `src/app/(app)/vendor/index.tsx` | `src/app/(vendor)/vendor/page.tsx` | Complete |
+| `VendorBookings` | `src/app/(app)/vendor/bookings.tsx` | `src/app/(vendor)/vendor/bookings/page.tsx` | Complete |
+| `VendorBusinessCreate` | `src/app/(app)/vendor/business/create.tsx` | `src/app/(vendor)/vendor/businesses/create/page.tsx` | Complete |
+| `VendorBusinessManage` | `src/app/(app)/vendor/business/[id].tsx` | `src/app/(vendor)/vendor/businesses/[id]/page.tsx` | Complete |
+| `VendorPayouts` | `src/app/(app)/vendor/payouts.tsx` | `src/app/(vendor)/vendor/payouts/page.tsx` | Complete |
+| `VendorOrganization` | `src/app/(app)/vendor/organization.tsx` | `src/app/(vendor)/vendor/organization/page.tsx` | Complete |
+| `BusinessConversationThread` | `src/app/(app)/vendor/inbox/[id].tsx` | `src/app/(vendor)/vendor/inbox/[id]/page.tsx` | Complete |
+| `AdminBusinesses` | `src/app/(app)/admin/businesses.tsx` | `src/app/(admin)/admin/businesses/page.tsx` | Complete |
+| `AdminPlans` | `src/app/(app)/admin/plans/index.tsx` | `src/app/(admin)/admin/plans/page.tsx` | Complete |
+| `AdminPlanDetail` | `src/app/(app)/admin/plans/[id].tsx` | `src/app/(admin)/admin/plans/[id]/page.tsx` | Complete |
+| `DevLogs` | `src/app/(app)/dev/logs.tsx` | `src/app/dev/logs/page.tsx` (dev-only) | Complete |
 
 ---
 
@@ -220,22 +220,22 @@ Status legend:
 
 | Native Module | Web Module | Status |
 |---|---|---|
-| `GlassCard`, `GlassPanel` | `src/design-system/components/GlassCard.tsx` | Pending |
-| `GlobalBackground`, `GradientBackground` | `src/design-system/components/GlobalBackground.tsx` | Pending |
-| `Card`, `cardSurface` | `src/design-system/components/Card.tsx` | Pending |
-| `Button`, `PrimaryButton`, `IconButton` | `src/design-system/components/Button.tsx` | Pending |
-| `Input`, `FormField`, `SearchBar` | `src/design-system/components/Input.tsx` | Pending |
-| `Modal`, `Dialog`, `CenterDialog`, `BottomSheet`, `ActionSheet`, `AppDialogHost` | `src/design-system/components/Modal.tsx`, `src/design-system/components/AppDialogHost.tsx` | Pending |
-| `SegmentedControl`, `SegmentedTabs`, `ScrollableTabs`, `TabBar` | `src/design-system/components/SegmentedControl.tsx` | Pending |
-| `Section`, `SectionHeader`, `Grid`, `Row`, `Container`, `Screen` | `src/design-system/components/Layout.tsx` | Pending |
-| `Typography`, `AmountDisplay`, `AmountText` | `src/design-system/components/Typography.tsx` | Pending |
-| `Avatar`, `AvatarGroup`, `Badge`, `Chip`, `StatusChip` | `src/design-system/components/Primitives.tsx` | Pending |
-| `Skeleton`, `ProgressBar`, `BudgetRing`, `EmptyState`, `RetryErrorState`, `GlobalLoader`, `SyncStatusIndicator` | `src/design-system/components/Feedback.tsx` | Pending |
-| `AppSidebar`, `CustomBottomTabBar` (`GlobalFloatingTabBar`), `GlobalHeader`, `ModeSwitch` | `src/design-system/components/Navigation.tsx` | Pending |
-| `TripCard`, `ExpenseCard`, `SettlementCard`, `TransactionCard`, `StatCard`, `MetricTile`, `ExecutiveBalanceCard` | `src/design-system/components/DomainCards.tsx` | Pending |
-| `LeafletMap`, `TripMap`, `LeafletMapView`, `MiniMapCard`, `VenueLocationMapCard` | `src/components/map/LeafletMap.tsx`, `src/components/map/TripMap.tsx`, `src/design-system/components/VenueLocationMapCard.tsx` | Pending |
-| `SimpleBarChart`, `SimpleDonut` | `src/components/charts/Charts.tsx` | Pending |
-| `ToastConfig` / `toast` | `src/design-system/components/ToastHost.tsx` | Pending |
+| `GlassCard`, `GlassPanel` | `src/design-system/components/GlassCard.tsx` | Complete |
+| `GlobalBackground`, `GradientBackground` | `src/design-system/components/GlobalBackground.tsx` | Complete |
+| `Card`, `cardSurface` | `src/design-system/components/Card.tsx` | Complete |
+| `Button`, `PrimaryButton`, `IconButton` | `src/design-system/components/Button.tsx` | Complete |
+| `Input`, `FormField`, `SearchBar` | `src/design-system/components/Input.tsx` | Complete |
+| `Modal`, `Dialog`, `CenterDialog`, `BottomSheet`, `ActionSheet`, `AppDialogHost` | `src/design-system/components/Modal.tsx`, `src/design-system/components/AppDialogHost.tsx` | Complete |
+| `SegmentedControl`, `SegmentedTabs`, `ScrollableTabs`, `TabBar` | `src/design-system/components/SegmentedControl.tsx` | Complete |
+| `Section`, `SectionHeader`, `Grid`, `Row`, `Container`, `Screen` | `src/design-system/components/Layout.tsx` | Complete |
+| `Typography`, `AmountDisplay`, `AmountText` | `src/design-system/components/Typography.tsx` | Complete |
+| `Avatar`, `AvatarGroup`, `Badge`, `Chip`, `StatusChip` | `src/design-system/components/Primitives.tsx` | Complete |
+| `Skeleton`, `ProgressBar`, `BudgetRing`, `EmptyState`, `RetryErrorState`, `GlobalLoader`, `SyncStatusIndicator` | `src/design-system/components/Feedback.tsx` | Complete |
+| `AppSidebar`, `CustomBottomTabBar` (`GlobalFloatingTabBar`), `GlobalHeader`, `ModeSwitch` | `src/design-system/components/Navigation.tsx` | Complete |
+| `TripCard`, `ExpenseCard`, `SettlementCard`, `TransactionCard`, `StatCard`, `MetricTile`, `ExecutiveBalanceCard` | `src/design-system/components/DomainCards.tsx` | Complete |
+| `LeafletMap`, `TripMap`, `LeafletMapView`, `MiniMapCard`, `VenueLocationMapCard` | `src/components/map/LeafletMap.tsx`, `src/components/map/TripMap.tsx`, `src/design-system/components/VenueLocationMapCard.tsx` | Complete |
+| `SimpleBarChart`, `SimpleDonut` | `src/components/charts/Charts.tsx` | Complete |
+| `ToastConfig` / `toast` | `src/design-system/components/ToastHost.tsx` | Complete |
 
 ---
 
@@ -246,9 +246,9 @@ Status legend:
 | `src/native/biometrics/*`, `src/services/biometrics/*` | Biometric hardware lock | Intentionally Omitted |
 | `src/utils/haptics.ts` | Mobile haptics | Intentionally Omitted |
 | `src/widgets/*`, `src/native/widgets/*` | Native OS widgets | Intentionally Omitted |
-| `src/native/share/*` | Web Share API + Clipboard fallback (`src/lib/share.ts`) | Pending |
-| `src/native/camera/*`, `src/services/image/*` | HTML `<input type="file">` + validation | Pending |
-| `src/native/location/*` | Browser `navigator.geolocation` + Photon geocoder | Pending |
-| `src/services/logger/appLogger.ts` | Web dev ring-buffer logger (`src/lib/appLogger.ts`) | Pending |
-| `src/services/report/tripReport.service.ts`, `src/services/backup/dataExport.ts` | Web CSV/JSON/Print export (`src/lib/exportUtils.ts`) | Pending |
-| `src/services/ocr/ocr.web.ts` | Receipt upload + backend OCR + client parser fallback | Pending |
+| `src/native/share/*` | Web Share API + Clipboard fallback (`src/lib/share.ts`) | Complete |
+| `src/native/camera/*`, `src/services/image/*` | HTML `<input type="file">` + validation (`src/app/(traveler)/receipts/upload/ReceiptUploadClient.tsx`) | Complete |
+| `src/native/location/*` | Browser `navigator.geolocation` + Photon geocoder (`src/components/map/TripMap.tsx`, `src/app/(traveler)/discover/client-page.tsx`) | Complete |
+| `src/services/logger/appLogger.ts` | Web dev ring-buffer logger (`src/lib/appLogger.ts`) | Complete |
+| `src/services/report/tripReport.service.ts`, `src/services/backup/dataExport.ts` | Web CSV/JSON/Print export (`src/lib/exportUtils.ts`) | Complete |
+| `src/services/ocr/ocr.web.ts` | Receipt upload + backend OCR (`src/app/(traveler)/receipts/upload/ReceiptUploadClient.tsx`, `src/app/(traveler)/receipts/confirm/ReceiptConfirmClient.tsx`) | Complete |

@@ -10,11 +10,11 @@ import { queryKeys } from './queryKeys';
  * visibility-aware React Query invalidation and periodic background polling.
  */
 export function useSocket() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isInitialized } = useAuth();
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!isAuthenticated || typeof window === 'undefined') return;
+    if (!isInitialized || !isAuthenticated || typeof window === 'undefined') return;
 
     const refreshLiveFeeds = () => {
       if (document.visibilityState === 'visible') {
@@ -25,13 +25,13 @@ export function useSocket() {
     };
 
     document.addEventListener('visibilitychange', refreshLiveFeeds);
-    const interval = window.setInterval(refreshLiveFeeds, 45_000);
+    const interval = window.setInterval(refreshLiveFeeds, 60_000);
 
     return () => {
       document.removeEventListener('visibilitychange', refreshLiveFeeds);
       window.clearInterval(interval);
     };
-  }, [isAuthenticated, queryClient]);
+  }, [isAuthenticated, isInitialized, queryClient]);
 
   const joinTrip = useCallback((_tripId: string) => {
     void _tripId;

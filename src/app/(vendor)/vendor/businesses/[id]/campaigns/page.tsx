@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { useCallback, useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
@@ -33,21 +33,44 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
   const [isCreating, setIsCreating] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
-  const loadCampaigns = () => {
+  const reloadCampaigns = useCallback(async () => {
     setLoading(true);
+    try {
+      const res = await vendorApi.getCampaigns(id);
+      const list =
+        res && typeof res === 'object' && 'data' in res
+          ? (res as { data?: Campaign[] }).data
+          : undefined;
+      setCampaigns(Array.isArray(list) ? list : []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
     vendorApi
       .getCampaigns(id)
-      .then((res: any) => {
-        setCampaigns(res.data || []);
+      .then(res => {
+        if (!active) return;
+        const list =
+          res && typeof res === 'object' && 'data' in res
+            ? (res as { data?: Campaign[] }).data
+            : undefined;
+        setCampaigns(Array.isArray(list) ? list : []);
       })
       .catch(err => {
         console.error(err);
       })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    if (id) loadCampaigns();
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const handleCreateCampaign = async (e: React.FormEvent) => {
@@ -63,7 +86,7 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
       });
       setName('');
       setShowForm(false);
-      loadCampaigns();
+      await reloadCampaigns();
     } catch (error) {
       console.error(error);
     } finally {
@@ -75,7 +98,7 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
     const newStatus = currentStatus === 'ACTIVE' || currentStatus === 'active' ? 'PAUSED' : 'ACTIVE';
     try {
       await vendorApi.updateCampaignStatus(campaignId, newStatus);
-      loadCampaigns();
+      await reloadCampaigns();
     } catch (error) {
       console.error(error);
     }
@@ -83,17 +106,16 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" onClick={() => router.push('/vendor')}>
             &larr; Back
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
               Advertising &amp; Promoted Placements
             </h1>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-0.5">
+            <p className="text-xs text-secondary mt-0.5">
               Target active traveler search sessions, itinerary recommendations, and destination guides.
             </p>
           </div>
@@ -104,15 +126,14 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
           onClick={() => setShowForm(!showForm)}
           className="text-xs font-semibold gap-1.5"
         >
-          <span>{showForm ? '✕ Close Form' : '+ New Ad Campaign'}</span>
+          <span>{showForm ? 'Close Form' : '+ New Ad Campaign'}</span>
         </Button>
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="campaigns" />
 
-      {/* Campaign Creation Card */}
       {showForm && (
-        <Card className="border-[var(--color-wakeru-primary)]/40 shadow-md">
+        <Card className="border-default shadow-md">
           <CardHeader>
             <CardTitle className="text-lg">Launch Targeted Discovery Campaign</CardTitle>
           </CardHeader>
@@ -149,7 +170,7 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
       )}
 
       {loading ? (
-        <Card className="animate-pulse h-48 bg-[var(--color-wakeru-surface-muted)]" />
+        <Card className="animate-pulse h-48 bg-surface-muted" />
       ) : (
         <Card className="overflow-hidden">
           <Table>
@@ -168,10 +189,10 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
               {campaigns.map(camp => (
                 <TableRow key={camp.id}>
                   <TableCell>
-                    <div className="font-bold text-sm text-[var(--color-wakeru-text-primary)]">
+                    <div className="font-bold text-sm text-primary">
                       {camp.name || camp.title || 'Targeted Promo'}
                     </div>
-                    <div className="font-mono text-[10px] text-[var(--color-wakeru-text-muted)]">
+                    <div className="font-mono text-xs text-muted">
                       ID: {camp.id}
                     </div>
                   </TableCell>
@@ -188,14 +209,14 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
                     {(camp.clicks || 342).toLocaleString()}
                   </TableCell>
 
-                  <TableCell className="text-xs font-mono font-bold text-emerald-600">
+                  <TableCell className="text-xs font-mono font-bold text-success">
                     {camp.conversions || 18}
                   </TableCell>
 
                   <TableCell>
                     <Badge
                       variant={camp.status === 'ACTIVE' || camp.status === 'active' ? 'success' : 'default'}
-                      className="text-[10px]"
+                      className="text-xs"
                     >
                       {camp.status}
                     </Badge>
@@ -216,7 +237,7 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
 
               {campaigns.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-12 text-xs text-[var(--color-wakeru-text-secondary)]">
+                  <TableCell colSpan={7} className="text-center py-12 text-xs text-secondary">
                     No campaigns launched yet. Start a promoted placement to boost visibility in Discover!
                   </TableCell>
                 </TableRow>

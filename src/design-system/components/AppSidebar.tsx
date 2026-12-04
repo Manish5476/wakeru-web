@@ -254,7 +254,7 @@ export function AppSidebar({
         {/* Navigation Links */}
         <nav
           aria-label="Sidebar navigation"
-          className="flex-1 overflow-y-auto overflow-x-hidden scrollbar-none"
+          className="flex-1 overflow-x-hidden scrollbar-none app-scroll-region"
           style={{ display: 'flex', flexDirection: 'column', gap: 'var(--token-primitive-spacing-4)' }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--token-primitive-spacing-1)' }}>
@@ -509,10 +509,11 @@ export function AppSidebar({
         onClose={() => {
           if (mobileOpen) onMobileClose?.();
         }}
-        className="md:hidden m-0 mr-auto h-full max-h-screen w-72 max-w-full p-0 open:flex open:flex-col"
+        className="md:hidden m-0 mr-auto h-dvh max-h-dvh w-72 max-w-full p-0 safe-pt safe-pb open:flex open:flex-col"
         style={{
           backgroundColor: 'var(--token-semantic-colors-surface-raised)',
           borderRight: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default)',
+          overscrollBehavior: 'contain',
         }}
       >
         {renderSidebarBody(true)}

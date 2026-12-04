@@ -46,11 +46,13 @@ export interface PendingTwoFactorState {
 }
 
 export interface TwoFactorVerifyOutcome {
+  user?: IUser;
   usedBackupCode?: boolean;
   backupCodesRemaining?: number;
 }
 
 export interface LoginStepResult {
+  user?: IUser;
   requires2FA?: boolean;
   pending2faToken?: string;
 }
@@ -249,6 +251,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       setError(null);
       syncPreferencesFromBackend();
+      return resolvedUser;
     },
     [],
   );
@@ -335,7 +338,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         pending2faToken: payload.pending2faToken,
       };
     }
-    applyAuthenticatedPayload(payload, firebaseUid);
+    const resolvedUser = applyAuthenticatedPayload(payload, firebaseUid);
+    return {
+      user: resolvedUser ?? undefined,
+      requires2FA: false,
+    };
   };
 
   const login = async (
@@ -411,10 +418,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isBackupCode,
       });
       const payload = getPayload(response);
-      applyAuthenticatedPayload(payload, pendingFirebaseUid);
+      const resolvedUser = applyAuthenticatedPayload(payload, pendingFirebaseUid);
       setPendingFirebaseUid(undefined);
       setPending2fa(null);
       return {
+        user: resolvedUser ?? undefined,
         usedBackupCode: Boolean(payload.usedBackupCode),
         backupCodesRemaining:
           typeof payload.backupCodesRemaining === 'number'

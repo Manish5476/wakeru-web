@@ -286,7 +286,7 @@ export function Reminders() {
             <SectionHead
               dark={false}
               kicker="Smart reminders"
-              title={[<>We'll remind you before the</>, <>awkward conversation does.</>]}
+              title={[<>We&apos;ll remind you before the</>, <>awkward conversation does.</>]}
               copy="Friendly nudges for payments, debts and trip to-dos — written like a friend, not a collections agency."
             />
             <Reveal delay={200}>

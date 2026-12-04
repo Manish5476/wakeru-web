@@ -27,7 +27,7 @@ export function Problem() {
         <SectionHead
           dark={false}
           kicker="Sound familiar?"
-          title={[<>The trip is easy.</>, <>Keeping track of everything isn't.</>]}
+          title={[<>The trip is easy.</>, <>Keeping track of everything isn&apos;t.</>]}
           copy="Every group trip starts with excitement — and ends with a messy thread of screenshots, half-remembered amounts and one friend doing math at 1 a.m."
         />
 
@@ -80,7 +80,7 @@ export function Problem() {
                 </div>
                 <p className="mt-4 text-[0.85rem] font-semibold text-ink/60">
                   Total: <span className="line-through decoration-coral decoration-2">₹52,020</span>{" "}
-                  <span className="text-coral">₹49,?20</span> — doesn't add up. Again.
+                  <span className="text-coral">₹49,?20</span> — doesn&apos;t add up. Again.
                 </p>
                 <span className="stamp absolute -right-4 -top-4 text-coral bg-paper px-4 py-3 text-[10px] font-bold uppercase shadow-lift">Math error</span>
               </div>
@@ -91,7 +91,7 @@ export function Problem() {
         {/* pivot */}
         <div className="mt-20 text-center">
           <Reveal>
-            <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/45">Deep breath. There's a better way ↓</p>
+            <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-ink/45">Deep breath. There&apos;s a better way ↓</p>
           </Reveal>
           <MaskLines
             as="h3"

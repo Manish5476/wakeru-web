@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { useCallback, useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { vendorApi } from '@/api/vendor';
-import { BookingRequest } from '@/types/api';
+import type { BookingRequest } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
@@ -27,17 +27,12 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
-  // Decline Modal State
   const [declineTargetId, setDeclineTargetId] = useState<string | null>(null);
   const [declineReason, setDeclineReason] = useState<string>('');
   const [customReason, setCustomReason] = useState<string>('');
   const [submittingAction, setSubmittingAction] = useState<boolean>(false);
 
-  useEffect(() => {
-    loadBookings();
-  }, [id]);
-
-  const loadBookings = async () => {
+  const loadBookings = useCallback(async () => {
     try {
       setLoading(true);
       const res = await vendorApi.getBookingRequests(id);
@@ -47,7 +42,26 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
+
+  useEffect(() => {
+    let active = true;
+    vendorApi
+      .getBookingRequests(id)
+      .then(res => {
+        if (!active) return;
+        setBookings(res.data || []);
+      })
+      .catch(err => {
+        console.error('Failed to load vendor bookings', err);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const handleTransition = async (
     requestId: string,
@@ -97,36 +111,36 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
       <div className="flex items-center gap-4">
         <Button variant="ghost" onClick={() => router.back()}>&larr; Back</Button>
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-wakeru-text-primary)]">Booking Requests</h1>
-          <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-0.5">Manage customer inquiries, confirmations, and rejections with reasons.</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-primary">Booking Requests</h1>
+          <p className="text-xs text-secondary mt-0.5">Manage customer inquiries, confirmations, and rejections with reasons.</p>
         </div>
       </div>
 
-      <div className="flex gap-4 border-b border-[var(--color-wakeru-border-strong)] pb-4 text-sm font-semibold">
-        <Link href={`/vendor/businesses/${id}`} className="text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-text-primary)] px-2">
+      <div className="flex gap-4 border-b border-default pb-4 text-sm font-semibold">
+        <Link href={`/vendor/businesses/${id}`} className="text-secondary hover:text-primary px-2">
           Details
         </Link>
-        <Link href={`/vendor/businesses/${id}/media`} className="text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-text-primary)] px-2">
+        <Link href={`/vendor/businesses/${id}/media`} className="text-secondary hover:text-primary px-2">
           Media
         </Link>
-        <Link href={`/vendor/businesses/${id}/bookings`} className="text-[var(--color-wakeru-primary)] border-b-2 border-[var(--color-wakeru-primary)] px-2 pb-4 -mb-4">
+        <Link href={`/vendor/businesses/${id}/bookings`} className="text-accent border-b-2 border-accent px-2 pb-4 -mb-4">
           Bookings ({bookings.length})
         </Link>
-        <Link href={`/vendor/businesses/${id}/reservations`} className="text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-text-primary)] px-2">
+        <Link href={`/vendor/businesses/${id}/reservations`} className="text-secondary hover:text-primary px-2">
           Reservations
         </Link>
       </div>
 
-      {/* Filter Tabs */}
       <div className="flex items-center gap-2">
         {['ALL', 'REQUESTED', 'ACCEPTED', 'DECLINED'].map(tab => (
           <button
             key={tab}
+            type="button"
             onClick={() => setStatusFilter(tab)}
             className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
               statusFilter === tab
-                ? 'bg-[var(--color-wakeru-primary)] text-white'
-                : 'bg-[var(--color-wakeru-surface-muted)] text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-text-primary)]'
+                ? 'bg-primary text-inverse'
+                : 'bg-surface-muted text-secondary hover:text-primary'
             }`}
           >
             {tab === 'ALL' ? `All Requests (${bookings.length})` : `${tab} (${bookings.filter(b => b.status === tab).length})`}
@@ -140,7 +154,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-[var(--color-wakeru-text-secondary)]">Loading requests...</p>
+            <p className="text-secondary">Loading requests...</p>
           ) : (
             <Table>
               <TableHeader>
@@ -157,16 +171,16 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                 {filteredBookings.map((req) => (
                   <TableRow key={req.id}>
                     <TableCell>
-                      <div className="font-mono text-xs font-bold text-[var(--color-wakeru-text-primary)]">
+                      <div className="font-mono text-xs font-bold text-primary">
                         {req.bookingReference}
                       </div>
                       {req.serviceName && (
-                        <div className="text-[11px] text-[var(--color-wakeru-text-secondary)]">
+                        <div className="text-xs text-secondary">
                           {req.serviceName}
                         </div>
                       )}
                       {req.rejectionReason && (
-                        <div className="mt-1 text-[11px] text-red-600 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20 max-w-xs">
+                        <div className="mt-1 text-xs text-error bg-error/10 px-2 py-0.5 rounded border border-error/20 max-w-xs">
                           <strong>Declined:</strong> {req.rejectionReason}
                         </div>
                       )}
@@ -174,7 +188,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                     <TableCell className="text-xs">
                       {new Date(req.bookingDate).toLocaleDateString()}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-[var(--color-wakeru-text-secondary)]">
+                    <TableCell className="font-mono text-xs text-secondary">
                       {req.travelerHash.substring(0, 10)}...
                     </TableCell>
                     <TableCell>
@@ -197,7 +211,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                             size="sm"
                             disabled={submittingAction}
                             onClick={() => handleOpenDeclineModal(req.id)}
-                            className="text-xs text-red-600 hover:bg-red-50"
+                            className="text-xs text-error"
                           >
                             Decline...
                           </Button>
@@ -206,7 +220,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                             size="sm"
                             disabled={submittingAction}
                             onClick={() => handleAccept(req.id)}
-                            className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                            className="text-xs"
                           >
                             Accept Request
                           </Button>
@@ -219,7 +233,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                             size="sm"
                             disabled={submittingAction}
                             onClick={() => handleTransition(req.id, 'cancel')}
-                            className="text-xs text-red-600 hover:bg-red-50"
+                            className="text-xs text-error"
                           >
                             Cancel
                           </Button>
@@ -250,7 +264,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                 ))}
                 {filteredBookings.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center py-8 text-[var(--color-wakeru-text-secondary)]">
+                    <TableCell colSpan={6} className="text-center py-8 text-secondary">
                       No booking requests found for this filter.
                     </TableCell>
                   </TableRow>
@@ -261,7 +275,6 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
         </CardContent>
       </Card>
 
-      {/* Decline Booking Reason Modal */}
       <Modal
         isOpen={Boolean(declineTargetId)}
         onClose={() => setDeclineTargetId(null)}
@@ -285,7 +298,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
       >
         <div className="space-y-4 text-xs">
           <div>
-            <label className="block font-bold text-[var(--color-wakeru-text-primary)] mb-2 uppercase tracking-wider text-[11px]">
+            <label className="block font-bold text-primary mb-2 uppercase tracking-wider text-xs">
               Select Reason
             </label>
             <div className="space-y-2">
@@ -294,8 +307,8 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                   key={preset}
                   className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
                     declineReason === preset
-                      ? 'border-[var(--color-wakeru-primary)] bg-[var(--color-wakeru-primary)]/5 font-semibold text-[var(--color-wakeru-text-primary)]'
-                      : 'border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface-muted)] text-[var(--color-wakeru-text-secondary)]'
+                      ? 'border-accent bg-surface font-semibold text-primary'
+                      : 'border-default bg-surface-muted text-secondary'
                   }`}
                 >
                   <input
@@ -303,7 +316,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                     name="declinePreset"
                     checked={declineReason === preset}
                     onChange={() => setDeclineReason(preset)}
-                    className="text-[var(--color-wakeru-primary)]"
+                    className="accent-primary"
                   />
                   <span>{preset}</span>
                 </label>
@@ -311,8 +324,8 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
               <label
                 className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all ${
                   declineReason === 'Other'
-                    ? 'border-[var(--color-wakeru-primary)] bg-[var(--color-wakeru-primary)]/5 font-semibold text-[var(--color-wakeru-text-primary)]'
-                    : 'border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface-muted)] text-[var(--color-wakeru-text-secondary)]'
+                    ? 'border-accent bg-surface font-semibold text-primary'
+                    : 'border-default bg-surface-muted text-secondary'
                 }`}
               >
                 <input
@@ -320,7 +333,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                   name="declinePreset"
                   checked={declineReason === 'Other'}
                   onChange={() => setDeclineReason('Other')}
-                  className="text-[var(--color-wakeru-primary)]"
+                  className="accent-primary"
                 />
                 <span>Other reason...</span>
               </label>
@@ -329,7 +342,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
 
           {declineReason === 'Other' && (
             <div>
-              <label className="block font-bold text-[var(--color-wakeru-text-primary)] mb-1">
+              <label className="block font-bold text-primary mb-1">
                 Custom Explanation
               </label>
               <textarea
@@ -337,7 +350,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                 placeholder="Explain why this booking cannot be accepted..."
                 value={customReason}
                 onChange={e => setCustomReason(e.target.value)}
-                className="w-full p-2.5 bg-[var(--color-wakeru-surface-muted)] border border-[var(--color-wakeru-border-strong)] rounded text-xs focus:outline-none focus:ring-1 focus:ring-[var(--color-wakeru-primary)]"
+                className="w-full p-2.5 bg-surface-muted border border-default rounded text-xs text-primary focus:outline-none focus:ring-1"
               />
             </div>
           )}

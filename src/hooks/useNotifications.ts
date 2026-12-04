@@ -3,6 +3,7 @@ import {
   notificationsApi,
   type NotificationItem,
 } from '@/api/notifications';
+import { useAuth } from '@/features/auth/AuthContext';
 import { queryKeys } from './queryKeys';
 import { showToast } from '@/stores/toast.store';
 
@@ -44,8 +45,14 @@ export function useNotifications(filters?: {
   unreadOnly?: boolean;
   type?: string;
 }) {
+  const { isAuthenticated, isInitialized } = useAuth();
+
   return useQuery({
     queryKey: queryKeys.notifications.all(filters),
+    enabled: isInitialized && isAuthenticated,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: false,
     queryFn: async (): Promise<NotificationsListPayload> => {
       try {
         const response = await notificationsApi.getNotifications(filters);
@@ -66,8 +73,11 @@ export function useNotifications(filters?: {
 }
 
 export function useUnreadCount() {
+  const { isAuthenticated, isInitialized } = useAuth();
+
   return useQuery({
     queryKey: queryKeys.notifications.unreadCount,
+    enabled: isInitialized && isAuthenticated,
     queryFn: async () => {
       try {
         const response = await notificationsApi.getUnreadCount();
@@ -76,8 +86,9 @@ export function useUnreadCount() {
         return 0;
       }
     },
-    staleTime: 15000,
-    refetchInterval: 45000,
+    staleTime: 15_000,
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 }
 
@@ -282,8 +293,14 @@ export function useClearAllNotifications() {
 }
 
 export function useNotificationStats() {
+  const { isAuthenticated, isInitialized } = useAuth();
+
   return useQuery({
     queryKey: queryKeys.notifications.stats,
+    enabled: isInitialized && isAuthenticated,
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    retry: false,
     queryFn: async () => {
       const response = await notificationsApi.getNotificationStats();
       return response.data?.stats || null;

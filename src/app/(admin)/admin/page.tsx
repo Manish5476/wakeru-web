@@ -8,6 +8,38 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/compon
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 
+interface DemandDestination {
+  city: string;
+  searches: number;
+  growth: string;
+}
+
+interface DemandInsightsSummary {
+  topSearchedDestinations?: DemandDestination[];
+  peakBookingWindows?: string;
+  averageGroupSize?: number;
+}
+
+interface AdminAuditLog {
+  id?: string;
+  action?: string;
+  createdAt?: string;
+  timestamp?: string;
+  details?: unknown;
+  actor?: string;
+  vendorId?: string;
+  entityId?: string;
+  target?: string;
+}
+
+function extractArray<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  if (value && typeof value === 'object' && 'data' in value && Array.isArray((value as { data: unknown }).data)) {
+    return (value as { data: T[] }).data;
+  }
+  return [];
+}
+
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState({
     totalBusinesses: 0,
@@ -16,8 +48,8 @@ export default function AdminDashboardPage() {
     totalVendors: 2,
     activeCampaigns: 1,
   });
-  const [demandInsights, setDemandInsights] = useState<any>(null);
-  const [auditLogs, setAuditLogs] = useState<any[]>([]);
+  const [demandInsights, setDemandInsights] = useState<DemandInsightsSummary | null>(null);
+  const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
   const [flags, setFlags] = useState<{ adsEnabled: boolean; marketplaceEnabled: boolean } | null>(null);
   const [regions, setRegions] = useState<RegionLaunchConfig[]>([]);
   const [updatingFlag, setUpdatingFlag] = useState<string | null>(null);
@@ -25,6 +57,7 @@ export default function AdminDashboardPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     async function loadDashboard() {
       try {
         const [businessesRes, mediaRes, auditLogsRes, demandRes, vendorsRes, flagsRes, regionsRes] = await Promise.all([
@@ -37,10 +70,12 @@ export default function AdminDashboardPage() {
           adminApi.getRegions().catch(() => []),
         ]);
 
-        const bizList = (businessesRes as any)?.data || businessesRes || [];
-        const mediaList = (mediaRes as any)?.data || mediaRes || [];
-        const auditList = (auditLogsRes as any)?.data || auditLogsRes || [];
-        const vendorList = (vendorsRes as any)?.data || vendorsRes || [];
+        if (!active) return;
+
+        const bizList = extractArray<unknown>(businessesRes);
+        const mediaList = extractArray<unknown>(mediaRes);
+        const auditList = extractArray<AdminAuditLog>(auditLogsRes);
+        const vendorList = extractArray<unknown>(vendorsRes);
 
         setStats({
           totalBusinesses: bizList.length,
@@ -50,30 +85,37 @@ export default function AdminDashboardPage() {
           activeCampaigns: 1,
         });
         setAuditLogs(auditList.slice(0, 5));
-        setDemandInsights((demandRes as any)?.data || demandRes);
+
+        const unwrappedDemand =
+          demandRes && typeof demandRes === 'object' && 'data' in demandRes
+            ? (demandRes as { data: DemandInsightsSummary }).data
+            : (demandRes as DemandInsightsSummary | null);
+        setDemandInsights(unwrappedDemand);
         if (flagsRes) setFlags(flagsRes);
         if (Array.isArray(regionsRes)) setRegions(regionsRes);
       } catch (err) {
         console.error('Failed to load admin dashboard data', err);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
-    loadDashboard();
+    void loadDashboard();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
     <div className="space-y-8 p-6 sm:p-8 max-w-7xl mx-auto">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--color-wakeru-border)] pb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-default pb-6">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 text-slate-300 text-xs font-bold uppercase tracking-wider mb-2">
-            🛡️ Platform Operations Center
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
+            Platform Operations Center
           </div>
-          <h1 className="text-3xl font-extrabold text-[var(--color-wakeru-text-primary)]">
+          <h1 className="text-3xl font-extrabold text-primary">
             Admin Dashboard
           </h1>
-          <p className="text-sm text-[var(--color-wakeru-text-secondary)] mt-1">
+          <p className="text-sm text-secondary mt-1">
             Real-time partner moderation, listing compliance, audit traces, and regional demand velocity.
           </p>
         </div>
@@ -81,12 +123,12 @@ export default function AdminDashboardPage() {
         <div className="flex items-center gap-3">
           <Link href="/trips">
             <Button variant="outline" className="text-xs">
-              Traveler Portal ➔
+              Traveler Portal
             </Button>
           </Link>
           <Link href="/vendor">
             <Button variant="outline" className="text-xs">
-              Vendor Portal ➔
+              Vendor Portal
             </Button>
           </Link>
         </div>
@@ -95,144 +137,140 @@ export default function AdminDashboardPage() {
       {loading ? (
         <div className="grid gap-6 md:grid-cols-4">
           {[1, 2, 3, 4].map(i => (
-            <div key={i} className="animate-pulse h-28 bg-[var(--color-wakeru-surface-muted)] rounded-[var(--radius-card)]" />
+            <div key={i} className="animate-pulse h-28 bg-surface-muted rounded-card" />
           ))}
         </div>
       ) : (
         <>
-          {/* Key Metrics */}
           <div className="grid gap-6 grid-cols-2 md:grid-cols-4">
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider text-secondary">
                   Registered Partners
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-extrabold text-[var(--color-wakeru-text-primary)]">
+                <div className="text-3xl font-extrabold text-primary">
                   {stats.totalBusinesses}
                 </div>
-                <Link href="/admin/businesses" className="text-xs text-[var(--color-wakeru-primary)] hover:underline mt-1 block">
-                  Review listings ➔
+                <Link href="/admin/businesses" className="text-xs text-accent hover:underline mt-1 block">
+                  Review listings
                 </Link>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider text-secondary">
                   Pending Media
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-extrabold text-amber-500">
+                <div className="text-3xl font-extrabold text-warning">
                   {stats.pendingMedia}
                 </div>
-                <Link href="/admin/media" className="text-xs text-[var(--color-wakeru-primary)] hover:underline mt-1 block">
-                  Moderate photos ➔
+                <Link href="/admin/media" className="text-xs text-accent hover:underline mt-1 block">
+                  Moderate photos
                 </Link>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider text-secondary">
                   Verified Vendors
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400">
+                <div className="text-3xl font-extrabold text-success">
                   {stats.totalVendors}
                 </div>
-                <Link href="/admin/vendors" className="text-xs text-[var(--color-wakeru-primary)] hover:underline mt-1 block">
-                  Vendor directory ➔
+                <Link href="/admin/vendors" className="text-xs text-accent hover:underline mt-1 block">
+                  Vendor directory
                 </Link>
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-1">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+                <CardTitle className="text-xs font-bold uppercase tracking-wider text-secondary">
                   Audit Events
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-extrabold text-[var(--color-wakeru-text-primary)]">
+                <div className="text-3xl font-extrabold text-primary">
                   {stats.recentAudits}
                 </div>
-                <Link href="/admin/audit-logs" className="text-xs text-[var(--color-wakeru-primary)] hover:underline mt-1 block">
-                  View full trail ➔
+                <Link href="/admin/audit-logs" className="text-xs text-accent hover:underline mt-1 block">
+                  View full trail
                 </Link>
               </CardContent>
             </Card>
           </div>
 
-          {/* Regional Demand Insights & Activity Grid */}
           <div className="grid gap-6 md:grid-cols-2">
-            {/* Demand Heatmap */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <span>📈</span>
                   <span>Regional Travel Demand Velocity</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 {demandInsights?.topSearchedDestinations ? (
                   <div className="space-y-3">
-                    {demandInsights.topSearchedDestinations.map((dest: any) => (
-                      <div key={dest.city} className="flex items-center justify-between p-3 rounded-[var(--radius-control)] bg-[var(--color-wakeru-surface-muted)]">
+                    {demandInsights.topSearchedDestinations.map(dest => (
+                      <div key={dest.city} className="flex items-center justify-between p-3 rounded-control bg-surface-muted">
                         <div>
-                          <p className="text-sm font-bold text-[var(--color-wakeru-text-primary)]">{dest.city}</p>
-                          <p className="text-xs text-[var(--color-wakeru-text-secondary)]">{dest.searches.toLocaleString()} traveler searches</p>
+                          <p className="text-sm font-bold text-primary">{dest.city}</p>
+                          <p className="text-xs text-secondary">{dest.searches.toLocaleString()} traveler searches</p>
                         </div>
                         <Badge variant="success" className="font-mono text-xs">
                           {dest.growth}
                         </Badge>
                       </div>
                     ))}
-                    <div className="pt-2 text-xs text-[var(--color-wakeru-text-secondary)] space-y-1">
+                    <div className="pt-2 text-xs text-secondary space-y-1">
                       <p>• <strong>Peak Booking Window:</strong> {demandInsights.peakBookingWindows}</p>
                       <p>• <strong>Average Expedition Party:</strong> {demandInsights.averageGroupSize} travelers</p>
                     </div>
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--color-wakeru-text-muted)]">Aggregating search metrics...</p>
+                  <p className="text-xs text-muted">Aggregating search metrics...</p>
                 )}
               </CardContent>
             </Card>
 
-            {/* Recent Audit Trail */}
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
-                  <span>🛡️</span>
                   <span>Recent Security &amp; Compliance Trail</span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-3">
-                {auditLogs.map((log) => (
-                  <div key={log.id} className="p-3 rounded-[var(--radius-control)] border border-[var(--color-wakeru-border)] space-y-1 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-[var(--color-wakeru-primary)]">{log.action}</span>
-                      <span className="text-[var(--color-wakeru-text-muted)]">
-                        {new Date(log.createdAt || log.timestamp || Date.now()).toLocaleTimeString()}
-                      </span>
+                {auditLogs.map((log, index) => {
+                  const rawTs = log.createdAt || log.timestamp;
+                  return (
+                    <div key={log.id || `${log.action || 'log'}-${index}`} className="p-3 rounded-control border border-default space-y-1 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-accent">{log.action}</span>
+                        <span className="text-muted">
+                          {rawTs ? new Date(rawTs).toLocaleTimeString() : '-'}
+                        </span>
+                      </div>
+                      <p className="text-secondary line-clamp-1">
+                        {typeof log.details === 'string' ? log.details : JSON.stringify(log.details || {})}
+                      </p>
+                      <div className="text-xs text-muted flex items-center justify-between pt-0.5">
+                        <span>Actor: {log.actor || log.vendorId || 'admin'}</span>
+                        <span className="font-mono">Target: {log.entityId || log.target || '-'}</span>
+                      </div>
                     </div>
-                    <p className="text-[var(--color-wakeru-text-secondary)] line-clamp-1">
-                      {typeof log.details === 'string' ? log.details : JSON.stringify(log.details || {})}
-                    </p>
-                    <div className="text-[10px] text-[var(--color-wakeru-text-muted)] flex items-center justify-between pt-0.5">
-                      <span>Actor: {log.actor || log.vendorId || 'admin'}</span>
-                      <span className="font-mono">Target: {log.entityId || log.target || '-'}</span>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </CardContent>
             </Card>
           </div>
 
-          {/* Runtime Platform Flags Control */}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Runtime Feature Flags (/api/v1/admin/flags)</CardTitle>
@@ -247,13 +285,13 @@ export default function AdminDashboardPage() {
                 return (
                   <div
                     key={flagKey}
-                    className="flex items-center justify-between p-4 rounded-lg border border-[var(--color-wakeru-border)]"
+                    className="flex items-center justify-between p-4 rounded-lg border border-default"
                   >
                     <div>
-                      <p className="text-sm font-bold text-[var(--color-wakeru-text-primary)]">
+                      <p className="text-sm font-bold text-primary">
                         {label}
                       </p>
-                      <p className="text-xs text-[var(--color-wakeru-text-secondary)] font-mono">
+                      <p className="text-xs text-secondary font-mono">
                         {flagKey}: {enabled ? 'true' : 'false'}
                       </p>
                     </div>
@@ -280,7 +318,6 @@ export default function AdminDashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Per-Region Commercial Launch & Shard Gate Controls */}
           <Card>
             <CardHeader>
               <CardTitle className="text-base">
@@ -289,7 +326,7 @@ export default function AdminDashboardPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               {regions.length === 0 ? (
-                <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
+                <p className="text-xs text-secondary">
                   No regional shard entries found in control plane yet. Run blueprint/region seeds to initialize IN, EU, US, SEA.
                 </p>
               ) : (
@@ -297,14 +334,14 @@ export default function AdminDashboardPage() {
                   {regions.map(region => (
                     <div
                       key={region.regionCode}
-                      className="p-4 rounded-lg border border-[var(--color-wakeru-border)] space-y-3"
+                      className="p-4 rounded-lg border border-default space-y-3"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-sm font-bold text-[var(--color-wakeru-text-primary)]">
+                          <p className="text-sm font-bold text-primary">
                             {region.displayName} ({region.regionCode}) · {region.defaultCurrency}
                           </p>
-                          <p className="text-[11px] font-mono text-[var(--color-wakeru-text-secondary)]">
+                          <p className="text-xs font-mono text-secondary">
                             {region.dbShardUrlEnvKey}
                           </p>
                         </div>

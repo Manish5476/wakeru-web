@@ -1,14 +1,24 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
-import { BusinessMedia } from '@/types/api';
+import type { BusinessMedia } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+
+function extractErrMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error && err.message) return err.message;
+  if (err && typeof err === 'object' && 'response' in err) {
+    const resp = (err as { response?: { data?: { message?: string } } }).response;
+    if (resp?.data?.message) return resp.data.message;
+  }
+  return fallback;
+}
 
 export default function BusinessMediaPage() {
   const params = useParams();
@@ -19,7 +29,6 @@ export default function BusinessMediaPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Upload form state
   const [showAddForm, setShowAddForm] = useState(false);
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaType, setMediaType] = useState<'image' | 'cover' | 'logo' | 'video'>('image');
@@ -27,26 +36,42 @@ export default function BusinessMediaPage() {
   const [isCover, setIsCover] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loadMedia = () => {
+  const reloadMedia = useCallback(async () => {
     setLoading(true);
+    try {
+      const res = await vendorApi.getMedia(id);
+      const items = res?.data || (Array.isArray(res) ? res : []);
+      setMedia(items);
+      setError(null);
+    } catch (err) {
+      console.error(err);
+      setError('Failed to load media.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
     vendorApi
       .getMedia(id)
       .then((res) => {
+        if (!active) return;
         const items = res?.data || (Array.isArray(res) ? res : []);
         setMedia(items);
         setError(null);
       })
       .catch((err) => {
         console.error(err);
-        setError('Failed to load media.');
+        if (active) setError('Failed to load media.');
       })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    if (id) {
-      loadMedia();
-    }
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const handleUploadMedia = async (e: React.FormEvent) => {
@@ -67,10 +92,10 @@ export default function BusinessMediaPage() {
       setIsCover(false);
       setMediaType('image');
       setShowAddForm(false);
-      loadMedia();
-    } catch (err: any) {
+      await reloadMedia();
+    } catch (err: unknown) {
       console.error(err);
-      setError(err?.response?.data?.message || err?.message || 'Failed to upload media.');
+      setError(extractErrMessage(err, 'Failed to upload media.'));
     } finally {
       setIsSubmitting(false);
     }
@@ -80,20 +105,20 @@ export default function BusinessMediaPage() {
     if (!confirm('Are you sure you want to delete this media item?')) return;
     try {
       await vendorApi.deleteMedia(mediaId);
-      loadMedia();
-    } catch (err: any) {
+      await reloadMedia();
+    } catch (err: unknown) {
       console.error(err);
-      setError(err?.response?.data?.message || 'Failed to delete media item.');
+      setError(extractErrMessage(err, 'Failed to delete media item.'));
     }
   };
 
   const handleSetCover = async (mediaId: string) => {
     try {
       await vendorApi.setCoverMedia(id, mediaId);
-      loadMedia();
-    } catch (err: any) {
+      await reloadMedia();
+    } catch (err: unknown) {
       console.error(err);
-      setError(err?.response?.data?.message || 'Failed to set cover photo.');
+      setError(extractErrMessage(err, 'Failed to set cover photo.'));
     }
   };
 
@@ -104,7 +129,7 @@ export default function BusinessMediaPage() {
           <Button variant="ghost" onClick={() => router.push('/vendor')}>
             &larr; Businesses
           </Button>
-          <h1 className="text-3xl font-bold text-[var(--color-wakeru-text-primary)]">Media Management</h1>
+          <h1 className="text-3xl font-bold text-primary">Media Management</h1>
         </div>
         <Button variant="primary" onClick={() => setShowAddForm(!showAddForm)}>
           {showAddForm ? 'Close Form' : '+ Add Photo / Media'}
@@ -114,14 +139,13 @@ export default function BusinessMediaPage() {
       <BusinessNavTabs businessId={id} activeTab="media" />
 
       {error && (
-        <div className="p-3 bg-red-50 text-red-700 rounded-md border border-red-200">
+        <div className="p-3 bg-error/10 text-error rounded-md border border-error/20">
           {error}
         </div>
       )}
 
-      {/* Upload Media Card */}
       {showAddForm && (
-        <Card className="border-[var(--color-wakeru-primary)] border-2">
+        <Card className="border-accent border-2">
           <CardHeader>
             <CardTitle>Add New Photo or Video</CardTitle>
           </CardHeader>
@@ -139,8 +163,13 @@ export default function BusinessMediaPage() {
                   <label className="block text-sm font-medium mb-1">Media Type</label>
                   <select
                     value={mediaType}
-                    onChange={(e) => setMediaType(e.target.value as any)}
-                    className="w-full px-3 py-2 border rounded-md bg-transparent"
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === 'image' || val === 'cover' || val === 'logo' || val === 'video') {
+                        setMediaType(val);
+                      }
+                    }}
+                    className="w-full px-3 py-2 border border-default rounded-md bg-surface text-primary"
                   >
                     <option value="image">Standard Photo</option>
                     <option value="cover">Hero Cover Photo</option>
@@ -160,7 +189,7 @@ export default function BusinessMediaPage() {
                     id="isCover"
                     checked={isCover}
                     onChange={(e) => setIsCover(e.target.checked)}
-                    className="h-4 w-4 rounded border-gray-300"
+                    className="h-4 w-4 rounded border-default"
                   />
                   <label htmlFor="isCover" className="text-sm font-medium">
                     Set as Primary Cover Photo
@@ -180,22 +209,20 @@ export default function BusinessMediaPage() {
         </Card>
       )}
 
-      {/* Media Grid */}
       <Card>
         <CardHeader className="flex flex-row justify-between items-center">
-          <CardTitle>Photos & Videos ({media.length})</CardTitle>
-          <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
+          <CardTitle>Photos &amp; Videos ({media.length})</CardTitle>
+          <p className="text-xs text-secondary">
             New photos are submitted for moderation and approved within minutes.
           </p>
         </CardHeader>
         <CardContent>
           {loading ? (
-            <p className="text-[var(--color-wakeru-text-secondary)]">Loading media gallery...</p>
+            <p className="text-secondary">Loading media gallery...</p>
           ) : media.length === 0 ? (
-            <div className="text-center py-12 border-2 border-dashed rounded-lg">
-              <span className="text-4xl block mb-2">📸</span>
-              <p className="font-medium text-[var(--color-wakeru-text-primary)]">No photos uploaded yet</p>
-              <p className="text-sm text-[var(--color-wakeru-text-secondary)] mb-4">
+            <div className="text-center py-12 border-2 border-dashed border-default rounded-lg">
+              <p className="font-medium text-primary">No photos uploaded yet</p>
+              <p className="text-sm text-secondary mb-4">
                 Businesses with high-quality photos receive 3x more bookings from travelers.
               </p>
               <Button variant="primary" onClick={() => setShowAddForm(true)}>
@@ -209,16 +236,17 @@ export default function BusinessMediaPage() {
                 return (
                   <div
                     key={item.id}
-                    className="relative group rounded-xl overflow-hidden border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface-muted)] flex flex-col"
+                    className="relative group rounded-xl overflow-hidden border border-default bg-surface-muted flex flex-col"
                   >
-                    <div className="relative aspect-video w-full overflow-hidden bg-gray-100">
-                      <img
+                    <div className="relative aspect-video w-full overflow-hidden bg-surface-muted">
+                      <Image
                         src={item.url}
                         alt={item.altText || 'Business photo'}
+                        fill
+                        unoptimized
                         className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-200"
                       />
 
-                      {/* Top Badges */}
                       <div className="absolute top-2 left-2 flex gap-1">
                         <Badge
                           variant={
@@ -232,16 +260,16 @@ export default function BusinessMediaPage() {
                           {item.moderationStatus}
                         </Badge>
                         {isItemCover && (
-                          <Badge variant="default" className="bg-amber-600 text-white">
-                            ⭐ Cover
+                          <Badge variant="default" className="bg-warning text-inverse">
+                            Cover
                           </Badge>
                         )}
                       </div>
                     </div>
 
-                    <div className="p-3 flex items-center justify-between bg-white dark:bg-[var(--color-wakeru-surface)]">
+                    <div className="p-3 flex items-center justify-between bg-surface">
                       <div className="truncate pr-2">
-                        <p className="text-xs font-medium truncate text-[var(--color-wakeru-text-primary)]">
+                        <p className="text-xs font-medium truncate text-primary">
                           {item.altText || item.mediaType}
                         </p>
                       </div>

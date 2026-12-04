@@ -1,5 +1,6 @@
 'use client';
 import { useState } from "react";
+import Image from "next/image";
 import { SectionHead, Reveal, CountUp, inr, Avatar, MaskLines, BtnLink } from "../lib/ui";
 import { IconArrow, IconTrophy, IconSpark, IconMedal, IconPin, IconCompass } from "../lib/icons";
 import { IMG } from "../lib/images";
@@ -225,7 +226,7 @@ export function Story() {
         <SectionHead
           dark={false}
           kicker="Trip stories"
-          title={[<>Don't just finish the trip.</>, <>Remember it.</>]}
+          title={[<>Don&apos;t just finish the trip.</>, <>Remember it.</>]}
           copy="When a trip ends, TripSplit wraps it into a story — the stats, the stops, the moments — ready to rewatch with the crew."
         />
 
@@ -252,7 +253,7 @@ export function Story() {
           {STORY.map((s, i) => (
             <Reveal key={s.day} delay={i * 110} className="snap-center shrink-0">
               <figure className="group relative w-[240px] sm:w-[280px] rounded-2xl overflow-hidden shadow-card rotate-(--rot) transition-all duration-500 hover:rotate-0 hover:-translate-y-2" style={{ ["--rot" as string]: i % 2 ? "1.2deg" : "-1.2deg" }}>
-                <img src={s.img} alt={s.cap} loading="lazy" className="h-[300px] sm:h-[340px] w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                <Image src={s.img} alt={s.cap} width={280} height={340} unoptimized className="h-[300px] sm:h-[340px] w-full object-cover transition-transform duration-700 group-hover:scale-110" />
                 <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-transparent to-transparent" />
                 <figcaption className="absolute bottom-0 inset-x-0 p-4">
                   <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-sun">{s.day} {s.emoji}</p>

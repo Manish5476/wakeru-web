@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { useCallback, useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
-import { BusinessOffer } from '@/types/api';
+import type { BusinessOffer } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
@@ -19,7 +19,6 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
   const [offers, setOffers] = useState<BusinessOffer[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [discountType, setDiscountType] = useState('PERCENTAGE');
@@ -27,21 +26,36 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
   const [isCreating, setIsCreating] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
-  const loadOffers = () => {
+  const reloadOffers = useCallback(async () => {
     setLoading(true);
+    try {
+      const res = await vendorApi.getOffers(id);
+      setOffers(res.data || []);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    let active = true;
     vendorApi
       .getOffers(id)
       .then(res => {
+        if (!active) return;
         setOffers(res.data || []);
       })
       .catch(err => {
         console.error(err);
       })
-      .finally(() => setLoading(false));
-  };
-
-  useEffect(() => {
-    if (id) loadOffers();
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const handleCreateOffer = async (e: React.FormEvent) => {
@@ -61,7 +75,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
       setDescription('');
       setDiscountValue('15');
       setShowForm(false);
-      loadOffers();
+      await reloadOffers();
     } catch (error) {
       console.error(error);
     } finally {
@@ -73,7 +87,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
     if (!confirm('Are you sure you want to delete this special offer?')) return;
     try {
       await vendorApi.deleteOffer(offerId);
-      loadOffers();
+      await reloadOffers();
     } catch (error) {
       console.error(error);
     }
@@ -83,7 +97,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
     const newStatus = currentStatus === 'active' ? 'inactive' : 'active';
     try {
       await vendorApi.updateOfferStatus(offerId, newStatus);
-      loadOffers();
+      await reloadOffers();
     } catch (error) {
       console.error(error);
     }
@@ -91,17 +105,16 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" onClick={() => router.push('/vendor')}>
             &larr; Back
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
               Special Offers &amp; Group Discounts
             </h1>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-0.5">
+            <p className="text-xs text-secondary mt-0.5">
               Incentivize group getaways and advance bookings with promotional badges.
             </p>
           </div>
@@ -112,15 +125,14 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
           onClick={() => setShowForm(!showForm)}
           className="text-xs font-semibold gap-1.5"
         >
-          <span>{showForm ? '✕ Close Form' : '+ Add Special Offer'}</span>
+          <span>{showForm ? 'Close Form' : '+ Add Special Offer'}</span>
         </Button>
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="offers" />
 
-      {/* Offer Form Modal / Collapsible */}
       {showForm && (
-        <Card className="border-[var(--color-wakeru-primary)]/40 shadow-md">
+        <Card className="border-default shadow-md">
           <CardHeader>
             <CardTitle className="text-lg">Create New Promotional Offer</CardTitle>
           </CardHeader>
@@ -136,11 +148,11 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
                 />
                 <div className="grid grid-cols-2 gap-2">
                   <div className="flex flex-col space-y-1.5">
-                    <label className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)]">
+                    <label className="text-xs font-bold uppercase tracking-wider text-secondary">
                       Discount Type
                     </label>
                     <select
-                      className="h-10 rounded-[var(--radius-control)] border border-[var(--color-wakeru-border-strong)] bg-[var(--color-wakeru-bg)] px-3 text-xs font-medium text-[var(--color-wakeru-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-wakeru-primary)]"
+                      className="h-10 rounded-control border border-default bg-surface px-3 text-xs font-medium text-primary focus:outline-none focus:ring-2"
                       value={discountType}
                       onChange={e => setDiscountType(e.target.value)}
                     >
@@ -159,14 +171,14 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
               </div>
 
               <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)] mb-1">
+                <label className="block text-xs font-bold uppercase tracking-wider text-secondary mb-1">
                   Conditions &amp; Description
                 </label>
                 <textarea
                   value={description}
                   onChange={e => setDescription(e.target.value)}
                   placeholder="e.g. Valid for bookings of 3 nights or more booked at least 14 days prior to check-in."
-                  className="w-full h-20 p-2.5 rounded-[var(--radius-control)] border border-[var(--color-wakeru-border-strong)] bg-[var(--color-wakeru-bg)] text-xs text-[var(--color-wakeru-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-wakeru-primary)]"
+                  className="w-full h-20 p-2.5 rounded-control border border-default bg-surface text-xs text-primary focus:outline-none focus:ring-2"
                 />
               </div>
 
@@ -184,7 +196,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
       )}
 
       {loading ? (
-        <Card className="animate-pulse h-48 bg-[var(--color-wakeru-surface-muted)]" />
+        <Card className="animate-pulse h-48 bg-surface-muted" />
       ) : (
         <Card className="overflow-hidden">
           <Table>
@@ -200,24 +212,24 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
               {offers.map(offer => (
                 <TableRow key={offer.id}>
                   <TableCell>
-                    <div className="font-bold text-sm text-[var(--color-wakeru-text-primary)]">
+                    <div className="font-bold text-sm text-primary">
                       {offer.title}
                     </div>
                     {offer.description && (
-                      <div className="text-xs text-[var(--color-wakeru-text-secondary)] mt-0.5">
+                      <div className="text-xs text-secondary mt-0.5">
                         {offer.description}
                       </div>
                     )}
                   </TableCell>
 
-                  <TableCell className="font-bold text-xs text-emerald-600 dark:text-emerald-400">
+                  <TableCell className="font-bold text-xs text-success">
                     {offer.discountValue
                       ? `${offer.discountValue}${offer.discountType === 'FIXED_AMOUNT' ? '₹' : '%'}`
                       : 'Special Deal'}
                   </TableCell>
 
                   <TableCell>
-                    <Badge variant={offer.status === 'active' ? 'success' : 'default'} className="text-[10px]">
+                    <Badge variant={offer.status === 'active' ? 'success' : 'default'} className="text-xs">
                       {offer.status}
                     </Badge>
                   </TableCell>
@@ -245,7 +257,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
 
               {offers.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center py-12 text-xs text-[var(--color-wakeru-text-secondary)]">
+                  <TableCell colSpan={4} className="text-center py-12 text-xs text-secondary">
                     No active offers yet. Create your first promotion to boost booking volume!
                   </TableCell>
                 </TableRow>

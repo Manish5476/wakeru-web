@@ -6,6 +6,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import { RoleGuard } from '@/features/auth/RoleGuard';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
+import { PwaInstallButton } from '@/components/pwa/PwaSupport';
+import { AppIcon } from '@/design-system/components/AppIcon';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
 
@@ -15,34 +17,62 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
   const { user, vendor, regionCode, setRegionCode, logout } = useAuth();
   const regionSelectId = useId();
 
-  const displayName =
-    vendor?.name || user?.displayName || user?.name || user?.email || 'Vendor Partner';
-  const initials = displayName.charAt(0).toUpperCase();
-
   const navLinks = [
-    { href: '/vendor', label: 'My Businesses' },
-    { href: '/vendor/organization', label: 'Organization Portfolio' },
-    { href: '/vendor/payouts', label: 'Wallet, Payouts & GST' },
-    { href: '/vendor/businesses/create', label: '+ Add Business' },
+    { href: '/vendor', label: 'Vendor Hub', icon: 'briefcase' as const },
+    { href: '/vendor/bookings', label: 'Bookings', icon: 'calendar' as const },
+    { href: '/vendor/payouts', label: 'Payouts & Tax', icon: 'credit-card' as const },
+    { href: '/vendor/organization', label: 'Organization', icon: 'award' as const },
+    { href: '/vendor/businesses/create', label: 'New Listing', icon: 'plus' as const },
   ];
+
+  const displayName = String(user?.displayName || user?.email || 'Partner');
+  const initials =
+    displayName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((p: string) => p[0]?.toUpperCase() || '')
+      .join('') || 'VP';
 
   return (
     <RoleGuard allowedRoles={['VENDOR', 'ADMIN']} portalName="Vendor Partner Portal">
-      <div className="min-h-screen bg-[var(--color-wakeru-surface-muted)] flex flex-col md:flex-row">
-        <aside className="w-full md:w-64 bg-[var(--color-wakeru-surface-elevated)] border-r border-[var(--color-wakeru-border)] flex-shrink-0 flex flex-col">
-          <div className="p-6 border-b border-[var(--color-wakeru-border)]">
-            <Link href="/vendor" className="text-xl font-bold text-[var(--color-wakeru-text-primary)]">
-              Vendor Portal
+      <div
+        data-shell="business"
+        className="flex min-h-dvh flex-col md:flex-row"
+        style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
+      >
+        <aside
+          className="hidden w-64 shrink-0 flex-col border-r md:flex"
+          style={{
+            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            borderColor: 'var(--token-semantic-colors-border-subtle)',
+          }}
+        >
+          <div
+            className="border-b p-5"
+            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+          >
+            <Link
+              href="/vendor"
+              className="flex items-center gap-2 text-lg font-bold"
+              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            >
+              <AppIcon name="briefcase" size={20} />
+              <span>Partner Portal</span>
             </Link>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-1">
-              Wakeru Marketplace v2.0
+            <p
+              className="mt-1 text-xs"
+              style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+            >
+              Listings, Bookings &amp; Settlements
             </p>
+
             <div className="mt-3">
               <label
                 htmlFor={regionSelectId}
-                className="block text-[10px] font-bold uppercase tracking-wider text-[var(--color-wakeru-text-tertiary)] mb-1"
+                className="mb-1 block text-xs font-semibold uppercase tracking-wider"
+                style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
               >
-                Active Region Shard
+                Operating Region
               </label>
               <select
                 id={regionSelectId}
@@ -51,9 +81,14 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                   await setRegionCode(e.target.value as RegionCode);
                   router.refresh();
                 }}
-                className="w-full rounded-md border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-2.5 py-1.5 text-xs font-semibold text-[var(--color-wakeru-text-primary)]"
+                className="w-full rounded-xl border px-2.5 py-1.5 text-xs font-semibold"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                  color: 'var(--token-semantic-colors-text-primary)',
+                }}
               >
-                {REGIONS.map(r => (
+                {REGIONS.map((r) => (
                   <option key={r} value={r}>
                     {r} Region
                   </option>
@@ -62,45 +97,71 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            {navLinks.map(link => {
+          <nav aria-label="Vendor portal navigation" className="flex-1 space-y-1 p-3 app-scroll-region">
+            {navLinks.map((link) => {
               const active = pathname === link.href;
               return (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`block px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                    active
-                      ? 'bg-[var(--color-wakeru-primary)] text-white'
-                      : 'text-[var(--color-wakeru-text-secondary)] hover:bg-[var(--color-wakeru-surface-muted)] hover:text-[var(--color-wakeru-text-primary)]'
-                  }`}
+                  aria-current={active ? 'page' : undefined}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      : 'transparent',
+                    color: active
+                      ? 'var(--token-semantic-colors-interaction-on-primary)'
+                      : 'var(--token-semantic-colors-text-secondary)',
+                  }}
                 >
-                  {link.label}
+                  <AppIcon name={link.icon} size={16} />
+                  <span>{link.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="p-4 border-t border-[var(--color-wakeru-border)] space-y-3 text-xs">
+          <div
+            className="space-y-3 border-t p-4 text-xs"
+            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+          >
             <div className="flex items-center gap-3">
-              <div className="h-8 w-8 rounded-full bg-[var(--color-wakeru-primary)] text-white flex items-center justify-center text-xs font-bold">
+              <div
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                style={{
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                  color: 'var(--token-semantic-colors-interaction-on-primary)',
+                }}
+              >
                 {initials}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-medium truncate text-[var(--color-wakeru-text-primary)]">
+                <p
+                  className="truncate font-semibold"
+                  style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                >
                   {displayName}
                 </p>
-                <p className="text-[11px] truncate text-[var(--color-wakeru-text-secondary)]">
+                <p
+                  className="truncate text-xs"
+                  style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                >
                   {vendor?.status || 'Authenticated Partner'}
                 </p>
               </div>
             </div>
-            <div className="pt-2 border-t border-[var(--color-wakeru-border)] flex items-center justify-between gap-2">
+
+            <div
+              className="flex items-center justify-between gap-2 border-t pt-2.5"
+              style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+            >
               <Link
                 href="/trips"
-                className="text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-primary)] transition-colors"
+                className="font-semibold hover:underline"
+                style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
               >
-                Traveler Hub
+                Traveler Mode
               </Link>
               <button
                 type="button"
@@ -108,7 +169,8 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                   await logout();
                   router.push('/login');
                 }}
-                className="text-rose-600 hover:underline font-medium"
+                className="font-semibold hover:underline cursor-pointer"
+                style={{ color: 'var(--token-semantic-colors-feedback-error-text)' }}
               >
                 Sign Out
               </button>
@@ -116,9 +178,68 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
           </div>
         </aside>
 
-        <main className="flex-1 overflow-y-auto bg-[var(--color-wakeru-bg)]">
+        <header
+          className="sticky top-0 flex items-center justify-between border-b px-4 py-3 safe-pt safe-pl safe-pr md:hidden"
+          style={{
+            zIndex: 'var(--token-semantic-z-index-dropdown)',
+            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            borderColor: 'var(--token-semantic-colors-border-subtle)',
+          }}
+        >
+          <Link
+            href="/vendor"
+            className="flex items-center gap-2 text-base font-bold min-w-0"
+            style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+          >
+            <AppIcon name="briefcase" size={18} />
+            <span className="truncate">Partner Portal</span>
+          </Link>
+          <div className="flex items-center gap-2 shrink-0">
+            <PwaInstallButton compact />
+            <Link
+              href="/trips"
+              className="text-xs font-semibold"
+              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            >
+              Traveler Mode
+            </Link>
+          </div>
+        </header>
+
+        <main className="app-main-container flex-1 min-w-0 p-4 sm:p-6">
           {children}
         </main>
+
+        <nav
+          aria-label="Business navigation"
+          className="fixed inset-x-0 bottom-0 flex items-center justify-around border-t py-2 safe-pb safe-pl safe-pr md:hidden"
+          style={{
+            zIndex: 'var(--token-semantic-z-index-overlay)',
+            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            borderColor: 'var(--token-semantic-colors-border-subtle)',
+            minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',
+          }}
+        >
+          {navLinks.slice(0, 4).map((link) => {
+            const active = pathname === link.href;
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className="flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-medium min-w-0 flex-1"
+                style={{
+                  color: active
+                    ? 'var(--token-semantic-colors-interaction-primary-default)'
+                    : 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name={link.icon} size={18} />
+                <span className="truncate max-w-full">{link.label.split(' ')[0]}</span>
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </RoleGuard>
   );

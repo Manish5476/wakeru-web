@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useMemo, type CSSProperties } from 'react';
+import React, { useMemo, useSyncExternalStore, type CSSProperties } from 'react';
+import Image from 'next/image';
 import { useThemeStore } from '@/stores/theme.store';
+
+const emptySubscribe = () => () => {};
 
 export const BACKGROUND_IMAGE_MAP: Record<string, string> = {
   cover_1: 'https://i.pinimg.com/1200x/9e/f5/5f/9ef55f04aeae4fedfb720cc428659782.jpg',
@@ -57,6 +60,11 @@ export function GlobalBackground({
   disableWallpaper = false,
   className = '',
 }: GlobalBackgroundProps) {
+  const isHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  );
   const backgroundType = useThemeStore((s) => s.backgroundType);
   const customBackgroundColor = useThemeStore((s) => s.backgroundColor);
   const backgroundImage = useThemeStore((s) => s.backgroundImage);
@@ -64,19 +72,31 @@ export function GlobalBackground({
   const backgroundBlur = useThemeStore((s) => s.backgroundBlur);
   const backgroundImagePosition = useThemeStore((s) => s.backgroundImagePosition);
 
+  const activeBackgroundType = isHydrated ? backgroundType : 'default';
+
   const resolvedImageUri = useMemo(() => {
-    if (disableWallpaper || backgroundType !== 'image' || !backgroundImage) {
+    if (
+      !isHydrated ||
+      disableWallpaper ||
+      activeBackgroundType !== 'image' ||
+      !backgroundImage
+    ) {
       return null;
     }
     return BACKGROUND_IMAGE_MAP[backgroundImage] || backgroundImage;
-  }, [disableWallpaper, backgroundType, backgroundImage]);
+  }, [isHydrated, disableWallpaper, activeBackgroundType, backgroundImage]);
 
   const resolvedVideoUri = useMemo(() => {
-    if (disableWallpaper || backgroundType !== 'video' || !backgroundVideo) {
+    if (
+      !isHydrated ||
+      disableWallpaper ||
+      activeBackgroundType !== 'video' ||
+      !backgroundVideo
+    ) {
       return null;
     }
     return BACKGROUND_VIDEO_MAP[backgroundVideo] || backgroundVideo;
-  }, [disableWallpaper, backgroundType, backgroundVideo]);
+  }, [isHydrated, disableWallpaper, activeBackgroundType, backgroundVideo]);
 
   const opacityByIntensity: Record<NonNullable<GlobalBackgroundProps['intensity']>, string> = {
     subtle: 'var(--token-semantic-opacity-muted)',
@@ -99,10 +119,13 @@ export function GlobalBackground({
 
   return (
     <div
-      className={`relative min-h-screen w-full transition-colors ${className}`}
+      className={`relative min-h-dvh w-full transition-colors ${className}`}
       style={{
         backgroundColor:
-          !disableWallpaper && backgroundType === 'color' && customBackgroundColor
+          isHydrated &&
+          !disableWallpaper &&
+          activeBackgroundType === 'color' &&
+          customBackgroundColor
             ? customBackgroundColor
             : 'var(--token-semantic-colors-surface-background)',
         transitionDuration: 'var(--token-semantic-motion-duration-normal)',
@@ -114,11 +137,13 @@ export function GlobalBackground({
           className="pointer-events-none fixed inset-0 overflow-hidden"
           style={{ zIndex: 'var(--token-primitive-z-index-base)' }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
+          <Image
             src={resolvedImageUri}
             alt=""
-            className="h-full w-full object-cover"
+            fill
+            unoptimized
+            priority={false}
+            className="object-cover"
             style={{
               filter: `blur(${blurPx})`,
               transform: imgTransform,
@@ -162,7 +187,7 @@ export function GlobalBackground({
       )}
 
       <div
-        className="relative flex min-h-screen flex-col w-full"
+        className="relative flex min-h-dvh flex-col w-full min-w-0"
         style={{ zIndex: 'var(--token-primitive-z-index-raised)' }}
       >
         {children}

@@ -1,6 +1,6 @@
 import { ApiResponse, UserRole } from './types';
 
-export function jsonSuccess<T>(data: T, status = 200, meta?: { userRole?: UserRole; [key: string]: any }): Response {
+export function jsonSuccess<T>(data: T, status = 200, meta?: { userRole?: UserRole; [key: string]: unknown }): Response {
   const body: ApiResponse<T> = {
     success: true,
     data,
@@ -23,7 +23,7 @@ export function jsonError(
   code: string,
   message: string,
   status = 400,
-  details?: any
+  details?: unknown
 ): Response {
   const body: ApiResponse = {
     success: false,

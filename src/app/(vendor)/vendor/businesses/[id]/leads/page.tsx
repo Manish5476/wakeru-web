@@ -28,21 +28,28 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'NEW' | 'CONTACTED' | 'CONVERTED'>('ALL');
 
-  const fetchLeads = async () => {
-    try {
-      setLoading(true);
-      const res = await vendorApi.getLeads(id);
-      const list = (res as any)?.data || res;
-      setLeads(Array.isArray(list) ? list : []);
-    } catch (error) {
-      console.error('Error fetching leads:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    if (id) fetchLeads();
+    if (!id) return;
+    let active = true;
+    const fetchLeads = async () => {
+      try {
+        const res = await vendorApi.getLeads(id);
+        if (!active) return;
+        const list =
+          res && typeof res === 'object' && 'data' in res
+            ? (res as { data: unknown }).data
+            : res;
+        setLeads(Array.isArray(list) ? (list as Lead[]) : []);
+      } catch (error) {
+        console.error('Error fetching leads:', error);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void fetchLeads();
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   const handleUpdateStatus = (leadId: string, nextStatus: Lead['status']) => {
@@ -58,32 +65,31 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
 
   return (
     <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button variant="ghost" onClick={() => router.push('/vendor')}>
             &larr; Back
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
+            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
               Traveler Leads &amp; Direct Inquiries
             </h1>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-0.5">
+            <p className="text-xs text-secondary mt-0.5">
               High-intent inquiries from travelers browsing your venue before locking in dates.
             </p>
           </div>
         </div>
 
-        {/* Filter Tabs */}
         <div className="flex items-center gap-1.5 border-b sm:border-b-0 pb-2 sm:pb-0">
           {(['ALL', 'NEW', 'CONTACTED', 'CONVERTED'] as const).map(tab => (
             <button
               key={tab}
+              type="button"
               onClick={() => setStatusFilter(tab)}
               className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
                 statusFilter === tab
-                  ? 'bg-[var(--color-wakeru-primary)] text-white shadow-xs'
-                  : 'bg-[var(--color-wakeru-surface-muted)] text-[var(--color-wakeru-text-secondary)] hover:text-[var(--color-wakeru-text-primary)]'
+                  ? 'bg-primary text-inverse shadow-xs'
+                  : 'bg-surface-muted text-secondary hover:text-primary'
               }`}
             >
               {tab === 'ALL'
@@ -101,15 +107,14 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
       <BusinessNavTabs businessId={id} activeTab="leads" />
 
       {loading ? (
-        <Card className="animate-pulse h-64 bg-[var(--color-wakeru-surface-muted)]" />
+        <Card className="animate-pulse h-64 bg-surface-muted" />
       ) : filteredLeads.length === 0 ? (
         <Card>
           <CardContent className="text-center py-20 space-y-3">
-            <span className="text-4xl block">💬</span>
-            <h3 className="text-lg font-bold text-[var(--color-wakeru-text-primary)]">
+            <h3 className="text-lg font-bold text-primary">
               No leads matching this filter
             </h3>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] max-w-sm mx-auto">
+            <p className="text-xs text-secondary max-w-sm mx-auto">
               When prospective travelers send direct inquiries through your venue discovery page, they will appear here.
             </p>
           </CardContent>
@@ -134,26 +139,26 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
                 return (
                   <TableRow key={lead.id}>
                     <TableCell>
-                      <div className="font-bold text-sm text-[var(--color-wakeru-text-primary)]">
+                      <div className="font-bold text-sm text-primary">
                         {lead.travelerName}
                       </div>
-                      <div className="text-xs text-[var(--color-wakeru-text-secondary)] font-mono mt-0.5">
+                      <div className="text-xs text-secondary font-mono mt-0.5">
                         {lead.email}
                       </div>
                       {lead.phone && (
-                        <div className="text-[11px] text-[var(--color-wakeru-text-muted)] font-mono">
+                        <div className="text-xs text-muted font-mono">
                           {lead.phone}
                         </div>
                       )}
                     </TableCell>
 
                     <TableCell className="max-w-md">
-                      <p className="text-xs text-[var(--color-wakeru-text-primary)] leading-relaxed">
+                      <p className="text-xs text-primary leading-relaxed">
                         {lead.inquiry}
                       </p>
                     </TableCell>
 
-                    <TableCell className="text-xs text-[var(--color-wakeru-text-secondary)] whitespace-nowrap">
+                    <TableCell className="text-xs text-secondary whitespace-nowrap">
                       {new Date(lead.createdAt).toLocaleDateString()}
                     </TableCell>
 
@@ -166,7 +171,7 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
                             ? 'default'
                             : 'warning'
                         }
-                        className="text-[11px]"
+                        className="text-xs"
                       >
                         {lead.status}
                       </Badge>
@@ -178,18 +183,16 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
                           href={whatsappUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-success text-inverse text-xs font-semibold shadow-xs transition-colors"
                         >
-                          <span>💬</span>
                           <span>WhatsApp</span>
                         </a>
                       )}
 
                       <a
                         href={`mailto:${lead.email}?subject=Inquiry regarding your upcoming stay`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] hover:bg-[var(--color-wakeru-surface-hover)] text-xs font-semibold transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-default bg-surface text-xs font-semibold transition-colors"
                       >
-                        <span>✉️</span>
                         <span>Email</span>
                       </a>
 
@@ -211,7 +214,7 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
                           onClick={() => handleUpdateStatus(lead.id, 'CONVERTED')}
                           className="text-xs"
                         >
-                          Mark Converted ✓
+                          Mark Converted
                         </Button>
                       )}
                     </TableCell>

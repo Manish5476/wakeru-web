@@ -1,0 +1,255 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useBlueprintDetail, useCloneBlueprint } from '@/hooks/useCommunity';
+import { formatCurrency } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
+import type { BlueprintDay, BlueprintBudgetBenchmark } from '@/types/community.types';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
+import { Typography } from '@/design-system/components/Typography';
+
+export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
+  const router = useRouter();
+  const { data: blueprint, isLoading } = useBlueprintDetail(slug);
+  const cloneMutation = useCloneBlueprint(slug);
+
+  const [cloneModalOpen, setCloneModalOpen] = useState(false);
+  const [cloneTitle, setCloneTitle] = useState('');
+  const [cloneStartDate, setCloneStartDate] = useState(() =>
+    new Date().toISOString().slice(0, 10),
+  );
+
+  if (isLoading && !blueprint) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4">
+        <Skeleton height={48} />
+        <Skeleton height={200} />
+        <Skeleton height={260} />
+      </div>
+    );
+  }
+
+  if (!blueprint) {
+    return (
+      <Card variant="outlined" padding="lg">
+        <EmptyState
+          icon="map"
+          title="Blueprint Not Found"
+          description="This community itinerary is unavailable or private."
+          actionLabel="Community Feed"
+          onAction={() => router.push('/community')}
+        />
+      </Card>
+    );
+  }
+
+  const extended = blueprint as typeof blueprint & {
+    days?: BlueprintDay[];
+    budgetBenchmarks?: BlueprintBudgetBenchmark[];
+    estimatedTotalMinor?: number;
+  };
+  const days = extended.days || [];
+  const benchmarks = extended.budgetBenchmarks || [];
+
+  const handleOpenClone = () => {
+    setCloneTitle(blueprint.title);
+    setCloneModalOpen(true);
+  };
+
+  const handleClone = (e: React.FormEvent) => {
+    e.preventDefault();
+    cloneMutation.mutate(
+      {
+        tripTitle: cloneTitle.trim() || blueprint.title,
+        startDate: cloneStartDate,
+        groupSize: blueprint.recommendedGroupSize || 2,
+        targetCurrency: blueprint.currency || 'INR',
+      },
+      {
+        onSuccess: (res) => {
+          setCloneModalOpen(false);
+          showToast.success('Trip Cloned', 'Itinerary copied into your trips!');
+          if (res?.trip?._id) {
+            router.push(`/trips/${res.trip._id}`);
+          } else {
+            router.push('/trips');
+          }
+        },
+        onError: (err: unknown) => {
+          showToast.error(
+            'Clone Failed',
+            err instanceof Error ? err.message : 'Unable to clone this blueprint.',
+          );
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => router.back()}
+          leftIcon={<AppIcon name="arrow-left" size={18} />}
+        >
+          Community Plans
+        </Button>
+
+        <Button
+          variant="primary"
+          size="sm"
+          onClick={handleOpenClone}
+          leftIcon={<AppIcon name="copy" size={16} />}
+        >
+          Clone to My Trips
+        </Button>
+      </div>
+
+      {/* Hero */}
+      <GlassCard variant="prominent" padding="lg">
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="info" size="sm">
+              {blueprint.durationDays} Days
+            </Badge>
+            <Badge variant="default" size="sm">
+              {blueprint.budgetTier}
+            </Badge>
+            <Badge variant="default" size="sm">
+              {blueprint.recommendedGroupSize} travelers
+            </Badge>
+          </div>
+          <Typography variant="h1" weight="bold" color="textPrimary">
+            {blueprint.title}
+          </Typography>
+          <Typography variant="caption" color="textSecondary">
+            {blueprint.destinationCity}, {blueprint.destinationCountry} · Curated by{' '}
+            {blueprint.creatorSnapshot?.displayName || 'Traveler'}
+          </Typography>
+          <Typography variant="body" color="textPrimary">
+            {blueprint.summary}
+          </Typography>
+        </div>
+      </GlassCard>
+
+      {/* Budget Benchmarks */}
+      {benchmarks.length > 0 && (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            Budget Breakdown
+          </Typography>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
+            {benchmarks.map((bm, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border p-3"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <Typography variant="caption" color="textSecondary">
+                  {bm.label} ({bm.costBasis.replace('_', ' ')})
+                </Typography>
+                <Typography variant="h3" weight="bold" color="textPrimary" className="mt-1">
+                  {formatCurrency(bm.estimatedMinor / 100, blueprint.currency || 'INR')}
+                </Typography>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Day-by-Day Itinerary */}
+      <div className="space-y-4">
+        <Typography variant="h2" weight="bold" color="textPrimary">
+          Day-by-Day Itinerary
+        </Typography>
+        {days.length === 0 ? (
+          <Card variant="outlined" padding="md">
+            <Typography variant="caption" color="textSecondary">
+              Stops breakdown will populate automatically when cloned into your workspace.
+            </Typography>
+          </Card>
+        ) : (
+          days.map((day) => (
+            <Card key={day.dayNumber} variant="outlined" padding="md" className="space-y-3">
+              <div className="flex items-center justify-between">
+                <Typography variant="h3" weight="bold" color="textPrimary">
+                  Day {day.dayNumber}: {day.title}
+                </Typography>
+                <Badge variant="default" size="sm">
+                  {day.stops.length} stops
+                </Badge>
+              </div>
+              {day.summary && (
+                <Typography variant="body" color="textSecondary">
+                  {day.summary}
+                </Typography>
+              )}
+              <div className="space-y-2">
+                {day.stops.map((stop) => (
+                  <div
+                    key={stop.stopOrder}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+                    style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                  >
+                    <div>
+                      <Typography variant="body" weight="semibold" color="textPrimary">
+                        {stop.title}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {stop.category} · {stop.timeWindow}
+                        {stop.location?.name ? ` · ${stop.location.name}` : ''}
+                      </Typography>
+                    </div>
+                    <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                      {formatCurrency(stop.estimatedCostMinor / 100, blueprint.currency || 'INR')}
+                    </Typography>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+
+      {/* Clone Modal */}
+      <Modal
+        isOpen={cloneModalOpen}
+        onClose={() => setCloneModalOpen(false)}
+        title="Clone Blueprint to New Trip"
+        description="Customize your trip title and start date."
+      >
+        <form onSubmit={handleClone} className="space-y-4">
+          <Input
+            label="Trip Title"
+            value={cloneTitle}
+            onChangeText={setCloneTitle}
+          />
+          <Input
+            label="Start Date"
+            type="date"
+            value={cloneStartDate}
+            onChangeText={setCloneStartDate}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setCloneModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isLoading={cloneMutation.isPending}>
+              Create My Trip
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

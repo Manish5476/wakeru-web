@@ -1,6 +1,8 @@
 export const queryKeys = {
   auth: {
     profile: ['auth', 'profile'] as const,
+    sessions: ['auth', 'sessions'] as const,
+    twoFactorStatus: ['auth', '2fa-status'] as const,
   },
   users: {
     all: ['users'] as const,

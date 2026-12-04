@@ -35,26 +35,38 @@ export default function BusinessInboxPage({
   const [sending, setSending] = useState(false);
 
   useEffect(() => {
+    let active = true;
     vendorApi
       .getInboxConversations(id)
       .then((res) => {
+        if (!active) return;
         const list = res?.data || [];
         const arr = Array.isArray(list) ? list : [];
         setConversations(arr);
         if (arr[0]?.id) setActiveId(arr[0].id);
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [id]);
 
   useEffect(() => {
     if (!activeId) return;
+    let active = true;
     vendorApi
       .getInboxMessages(activeId)
       .then((res) => {
+        if (!active) return;
         const list = res?.data?.messages || res?.data || [];
         setMessages(Array.isArray(list) ? list : []);
       });
     vendorApi.markInboxRead(activeId).catch(() => null);
+    return () => {
+      active = false;
+    };
   }, [activeId]);
 
   const handleSend = async (e: React.FormEvent) => {
@@ -76,10 +88,10 @@ export default function BusinessInboxPage({
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
+        <h1 className="text-3xl font-bold text-primary">
           Guest Inbox &amp; Dispatch Chat
         </h1>
-        <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-1">
+        <p className="text-xs text-secondary mt-1">
           Two-way traveler conversations scoped to your business.
         </p>
       </div>
@@ -96,7 +108,7 @@ export default function BusinessInboxPage({
             </CardHeader>
             <CardContent className="space-y-2">
               {conversations.length === 0 ? (
-                <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
+                <p className="text-xs text-secondary">
                   No traveler inquiries yet.
                 </p>
               ) : (
@@ -107,8 +119,8 @@ export default function BusinessInboxPage({
                     onClick={() => setActiveId(conv.id)}
                     className={`w-full text-left p-3 rounded-lg border transition-colors ${
                       activeId === conv.id
-                        ? 'border-[var(--color-wakeru-primary)] bg-[var(--color-wakeru-surface-muted)]'
-                        : 'border-[var(--color-wakeru-border)]'
+                        ? 'border-default bg-surface-muted'
+                        : 'border-default'
                     }`}
                   >
                     <div className="flex justify-between items-center">
@@ -117,7 +129,7 @@ export default function BusinessInboxPage({
                         <Badge variant="default">{conv.unreadByVendor} new</Badge>
                       ) : null}
                     </div>
-                    <p className="text-xs text-[var(--color-wakeru-text-secondary)] truncate mt-1">
+                    <p className="text-xs text-secondary truncate mt-1">
                       {conv.lastMessagePreview || 'Conversation started'}
                     </p>
                   </button>
@@ -126,28 +138,28 @@ export default function BusinessInboxPage({
             </CardContent>
           </Card>
 
-          <Card className="md:col-span-2 flex flex-col min-h-[420px]">
+          <Card className="md:col-span-2 flex flex-col">
             <CardHeader>
               <CardTitle>Thread Messages</CardTitle>
             </CardHeader>
             <CardContent className="flex-1 flex flex-col justify-between gap-4">
               <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
                 {messages.length === 0 ? (
-                  <p className="text-xs text-[var(--color-wakeru-text-secondary)]">
+                  <p className="text-xs text-secondary">
                     Select a conversation to view messages.
                   </p>
                 ) : (
                   messages.map(msg => (
                     <div
                       key={msg.id}
-                      className={`p-3 rounded-lg text-sm max-w-[85%] ${
+                      className={`p-3 rounded-lg text-sm ${
                         msg.senderType === 'vendor'
-                          ? 'ml-auto bg-[var(--color-wakeru-primary)] text-white'
-                          : 'bg-[var(--color-wakeru-surface-muted)] text-[var(--color-wakeru-text-primary)]'
+                          ? 'ml-auto bg-primary text-inverse'
+                          : 'bg-surface-muted text-primary'
                       }`}
                     >
                       <p>{msg.body}</p>
-                      <p className="text-[10px] opacity-75 mt-1">
+                      <p className="text-xs opacity-75 mt-1">
                         {new Date(msg.createdAt).toLocaleString()}
                       </p>
                     </div>
@@ -162,7 +174,7 @@ export default function BusinessInboxPage({
                   onChange={e => setDraft(e.target.value)}
                   placeholder="Write a reply to the traveler..."
                   disabled={!activeId}
-                  className="flex-1 rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                  className="flex-1 rounded-lg border border-default bg-surface px-3 py-2 text-sm text-primary"
                 />
                 <Button type="submit" variant="primary" disabled={!activeId || sending} isLoading={sending}>
                   Send

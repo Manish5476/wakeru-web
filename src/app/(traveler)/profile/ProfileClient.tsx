@@ -1,0 +1,572 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/features/auth/AuthContext';
+import { useVerifyUpi } from '@/hooks/useAuth';
+import { useQuickStats } from '@/hooks/useAnalytics';
+import { useEntitlements } from '@/hooks/useEntitlements';
+import { formatCurrency } from '@/lib/formatters';
+import { getUserActiveMode, getUserRoles, isAdminUser } from '@/lib/roleHelpers';
+import { appAlert, showConfirmDialog } from '@/stores/dialog.store';
+import {
+  getRegionMeta,
+  MARKETPLACE_REGIONS,
+  useRegionStore,
+} from '@/stores/region.store';
+import { showToast } from '@/stores/toast.store';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { ProgressBar } from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { Modal } from '@/design-system/components/Modal';
+import { ModeSwitch } from '@/design-system/components/ModeSwitch';
+import { Avatar } from '@/design-system/components/Primitives';
+import { Typography } from '@/design-system/components/Typography';
+
+function MenuRow({
+  icon,
+  title,
+  sub,
+  onPress,
+  rightText,
+  destructive = false,
+}: {
+  icon: AppIconName;
+  title: string;
+  sub?: string;
+  onPress: () => void;
+  rightText?: string;
+  destructive?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className="w-full flex items-center justify-between gap-3 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer"
+    >
+      <div className="flex items-center gap-3 min-w-0">
+        <div
+          className="inline-flex items-center justify-center rounded-xl p-2 shrink-0"
+          style={{
+            backgroundColor: destructive
+              ? 'var(--token-semantic-colors-feedback-error-background)'
+              : 'var(--token-semantic-colors-interaction-primary-soft)',
+            color: destructive
+              ? 'var(--token-semantic-colors-feedback-danger)'
+              : 'var(--token-semantic-colors-interaction-primary-default)',
+          }}
+        >
+          <AppIcon name={icon} size={18} />
+        </div>
+        <div className="min-w-0">
+          <Typography
+            variant="bodySm"
+            weight="semibold"
+            color={destructive ? 'danger' : 'textPrimary'}
+            truncate
+          >
+            {title}
+          </Typography>
+          {sub ? (
+            <Typography variant="caption" color="textSecondary" truncate>
+              {sub}
+            </Typography>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 shrink-0">
+        {rightText ? (
+          <Typography variant="caption" color="textTertiary">
+            {rightText}
+          </Typography>
+        ) : null}
+        <AppIcon
+          name="chevron-right"
+          size={16}
+          color="var(--token-semantic-colors-text-tertiary)"
+        />
+      </div>
+    </button>
+  );
+}
+
+export function ProfileClient() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const { user, logout, switchActiveMode } = useAuth();
+  const { data: quickStatsData } = useQuickStats();
+  const { mutate: verifyUpi, isPending: isVerifying } = useVerifyUpi();
+  const { planName, isPaid, getLimitStatus } = useEntitlements();
+
+  const [showRegionModal, setShowRegionModal] = useState(false);
+  const [showAboutModal, setShowAboutModal] = useState(false);
+
+  const regionCode = useRegionStore((s) => s.regionCode);
+  const setRegionCode = useRegionStore((s) => s.setRegionCode);
+  const activeRegion = getRegionMeta(regionCode);
+
+  const userRoles = useMemo(() => getUserRoles(user), [user]);
+  const activeMode = useMemo(() => getUserActiveMode(user), [user]);
+  const hasVendorRole = userRoles.includes('vendor');
+  const isAdmin = useMemo(() => isAdminUser(user), [user]);
+  const tripsStatus = getLimitStatus('trips');
+
+  const statsPayload = (quickStatsData ?? {}) as {
+    data?: {
+      activeTrips?: number;
+      thisMonth?: { total?: number };
+    };
+    activeTrips?: number;
+    thisMonth?: { total?: number };
+  };
+  const stats = statsPayload.data ?? statsPayload;
+
+  const displayName = user?.displayName || user?.name || 'Traveler';
+  const avatarUrl = user?.avatar || user?.photoURL || undefined;
+  const upiId = user?.bankingDetails?.upiId || user?.upiId;
+  const upiVerified = Boolean(user?.bankingDetails?.upiVerified || user?.upiVerified);
+
+  const handleVerifyUpi = () => {
+    if (!upiId) {
+      showConfirmDialog({
+        title: 'No UPI ID',
+        message: 'Please set your UPI ID first',
+        cancelLabel: 'Cancel',
+        confirmLabel: 'Set UPI',
+        onConfirm: () => router.push('/profile/banking'),
+      });
+      return;
+    }
+
+    verifyUpi(undefined, {
+      onSuccess: (verified) => {
+        appAlert(
+          verified ? 'Verified' : 'Failed',
+          verified
+            ? 'Your UPI ID is verified'
+            : 'Verification failed. Try again.',
+        );
+      },
+      onError: (err) => {
+        showToast.fromError(err, 'UPI Verification Failed');
+      },
+    });
+  };
+
+  const handleSignOut = () => {
+    showConfirmDialog({
+      title: 'Sign Out',
+      message: 'Are you sure you want to sign out of this browser session?',
+      confirmLabel: 'Sign Out',
+      destructive: true,
+      onConfirm: () => {
+        void logout().then(() => router.replace('/login'));
+      },
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <Typography variant="h1" weight="bold" color="textPrimary">
+            Account &amp; Profile
+          </Typography>
+          <Typography variant="bodySm" color="textSecondary">
+            Manage your traveler identity and settings
+          </Typography>
+        </div>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => router.push('/profile/edit')}
+          leftIcon={<AppIcon name="edit" size={16} />}
+        >
+          Edit Profile
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Hero Card, Mode Switcher, Subscription, UPI */}
+        <div className="lg:col-span-5 space-y-5">
+          <GlassCard padding="lg" variant="prominent" className="space-y-5">
+            <div className="flex items-center gap-4">
+              <Avatar
+                url={avatarUrl}
+                fallback={displayName.charAt(0).toUpperCase()}
+                size="lg"
+                online
+              />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Typography variant="h3" weight="bold" color="textPrimary" truncate>
+                    {displayName}
+                  </Typography>
+                  {upiVerified ? (
+                    <Badge variant="verified" label="Verified" />
+                  ) : null}
+                </div>
+                <Typography variant="caption" color="textSecondary" truncate>
+                  {user?.email || ''}
+                </Typography>
+                <div className="flex items-center gap-1.5">
+                  <AppIcon
+                    name="calendar"
+                    size={12}
+                    color="var(--token-semantic-colors-text-tertiary)"
+                  />
+                  <Typography variant="caption" color="textTertiary">
+                    Joined{' '}
+                    {user?.createdAt
+                      ? new Date(user.createdAt).toLocaleDateString('en-US', {
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : '2026'}
+                  </Typography>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className="grid grid-cols-3 gap-2 pt-4 border-t text-center"
+              style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+            >
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  {stats?.activeTrips ?? 0}
+                </Typography>
+                <Typography variant="caption" color="textTertiary">
+                  ACTIVE TRIPS
+                </Typography>
+              </div>
+              <div
+                className="border-x px-2"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+              >
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  {formatCurrency(stats?.thisMonth?.total ?? 0, 'INR')}
+                </Typography>
+                <Typography variant="caption" color="textTertiary">
+                  THIS MONTH
+                </Typography>
+              </div>
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Awards
+                </Typography>
+                <button
+                  type="button"
+                  onClick={() => router.push('/achievements')}
+                  className="text-xs font-semibold underline cursor-pointer"
+                  style={{ color: 'var(--token-semantic-colors-text-link)' }}
+                >
+                  View All
+                </button>
+              </div>
+            </div>
+          </GlassCard>
+
+          <GlassCard padding="lg" className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Account Mode &amp; Roles
+              </Typography>
+              <div className="flex flex-wrap gap-1.5">
+                {userRoles.map((role) => (
+                  <Badge key={role} variant="neutral" label={role.toUpperCase()} />
+                ))}
+              </div>
+            </div>
+
+            <ModeSwitch />
+
+            {hasVendorRole && activeMode !== 'vendor' ? (
+              <Button
+                variant="outline"
+                size="sm"
+                fullWidth
+                onClick={() =>
+                  void switchActiveMode('vendor').then(() => router.push('/vendor'))
+                }
+                rightIcon={<AppIcon name="chevron-right" size={14} />}
+              >
+                Open Business Home
+              </Button>
+            ) : null}
+
+            {isAdmin ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                fullWidth
+                onClick={() => router.push('/admin')}
+                leftIcon={<AppIcon name="shield-check" size={16} />}
+              >
+                Open Admin Console
+              </Button>
+            ) : null}
+          </GlassCard>
+
+          <GlassCard padding="lg" className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Membership &amp; Plan
+              </Typography>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push('/plans')}
+              >
+                {isPaid ? 'Manage' : 'Upgrade'}
+              </Button>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <Badge
+                variant={isPaid ? 'verified' : 'warning'}
+                label={planName.toUpperCase()}
+              />
+              <Typography variant="caption" color="textSecondary">
+                {isPaid ? 'Active Subscription' : 'Free Tier'}
+              </Typography>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <Typography variant="caption" color="textSecondary">
+                  Trips Created
+                </Typography>
+                <Typography variant="caption" weight="bold" color="textPrimary">
+                  {tripsStatus.used} /{' '}
+                  {tripsStatus.total === null ? 'Unlimited' : tripsStatus.total}
+                </Typography>
+              </div>
+              <ProgressBar
+                progress={
+                  tripsStatus.total === null ? 1 : tripsStatus.percent / 100
+                }
+                variant={
+                  tripsStatus.isReached
+                    ? 'danger'
+                    : tripsStatus.isApproaching
+                      ? 'warning'
+                      : 'accent'
+                }
+              />
+            </div>
+          </GlassCard>
+
+          <GlassCard padding="lg" className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Banking &amp; UPI
+              </Typography>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => router.push('/profile/banking')}
+              >
+                Configure
+              </Button>
+            </div>
+            <Typography variant="bodySm" color="textPrimary">
+              {upiId || 'No UPI ID saved yet'}
+            </Typography>
+            <Button
+              variant="outline"
+              size="sm"
+              loading={isVerifying}
+              onClick={handleVerifyUpi}
+              leftIcon={<AppIcon name="check-circle" size={16} />}
+            >
+              {upiVerified ? 'Re-verify UPI' : 'Verify UPI ID'}
+            </Button>
+          </GlassCard>
+        </div>
+
+        {/* Right Column: Settings & Account Directory */}
+        <div className="lg:col-span-7 space-y-5">
+          <GlassCard padding="lg" className="space-y-2">
+            <Typography variant="overline" weight="bold" color="textTertiary">
+              WORKSPACE &amp; DISCOVERY
+            </Typography>
+            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <MenuRow
+                icon="bar-chart-2"
+                title="Traveler Dashboard & Analytics"
+                sub="Summary metrics, categories & monthly recaps"
+                onPress={() => router.push('/profile/dashboard')}
+              />
+              <MenuRow
+                icon="palette"
+                title="Appearance & Themes"
+                sub="14 theme presets, card styles & custom wallpaper"
+                onPress={() => router.push('/appearance')}
+              />
+              <MenuRow
+                icon="globe"
+                title="Marketplace Region & Currency"
+                sub={`${activeRegion.flag} ${activeRegion.label} (${activeRegion.currency})`}
+                onPress={() => setShowRegionModal(true)}
+              />
+              <MenuRow
+                icon="users"
+                title="Friends & Companions"
+                sub="Manage contacts, requests & trip buddies"
+                onPress={() => router.push('/friends')}
+              />
+              <MenuRow
+                icon="award"
+                title="Achievements"
+                sub="Milestones unlocked across trips & splits"
+                onPress={() => router.push('/achievements')}
+              />
+            </div>
+          </GlassCard>
+
+          <GlassCard padding="lg" className="space-y-2">
+            <Typography variant="overline" weight="bold" color="textTertiary">
+              SECURITY &amp; PRIVACY
+            </Typography>
+            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <MenuRow
+                icon="lock"
+                title="Privacy & Data Preferences"
+                sub="Visibility, notifications & data export"
+                onPress={() => router.push('/privacy')}
+              />
+              <MenuRow
+                icon="shield-check"
+                title="Two-Factor Authentication"
+                sub={
+                  user?.twoFactorEnabled
+                    ? 'Authenticator app enabled'
+                    : 'Protect sign-in with 6-digit TOTP codes'
+                }
+                rightText={user?.twoFactorEnabled ? 'On' : 'Off'}
+                onPress={() => router.push('/profile/two-factor')}
+              />
+              <MenuRow
+                icon="sliders"
+                title={user?.hasPassword === false ? 'Set Password' : 'Change Password'}
+                sub="Update password or revoke other signed-in devices"
+                onPress={() => router.push('/profile/change-password')}
+              />
+              <MenuRow
+                icon="smartphone"
+                title="Active Sessions"
+                sub="Review signed-in browsers and mobile devices"
+                onPress={() => router.push('/profile/sessions')}
+              />
+            </div>
+          </GlassCard>
+
+          <GlassCard padding="lg" className="space-y-2">
+            <Typography variant="overline" weight="bold" color="textTertiary">
+              SUPPORT &amp; ACCOUNT
+            </Typography>
+            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <MenuRow
+                icon="star"
+                title="My Reviews"
+                sub="Reviews submitted for stays & local experiences"
+                onPress={() => router.push('/profile/reviews')}
+              />
+              <MenuRow
+                icon="help-circle"
+                title="Send Feedback"
+                sub="Report a bug or suggest a TripSplit feature"
+                onPress={() => router.push('/profile/feedback')}
+              />
+              <MenuRow
+                icon="info"
+                title="About TripSplit"
+                sub="App details & release information"
+                onPress={() => setShowAboutModal(true)}
+              />
+              <MenuRow
+                icon="log-out"
+                title="Sign Out"
+                sub="Sign out of this browser session"
+                onPress={handleSignOut}
+                destructive
+              />
+            </div>
+          </GlassCard>
+        </div>
+      </div>
+
+      {/* Region Modal */}
+      <Modal
+        isOpen={showRegionModal}
+        onClose={() => setShowRegionModal(false)}
+        title="Marketplace Region"
+        size="sm"
+      >
+        <div className="space-y-2.5">
+          {MARKETPLACE_REGIONS.map((region) => (
+            <button
+              key={region.code}
+              type="button"
+              onClick={() => {
+                setRegionCode(region.code, queryClient);
+                showToast.success('Region Updated', `${region.label} selected.`);
+                setShowRegionModal(false);
+              }}
+              className="w-full flex items-center justify-between gap-3 rounded-xl border p-3 text-left cursor-pointer"
+              style={{
+                backgroundColor:
+                  region.code === regionCode
+                    ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                    : 'var(--token-semantic-colors-surface-elevated)',
+                borderColor:
+                  region.code === regionCode
+                    ? 'var(--token-semantic-colors-interaction-primary-default)'
+                    : 'var(--token-semantic-colors-border-default)',
+              }}
+            >
+              <div>
+                <Typography variant="bodySm" weight="bold" color="textPrimary">
+                  {region.flag} {region.label}
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  {region.currency} · {region.paymentRail}
+                </Typography>
+              </div>
+              {region.code === regionCode ? (
+                <AppIcon
+                  name="check"
+                  size={18}
+                  color="var(--token-semantic-colors-interaction-primary-default)"
+                />
+              ) : null}
+            </button>
+          ))}
+        </div>
+      </Modal>
+
+      {/* About Modal */}
+      <Modal
+        isOpen={showAboutModal}
+        onClose={() => setShowAboutModal(false)}
+        title="About TripSplit"
+        size="sm"
+      >
+        <div className="space-y-3">
+          <Typography variant="bodySm" color="textSecondary">
+            TripSplit Web (Wakeru) brings faithful multi-currency travel splitting, deterministic minor-unit debt simplification, and integrated personal budgeting to the browser.
+          </Typography>
+          <Button variant="primary" fullWidth onClick={() => setShowAboutModal(false)}>
+            Close
+          </Button>
+        </div>
+      </Modal>
+    </div>
+  );
+}

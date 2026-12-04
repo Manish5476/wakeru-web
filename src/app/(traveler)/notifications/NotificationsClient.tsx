@@ -1,0 +1,489 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
+import { formatShortDate } from '@/lib/formatters';
+import { invitationsApi } from '@/api/invitations';
+import { joinRequestsApi } from '@/api/joinRequests';
+import type { NotificationItem } from '@/api/notifications';
+import {
+  useAcceptFriendRequest,
+  useDeclineFriendRequest,
+} from '@/hooks/useFriends';
+import {
+  useAcceptInvitation,
+  useDeclineInvitation,
+} from '@/hooks/useInvitations';
+import {
+  useClearAllNotifications,
+  useDeleteNotification,
+  useMarkAllAsRead,
+  useMarkAsRead,
+  useNotifications,
+} from '@/hooks/useNotifications';
+import { showConfirmDialog } from '@/stores/dialog.store';
+import { showToast } from '@/stores/toast.store';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import {
+  EmptyState,
+  RetryErrorState,
+  Skeleton,
+} from '@/design-system/components/Feedback';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { Typography } from '@/design-system/components/Typography';
+
+type FilterType = 'ALL' | 'UNREAD' | 'ACTIONABLE' | 'FINANCE' | 'TRIPS';
+
+const TYPE_ICONS: Record<string, AppIconName> = {
+  EXPENSE_ADDED: 'credit-card',
+  EXPENSE_UPDATED: 'edit',
+  EXPENSE_DELETED: 'trash-2',
+  EXPENSE_SPLIT_PAID: 'check-circle',
+  SETTLEMENT_REQUEST: 'send',
+  SETTLEMENT_COMPLETED: 'check-circle',
+  SETTLEMENT_DISPUTED: 'circle-alert',
+  SETTLEMENT_CALCULATED: 'pie-chart',
+  PAYMENT_REMINDER: 'bell',
+  TRIP_FULLY_SETTLED: 'award',
+  TRIP_INVITATION: 'mail',
+  TRIP_INVITATION_ACCEPTED: 'check',
+  TRIP_INVITATION_DECLINED: 'x',
+  TRIP_JOIN_REQUEST: 'user-plus',
+  TRIP_JOIN_APPROVED: 'check-circle',
+  TRIP_JOINED: 'user-check',
+  FRIEND_REQUEST: 'user-plus',
+  FRIEND_ACCEPTED: 'user-check',
+  TRIP_FRIEND_INVITE: 'users',
+  BUDGET_WARNING: 'triangle-alert',
+  BUDGET_EXCEEDED: 'circle-alert',
+  BUDGET_ALERT: 'bell',
+  ACHIEVEMENT_UNLOCKED: 'star',
+};
+
+function getCategoryName(type: string): 'Finance' | 'Trip' | 'General' {
+  if (
+    type.includes('EXPENSE') ||
+    type.includes('SETTLEMENT') ||
+    type.includes('PAYMENT') ||
+    type.includes('BUDGET')
+  ) {
+    return 'Finance';
+  }
+  if (
+    type.includes('TRIP') ||
+    type.includes('STOP') ||
+    type.includes('FRIEND')
+  ) {
+    return 'Trip';
+  }
+  return 'General';
+}
+
+function formatNotifTime(dateStr: string): string {
+  try {
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return '';
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) {
+      return d.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+    }
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+    return formatShortDate(dateStr);
+  } catch {
+    return '';
+  }
+}
+
+export function NotificationsClient() {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+
+  const [activeFilter, setActiveFilter] = useState<FilterType>('ALL');
+  const [actionInProgressId, setActionInProgressId] = useState<string | null>(null);
+
+  const { data, isLoading, isError, error, refetch, isFetching } =
+    useNotifications({ limit: 50 });
+  const { mutate: markAsRead } = useMarkAsRead();
+  const { mutate: markAllAsRead, isPending: isMarkingAllRead } = useMarkAllAsRead();
+  const { mutate: deleteNotification } = useDeleteNotification();
+  const { mutate: clearAllNotifications, isPending: isClearingAll } =
+    useClearAllNotifications();
+  const { mutate: acceptInvitation } = useAcceptInvitation();
+  const { mutate: declineInvitation } = useDeclineInvitation();
+  const { mutate: acceptFriendRequest } = useAcceptFriendRequest();
+  const { mutate: declineFriendRequest } = useDeclineFriendRequest();
+
+  const notifications = useMemo(() => data?.notifications ?? [], [data]);
+  const unreadCount = data?.unreadCount ?? 0;
+
+  const isActionableItem = (item: NotificationItem): boolean => {
+    const buttons = (item as NotificationItem & { actionButtons?: unknown[] })
+      .actionButtons;
+    return (
+      [
+        'TRIP_INVITATION',
+        'TRIP_JOIN_REQUEST',
+        'FRIEND_REQUEST',
+        'TRIP_FRIEND_INVITE',
+      ].includes(item.type) ||
+      Boolean(Array.isArray(buttons) && buttons.length > 0)
+    );
+  };
+
+  const actionableCount = useMemo(
+    () => notifications.filter(isActionableItem).length,
+    [notifications],
+  );
+
+  const filtered = useMemo(() => {
+    return notifications.filter((item) => {
+      if (activeFilter === 'UNREAD') return !item.isRead;
+      if (activeFilter === 'ACTIONABLE') return isActionableItem(item);
+      if (activeFilter === 'FINANCE') return getCategoryName(item.type) === 'Finance';
+      if (activeFilter === 'TRIPS') return getCategoryName(item.type) === 'Trip';
+      return true;
+    });
+  }, [notifications, activeFilter]);
+
+  const filterTabs = useMemo(
+    () => [
+      { key: 'ALL' as const, label: 'All', count: notifications.length },
+      { key: 'UNREAD' as const, label: 'Unread', count: unreadCount },
+      { key: 'ACTIONABLE' as const, label: 'Actionable', count: actionableCount },
+      { key: 'FINANCE' as const, label: 'Finance' },
+      { key: 'TRIPS' as const, label: 'Trips' },
+    ],
+    [notifications.length, unreadCount, actionableCount],
+  );
+
+  const resolveInvitationId = async (tripId: string): Promise<string | null> => {
+    try {
+      const response = await invitationsApi.getPending();
+      const pending = response.data?.invitations ?? [];
+      const match = pending.find((inv) => {
+        const id =
+          typeof inv.tripId === 'string'
+            ? inv.tripId
+            : inv.tripId?._id || '';
+        return id === tripId && inv.status === 'pending';
+      });
+      return match?._id || null;
+    } catch {
+      return null;
+    }
+  };
+
+  const handleAction = async (item: NotificationItem, action: string) => {
+    const payload = (item.data || {}) as Record<string, string | undefined>;
+    const invitationId = payload.invitationId;
+    const requestId = payload.requestId;
+    const tripId = payload.tripId;
+    const isAccept = action === 'accept' || action === 'accept_invitation';
+    const isDecline = action === 'decline' || action === 'decline_invitation';
+
+    setActionInProgressId(item._id);
+    const done = () => setActionInProgressId(null);
+
+    if (item.type === 'FRIEND_REQUEST') {
+      if (!requestId) {
+        showToast.warning('Notice', 'Request ID is missing.');
+        done();
+        return;
+      }
+      if (isAccept) {
+        acceptFriendRequest(requestId, {
+          onSuccess: () => {
+            if (!item.isRead) markAsRead(item._id);
+            void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            done();
+          },
+          onError: (err) => {
+            showToast.fromError(err, 'Failed to accept friend request');
+            done();
+          },
+        });
+      } else if (isDecline) {
+        declineFriendRequest(requestId, {
+          onSuccess: () => {
+            if (!item.isRead) markAsRead(item._id);
+            void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+            done();
+          },
+          onError: (err) => {
+            showToast.fromError(err, 'Failed to decline friend request');
+            done();
+          },
+        });
+      }
+      return;
+    }
+
+    if (
+      item.type === 'TRIP_JOIN_REQUEST' ||
+      payload.type === 'join_request'
+    ) {
+      if (!tripId || !requestId) {
+        done();
+        router.push('/requests');
+        return;
+      }
+      try {
+        if (isAccept) {
+          await joinRequestsApi.approve(tripId, requestId);
+          showToast.success('Approved', 'Join request approved successfully.');
+        } else if (isDecline) {
+          await joinRequestsApi.reject(tripId, requestId);
+          showToast.info('Declined', 'Join request declined.');
+        }
+        if (!item.isRead) markAsRead(item._id);
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      } catch (err) {
+        showToast.fromError(err, 'Action Failed');
+      } finally {
+        done();
+      }
+      return;
+    }
+
+    if (item.type === 'TRIP_INVITATION' || item.type === 'TRIP_FRIEND_INVITE') {
+      const targetInvitationId =
+        invitationId || (tripId ? await resolveInvitationId(tripId) : null);
+      if (!targetInvitationId) {
+        done();
+        router.push('/invitations');
+        return;
+      }
+      if (isAccept) {
+        acceptInvitation(targetInvitationId, {
+          onSuccess: () => {
+            if (!item.isRead) markAsRead(item._id);
+            done();
+          },
+          onError: (err) => {
+            showToast.fromError(err, 'Accept Failed');
+            done();
+          },
+        });
+      } else if (isDecline) {
+        declineInvitation(targetInvitationId, {
+          onSuccess: () => {
+            if (!item.isRead) markAsRead(item._id);
+            done();
+          },
+          onError: (err) => {
+            showToast.fromError(err, 'Decline Failed');
+            done();
+          },
+        });
+      }
+      return;
+    }
+
+    done();
+    if (tripId) {
+      router.push(`/trips/${tripId}`);
+    }
+  };
+
+  const handleClearAll = () => {
+    showConfirmDialog({
+      title: 'Clear All',
+      message: 'Delete all notifications from your feed?',
+      confirmLabel: 'Clear All',
+      destructive: true,
+      onConfirm: () => clearAllNotifications(),
+    });
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <Typography variant="h1" weight="bold" color="textPrimary">
+            Notifications
+          </Typography>
+          <Typography variant="bodySm" color="textSecondary">
+            {unreadCount > 0
+              ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}`
+              : 'You are all caught up'}
+          </Typography>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isFetching}
+            onClick={() => void refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={16} />}
+          >
+            Refresh
+          </Button>
+          {unreadCount > 0 ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={isMarkingAllRead}
+              onClick={() => markAllAsRead()}
+              leftIcon={<AppIcon name="check" size={16} />}
+            >
+              Mark All Read
+            </Button>
+          ) : null}
+          {notifications.length > 0 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              loading={isClearingAll}
+              onClick={handleClearAll}
+              leftIcon={<AppIcon name="trash-2" size={16} />}
+            >
+              Clear All
+            </Button>
+          ) : null}
+        </div>
+      </div>
+
+      <ScrollableTabs
+        tabs={filterTabs}
+        activeKey={activeFilter}
+        onChange={setActiveFilter}
+        variant="pill"
+        size="sm"
+        ariaLabel="Filter notifications"
+      />
+
+      {isLoading ? (
+        <div className="space-y-3">
+          <Skeleton height={88} />
+          <Skeleton height={88} />
+          <Skeleton height={88} />
+        </div>
+      ) : isError ? (
+        <RetryErrorState
+          title="Unable to load notifications"
+          message={
+            error instanceof Error
+              ? error.message
+              : 'Please try again in a moment.'
+          }
+          onRetry={() => void refetch()}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState
+          icon="bell"
+          title="No notifications"
+          description={
+            activeFilter === 'ALL'
+              ? 'New trip invites, split alerts, and settlement updates will appear here.'
+              : 'No notifications match the selected filter.'
+          }
+          actionLabel={activeFilter !== 'ALL' ? 'Show All' : undefined}
+          onAction={activeFilter !== 'ALL' ? () => setActiveFilter('ALL') : undefined}
+        />
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {filtered.map((item) => {
+            const iconName = TYPE_ICONS[item.type] || 'bell';
+            const busy = actionInProgressId === item._id;
+
+            return (
+              <Card
+                key={item._id}
+                variant="outlined"
+                padding="md"
+                className="space-y-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div
+                      className="inline-flex items-center justify-center rounded-xl p-2 shrink-0"
+                      style={{
+                        backgroundColor: item.isRead
+                          ? 'var(--token-semantic-colors-surface-sunken)'
+                          : 'var(--token-semantic-colors-interaction-primary-soft)',
+                        color: item.isRead
+                          ? 'var(--token-semantic-colors-text-secondary)'
+                          : 'var(--token-semantic-colors-interaction-primary-default)',
+                      }}
+                    >
+                      <AppIcon name={iconName} size={18} />
+                    </div>
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Typography variant="bodySm" weight="bold" color="textPrimary">
+                          {item.title}
+                        </Typography>
+                        {!item.isRead ? <Badge variant="info" label="New" /> : null}
+                      </div>
+                      <Typography variant="caption" color="textSecondary">
+                        {item.message}
+                      </Typography>
+                      <Typography variant="caption" color="textTertiary">
+                        {formatNotifTime(item.createdAt)}
+                      </Typography>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1 shrink-0">
+                    {!item.isRead ? (
+                      <button
+                        type="button"
+                        onClick={() => markAsRead(item._id)}
+                        aria-label="Mark as read"
+                        className="p-1.5 rounded-lg cursor-pointer"
+                        style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+                      >
+                        <AppIcon name="check" size={16} />
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => deleteNotification(item._id)}
+                      aria-label="Delete notification"
+                      className="p-1.5 rounded-lg cursor-pointer"
+                      style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+                    >
+                      <AppIcon name="trash-2" size={16} />
+                    </button>
+                  </div>
+                </div>
+
+                {isActionableItem(item) ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={busy}
+                      disabled={busy}
+                      onClick={() => void handleAction(item, 'accept')}
+                    >
+                      Accept
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => void handleAction(item, 'decline')}
+                    >
+                      Decline
+                    </Button>
+                  </div>
+                ) : null}
+              </Card>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

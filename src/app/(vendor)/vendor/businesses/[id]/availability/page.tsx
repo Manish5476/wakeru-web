@@ -167,13 +167,15 @@ export default function BusinessAvailabilityPage({
     }
   };
 
+  const fieldCls = 'rounded-lg border border-default bg-surface px-3 py-2 text-sm text-primary';
+
   return (
     <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-[var(--color-wakeru-text-primary)]">
+        <h1 className="text-3xl font-bold text-primary">
           Availability &amp; Time Slots
         </h1>
-        <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-1">
+        <p className="text-xs text-secondary mt-1">
           Configure bulk date-range blocks, rate overrides, and recurring scheduled slots.
         </p>
       </div>
@@ -181,10 +183,10 @@ export default function BusinessAvailabilityPage({
       <BusinessNavTabs businessId={id} activeTab="availability" />
 
       {error ? (
-        <p role="status" className="text-xs font-semibold text-rose-600">{error}</p>
+        <p role="status" className="text-xs font-semibold text-error">{error}</p>
       ) : null}
       {feedback ? (
-        <p role="status" className="text-xs font-semibold text-emerald-600">{feedback}</p>
+        <p role="status" className="text-xs font-semibold text-success">{feedback}</p>
       ) : null}
 
       {loading ? (
@@ -205,7 +207,7 @@ export default function BusinessAvailabilityPage({
                     id="ov-svc"
                     value={selectedServiceId}
                     onChange={e => setSelectedServiceId(e.target.value)}
-                    className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                    className={fieldCls}
                   >
                     <option value="">All Services</option>
                     {services.map(s => (
@@ -225,7 +227,7 @@ export default function BusinessAvailabilityPage({
                       required
                       value={startDate}
                       onChange={e => setStartDate(e.target.value)}
-                      className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                      className={fieldCls}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -235,7 +237,7 @@ export default function BusinessAvailabilityPage({
                       type="date"
                       value={endDate}
                       onChange={e => setEndDate(e.target.value)}
-                      className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                      className={fieldCls}
                     />
                   </div>
                 </div>
@@ -258,7 +260,7 @@ export default function BusinessAvailabilityPage({
                         type="number"
                         value={priceOverrideMajor}
                         onChange={e => setPriceOverrideMajor(e.target.value)}
-                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                        className={fieldCls}
                       />
                     </div>
                     <div className="flex flex-col gap-1">
@@ -268,7 +270,7 @@ export default function BusinessAvailabilityPage({
                         type="number"
                         value={unitsOverride}
                         onChange={e => setUnitsOverride(e.target.value)}
-                        className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                        className={fieldCls}
                       />
                     </div>
                   </div>
@@ -279,7 +281,7 @@ export default function BusinessAvailabilityPage({
                   placeholder="Optional internal note"
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  className="w-full rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                  className={`w-full ${fieldCls}`}
                 />
 
                 <Button type="submit" variant="primary" isLoading={submitting}>
@@ -342,7 +344,7 @@ export default function BusinessAvailabilityPage({
                       required
                       value={slotDate}
                       onChange={e => setSlotDate(e.target.value)}
-                      className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                      className={fieldCls}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -354,7 +356,7 @@ export default function BusinessAvailabilityPage({
                       required
                       value={totalSeats}
                       onChange={e => setTotalSeats(e.target.value)}
-                      className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                      className={fieldCls}
                     />
                   </div>
                 </div>
@@ -369,7 +371,7 @@ export default function BusinessAvailabilityPage({
                       value={startTime}
                       onChange={e => setStartTime(e.target.value)}
                       placeholder="09:00"
-                      className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                      className={fieldCls}
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -380,7 +382,7 @@ export default function BusinessAvailabilityPage({
                       value={endTime}
                       onChange={e => setEndTime(e.target.value)}
                       placeholder="11:00"
-                      className="rounded-lg border border-[var(--color-wakeru-border)] bg-[var(--color-wakeru-surface)] px-3 py-2 text-sm"
+                      className={fieldCls}
                     />
                   </div>
                 </div>

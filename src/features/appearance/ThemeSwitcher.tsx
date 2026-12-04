@@ -25,7 +25,7 @@ export function ThemeSwitcher() {
   return (
     <label
       htmlFor="wakeru-theme-preset"
-      className="flex flex-col gap-1 font-semibold text-[var(--color-wakeru-text-primary)]"
+      className="flex flex-col gap-1 font-semibold text-primary"
     >
       <span>Color preset</span>
       <select
@@ -35,7 +35,7 @@ export function ThemeSwitcher() {
           const preset = themePresets.find((candidate) => candidate === event.currentTarget.value);
           if (preset) setTheme(preset);
         }}
-        className="w-full rounded-md border border-[var(--color-wakeru-border-strong)] bg-[var(--color-wakeru-surface-elevated)] px-3 py-2 focus:outline-none focus:ring-1 focus:ring-[var(--color-wakeru-primary)]"
+        className="w-full rounded-md border border-default bg-surface-elevated px-3 py-2 text-primary focus:outline-none focus:ring-1"
       >
         {themePresets.map((preset) => (
           <option key={preset} value={preset}>

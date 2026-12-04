@@ -1,0 +1,249 @@
+'use client';
+
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import { useFinanceOverview } from '@/hooks/useFinance';
+import { formatCurrency } from '@/lib/formatters';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import { Skeleton } from '@/design-system/components/Feedback';
+import { Typography } from '@/design-system/components/Typography';
+
+export function MoneyOverviewWidget({ month }: { month?: string }) {
+  const router = useRouter();
+  const { data, isLoading, isError, error, refetch } = useFinanceOverview(month);
+
+  if (isLoading) {
+    return (
+      <Card variant="outlined" padding="lg" className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Skeleton width={120} height={12} />
+          <Skeleton width={90} height={12} />
+        </div>
+        <Skeleton width={170} height={32} />
+        <div className="grid grid-cols-3 gap-3">
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+          <Skeleton height={44} />
+        </div>
+      </Card>
+    );
+  }
+
+  if (isError || !data) {
+    const errMsg =
+      error instanceof Error && error.message.includes('401')
+        ? 'Sign in required to view Finance'
+        : 'Could not load finance data';
+    return (
+      <Card variant="outlined" padding="md">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AppIcon
+              name="circle-alert"
+              size={18}
+              color="var(--token-semantic-colors-text-tertiary)"
+            />
+            <Typography variant="caption" color="textSecondary">
+              {errMsg}
+            </Typography>
+          </div>
+          <Button variant="ghost" size="sm" onClick={() => void refetch()}>
+            Retry
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  const currency = data.currency || 'INR';
+  const netBalance = data.netBalance ?? 0;
+  const netIsPositive = netBalance >= 0;
+  const netSign = netIsPositive ? '+' : '';
+  const totalTx = data.totalTransactions ?? data.transactionsCount ?? 0;
+  const totalExpenses = data.totalExpenses ?? data.totalExpense ?? 0;
+  const amountLent = data.amountLent ?? data.lendingTotal ?? 0;
+  const amountBorrowed = data.amountBorrowed ?? data.borrowingTotal ?? 0;
+  const paidByMe = data.totalPaidByMe ?? 0;
+  const myShare = data.myShareTotal ?? 0;
+  const labelText = (data.monthLabel || data.month || 'Current Month').toUpperCase();
+
+  const hasActivity =
+    totalTx > 0 || totalExpenses > 0 || amountLent > 0 || amountBorrowed > 0;
+
+  if (!hasActivity) {
+    return (
+      <Card variant="outlined" padding="lg" className="space-y-4">
+        <div className="flex items-center justify-between">
+          <Typography variant="overline" weight="bold" color="textTertiary">
+            {labelText}
+          </Typography>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push('/finance')}
+            rightIcon={<AppIcon name="arrow-right" size={14} />}
+          >
+            Finance
+          </Button>
+        </div>
+
+        <div className="flex flex-col items-center justify-center py-4 space-y-3 text-center">
+          <AppIcon
+            name="wallet"
+            size={24}
+            color="var(--token-semantic-colors-text-tertiary)"
+          />
+          <Typography variant="bodySm" color="textTertiary" align="center">
+            No financial activity this month
+          </Typography>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push('/finance?action=add')}
+            leftIcon={<AppIcon name="plus" size={14} />}
+          >
+            Add Transaction
+          </Button>
+        </div>
+      </Card>
+    );
+  }
+
+  const topPeople = (data.peopleBreakdown || []).slice(0, 5);
+
+  return (
+    <Card variant="outlined" padding="lg" className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <Typography variant="overline" weight="bold" color="textTertiary">
+          {labelText}
+        </Typography>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => router.push('/finance')}
+          rightIcon={<AppIcon name="arrow-right" size={14} />}
+        >
+          Finance Overview
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <div className="space-y-0.5">
+          <Typography variant="caption" color="textTertiary">
+            MONTHLY NET BALANCE
+          </Typography>
+          <p
+            className="text-2xl font-extrabold"
+            style={{
+              fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
+              color: netIsPositive
+                ? 'var(--token-domain-colors-balance-positive)'
+                : 'var(--token-domain-colors-balance-negative)',
+            }}
+          >
+            {netSign}
+            {formatCurrency(netBalance, currency)}
+          </p>
+        </div>
+        <Typography variant="caption" color="textSecondary">
+          {totalTx} entr{totalTx === 1 ? 'y' : 'ies'}
+        </Typography>
+      </div>
+
+      <div
+        className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border p-3"
+        style={{
+          backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+        }}
+      >
+        <div>
+          <Typography variant="caption" color="textTertiary">
+            Paid by me
+          </Typography>
+          <Typography variant="bodySm" weight="bold" color="textPrimary">
+            {formatCurrency(paidByMe || totalExpenses, currency)}
+          </Typography>
+        </div>
+        <div>
+          <Typography variant="caption" color="textTertiary">
+            My share
+          </Typography>
+          <Typography variant="bodySm" weight="bold" color="textPrimary">
+            {formatCurrency(myShare, currency)}
+          </Typography>
+        </div>
+        <div>
+          <Typography variant="caption" color="textTertiary">
+            Lent
+          </Typography>
+          <Typography variant="bodySm" weight="bold" color="success">
+            {formatCurrency(amountLent, currency)}
+          </Typography>
+        </div>
+        <div>
+          <Typography variant="caption" color="textTertiary">
+            Borrowed
+          </Typography>
+          <Typography variant="bodySm" weight="bold" color="danger">
+            {formatCurrency(amountBorrowed, currency)}
+          </Typography>
+        </div>
+      </div>
+
+      {topPeople.length > 0 ? (
+        <div className="space-y-2 pt-1">
+          <Typography variant="caption" weight="semibold" color="textTertiary">
+            PEOPLE BREAKDOWN
+          </Typography>
+          <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+            {topPeople.map((person, idx) => {
+              const isOwed = person.direction === 'they_owe_you';
+              return (
+                <div
+                  key={person.userId || `${person.name}-${idx}`}
+                  className="flex items-center justify-between py-2 gap-3"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className="inline-flex items-center justify-center rounded-full border text-xs font-bold shrink-0"
+                      style={{
+                        width: 'var(--token-semantic-sizes-avatar-sm)',
+                        height: 'var(--token-semantic-sizes-avatar-sm)',
+                        backgroundColor: 'var(--token-semantic-colors-surface-elevated)',
+                        borderColor: 'var(--token-semantic-colors-border-default)',
+                        color: isOwed
+                          ? 'var(--token-domain-colors-balance-positive)'
+                          : 'var(--token-domain-colors-balance-negative)',
+                      }}
+                    >
+                      {person.name.charAt(0).toUpperCase()}
+                    </div>
+                    <Typography variant="bodySm" weight="medium" color="textPrimary" truncate>
+                      {person.name}
+                    </Typography>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <Typography
+                      variant="bodySm"
+                      weight="bold"
+                      color={isOwed ? 'success' : 'danger'}
+                    >
+                      {isOwed ? '+' : '-'}
+                      {formatCurrency(Math.abs(person.net), currency)}
+                    </Typography>
+                    <Typography variant="caption" color="textTertiary">
+                      {isOwed ? 'owes you' : 'you owe'}
+                    </Typography>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}

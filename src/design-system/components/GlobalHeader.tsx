@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUnreadCount } from '@/hooks/useNotifications';
 import { isAdminUser } from '@/lib/roleHelpers';
+import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from './AppIcon';
 import { ModeSwitch } from './ModeSwitch';
 import { Avatar } from './Primitives';
@@ -57,24 +58,35 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
   const { data: unreadCount = 0 } = useUnreadCount();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
+  useEffect(() => {
+    if (!userDropdownOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setUserDropdownOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [userDropdownOpen]);
+
   const routeInfo = getRouteInfo(pathname);
   const showAdmin = isAdminUser(user);
   const displayName = user?.displayName || user?.name || user?.email || 'Traveler';
 
   return (
     <header
-      className="sticky top-0 w-full glass-panel-prominent border-b safe-pt"
+      className="sticky top-0 w-full glass-panel-prominent border-b safe-pt safe-pl safe-pr"
       style={{
         zIndex: 'var(--token-semantic-z-index-dropdown)',
         borderColor: 'var(--token-semantic-colors-border-subtle)',
       }}
     >
       <div
-        className="mx-auto flex items-center justify-between gap-3"
+        className="mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0"
         style={{
           maxWidth: 'var(--token-semantic-sizes-wide)',
           height: 'var(--token-semantic-sizes-header-height)',
-          paddingInline: 'var(--token-primitive-spacing-4)',
+          paddingInline: 'var(--token-primitive-spacing-3)',
         }}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -129,7 +141,8 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
           <ModeSwitch compact />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <PwaInstallButton compact />
           <Link
             href="/notifications"
             aria-label="Notifications"
