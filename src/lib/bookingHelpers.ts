@@ -164,22 +164,65 @@ export function getBookingTimelineSteps(
   });
 }
 
+function getLocalDateKey(date: Date) {
+  return date.getFullYear() * 10_000 + (date.getMonth() + 1) * 100 + date.getDate();
+}
+
+function getBookingDateKey(value?: string | null) {
+  if (!value) return null;
+  const isoDate = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (isoDate) {
+    return Number(`${isoDate[1]}${isoDate[2]}${isoDate[3]}`);
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : getLocalDateKey(parsed);
+}
+
+export function hasBookingEnded(
+  booking: BookingRequest,
+  now: Date = new Date(),
+): boolean {
+  const endAt = booking.endAt;
+  if (endAt && /[T ]\d{2}:\d{2}/.test(endAt)) {
+    const endTime = new Date(endAt).getTime();
+    return Number.isFinite(endTime) && endTime < now.getTime();
+  }
+
+  const endDate =
+    booking.checkOutDate ||
+    booking.requestedDates?.checkOut ||
+    endAt ||
+    booking.checkInDate ||
+    booking.requestedDates?.checkIn ||
+    booking.startAt ||
+    booking.bookingDate;
+  const endDateKey = getBookingDateKey(endDate);
+  return endDateKey !== null && endDateKey < getLocalDateKey(now);
+}
+
+export function getVendorBookingDisplayStatus(
+  booking: BookingRequest,
+  now: Date = new Date(),
+): string {
+  const status = normalizeBookingStatusKey(booking.status);
+  if (
+    (status === 'accepted' || status === 'confirmed') &&
+    hasBookingEnded(booking, now)
+  ) {
+    return 'completed';
+  }
+  return status;
+}
+
 export function classifyVendorInboxBookings(
   bookings: BookingRequest[],
   group: VendorInboxFilterGroup,
   now: Date = new Date(),
 ): BookingRequest[] {
-  const startOfToday = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  ).getTime();
-
   return bookings.filter((b) => {
     if (!b) return false;
     const status = normalizeBookingStatusKey(b.status);
-    const startRaw = b.startAt || b.checkInDate || b.requestedDates?.checkIn;
-    const endRaw = b.endAt || b.checkOutDate || b.requestedDates?.checkOut;
-    const startMs = startRaw ? new Date(startRaw).getTime() : NaN;
-    const endMs = endRaw ? new Date(endRaw).getTime() : NaN;
+    const bookingEnded = hasBookingEnded(b, now);
 
     if (group === 'new') {
       return status === 'pending';
@@ -189,14 +232,10 @@ export function classifyVendorInboxBookings(
     }
     if (group === 'upcoming') {
       if (status !== 'accepted' && status !== 'confirmed') return false;
-      return (
-        Number.isNaN(startMs) ||
-        startMs >= startOfToday ||
-        (!Number.isNaN(endMs) && endMs >= startOfToday)
-      );
+      return !bookingEnded;
     }
     if (group === 'completed') {
-      return status === 'completed';
+      return status === 'completed' || bookingEnded && (status === 'accepted' || status === 'confirmed');
     }
     if (group === 'cancelled') {
       return (
@@ -213,8 +252,7 @@ export function classifyVendorInboxBookings(
     }
     if (
       (status === 'accepted' || status === 'confirmed') &&
-      !Number.isNaN(endMs) &&
-      endMs < now.getTime()
+      bookingEnded
     ) {
       return true;
     }

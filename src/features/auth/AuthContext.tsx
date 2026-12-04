@@ -140,7 +140,11 @@ function normalizeBackendUser(value: unknown, firebaseUid?: string): IUser {
       ? value._id
       : typeof value.id === 'string' && value.id
         ? value.id
-        : undefined;
+        : typeof value.userId === 'string' && value.userId
+          ? value.userId
+          : typeof value.mongoUserId === 'string' && value.mongoUserId
+            ? value.mongoUserId
+            : undefined;
   if (!backendId || typeof value.email !== 'string') {
     throw new Error(
       'Authentication response did not contain a valid backend user identity.',

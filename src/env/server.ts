@@ -16,14 +16,6 @@ const parsedServerEnv = serverEnvSchema.parse({
   AUTH_SECRET: process.env.AUTH_SECRET || undefined,
 });
 
-if (
-  parsedServerEnv.NODE_ENV === 'production' &&
-  !parsedServerEnv.WAKERU_BFF_SECRET &&
-  !parsedServerEnv.AUTH_SECRET
-) {
-  throw new Error('Set WAKERU_BFF_SECRET or AUTH_SECRET to sign server-side session tokens.');
-}
-
 export const serverEnv = parsedServerEnv;
 
 export function getBffSigningSecret(): string {

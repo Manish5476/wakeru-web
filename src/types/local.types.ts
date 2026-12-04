@@ -443,6 +443,7 @@ export interface BookingStatusHistoryEntry {
 
 export interface Reservation {
   id: string;
+  regionCode?: string;
   bookingRequestId: string;
   bookingReference?: string;
   businessId?: string;
@@ -479,22 +480,31 @@ export interface Reservation {
   status: ReservationStatus;
   startAt?: string;
   endAt?: string;
-  vendorConfirmedAt: string;
+  paymentMode?: string;
+  vendorConfirmedAt?: string;
+  confirmedAt?: string;
   completedAt?: string;
+  cancelledAt?: string | null;
+  quantity?: number;
+  partySize?: number;
   rejectionReason?: string;
   reason?: string;
   cancellationReason?: string;
   priceSnapshotMinor?: number;
   priceMinor?: number;
   currency?: string;
+  priceBreakdown?: BookingPriceBreakdown | null;
+  statusHistory?: BookingStatusHistoryEntry[];
   serviceName?: string;
   bookingDate?: string;
+  cancellationPolicySnapshot?: string;
   digitalKey?: DigitalKey;
   createdAt?: string;
 }
 
 export interface BookingRequest {
   id: string;
+  regionCode?: string;
   bookingReference: string;
   businessId: string;
   businessName?: string;
@@ -546,6 +556,7 @@ export interface BookingRequest {
     time?: string;
     quantity?: number;
     partySize?: number;
+    unitsCount?: number;
     units?: string;
     notes?: string;
     tripId?: string;

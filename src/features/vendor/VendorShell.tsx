@@ -57,7 +57,8 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
     <RoleGuard allowedRoles={['VENDOR', 'ADMIN']} portalName="Vendor Partner Portal">
       <div
         data-shell="business"
-        className="flex min-h-dvh flex-col md:flex-row"
+        data-vendor-theme={isDark ? 'dark' : 'light'}
+        className="vendor-portal-theme flex min-h-dvh flex-col md:flex-row"
         style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
       >
         <aside

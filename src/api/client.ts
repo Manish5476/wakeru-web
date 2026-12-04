@@ -91,6 +91,7 @@ export function getRegionCode(): RegionCode {
 }
 
 export function getApiBaseUrl(): string {
+  // Browser requests stay on the same-origin BFF; its server-side upstream is Render.
   return '/api/v1';
 }
 

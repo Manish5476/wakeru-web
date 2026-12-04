@@ -1,12 +1,17 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   useAllVendorBookingRequests,
   useUpdateBookingRequestStatus,
 } from '@/hooks/useLocal';
-import { formatCurrency, formatDate, formatDateRange } from '@/lib/formatters';
+import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
+import {
+  classifyVendorInboxBookings,
+  getVendorBookingDisplayStatus,
+} from '@/lib/bookingHelpers';
+import { formatCurrency, formatDate, formatDateRange, getInitials } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest } from '@/types/local.types';
@@ -32,6 +37,47 @@ function getStatusLabel(status: string) {
   return status.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function getReadableValue(value?: string | null) {
+  if (!value) return '—';
+  return value.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function formatBookingTime(booking: BookingRequest) {
+  const requestedTime = booking.requestedDates?.time;
+  const requestedTimeMatch = requestedTime?.match(/^(\d{1,2}):(\d{2})/);
+  if (requestedTimeMatch) {
+    const time = new Date(2000, 0, 1, Number(requestedTimeMatch[1]), Number(requestedTimeMatch[2]));
+    return time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  }
+  if (requestedTime) return requestedTime;
+
+  const startAt = booking.startAt || booking.reservation?.startAt;
+  if (!startAt) return 'Not provided';
+  const date = new Date(startAt);
+  return Number.isNaN(date.getTime())
+    ? startAt
+    : date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
+function formatBookingDateTime(value?: string | null) {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${formatDate(value)} · ${date.toLocaleTimeString(undefined, {
+    hour: 'numeric',
+    minute: '2-digit',
+  })}`;
+}
+
+function formatDetailValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return String(value);
+  }
+  if (Array.isArray(value)) return value.map(formatDetailValue).join(', ');
+  return JSON.stringify(value);
+}
+
 export default function VendorBookingsPage() {
   const router = useRouter();
   const [tab, setTab] = useState<BookingInboxTab>('NEW');
@@ -43,30 +89,24 @@ export default function VendorBookingsPage() {
   });
   const updateStatus = useUpdateBookingRequestStatus();
 
-  const counts = useMemo(() => {
-    return allBookings.reduce(
-      (result, booking) => {
-        const status = String(booking.status || '').toUpperCase();
-        if (status === 'REQUESTED' || status === 'PENDING') result.new += 1;
-        else if (status === 'ACCEPTED' || status === 'CONFIRMED') result.upcoming += 1;
-        else result.past += 1;
-        return result;
-      },
-      { new: 0, upcoming: 0, past: 0 },
-    );
+  const bookingGroups = useMemo(() => {
+    const now = new Date();
+    return {
+      new: classifyVendorInboxBookings(allBookings, 'new', now),
+      upcoming: classifyVendorInboxBookings(allBookings, 'upcoming', now),
+      past: classifyVendorInboxBookings(allBookings, 'past', now),
+    };
   }, [allBookings]);
+  const counts = {
+    new: bookingGroups.new.length,
+    upcoming: bookingGroups.upcoming.length,
+    past: bookingGroups.past.length,
+  };
 
   const filtered = useMemo<BookingRequest[]>(() => {
     const normalizedSearch = search.trim().toLowerCase();
-    return allBookings.filter((booking) => {
-      const status = String(booking.status || '').toUpperCase();
-      const matchesTab =
-        tab === 'NEW'
-          ? status === 'REQUESTED' || status === 'PENDING'
-          : tab === 'ACCEPTED'
-            ? status === 'ACCEPTED' || status === 'CONFIRMED'
-            : ['COMPLETED', 'CANCELLED', 'DECLINED', 'EXPIRED'].includes(status);
-      if (!matchesTab) return false;
+    const group = tab === 'NEW' ? bookingGroups.new : tab === 'ACCEPTED' ? bookingGroups.upcoming : bookingGroups.past;
+    return group.filter((booking) => {
       if (!normalizedSearch) return true;
       return [
         booking.travelerName,
@@ -78,23 +118,75 @@ export default function VendorBookingsPage() {
       ]
         .some((value) => String(value || '').toLowerCase().includes(normalizedSearch));
     });
-  }, [allBookings, search, tab]);
+  }, [bookingGroups, search, tab]);
 
   const selectedBooking = filtered.find((booking) => booking.id === selectedBookingId);
-
-  useEffect(() => {
-    if (!selectedBooking) return;
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedBookingId(null);
-    };
-    document.body.style.overflow = 'hidden';
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [selectedBooking]);
+  const breakdown = selectedBooking?.priceBreakdown;
+  const breakdownCurrency =
+    breakdown?.currency || selectedBooking?.currency || 'INR';
+  const priceBreakdownRows: Array<{ label: string; value: string }> = breakdown
+    ? [
+        {
+          label: `Unit price · ${breakdown.unitLabel}`,
+          value: formatCurrency(breakdown.unitPriceMinor / 100, breakdownCurrency),
+        },
+        {
+          label: 'Quantity',
+          value: `${breakdown.unitsCount} ${breakdown.unitLabel}${breakdown.unitsCount === 1 ? '' : 's'}`,
+        },
+        {
+          label: 'Duration',
+          value: `${breakdown.durationCount} ${breakdown.durationLabel}`,
+        },
+        { label: 'Subtotal', value: formatCurrency(breakdown.subtotalMinor / 100, breakdownCurrency) },
+        { label: 'Tax', value: formatCurrency(breakdown.taxMinor / 100, breakdownCurrency) },
+        {
+          label: 'Discount',
+          value: formatCurrency(-breakdown.discountMinor / 100, breakdownCurrency),
+        },
+        ...(breakdown.platformFeeMinor !== undefined
+          ? [{ label: 'Platform fee', value: formatCurrency(breakdown.platformFeeMinor / 100, breakdownCurrency) }]
+          : []),
+        ...(breakdown.commissionMinor !== undefined
+          ? [{ label: 'Commission', value: formatCurrency(breakdown.commissionMinor / 100, breakdownCurrency) }]
+          : []),
+        ...(breakdown.convenienceFeeMinor !== undefined
+          ? [{ label: 'Convenience fee', value: formatCurrency(breakdown.convenienceFeeMinor / 100, breakdownCurrency) }]
+          : []),
+        ...(breakdown.gatewayFeeMinor !== undefined
+          ? [{ label: 'Gateway fee', value: formatCurrency(breakdown.gatewayFeeMinor / 100, breakdownCurrency) }]
+          : []),
+        ...(breakdown.travelerPaysMinor !== undefined
+          ? [{ label: 'Traveler pays', value: formatCurrency(breakdown.travelerPaysMinor / 100, breakdownCurrency) }]
+          : []),
+        ...(breakdown.hostReceivesMinor !== undefined
+          ? [{ label: 'Host receives', value: formatCurrency(breakdown.hostReceivesMinor / 100, breakdownCurrency) }]
+          : []),
+      ]
+    : [];
+  const bookingActivity = [
+    ...(selectedBooking?.statusHistory ?? []).map((entry) => ({
+      ...entry,
+      source: 'Request',
+    })),
+    ...(selectedBooking?.reservation?.statusHistory ?? []).map((entry) => ({
+      ...entry,
+      source: 'Reservation',
+    })),
+  ].sort(
+    (first, second) =>
+      new Date(first.timestamp).getTime() - new Date(second.timestamp).getTime(),
+  );
+  const technicalReferences: Array<[string, string | null | undefined]> = selectedBooking
+    ? [
+        ['Request ID', selectedBooking.id],
+        ['Reservation ID', selectedBooking.reservation?.id],
+        ['Listing ID', selectedBooking.businessId],
+        ['Service ID', selectedBooking.serviceId],
+        ['Region', selectedBooking.regionCode || selectedBooking.reservation?.regionCode],
+        ['Trip ID', selectedBooking.tripId || selectedBooking.requestedDates?.tripId],
+      ]
+    : [];
 
   const handleAction = (requestId: string, status: 'ACCEPTED' | 'DECLINED') => {
     if (status === 'DECLINED') {
@@ -246,7 +338,7 @@ export default function VendorBookingsPage() {
           tabs={[
             { key: 'NEW', label: `New Requests · ${counts.new}` },
             { key: 'ACCEPTED', label: `Upcoming · ${counts.upcoming}` },
-            { key: 'PAST', label: `Completed · ${counts.past}` },
+            { key: 'PAST', label: `Past · ${counts.past}` },
           ]}
           activeKey={tab}
           onChange={(nextTab) => {
@@ -293,13 +385,7 @@ export default function VendorBookingsPage() {
           />
         </Card>
       ) : (
-        <div
-          className={
-            selectedBooking
-              ? 'grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(350px,400px)]'
-              : 'block'
-          }
-        >
+        <div className="min-w-0">
           <div className="min-w-0">
             <Table className="min-w-[700px]">
               <TableHeader>
@@ -329,7 +415,7 @@ export default function VendorBookingsPage() {
               </TableHeader>
               <TableBody>
                 {filtered.map((booking) => {
-                  const status = String(booking.status || 'REQUESTED').toUpperCase();
+                  const status = getVendorBookingDisplayStatus(booking).toUpperCase();
                   const selected = selectedBookingId === booking.id;
                   const guestName = booking.travelerName || 'Traveler';
                   const businessName =
@@ -410,225 +496,534 @@ export default function VendorBookingsPage() {
           </div>
 
           {selectedBooking ? (
-            <div
-              className="fixed inset-0 xl:static xl:col-start-2 xl:row-start-1"
-              style={{ zIndex: 'var(--token-semantic-z-index-modal)' }}
-            >
-              <button
-                type="button"
-                aria-label="Close booking details"
-                onClick={() => setSelectedBookingId(null)}
-                className="absolute inset-0 cursor-default bg-black/50 backdrop-blur-sm xl:hidden"
-              />
-              <aside
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="booking-preview-title"
-                className="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col border-l shadow-2xl xl:sticky xl:top-4 xl:h-[calc(100dvh-20rem)] xl:max-h-[680px] xl:w-full xl:max-w-none xl:rounded-2xl xl:border xl:shadow-lg"
-                style={{
-                  backgroundColor: 'var(--token-semantic-colors-surface-background)',
-                  borderColor: 'var(--token-semantic-colors-border-default)',
-                }}
-              >
-                <div
-                  className="flex items-start justify-between gap-4 border-b p-4"
-                  style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+            <BusinessDetailDrawer
+              eyebrow="Booking details"
+              title={selectedBooking.travelerName || 'Traveler'}
+              subtitle={`Ref #${selectedBooking.bookingReference || selectedBooking.id.slice(-6)} · ${
+                selectedBooking.businessName ||
+                selectedBooking.business?.name ||
+                selectedBooking.business?.businessName ||
+                'Venue booking'
+              }`}
+              onClose={() => setSelectedBookingId(null)}
+              headerActions={
+                <Badge
+                  variant={getStatusVariant(getVendorBookingDisplayStatus(selectedBooking).toUpperCase())}
+                  size="sm"
                 >
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold uppercase tracking-wider text-tertiary">
-                      Booking preview
-                    </p>
-                    <h2 id="booking-preview-title" className="mt-1 truncate text-lg font-bold text-primary">
-                      {selectedBooking.travelerName || 'Traveler'}
-                    </h2>
-                    <p className="mt-1 text-xs text-secondary">
-                      Ref #{selectedBooking.bookingReference || selectedBooking.id.slice(-6)}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <Badge
-                      variant={getStatusVariant(String(selectedBooking.status || '').toUpperCase())}
-                      size="sm"
-                    >
-                      {getStatusLabel(String(selectedBooking.status || 'REQUESTED').toUpperCase())}
-                    </Badge>
-                    <button
-                      type="button"
-                      aria-label="Close details"
-                      onClick={() => setSelectedBookingId(null)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full border cursor-pointer"
-                      style={{
-                        borderColor: 'var(--token-semantic-colors-border-default)',
-                        color: 'var(--token-semantic-colors-text-secondary)',
-                      }}
-                    >
-                      <AppIcon name="x" size={16} />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex-1 space-y-4 overflow-y-auto p-4">
-                  <section
-                    className="rounded-xl border p-3"
-                    style={{
-                      borderColor: 'var(--token-semantic-colors-border-subtle)',
-                      backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                    }}
-                  >
-                    <p className="text-[10px] font-semibold uppercase tracking-wide text-tertiary">Venue</p>
-                    <p className="mt-1 text-sm font-bold text-primary">
-                      {selectedBooking.businessName ||
-                        selectedBooking.business?.name ||
-                        selectedBooking.business?.businessName ||
-                        'Venue booking'}
-                    </p>
-                    {selectedBooking.business?.city ? (
-                      <p className="mt-1 flex items-center gap-1 text-xs text-secondary">
-                        <AppIcon name="map-pin" size={13} />
-                        {selectedBooking.business.city}
-                      </p>
-                    ) : null}
-                    <p className="mt-1.5 text-xs text-secondary">
-                      {selectedBooking.serviceName ||
-                        selectedBooking.service?.serviceName ||
-                        selectedBooking.bookingType ||
-                        'Reservation'}
-                    </p>
-                  </section>
-
-                  <section>
-                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-secondary">
-                      Stay details
-                    </h3>
-                    <div className="grid grid-cols-2 gap-2">
-                      {[
-                        {
-                          label: 'Dates',
-                          value: formatDateRange(
-                            selectedBooking.checkInDate || selectedBooking.bookingDate,
-                            selectedBooking.checkOutDate,
-                          ),
-                          icon: 'calendar',
-                        },
-                        {
-                          label: 'Guests',
-                          value: `${selectedBooking.guestCount ?? 1} guests`,
-                          icon: 'users',
-                        },
-                        { label: 'Units', value: String(selectedBooking.unitsCount ?? 1), icon: 'home' },
-                        {
-                          label: 'Requested',
-                          value: formatDate(selectedBooking.createdAt),
-                          icon: 'clock',
-                        },
-                      ].map((item) => (
-                        <div
-                          key={item.label}
-                          className="rounded-lg border p-2.5"
-                          style={{
-                            borderColor: 'var(--token-semantic-colors-border-subtle)',
-                            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                          }}
-                        >
-                          <div className="flex items-center gap-1.5 text-[10px] text-tertiary">
-                            <AppIcon name={item.icon} size={12} />
-                            {item.label}
-                          </div>
-                          <p className="mt-1.5 text-xs font-semibold text-primary">{item.value}</p>
-                        </div>
-                      ))}
-                    </div>
-                  </section>
-
-                  <section>
-                    <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-secondary">
-                      Traveler
-                    </h3>
-                    <div
-                      className="space-y-1.5 rounded-lg border p-3"
-                      style={{
-                        borderColor: 'var(--token-semantic-colors-border-subtle)',
-                        backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                      }}
-                    >
-                      <p className="text-sm font-semibold text-primary">
-                        {selectedBooking.travelerName || 'Traveler'}
-                      </p>
-                      {selectedBooking.travelerEmail ? (
-                        <a
-                          href={`mailto:${selectedBooking.travelerEmail}`}
-                          className="flex items-center gap-2 text-xs text-secondary hover:underline"
-                        >
-                          <AppIcon name="mail" size={13} />
-                          {selectedBooking.travelerEmail}
-                        </a>
-                      ) : null}
-                      {selectedBooking.travelerPhone ? (
-                        <a
-                          href={`tel:${selectedBooking.travelerPhone}`}
-                          className="flex items-center gap-2 text-xs text-secondary hover:underline"
-                        >
-                          <AppIcon name="phone" size={13} />
-                          {selectedBooking.travelerPhone}
-                        </a>
-                      ) : null}
-                    </div>
-                  </section>
-
-                  {selectedBooking.notes || selectedBooking.travelerNote ? (
-                    <section>
-                      <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-secondary">
-                        Guest note
-                      </h3>
-                      <p
-                        className="rounded-lg border p-3 text-xs leading-relaxed text-secondary"
-                        style={{
-                          borderColor: 'var(--token-semantic-colors-border-subtle)',
-                          backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                        }}
-                      >
-                        {selectedBooking.notes || selectedBooking.travelerNote}
-                      </p>
-                    </section>
-                  ) : null}
-
-                  <section
-                    className="rounded-xl border p-3"
-                    style={{
-                      borderColor: 'var(--token-semantic-colors-border-subtle)',
-                      backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs text-secondary">Booking total</span>
-                      <span className="text-base font-bold tabular-nums text-primary">
-                        {formatCurrency(
-                          (selectedBooking.priceSnapshotMinor ?? 0) / 100,
-                          selectedBooking.currency || 'INR',
-                        )}
-                      </span>
-                    </div>
-                    {selectedBooking.paymentMode ? (
-                      <p className="mt-1.5 text-[10px] text-tertiary">
-                        Payment: {selectedBooking.paymentMode.replace(/_/g, ' ').toLowerCase()}
-                      </p>
-                    ) : null}
-                  </section>
-                </div>
-
-                <div
-                  className="border-t p-3"
+                  {getStatusLabel(getVendorBookingDisplayStatus(selectedBooking).toUpperCase())}
+                </Badge>
+              }
+              footer={renderBookingActions(selectedBooking)}
+            >
+              <div className="space-y-6">
+                <section
+                  className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border p-5"
                   style={{
                     borderColor: 'var(--token-semantic-colors-border-subtle)',
-                    backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+                    backgroundColor: 'var(--token-semantic-colors-surface-background)',
                   }}
                 >
-                  <div className="flex flex-wrap justify-end gap-2">
-                    {renderBookingActions(selectedBooking)}
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl"
+                      style={{
+                        backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                        color: 'var(--token-semantic-colors-interaction-primary-default)',
+                      }}
+                    >
+                      <AppIcon name="briefcase" size={20} />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-tertiary">
+                        Listing
+                      </p>
+                      <h3 className="mt-1 text-lg font-bold text-primary">
+                        {selectedBooking.businessName ||
+                          selectedBooking.business?.name ||
+                          selectedBooking.business?.businessName ||
+                          'Venue booking'}
+                      </h3>
+                      <p className="mt-1 text-sm text-secondary">
+                        {selectedBooking.serviceName ||
+                          selectedBooking.service?.serviceName ||
+                          selectedBooking.bookingType ||
+                          'Reservation'}
+                      </p>
+                      {selectedBooking.business?.city ||
+                      selectedBooking.reservation?.businessCity ||
+                      selectedBooking.reservation?.businessAddress ? (
+                        <p className="mt-2 flex items-center gap-1.5 text-xs text-tertiary">
+                          <AppIcon name="map-pin" size={13} />
+                          {[
+                            selectedBooking.reservation?.businessAddress,
+                            selectedBooking.business?.city ||
+                              selectedBooking.reservation?.businessCity,
+                            selectedBooking.reservation?.businessCountry,
+                          ]
+                            .filter(Boolean)
+                            .join(', ')}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
+                  <div
+                    className="min-w-40 rounded-xl border px-4 py-3 sm:min-w-48"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-border-subtle)',
+                      backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                    }}
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-tertiary">
+                      Total amount
+                    </p>
+                    <p className="mt-1 text-2xl font-bold tabular-nums text-primary">
+                      {formatCurrency(
+                        (selectedBooking.priceSnapshotMinor ?? 0) / 100,
+                        selectedBooking.currency || 'INR',
+                      )}
+                    </p>
+                    {selectedBooking.paymentMode ? (
+                      <p className="mt-1 text-xs text-secondary">
+                        {selectedBooking.paymentMode.replace(/_/g, ' ').toLowerCase()}
+                      </p>
+                    ) : null}
+                  </div>
+                </section>
+
+                <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
+                  <div className="space-y-6">
+                    <section>
+                      <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                        Reservation
+                      </h3>
+                      <div className="grid grid-cols-2 gap-3">
+                        {[
+                          {
+                            label: 'Reservation dates',
+                            value: formatDateRange(
+                              selectedBooking.checkInDate ||
+                                selectedBooking.requestedDates?.checkIn ||
+                                selectedBooking.bookingDate,
+                              selectedBooking.checkOutDate ||
+                                selectedBooking.requestedDates?.checkOut,
+                            ),
+                            icon: 'calendar',
+                          },
+                          {
+                            label: 'Requested time',
+                            value: formatBookingTime(selectedBooking),
+                            icon: 'clock',
+                          },
+                          {
+                            label: 'Party size',
+                            value: `${selectedBooking.requestedDates?.partySize ?? selectedBooking.guestCount ?? selectedBooking.reservation?.partySize ?? 1} people`,
+                            icon: 'users',
+                          },
+                          {
+                            label: 'Quantity',
+                            value: `${selectedBooking.requestedDates?.quantity ?? selectedBooking.unitsCount ?? selectedBooking.reservation?.quantity ?? selectedBooking.priceBreakdown?.unitsCount ?? 1} ${selectedBooking.requestedDates?.units || selectedBooking.priceBreakdown?.unitLabel || 'units'}`,
+                            icon: 'home',
+                          },
+                          {
+                            label: 'Booking type',
+                            value: getReadableValue(selectedBooking.bookingType),
+                            icon: 'tag',
+                          },
+                          {
+                            label: 'Service type',
+                            value: getReadableValue(selectedBooking.service?.serviceType),
+                            icon: 'briefcase',
+                          },
+                          {
+                            label: 'Listing category',
+                            value: getReadableValue(
+                              selectedBooking.businessCategory ||
+                                selectedBooking.business?.category,
+                            ),
+                            icon: 'tag',
+                          },
+                          {
+                            label: 'Payment',
+                            value: getReadableValue(
+                              selectedBooking.paymentMode ||
+                                selectedBooking.reservation?.paymentMode,
+                            ),
+                            icon: 'credit-card',
+                          },
+                          {
+                            label: 'Request created',
+                            value: formatBookingDateTime(selectedBooking.createdAt),
+                            icon: 'clock',
+                          },
+                          ...(selectedBooking.expiresAt
+                            ? [
+                                {
+                                  label: 'Response deadline',
+                                  value: formatBookingDateTime(selectedBooking.expiresAt),
+                                  icon: 'clock',
+                                },
+                              ]
+                            : []),
+                          ...(selectedBooking.fulfillmentMode
+                            ? [
+                                {
+                                  label: 'Fulfillment',
+                                  value: getReadableValue(selectedBooking.fulfillmentMode),
+                                  icon: 'check-circle',
+                                },
+                              ]
+                            : []),
+                        ].map((item) => (
+                          <div
+                            key={item.label}
+                            className="rounded-xl border p-3"
+                            style={{
+                              borderColor: 'var(--token-semantic-colors-border-subtle)',
+                              backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                            }}
+                          >
+                            <div className="flex items-center gap-2 text-xs text-tertiary">
+                              <AppIcon name={item.icon} size={14} />
+                              {item.label}
+                            </div>
+                            <p className="mt-2 text-sm font-semibold text-primary">{item.value}</p>
+                          </div>
+                        ))}
+                      </div>
+                      {getVendorBookingDisplayStatus(selectedBooking) === 'completed' &&
+                      String(selectedBooking.status || '').toLowerCase() !== 'completed' ? (
+                        <p
+                          className="mt-3 rounded-lg px-3 py-2 text-xs text-secondary"
+                          style={{
+                            backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                          }}
+                        >
+                          The booking is shown as completed because its checkout date has passed.
+                        </p>
+                      ) : null}
+                    </section>
+
+                    {selectedBooking.reservation ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Reservation record
+                        </h3>
+                        <div
+                          className="grid grid-cols-2 gap-3 rounded-xl border p-4"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          <div>
+                            <p className="text-[10px] uppercase tracking-wide text-tertiary">
+                              Reservation status
+                            </p>
+                            <p className="mt-1 text-sm font-semibold text-primary">
+                              {getReadableValue(selectedBooking.reservation.status)}
+                            </p>
+                          </div>
+                          <div>
+                            <p className="text-[10px] uppercase tracking-wide text-tertiary">
+                              Confirmed
+                            </p>
+                            <p className="mt-1 text-sm font-semibold text-primary">
+                              {formatBookingDateTime(
+                                selectedBooking.reservation.confirmedAt ||
+                                  selectedBooking.reservation.vendorConfirmedAt ||
+                                  selectedBooking.confirmedAt,
+                              )}
+                            </p>
+                          </div>
+                          {selectedBooking.reservation.completedAt ||
+                          selectedBooking.completedAt ? (
+                            <div>
+                              <p className="text-[10px] uppercase tracking-wide text-tertiary">
+                                Completed
+                              </p>
+                              <p className="mt-1 text-sm font-semibold text-primary">
+                                {formatBookingDateTime(
+                                  selectedBooking.reservation.completedAt ||
+                                    selectedBooking.completedAt,
+                                )}
+                              </p>
+                            </div>
+                          ) : null}
+                          {selectedBooking.reservation.cancelledAt ? (
+                            <div>
+                              <p className="text-[10px] uppercase tracking-wide text-tertiary">
+                                Cancelled
+                              </p>
+                              <p className="mt-1 text-sm font-semibold text-primary">
+                                {formatBookingDateTime(selectedBooking.reservation.cancelledAt)}
+                              </p>
+                            </div>
+                          ) : null}
+                        </div>
+                      </section>
+                    ) : null}
+
+                    {selectedBooking.notes ||
+                    selectedBooking.travelerNote ||
+                    selectedBooking.requestedDates?.notes ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Traveler note
+                        </h3>
+                        <p
+                          className="rounded-xl border p-4 text-sm leading-relaxed text-secondary"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          {selectedBooking.notes ||
+                            selectedBooking.travelerNote ||
+                            selectedBooking.requestedDates?.notes}
+                        </p>
+                      </section>
+                    ) : null}
+
+                    {selectedBooking.customInputs &&
+                    Object.keys(selectedBooking.customInputs).length > 0 ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Additional answers
+                        </h3>
+                        <dl
+                          className="space-y-3 rounded-xl border p-4"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          {Object.entries(selectedBooking.customInputs).map(([label, value]) => (
+                            <div
+                              key={label}
+                              className="flex items-start justify-between gap-4 text-sm"
+                            >
+                              <dt className="text-secondary">{label}</dt>
+                              <dd className="max-w-[65%] whitespace-pre-wrap text-right font-medium text-primary">
+                                {formatDetailValue(value)}
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </section>
+                    ) : null}
+
+                    {selectedBooking.vendorNote ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Your note
+                        </h3>
+                        <p
+                          className="rounded-xl border p-4 text-sm leading-relaxed text-secondary"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          {selectedBooking.vendorNote}
+                        </p>
+                      </section>
+                    ) : null}
+
+                    {selectedBooking.cancellationTerms ||
+                    selectedBooking.reservation?.cancellationPolicySnapshot ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Cancellation policy
+                        </h3>
+                        <p
+                          className="rounded-xl border p-4 text-sm leading-relaxed text-secondary"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          {selectedBooking.cancellationTerms ||
+                            selectedBooking.reservation?.cancellationPolicySnapshot}
+                        </p>
+                      </section>
+                    ) : null}
+
+                    {selectedBooking.rejectionReason ||
+                    selectedBooking.cancellationReason ||
+                    selectedBooking.reservation?.cancellationReason ||
+                    selectedBooking.reason ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Status note
+                        </h3>
+                        <p
+                          className="rounded-xl border p-4 text-sm leading-relaxed text-secondary"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          {selectedBooking.rejectionReason ||
+                            selectedBooking.cancellationReason ||
+                            selectedBooking.reservation?.cancellationReason ||
+                            selectedBooking.reason}
+                        </p>
+                      </section>
+                    ) : null}
+                  </div>
+
+                  <aside className="space-y-6">
+                    <section>
+                      <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                        Traveler
+                      </h3>
+                      <div
+                        className="space-y-3 rounded-xl border p-4"
+                        style={{
+                          borderColor: 'var(--token-semantic-colors-border-subtle)',
+                          backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                        }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            aria-hidden="true"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                            style={{
+                              backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                              color: 'var(--token-semantic-colors-interaction-primary-default)',
+                            }}
+                          >
+                            {getInitials(selectedBooking.travelerName || 'Traveler')}
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-primary">
+                              {selectedBooking.travelerName || 'Traveler'}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-tertiary">Booking contact</p>
+                          </div>
+                        </div>
+                        {selectedBooking.travelerEmail ? (
+                          <a
+                            href={`mailto:${selectedBooking.travelerEmail}`}
+                            className="flex items-center gap-2 break-all text-sm text-secondary hover:underline"
+                          >
+                            <AppIcon name="mail" size={15} />
+                            {selectedBooking.travelerEmail}
+                          </a>
+                        ) : null}
+                        {selectedBooking.travelerPhone ? (
+                          <a
+                            href={`tel:${selectedBooking.travelerPhone}`}
+                            className="flex items-center gap-2 text-sm text-secondary hover:underline"
+                          >
+                            <AppIcon name="phone" size={15} />
+                            {selectedBooking.travelerPhone}
+                          </a>
+                        ) : null}
+                        {!selectedBooking.travelerEmail && !selectedBooking.travelerPhone ? (
+                          <p className="text-xs text-tertiary">
+                            Contact details are not available for this booking.
+                          </p>
+                        ) : null}
+                      </div>
+                    </section>
+
+                    {breakdown ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Price details
+                        </h3>
+                        <div
+                          className="space-y-2 rounded-xl border p-4"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                          }}
+                        >
+                          {priceBreakdownRows.map((line) => (
+                            <div
+                              key={line.label}
+                              className="flex items-center justify-between gap-3 text-xs text-secondary"
+                            >
+                              <span>{line.label}</span>
+                              <span className="text-right tabular-nums">{line.value}</span>
+                            </div>
+                          ))}
+                          {breakdown.sacHsnCode ? (
+                            <div className="flex items-center justify-between gap-3 text-xs text-secondary">
+                              <span>SAC / HSN code</span>
+                              <span>{breakdown.sacHsnCode}</span>
+                            </div>
+                          ) : null}
+                          <div
+                            className="flex items-center justify-between gap-3 border-t pt-3 text-sm font-bold text-primary"
+                            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+                          >
+                            <span>Total</span>
+                            <span className="tabular-nums">
+                              {formatCurrency(
+                                breakdown.totalMinor / 100,
+                                breakdownCurrency,
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </section>
+                    ) : null}
+
+                    <details
+                      className="rounded-xl border"
+                      style={{
+                        borderColor: 'var(--token-semantic-colors-border-subtle)',
+                        backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                      }}
+                    >
+                      <summary className="cursor-pointer px-4 py-3 text-xs font-semibold text-secondary">
+                        Technical references
+                      </summary>
+                      <dl className="space-y-3 border-t px-4 py-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                        {technicalReferences
+                          .filter(([, value]) => Boolean(value))
+                          .map(([label, value]) => (
+                            <div key={label}>
+                              <dt className="text-[10px] uppercase tracking-wide text-tertiary">
+                                {label}
+                              </dt>
+                              <dd className="mt-1 break-all font-mono text-[11px] text-secondary">
+                                {value}
+                              </dd>
+                            </div>
+                          ))}
+                      </dl>
+                    </details>
+
+                    {bookingActivity.length ? (
+                      <section>
+                        <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.12em] text-secondary">
+                          Activity
+                        </h3>
+                        <ol className="space-y-3 border-l pl-4" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                          {bookingActivity.map((entry, index) => (
+                            <li key={`${entry.source}-${entry.status}-${entry.timestamp}-${index}`}>
+                              <p className="text-xs font-semibold text-primary">
+                                {entry.source} · {getStatusLabel(entry.status)}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-tertiary">
+                                {formatBookingDateTime(entry.timestamp)} · {entry.actor}
+                              </p>
+                              {entry.reason ? (
+                                <p className="mt-1 text-xs text-secondary">{entry.reason}</p>
+                              ) : null}
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                    ) : null}
+                  </aside>
                 </div>
-              </aside>
-            </div>
+              </div>
+            </BusinessDetailDrawer>
           ) : null}
         </div>
       )}
