@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import ts from 'typescript';
 
 const nodeRequire = createRequire(import.meta.url);
+process.env.AUTH_SECRET = 'unit-test-only-bff-signing-secret-not-for-production';
 
 function loadTsModule<T>(relPathFromRoot: string): T {
   const absPath = path.resolve(process.cwd(), relPathFromRoot);
@@ -57,6 +58,7 @@ const {
   callWakeruUpstream,
   formatMinorBigIntToMajor,
   isVendorScopedPath,
+  proxyToWakeru,
 } = loadTsModule<typeof import('../../src/server/wakeruApiClient')>('src/server/wakeruApiClient.ts');
 
 test('Region normalization defaults safely and accepts IN/US/EU/SEA', () => {
@@ -158,6 +160,78 @@ test('wakeruApiClient routes tokens by namespace, auto-exchanges vendor token, a
         (c: string) => c.startsWith('wakeru_access_token=') && c.includes('Max-Age=0'),
       ),
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('BFF refreshes once across concurrent requests, rotates HttpOnly cookies, and omits tokens from JSON', async () => {
+  const originalFetch = globalThis.fetch;
+  let refreshRequests = 0;
+  let expiredRequests = 0;
+  let retriedRequests = 0;
+
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/auth/refresh-token')) {
+      refreshRequests += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return Response.json({
+        success: true,
+        data: {
+          tokens: {
+            accessToken: 'rotated-access-token',
+            refreshToken: 'rotated-refresh-token',
+          },
+        },
+      });
+    }
+
+    if (url.endsWith('/trips/current')) {
+      const authorization = new Headers(init?.headers).get('Authorization');
+      if (authorization === 'Bearer expired-access-token') {
+        expiredRequests += 1;
+        return Response.json(
+          { success: false, error: { code: 'UNAUTHORIZED', message: 'Expired' } },
+          { status: 401 },
+        );
+      }
+      if (authorization === 'Bearer rotated-access-token') {
+        retriedRequests += 1;
+        return Response.json({ success: true, data: { id: 'trip-1' } });
+      }
+    }
+
+    return Response.json({ success: false }, { status: 404 });
+  }) as typeof fetch;
+
+  try {
+    const request = new Request('https://wakeru.test/api/v1/trips/current', {
+      headers: {
+        cookie: 'wakeru_access_token=expired-access-token; wakeru_refresh_token=refresh-token',
+      },
+    });
+    const responses = await Promise.all([
+      proxyToWakeru(request),
+      proxyToWakeru(request),
+    ]);
+
+    assert.equal(refreshRequests, 1);
+    assert.equal(expiredRequests, 2);
+    assert.equal(retriedRequests, 2);
+    for (const response of responses) {
+      assert.equal(response.status, 200);
+      const body = await response.text();
+      assert.equal(body.includes('rotated-access-token'), false);
+      assert.equal(body.includes('rotated-refresh-token'), false);
+      assert.equal(body.includes('accessToken'), false);
+      assert.equal(body.includes('refreshToken'), false);
+      const cookies = response.headers.get('set-cookie') || '';
+      assert.match(cookies, /wakeru_access_token=rotated-access-token/);
+      assert.match(cookies, /wakeru_refresh_token=rotated-refresh-token/);
+      assert.match(cookies, /HttpOnly/);
+      assert.match(cookies, /SameSite=Lax/);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }

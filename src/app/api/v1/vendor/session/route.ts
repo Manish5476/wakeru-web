@@ -4,11 +4,11 @@ import {
   buildCookieHeader,
   getSessionTokensFromRequest,
 } from '@/server/auth';
-import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { callWakeruUpstream, getUpstreamPayload } from '@/server/wakeruApiClient';
 import { jsonError } from '@/server/response';
 
 export async function GET(req: NextRequest) {
-  const { accessToken, regionCode } = getSessionTokensFromRequest(req);
+  const { accessToken, refreshToken, regionCode } = getSessionTokensFromRequest(req);
   if (!accessToken) {
     return jsonError('UNAUTHORIZED', 'User authentication required', 401);
   }
@@ -16,6 +16,7 @@ export async function GET(req: NextRequest) {
   const upstream = await callWakeruUpstream('/vendor/session', {
     method: 'GET',
     accessToken,
+    refreshToken,
     regionCode,
   });
 
@@ -27,8 +28,8 @@ export async function GET(req: NextRequest) {
     headers.append('Set-Cookie', c);
   }
 
-  const payload = upstream.data?.data || upstream.data;
-  if (upstream.status < 400 && payload?.token) {
+  const payload = getUpstreamPayload(upstream.data);
+  if (upstream.status < 400 && typeof payload.token === 'string') {
     headers.append('Set-Cookie', buildCookieHeader(VENDOR_TOKEN_COOKIE, payload.token));
     // Keep vendor token HttpOnly and do not expose token string in JSON response
     const safeData = { ...(payload as Record<string, unknown>) };
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const { accessToken, regionCode } = getSessionTokensFromRequest(req);
+  const { accessToken, refreshToken, regionCode } = getSessionTokensFromRequest(req);
   if (!accessToken) {
     return jsonError('UNAUTHORIZED', 'User authentication required to switch or onboard vendor session', 401);
   }
@@ -56,6 +57,7 @@ export async function POST(req: NextRequest) {
     method: 'POST',
     body,
     accessToken,
+    refreshToken,
     regionCode,
     idempotencyKey: req.headers.get('idempotency-key') || undefined,
   });
@@ -68,8 +70,8 @@ export async function POST(req: NextRequest) {
     headers.append('Set-Cookie', c);
   }
 
-  const payload = upstream.data?.data || upstream.data;
-  if (upstream.status < 400 && payload?.token) {
+  const payload = getUpstreamPayload(upstream.data);
+  if (upstream.status < 400 && typeof payload.token === 'string') {
     headers.append('Set-Cookie', buildCookieHeader(VENDOR_TOKEN_COOKIE, payload.token));
     const safeData = { ...(payload as Record<string, unknown>) };
     delete safeData.token;

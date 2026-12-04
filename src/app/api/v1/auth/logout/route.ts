@@ -8,7 +8,7 @@ import { callWakeruUpstream } from '@/server/wakeruApiClient';
 export async function POST(req: NextRequest) {
   const { accessToken, refreshToken, regionCode } = getSessionTokensFromRequest(req);
 
-  if (accessToken) {
+  if (accessToken || refreshToken) {
     await callWakeruUpstream('/auth/logout', {
       method: 'POST',
       body: refreshToken ? { refreshToken } : {},

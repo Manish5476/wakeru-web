@@ -6,7 +6,7 @@ import {
   clearAllSessionCookieHeaders,
   normalizeRegionCode,
 } from '@/server/auth';
-import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { callWakeruUpstream, getUpstreamPayload, isRecord } from '@/server/wakeruApiClient';
 import { buildAuthSessionResponse } from '@/server/sessionResponse';
 import { jsonError } from '@/server/response';
 
@@ -36,8 +36,8 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const payload = (upstream.data?.data || upstream.data || {}) as Record<string, any>;
-      if (payload?.requires2FA && payload?.pending2faToken) {
+      const payload = getUpstreamPayload(upstream.data);
+      if (payload.requires2FA === true && typeof payload.pending2faToken === 'string') {
         return new Response(
           JSON.stringify({
             success: true,
@@ -69,9 +69,9 @@ export async function POST(req: NextRequest) {
         });
       }
 
-      const payload = upstream.data?.data || upstream.data;
-      const vendorToken = payload?.token;
-      const vendor = payload?.vendor || null;
+      const payload = getUpstreamPayload(upstream.data);
+      const vendorToken = typeof payload.token === 'string' ? payload.token : null;
+      const vendor = isRecord(payload.vendor) ? payload.vendor : null;
 
       if (!vendorToken) {
         return jsonError('AUTH_INVALID_RESPONSE', 'Upstream vendor login did not return a token', 502);
@@ -105,7 +105,11 @@ export async function POST(req: NextRequest) {
     }
 
     return jsonError('VALIDATION_ERROR', 'Firebase idToken or email + password is required', 400);
-  } catch (err: any) {
-    return jsonError('INTERNAL_ERROR', err?.message || 'Login failed', 500);
+  } catch (err: unknown) {
+    return jsonError(
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Login failed',
+      500,
+    );
   }
 }

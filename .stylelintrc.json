@@ -1,0 +1,7 @@
+{
+  "extends": ["stylelint-config-standard"],
+  "rules": {
+    "import-notation": null,
+    "property-no-vendor-prefix": null
+  }
+}

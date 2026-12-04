@@ -5,42 +5,72 @@ import Link from 'next/link';
 import { useAuth } from '@/features/auth/AuthContext';
 import { authApi } from '@/api/auth';
 import { usersApi } from '@/api/users';
-import { IUser, IUserPreferences } from '@/types/user.types';
+import { IUser } from '@/types/user.types';
 import { getInitials } from '@/lib/formatters';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
 import { Badge } from '@/design-system/components/Badge';
+import { ThemeSwitcher } from '@/features/appearance/ThemeSwitcher';
 
 const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'THB', 'JPY', 'AUD', 'CAD'];
+type ThemePreference = 'light' | 'dark' | 'system';
+
+function toRecord(value: unknown): Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
 
 export default function ProfileSettingsPage() {
-  const { user, refreshUser, logout } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const formKey = JSON.stringify(user
+    ? [user._id, user.id, user.displayName, user.name, user.phoneNumber, user.bio, user.upiId]
+    : null);
+
+  return <ProfileSettingsForm key={formKey} user={user} refreshUser={refreshUser} />;
+}
+
+function ProfileSettingsForm({
+  user,
+  refreshUser,
+}: {
+  user: IUser | null;
+  refreshUser: () => Promise<void>;
+}) {
   const [displayName, setDisplayName] = useState(user?.displayName || user?.name || '');
   const [phoneNumber, setPhoneNumber] = useState(user?.phoneNumber || '');
   const [bio, setBio] = useState(user?.bio || '');
   const [upiId, setUpiId] = useState(user?.upiId || '');
   const [defaultCurrency, setDefaultCurrency] = useState('INR');
-  const [themePreference, setThemePreference] = useState<'light' | 'dark' | 'system'>('system');
+  const [themePreference, setThemePreference] = useState<ThemePreference>('system');
   const [saving, setSaving] = useState(false);
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      setDisplayName(user.displayName || user.name || '');
-      setPhoneNumber(user.phoneNumber || '');
-      setBio(user.bio || '');
-      setUpiId(user.upiId || '');
-    }
-
     usersApi
       .getPreferences()
       .then(res => {
-        const prefs = (res as any)?.data?.preferences || (res as any)?.preferences;
-        if (prefs) {
-          if (prefs.defaultCurrency) setDefaultCurrency(prefs.defaultCurrency);
-          if (prefs.theme) setThemePreference(prefs.theme);
+        const response = toRecord(res);
+        const responseData = toRecord(response.data);
+        const prefs = Object.keys(toRecord(responseData.preferences)).length > 0
+          ? responseData.preferences
+          : Object.keys(toRecord(response.preferences)).length > 0
+            ? response.preferences
+            : null;
+        if (prefs && typeof prefs === 'object') {
+          const preferences = toRecord(prefs);
+          if (typeof preferences.defaultCurrency === 'string') {
+            setDefaultCurrency(preferences.defaultCurrency);
+          }
+          if (
+            preferences.theme === 'light' ||
+            preferences.theme === 'dark' ||
+            preferences.theme === 'system'
+          ) {
+            setThemePreference(preferences.theme);
+          }
         }
       })
       .catch(() => {});
@@ -64,8 +94,8 @@ export default function ProfileSettingsPage() {
       await refreshUser();
       setSavedSuccess(true);
       setTimeout(() => setSavedSuccess(false), 3000);
-    } catch (err: any) {
-      alert(err.message || 'Failed to update profile settings.');
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : 'Failed to update profile settings.');
     } finally {
       setSaving(false);
     }
@@ -77,12 +107,18 @@ export default function ProfileSettingsPage() {
         setUploadingAvatar(true);
         const file = e.target.files[0];
         const res = await usersApi.uploadProfilePicture(file);
-        const photoURL = (res as any)?.data?.photoURL || (res as any)?.photoURL;
+        const response = toRecord(res);
+        const responseData = toRecord(response.data);
+        const photoURL = typeof responseData.photoURL === 'string'
+          ? responseData.photoURL
+          : typeof response.photoURL === 'string'
+            ? response.photoURL
+            : null;
         if (photoURL) {
           await authApi.updateProfile({ photoURL });
           await refreshUser();
         }
-      } catch (err: any) {
+      } catch {
         alert('Failed to upload profile picture.');
       } finally {
         setUploadingAvatar(false);
@@ -232,7 +268,16 @@ export default function ProfileSettingsPage() {
                 <label className="font-semibold block mb-1">Theme Display</label>
                 <select
                   value={themePreference}
-                  onChange={e => setThemePreference(e.target.value as any)}
+                  onChange={e => {
+                    const preference = e.target.value;
+                    if (
+                      preference === 'system' ||
+                      preference === 'light' ||
+                      preference === 'dark'
+                    ) {
+                      setThemePreference(preference);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-md border border-[var(--color-wakeru-border-strong)] bg-[var(--color-wakeru-surface-elevated)] focus:outline-none focus:ring-1 focus:ring-[var(--color-wakeru-primary)]"
                 >
                   <option value="system">Auto (System Default)</option>
@@ -240,6 +285,15 @@ export default function ProfileSettingsPage() {
                   <option value="dark">Dark Theme</option>
                 </select>
               </div>
+            </div>
+            <div className="space-y-2 border-t border-[var(--color-wakeru-border)] pt-4">
+              <div>
+                <p className="font-semibold">App color theme</p>
+                <p className="text-[var(--color-wakeru-text-secondary)]">
+                  This preset is saved in this browser and applies across the app.
+                </p>
+              </div>
+              <ThemeSwitcher />
             </div>
           </CardContent>
         </Card>

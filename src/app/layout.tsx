@@ -5,8 +5,10 @@ import {
   Instrument_Sans,
   Inter,
 } from 'next/font/google';
+import Script from 'next/script';
 import './globals.css';
-import { AuthProvider } from '@/features/auth/AuthContext';
+import { themePresets } from '@/design-system/tokens/generated';
+import { AppProviders } from './providers';
 
 const displayFont = Bricolage_Grotesque({
   subsets: ['latin'],
@@ -35,6 +37,8 @@ const sansFont = Inter({
   variable: '--font-loaded-sans',
 });
 
+const themeInitScript = `try{var p=localStorage.getItem('wakeru-theme-preset');var a=${JSON.stringify(themePresets)};if(a.includes(p)){document.documentElement.dataset.theme=p;}}catch{}`;
+
 export const metadata: Metadata = {
   title: 'TripSplit — Group Travel Expenses & Smart Bill Splitting OS',
   description:
@@ -52,13 +56,19 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-theme="light"
       className={`${displayFont.variable} ${bodyFont.variable} ${monoFont.variable} ${sansFont.variable}`}
       suppressHydrationWarning
     >
+      <head>
+        <Script id="theme-init" strategy="beforeInteractive">
+          {themeInitScript}
+        </Script>
+      </head>
       <body className="antialiased min-h-screen">
-        <AuthProvider>
+        <AppProviders>
           <div className="min-h-screen flex flex-col">{children}</div>
-        </AuthProvider>
+        </AppProviders>
       </body>
     </html>
   );

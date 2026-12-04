@@ -1,6 +1,6 @@
 import apiClient, { ApiResponse } from './client';
 import { IUser } from '@/types/user.types';
-import { TokenPair, Session, AuthResult } from '@/types/auth.types';
+import { Session, AuthResult } from '@/types/auth.types';
 
 export const authApi = {
   register: async (idToken: string, metadata?: { name?: string; phone?: string; displayName?: string }): Promise<ApiResponse<AuthResult>> => {
@@ -27,12 +27,12 @@ export const authApi = {
     return apiClient.post('/auth/send-verification-email', { email });
   },
 
-  refreshToken: async (refreshToken: string): Promise<ApiResponse<TokenPair>> => {
-    return apiClient.post('/auth/refresh-token', { refreshToken });
+  refreshToken: async (): Promise<ApiResponse<{ refreshed: boolean }>> => {
+    return apiClient.post('/auth/refresh-token');
   },
 
-  logout: async (refreshToken?: string): Promise<ApiResponse<void>> => {
-    return apiClient.post('/auth/logout', { refreshToken });
+  logout: async (): Promise<ApiResponse<void>> => {
+    return apiClient.post('/auth/logout');
   },
 
   logoutAll: async (): Promise<ApiResponse<void>> => {

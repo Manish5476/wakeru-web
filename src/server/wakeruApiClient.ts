@@ -1,5 +1,7 @@
+import { createHash, randomUUID } from 'node:crypto';
 import {
   ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
   VENDOR_TOKEN_COOKIE,
   buildCookieHeader,
   buildExpiredCookieHeader,
@@ -7,6 +9,7 @@ import {
   normalizeRegionCode,
   type SupportedRegionCode,
 } from './auth';
+import { serverEnv } from '@/env/server';
 
 export class UpstreamApiError extends Error {
   status: number;
@@ -27,6 +30,15 @@ export class UpstreamApiError extends Error {
   }
 }
 
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function getUpstreamPayload(value: unknown): Record<string, unknown> {
+  if (!isRecord(value)) return {};
+  return isRecord(value.data) ? value.data : value;
+}
+
 /**
  * Safely converts a stringified BigInt minor-unit integer (paise/cents) to major currency units.
  */
@@ -45,12 +57,108 @@ export function formatMinorBigIntToMajor(val?: string | number | bigint | null):
 }
 
 export function getUpstreamApiBaseUrl(): string {
-  const configured =
-    process.env.WAKERU_API_BASE_URL || process.env.NEXT_PUBLIC_API_BASE_URL;
-  if (configured && /^https?:\/\//i.test(configured.trim())) {
-    return configured.trim().replace(/\/+$/, '');
+  return serverEnv.WAKERU_API_BASE_URL.replace(/\/+$/, '');
+}
+
+export interface RefreshedSessionTokens {
+  accessToken: string;
+  refreshToken?: string;
+}
+
+export interface SessionRefreshResponse {
+  status: number;
+  data: unknown;
+  tokens?: RefreshedSessionTokens;
+}
+
+export interface UpstreamApiEnvelope extends Record<string, unknown> {
+  success?: boolean;
+  data?: Record<string, unknown>;
+}
+
+const refreshInFlight = new Map<string, Promise<SessionRefreshResponse>>();
+
+async function performSessionRefresh(
+  refreshToken: string,
+  regionCode: SupportedRegionCode,
+): Promise<SessionRefreshResponse> {
+  const response = await fetch(`${getUpstreamApiBaseUrl()}/auth/refresh-token`, {
+    method: 'POST',
+    headers: {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Region-Code': regionCode,
+      'Idempotency-Key': randomUUID(),
+    },
+    body: JSON.stringify({ refreshToken }),
+    cache: 'no-store',
+  });
+  const text = await response.text();
+  let data: unknown;
+  try {
+    data = text ? JSON.parse(text) : undefined;
+  } catch {
+    data = { success: false, message: text || response.statusText };
   }
-  return 'https://wakeru.onrender.com/api/v1';
+
+  if (!response.ok) {
+    return { status: response.status, data };
+  }
+
+  const root = data && typeof data === 'object'
+    ? data as Record<string, unknown>
+    : {};
+  const payload = root.data && typeof root.data === 'object'
+    ? root.data as Record<string, unknown>
+    : root;
+  const tokenData = payload.tokens && typeof payload.tokens === 'object'
+    ? payload.tokens as Record<string, unknown>
+    : payload;
+  const accessToken = tokenData.accessToken;
+  const rotatedRefreshToken = tokenData.refreshToken;
+
+  if (typeof accessToken !== 'string' || accessToken.length === 0) {
+    return {
+      status: 502,
+      data: {
+        success: false,
+        error: {
+          code: 'AUTH_INVALID_RESPONSE',
+          message: 'Upstream refresh did not return an access token.',
+        },
+      },
+    };
+  }
+
+  return {
+    status: response.status,
+    data,
+    tokens: {
+      accessToken,
+      ...(typeof rotatedRefreshToken === 'string' && rotatedRefreshToken
+        ? { refreshToken: rotatedRefreshToken }
+        : {}),
+    },
+  };
+}
+
+export async function refreshSessionTokens(
+  refreshToken: string,
+  regionCode: SupportedRegionCode,
+): Promise<SessionRefreshResponse> {
+  const key = createHash('sha256').update(refreshToken).digest('hex');
+  const current = refreshInFlight.get(key);
+  if (current) return current;
+
+  const pending = performSessionRefresh(refreshToken, regionCode);
+  refreshInFlight.set(key, pending);
+  try {
+    return await pending;
+  } finally {
+    if (refreshInFlight.get(key) === pending) {
+      refreshInFlight.delete(key);
+    }
+  }
 }
 
 export function isVendorScopedPath(apiPath: string): boolean {
@@ -77,15 +185,18 @@ export interface UpstreamCallOptions {
   headers?: Record<string, string>;
   regionCode?: SupportedRegionCode;
   accessToken?: string | null;
+  refreshToken?: string | null;
   vendorToken?: string | null;
   idempotencyKey?: string;
   queryString?: string;
 }
 
-export interface UpstreamCallResult<T = unknown> {
+export interface UpstreamCallResult<T = UpstreamApiEnvelope> {
   status: number;
   data: T;
   setCookieHeaders: string[];
+  accessToken?: string | null;
+  refreshToken?: string | null;
 }
 
 /**
@@ -95,7 +206,7 @@ export interface UpstreamCallResult<T = unknown> {
 export async function exchangeVendorToken(
   accessToken: string,
   regionCode: SupportedRegionCode,
-): Promise<{ token: string; vendor: any } | null> {
+): Promise<{ token: string; vendor: Record<string, unknown> | null } | null> {
   const baseUrl = getUpstreamApiBaseUrl();
   const res = await fetch(`${baseUrl}/vendor/session`, {
     method: 'POST',
@@ -110,10 +221,14 @@ export async function exchangeVendorToken(
   });
 
   if (!res.ok) return null;
-  const json = (await res.json().catch(() => null)) as any;
-  const payload = json?.data || json;
-  if (payload?.token) {
-    return { token: String(payload.token), vendor: payload.vendor || null };
+  const json: unknown = await res.json().catch(() => null);
+  const root = isRecord(json) ? json : {};
+  const payload = isRecord(root.data) ? root.data : root;
+  if (typeof payload.token === 'string' && payload.token) {
+    return {
+      token: payload.token,
+      vendor: isRecord(payload.vendor) ? payload.vendor : null,
+    };
   }
   return null;
 }
@@ -124,7 +239,7 @@ export async function exchangeVendorToken(
  * - `/admin/*`, `/discover/*`, `/master/*`, `/auth/*`, `/trips/*` routes use `accessToken`
  * Clears HttpOnly session cookies cleanly when an unrecoverable 401 is returned.
  */
-export async function callWakeruUpstream<T = any>(
+export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
   apiPath: string,
   options: UpstreamCallOptions = {},
 ): Promise<UpstreamCallResult<T>> {
@@ -138,7 +253,7 @@ export async function callWakeruUpstream<T = any>(
   const vendorScoped = isVendorScopedPath(cleanPath) && !isPublicVendorAuthPath(cleanPath);
 
   let activeVendorToken = options.vendorToken || null;
-  const activeAccessToken = options.accessToken || null;
+  let activeAccessToken = options.accessToken || null;
 
   if (vendorScoped && !activeVendorToken && activeAccessToken) {
     const exchanged = await exchangeVendorToken(activeAccessToken, regionCode);
@@ -160,7 +275,7 @@ export async function callWakeruUpstream<T = any>(
     }
 
     if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers.has('Idempotency-Key')) {
-      headers.set('Idempotency-Key', options.idempotencyKey || crypto.randomUUID());
+      headers.set('Idempotency-Key', options.idempotencyKey || randomUUID());
     }
 
     if (tokenToSend) {
@@ -199,6 +314,39 @@ export async function callWakeruUpstream<T = any>(
     }
   }
 
+  const refreshableAuthPaths = new Set([
+    '/auth/login',
+    '/auth/register',
+    '/auth/refresh-token',
+    '/auth/logout',
+    '/auth/logout-all',
+    '/auth/send-password-reset',
+    '/auth/forgot-password',
+    '/auth/send-verification-email',
+    '/auth/2fa/verify-login',
+  ]);
+  let activeRefreshToken = options.refreshToken || null;
+  if (
+    upstreamRes.status === 401 &&
+    !vendorScoped &&
+    options.refreshToken &&
+    !refreshableAuthPaths.has(cleanPath)
+  ) {
+    const refreshed = await refreshSessionTokens(options.refreshToken, regionCode);
+    if (refreshed.tokens) {
+      activeAccessToken = refreshed.tokens.accessToken;
+      activeRefreshToken = refreshed.tokens.refreshToken || activeRefreshToken;
+      setCookieHeaders.push(buildCookieHeader(ACCESS_TOKEN_COOKIE, activeAccessToken));
+      if (refreshed.tokens.refreshToken) {
+        setCookieHeaders.push(buildCookieHeader(REFRESH_TOKEN_COOKIE, refreshed.tokens.refreshToken, 30 * 24 * 60 * 60));
+      }
+      upstreamRes = await executeFetch(activeAccessToken);
+    } else if (refreshed.status === 401) {
+      setCookieHeaders.push(buildExpiredCookieHeader(ACCESS_TOKEN_COOKIE));
+      setCookieHeaders.push(buildExpiredCookieHeader(REFRESH_TOKEN_COOKIE));
+    }
+  }
+
   if (upstreamRes.status === 401) {
     if (vendorScoped) {
       setCookieHeaders.push(buildExpiredCookieHeader(VENDOR_TOKEN_COOKIE));
@@ -207,7 +355,7 @@ export async function callWakeruUpstream<T = any>(
     }
   }
 
-  let data: any = null;
+  let data: unknown = null;
   if (upstreamRes.status !== 204) {
     const text = await upstreamRes.text();
     if (text) {
@@ -223,19 +371,21 @@ export async function callWakeruUpstream<T = any>(
     status: upstreamRes.status,
     data: data as T,
     setCookieHeaders,
+    accessToken: activeAccessToken,
+    refreshToken: activeRefreshToken,
   };
 }
 
 export const wakeruApiClient = {
-  get: <T = any>(path: string, opts?: Omit<UpstreamCallOptions, 'method'>) =>
+  get: <T = UpstreamApiEnvelope>(path: string, opts?: Omit<UpstreamCallOptions, 'method'>) =>
     callWakeruUpstream<T>(path, { ...opts, method: 'GET' }),
-  post: <T = any>(path: string, body?: UpstreamCallOptions['body'], opts?: Omit<UpstreamCallOptions, 'method' | 'body'>) =>
+  post: <T = UpstreamApiEnvelope>(path: string, body?: UpstreamCallOptions['body'], opts?: Omit<UpstreamCallOptions, 'method' | 'body'>) =>
     callWakeruUpstream<T>(path, { ...opts, method: 'POST', body }),
-  put: <T = any>(path: string, body?: UpstreamCallOptions['body'], opts?: Omit<UpstreamCallOptions, 'method' | 'body'>) =>
+  put: <T = UpstreamApiEnvelope>(path: string, body?: UpstreamCallOptions['body'], opts?: Omit<UpstreamCallOptions, 'method' | 'body'>) =>
     callWakeruUpstream<T>(path, { ...opts, method: 'PUT', body }),
-  patch: <T = any>(path: string, body?: UpstreamCallOptions['body'], opts?: Omit<UpstreamCallOptions, 'method' | 'body'>) =>
+  patch: <T = UpstreamApiEnvelope>(path: string, body?: UpstreamCallOptions['body'], opts?: Omit<UpstreamCallOptions, 'method' | 'body'>) =>
     callWakeruUpstream<T>(path, { ...opts, method: 'PATCH', body }),
-  delete: <T = any>(path: string, opts?: Omit<UpstreamCallOptions, 'method'>) =>
+  delete: <T = UpstreamApiEnvelope>(path: string, opts?: Omit<UpstreamCallOptions, 'method'>) =>
     callWakeruUpstream<T>(path, { ...opts, method: 'DELETE' }),
 };
 
@@ -247,7 +397,8 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
     const reqUrl = new URL(request.url);
     const derivedPath =
       explicitPath || reqUrl.pathname.replace(/^\/api\/v1/, '') || '/';
-    const { accessToken, vendorToken, regionCode } = getSessionTokensFromRequest(request);
+    const { accessToken, refreshToken, vendorToken, regionCode } =
+      getSessionTokensFromRequest(request);
 
     const contentType = request.headers.get('content-type') || '';
     const idempotencyKey = request.headers.get('idempotency-key') || undefined;
@@ -274,6 +425,7 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
       queryString: reqUrl.search,
       regionCode,
       accessToken,
+      refreshToken,
       vendorToken,
       idempotencyKey,
     });
@@ -294,13 +446,13 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
       status: upstream.status,
       headers: resHeaders,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     return new Response(
       JSON.stringify({
         success: false,
         error: {
           code: 'UPSTREAM_UNAVAILABLE',
-          message: err?.message || 'Failed to reach Wakeru upstream API',
+          message: err instanceof Error ? err.message : 'Failed to reach Wakeru upstream API',
         },
       }),
       {

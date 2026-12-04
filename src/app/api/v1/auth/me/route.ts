@@ -5,11 +5,12 @@ import {
   VENDOR_TOKEN_COOKIE,
   buildCookieHeader,
 } from '@/server/auth';
-import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { callWakeruUpstream, getUpstreamPayload, isRecord } from '@/server/wakeruApiClient';
 import { jsonError } from '@/server/response';
 
 export async function GET(req: NextRequest) {
-  const { accessToken, vendorToken, regionCode } = getSessionTokensFromRequest(req);
+  const { accessToken, refreshToken, vendorToken, regionCode } =
+    getSessionTokensFromRequest(req);
 
   if (!accessToken && !vendorToken) {
     return jsonError('UNAUTHORIZED', 'Not authenticated', 401);
@@ -24,8 +25,12 @@ export async function GET(req: NextRequest) {
     const meRes = await callWakeruUpstream('/auth/me', {
       method: 'GET',
       accessToken,
+      refreshToken,
       regionCode,
     });
+    for (const cookie of meRes.setCookieHeaders) {
+      resHeaders.append('Set-Cookie', cookie);
+    }
 
     if (meRes.status >= 400 || !meRes.data?.success) {
       for (const c of clearAllSessionCookieHeaders()) {
@@ -37,21 +42,25 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const user = meRes.data?.data?.user || meRes.data?.user || null;
-    let vendor: any = null;
+    const user = getUpstreamPayload(meRes.data).user || null;
+    let vendor: Record<string, unknown> | null = null;
     let hasVendorAccount = false;
 
     const vsRes = await callWakeruUpstream('/vendor/session', {
       method: 'GET',
-      accessToken,
+      accessToken: meRes.accessToken || accessToken,
+      refreshToken: meRes.refreshToken || refreshToken,
       regionCode,
     }).catch(() => null);
 
-    const vsData = vsRes?.data?.data || vsRes?.data;
-    if (vsData?.hasVendorAccount) {
+    for (const cookie of vsRes?.setCookieHeaders || []) {
+      resHeaders.append('Set-Cookie', cookie);
+    }
+    const vsData = getUpstreamPayload(vsRes?.data);
+    if (vsData.hasVendorAccount === true) {
       hasVendorAccount = true;
-      vendor = vsData.vendor || null;
-      if (vsData.token && vsData.token !== vendorToken) {
+      vendor = isRecord(vsData.vendor) ? vsData.vendor : null;
+      if (typeof vsData.token === 'string' && vsData.token !== vendorToken) {
         resHeaders.append('Set-Cookie', buildCookieHeader(VENDOR_TOKEN_COOKIE, vsData.token));
       }
     }
@@ -82,7 +91,7 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const vendor = vendorMe.data?.data || vendorMe.data;
+  const vendor = getUpstreamPayload(vendorMe.data);
   return new Response(
     JSON.stringify({
       success: true,

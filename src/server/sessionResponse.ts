@@ -6,17 +6,26 @@ import {
   buildCookieHeader,
   type SupportedRegionCode,
 } from './auth';
-import { callWakeruUpstream } from './wakeruApiClient';
+import { callWakeruUpstream, getUpstreamPayload, isRecord } from './wakeruApiClient';
 import { jsonError } from './response';
 
 export async function buildAuthSessionResponse(
-  payload: Record<string, any>,
+  payload: Record<string, unknown>,
   regionCode: SupportedRegionCode,
   extraData: Record<string, unknown> = {},
 ): Promise<Response> {
-  const accessToken = payload?.tokens?.accessToken || payload?.accessToken;
-  const refreshToken = payload?.tokens?.refreshToken || payload?.refreshToken;
-  const user = payload?.user || null;
+  const tokenData = isRecord(payload.tokens) ? payload.tokens : {};
+  const accessToken = typeof tokenData.accessToken === 'string'
+    ? tokenData.accessToken
+    : typeof payload.accessToken === 'string'
+      ? payload.accessToken
+      : null;
+  const refreshToken = typeof tokenData.refreshToken === 'string'
+    ? tokenData.refreshToken
+    : typeof payload.refreshToken === 'string'
+      ? payload.refreshToken
+      : null;
+  const user = payload.user || null;
 
   if (!accessToken) {
     return jsonError('AUTH_INVALID_RESPONSE', 'Upstream auth did not return an access token', 502);
@@ -35,17 +44,17 @@ export async function buildAuthSessionResponse(
     buildCookieHeader(REGION_COOKIE, regionCode, 30 * 24 * 60 * 60, false),
   );
 
-  let vendorInfo: any = null;
+  let vendorInfo: Record<string, unknown> | null = null;
   const vendorSession = await callWakeruUpstream('/vendor/session', {
     method: 'GET',
     accessToken,
     regionCode,
   }).catch(() => null);
 
-  const sessionData = (vendorSession?.data as any)?.data || vendorSession?.data;
-  if (sessionData?.token) {
+  const sessionData = getUpstreamPayload(vendorSession?.data);
+  if (typeof sessionData.token === 'string') {
     headers.append('Set-Cookie', buildCookieHeader(VENDOR_TOKEN_COOKIE, sessionData.token));
-    vendorInfo = sessionData.vendor || null;
+    vendorInfo = isRecord(sessionData.vendor) ? sessionData.vendor : null;
   }
 
   return new Response(
@@ -54,7 +63,7 @@ export async function buildAuthSessionResponse(
       data: {
         user,
         vendor: vendorInfo,
-        hasVendorAccount: Boolean(sessionData?.hasVendorAccount || vendorInfo),
+        hasVendorAccount: Boolean(sessionData.hasVendorAccount || vendorInfo),
         regionCode,
         ...extraData,
       },

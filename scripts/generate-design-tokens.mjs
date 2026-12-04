@@ -8,6 +8,10 @@ const cssPath = resolve(root, 'src/app/design-tokens.generated.css');
 const typesPath = resolve(root, 'src/design-system/tokens/generated.ts');
 const source = JSON.parse(readFileSync(sourcePath, 'utf8'));
 const checkOnly = process.argv.includes('--check');
+const themeNames = Object.keys(source.themePresets || {});
+if (themeNames.length !== 14) {
+  throw new Error(`Expected 14 theme presets, received ${themeNames.length}`);
+}
 
 const kebab = (value) => value
   .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
@@ -61,9 +65,10 @@ function resolveReference(reference) {
 function validateReferences() {
   for (const token of semanticTokens) {
     const values = token.group === 'colors'
-      ? ['light', 'dark'].map((mode) => {
-        if (!token.value[mode]) throw new Error(`Missing ${mode} value for semantic color ${token.name}`);
-        return token.value[mode];
+      ? themeNames.map((theme) => {
+        const reference = token.value.themes?.[theme];
+        if (!reference) throw new Error(`Missing ${theme} value for semantic color ${token.name}`);
+        return reference;
       })
       : [token.value];
     for (const value of values) {
@@ -106,7 +111,7 @@ for (const token of primitiveTokens) {
 for (const token of semanticTokens) {
   const variable = tokenVariable('semantic', token.group, token.name);
   const value = token.group === 'colors'
-    ? resolveReference(token.value.light)
+    ? resolveReference(token.value.themes.light)
     : resolveReference(token.value);
   rootProperties.push([variable, value]);
 }
@@ -122,8 +127,17 @@ const darkProperties = semanticTokens
   .filter((token) => token.group === 'colors')
   .map((token) => [
     tokenVariable('semantic', token.group, token.name),
-    resolveReference(token.value.dark),
+    resolveReference(token.value.themes.dark),
   ]);
+const presetProperties = themeNames.flatMap((theme) => [
+  `[data-theme="${theme}"] {`,
+  `  color-scheme: ${source.themePresets[theme].colorScheme};`,
+  ...semanticTokens
+    .filter((token) => token.group === 'colors')
+    .map((token) => `  ${tokenVariable('semantic', token.group, token.name)}: ${resolveReference(token.value.themes[theme])};`),
+  '}',
+  '',
+]);
 const themeProperties = [];
 const themeGroups = {
   colors: 'color',
@@ -240,13 +254,6 @@ addCustomUtilities(domainTokens, 'domain');
 const reducedMotionProperties = semanticTokens
   .filter((token) => token.group === 'motion' && token.name.startsWith('duration.'))
   .map((token) => `    ${tokenVariable('semantic', token.group, token.name)}: 0ms;`);
-const lightProperties = semanticTokens
-  .filter((token) => token.group === 'colors')
-  .map((token) => [
-    tokenVariable('semantic', token.group, token.name),
-    resolveReference(token.value.light),
-  ]);
-
 const css = [
   '/* Generated from src/design-system/tokens/tokens.json. Do not edit by hand. */',
   '/* Breakpoints are emitted as Tailwind v4 theme values because CSS variables cannot be used in media queries. */',
@@ -262,16 +269,7 @@ const css = [
   '  }',
   '}',
   '',
-  '[data-theme="light"] {',
-  '  color-scheme: light;',
-  ...lightProperties.map(([name, value]) => `  ${name}: ${value};`),
-  '}',
-  '',
-  '[data-theme="dark"] {',
-  '  color-scheme: dark;',
-  ...darkProperties.map(([name, value]) => `  ${name}: ${value};`),
-  '}',
-  '',
+  ...presetProperties,
   '@theme {',
   ...breakpointTheme,
   '}',
@@ -301,6 +299,8 @@ const types = [
   '// Generated from src/design-system/tokens/tokens.json. Do not edit by hand.',
   `export const tokenNames = ${JSON.stringify([...new Set(tokenNames)], null, 2)} as const;`,
   'export type TokenName = (typeof tokenNames)[number];',
+  `export const themePresets = ${JSON.stringify(themeNames, null, 2)} as const;`,
+  'export type ThemePreset = (typeof themePresets)[number];',
   `export const breakpoints = ${JSON.stringify(source.breakpoints, null, 2)} as const;`,
   'export type BreakpointName = keyof typeof breakpoints;',
   '',

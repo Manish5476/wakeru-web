@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { NextRequest } from 'next/server';
+import { getBffSigningSecret } from '@/env/server';
 
 export const ACCESS_TOKEN_COOKIE = 'wakeru_access_token';
 export const REFRESH_TOKEN_COOKIE = 'wakeru_refresh_token';
@@ -13,11 +14,7 @@ export type SupportedRegionCode = (typeof SUPPORTED_REGIONS)[number];
 const STEPUP_TTL_SECONDS = 5 * 60; // 5 minutes
 
 function getServerSigningSecret(): string {
-  const configured = process.env.WAKERU_BFF_SECRET || process.env.AUTH_SECRET;
-  if (configured && configured.length >= 16) {
-    return configured;
-  }
-  return 'wakeru_bff_ephemeral_dev_secret_change_in_prod';
+  return getBffSigningSecret();
 }
 
 export function normalizeRegionCode(input?: string | null): SupportedRegionCode {

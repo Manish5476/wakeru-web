@@ -1,6 +1,7 @@
 import { IExpense } from '@/types/expense.types';
 import { ITripMember } from '@/types/trip.types';
 import { ISettlementTransaction, MemberBalance } from '@/types/settlement.types';
+import { simplifyDebtsNative } from './money';
 
 /**
  * Calculates net balances for every member in the trip.
@@ -87,61 +88,20 @@ export function simplifyDebts(
   balances: MemberBalance[],
   currency: string = 'INR',
 ): ISettlementTransaction[] {
-  interface DebtorCreditor {
-    userId: string;
-    userName: string;
-    amount: number;
-  }
-
-  const creditors: DebtorCreditor[] = [];
-  const debtors: DebtorCreditor[] = [];
-
-  for (const b of balances) {
-    const amount = Math.round(b.netBalance * 100) / 100;
-    if (amount > 0.01) {
-      creditors.push({ userId: b.userId, userName: b.userName, amount });
-    } else if (amount < -0.01) {
-      debtors.push({
-        userId: b.userId,
-        userName: b.userName,
-        amount: Math.abs(amount),
-      });
-    }
-  }
-
-  creditors.sort((a, b) => b.amount - a.amount);
-  debtors.sort((a, b) => b.amount - a.amount);
-
-  const transactions: ISettlementTransaction[] = [];
-  let cIdx = 0;
-  let dIdx = 0;
-
-  while (cIdx < creditors.length && dIdx < debtors.length) {
-    const creditor = creditors[cIdx];
-    const debtor = debtors[dIdx];
-
-    const settleAmount = Math.min(creditor.amount, debtor.amount);
-    const rounded = Math.round(settleAmount * 100) / 100;
-
-    if (rounded > 0.01) {
-      transactions.push({
-        id: `tx_${debtor.userId}_${creditor.userId}_${transactions.length + 1}`,
-        fromUserId: debtor.userId,
-        fromUserName: debtor.userName,
-        toUserId: creditor.userId,
-        toUserName: creditor.userName,
-        amount: rounded,
-        currency,
-        status: 'PENDING',
-      });
-    }
-
-    creditor.amount = Math.round((creditor.amount - settleAmount) * 100) / 100;
-    debtor.amount = Math.round((debtor.amount - settleAmount) * 100) / 100;
-
-    if (creditor.amount <= 0.01) cIdx++;
-    if (debtor.amount <= 0.01) dIdx++;
-  }
-
-  return transactions;
+  return simplifyDebtsNative(
+    balances.map((balance) => ({
+      userId: balance.userId,
+      displayName: balance.userName,
+      netBalance: balance.netBalance,
+    })),
+  ).map((transaction, index) => ({
+    id: `tx_${transaction.fromUserId}_${transaction.toUserId}_${index + 1}`,
+    fromUserId: transaction.fromUserId,
+    fromUserName: transaction.fromDisplayName,
+    toUserId: transaction.toUserId,
+    toUserName: transaction.toDisplayName,
+    amount: transaction.amount,
+    currency,
+    status: 'PENDING',
+  }));
 }

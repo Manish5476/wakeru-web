@@ -5,7 +5,7 @@ import {
   getSessionTokensFromRequest,
   signStepUpToken,
 } from '@/server/auth';
-import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { callWakeruUpstream, getUpstreamPayload, isRecord } from '@/server/wakeruApiClient';
 import { jsonError } from '@/server/response';
 
 /**
@@ -33,11 +33,13 @@ export async function POST(req: NextRequest) {
     return jsonError('UNAUTHORIZED', 'Valid vendor session required for step-up verification', 401);
   }
 
-  const vendorProfile = vendorRes.data?.data || vendorRes.data;
+  const vendorProfile = getUpstreamPayload(vendorRes.data);
   const vendorId = vendorProfile?.id || vendorProfile?.vendorId;
-  const vendorEmail = String(vendorProfile?.email || '').trim().toLowerCase();
+  const vendorEmail = typeof vendorProfile.email === 'string'
+    ? vendorProfile.email.trim().toLowerCase()
+    : '';
 
-  if (!vendorId) {
+  if (typeof vendorId !== 'string' || !vendorId) {
     return jsonError('UNAUTHORIZED', 'Vendor identity could not be verified', 401);
   }
 
@@ -50,11 +52,15 @@ export async function POST(req: NextRequest) {
       body: { idToken: body.idToken },
       regionCode,
     });
-    const authUser = authRes.data?.data?.user || authRes.data?.user;
+    const authUser = getUpstreamPayload(authRes.data).user;
     if (
       authRes.status < 400 &&
       authRes.data?.success &&
-      (!vendorEmail || String(authUser?.email || '').trim().toLowerCase() === vendorEmail)
+      (!vendorEmail || (
+        isRecord(authUser) &&
+        typeof authUser.email === 'string' &&
+        authUser.email.trim().toLowerCase() === vendorEmail
+      ))
     ) {
       verified = true;
     }

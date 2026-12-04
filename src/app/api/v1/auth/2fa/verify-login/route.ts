@@ -1,14 +1,16 @@
 import { NextRequest } from 'next/server';
 import { normalizeRegionCode } from '@/server/auth';
-import { callWakeruUpstream } from '@/server/wakeruApiClient';
+import { callWakeruUpstream, getUpstreamPayload, isRecord } from '@/server/wakeruApiClient';
 import { buildAuthSessionResponse } from '@/server/sessionResponse';
 import { jsonError } from '@/server/response';
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const requestBody: unknown = await req.json().catch(() => ({}));
+    const body = isRecord(requestBody) ? requestBody : {};
     const regionCode = normalizeRegionCode(
-      body.regionCode || req.headers.get('x-region-code'),
+      (typeof body.regionCode === 'string' ? body.regionCode : null) ||
+      req.headers.get('x-region-code'),
     );
 
     const pending2faToken = String(body.pending2faToken || '').trim();
@@ -32,7 +34,7 @@ export async function POST(req: NextRequest) {
       regionCode,
     });
 
-    if (upstream.status >= 400 || !(upstream.data as any)?.success) {
+    if (upstream.status >= 400 || !upstream.data?.success) {
       return new Response(
         JSON.stringify(
           upstream.data || { success: false, message: 'Two-factor verification failed' },
@@ -44,12 +46,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const payload = ((upstream.data as any)?.data || upstream.data || {}) as Record<string, any>;
+    const payload = getUpstreamPayload(upstream.data);
     return buildAuthSessionResponse(payload, regionCode, {
       usedBackupCode: Boolean(payload?.usedBackupCode),
       backupCodesRemaining: payload?.backupCodesRemaining,
     });
-  } catch (err: any) {
-    return jsonError('INTERNAL_ERROR', err?.message || 'Two-factor verification failed', 500);
+  } catch (err: unknown) {
+    return jsonError(
+      'INTERNAL_ERROR',
+      err instanceof Error ? err.message : 'Two-factor verification failed',
+      500,
+    );
   }
 }
