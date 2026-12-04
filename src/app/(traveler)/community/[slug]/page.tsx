@@ -2,11 +2,28 @@ import React, { Suspense } from 'react';
 import type { Metadata } from 'next';
 import { CommunityBlueprintDetailClient } from './CommunityBlueprintDetailClient';
 import { RouteLoadingView } from '@/components/common/RouteBoundaries';
+import { buildPageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  title: 'Blueprint Details | TripSplit',
-  description: 'Inspect itinerary stops, budget estimates, and clone to your trips.',
-};
+function humanizeSlug(slug: string): string {
+  return decodeURIComponent(slug)
+    .replace(/[-_]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>;
+}): Promise<Metadata> {
+  const { slug } = await params;
+  const label = humanizeSlug(slug);
+  return buildPageMetadata({
+    title: `${label} — Wanderlust Itinerary Blueprint`,
+    description: `Inspect the ${label} day-by-day travel itinerary, stops, and estimated group budget on TripSplit, and clone it to your trip in one click.`,
+    path: `/community/${encodeURIComponent(slug)}`,
+    keywords: [label, 'wanderlust itinerary', 'group trip blueprint', 'TripSplit itinerary'],
+  });
+}
 
 export default async function CommunityBlueprintDetailPage({
   params,

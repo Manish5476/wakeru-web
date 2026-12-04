@@ -22,12 +22,20 @@ export async function GET(req: NextRequest) {
   });
 
   if (accessToken) {
-    const meRes = await callWakeruUpstream('/auth/me', {
-      method: 'GET',
-      accessToken,
-      refreshToken,
-      regionCode,
-    });
+    const [meRes, vsRes] = await Promise.all([
+      callWakeruUpstream('/auth/me', {
+        method: 'GET',
+        accessToken,
+        refreshToken,
+        regionCode,
+      }),
+      callWakeruUpstream('/vendor/session', {
+        method: 'GET',
+        accessToken,
+        refreshToken,
+        regionCode,
+      }).catch(() => null),
+    ]);
     for (const cookie of meRes.setCookieHeaders) {
       resHeaders.append('Set-Cookie', cookie);
     }
@@ -45,13 +53,6 @@ export async function GET(req: NextRequest) {
     const user = getUpstreamPayload(meRes.data).user || null;
     let vendor: Record<string, unknown> | null = null;
     let hasVendorAccount = false;
-
-    const vsRes = await callWakeruUpstream('/vendor/session', {
-      method: 'GET',
-      accessToken: meRes.accessToken || accessToken,
-      refreshToken: meRes.refreshToken || refreshToken,
-      regionCode,
-    }).catch(() => null);
 
     for (const cookie of vsRes?.setCookieHeaders || []) {
       resHeaders.append('Set-Cookie', cookie);

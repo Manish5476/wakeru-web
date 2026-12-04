@@ -1,17 +1,74 @@
 import React from 'react';
-import { Metadata } from 'next';
+import type { Metadata } from 'next';
+import { buildPageMetadata } from '@/lib/seo';
 import BusinessDetailClientPage from './client-page';
 
-export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: `Business Details | Wakeru Local`,
-    description: `View verified details, authentic reviews, and book services for this local business on Wakeru Local.`,
-    openGraph: {
-      title: `Business Details | Wakeru Local`,
-      description: `View verified details, authentic reviews, and book services.`,
-      type: 'website',
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const baseUrl = (
+    process.env.WAKERU_API_BASE_URL ||
+    'https://wakeru.onrender.com/api/v1'
+  ).replace(/\/+$/, '');
+
+  let title = 'Verified Stay & Local Venue Booking';
+  let description =
+    'View verified stay details, transparent host rates, amenities, and authentic traveler reviews on Wakeru Local.';
+  let imageUrl: string | undefined;
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2500);
+    const res = await fetch(`${baseUrl}/discover/businesses/${encodeURIComponent(id)}`, {
+      signal: controller.signal,
+      next: { revalidate: 1800 },
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      const json = (await res.json()) as {
+        data?: {
+          business?: {
+            name?: string;
+            city?: string;
+            category?: string;
+            description?: string;
+            coverImageUrl?: string;
+          };
+          name?: string;
+          city?: string;
+          description?: string;
+          coverImageUrl?: string;
+        };
+      };
+      const b = json?.data?.business || json?.data;
+      if (b?.name) {
+        title = b.city ? `${b.name} (${b.city}) — Book Direct` : `${b.name} — Book Direct`;
+        description =
+          b.description?.slice(0, 155) ||
+          `Book ${b.name}${b.city ? ` in ${b.city}` : ''} directly with verified local host pricing and zero OTA fees on Wakeru.`;
+        imageUrl = b.coverImageUrl;
+      }
     }
-  };
+  } catch {
+    // Use fallback metadata if upstream is unreachable during SSR/build
+  }
+
+  return buildPageMetadata({
+    title,
+    description,
+    path: `/discover/business/${encodeURIComponent(id)}`,
+    imageUrl,
+    keywords: [
+      title,
+      'hotel booking',
+      'villa booking',
+      'direct stay booking',
+      'Wakeru Local',
+    ],
+  });
 }
 
 export default function BusinessDetailPage() {

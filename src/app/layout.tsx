@@ -8,6 +8,12 @@ import {
 import Script from 'next/script';
 import './globals.css';
 import { themePresets } from '@/design-system/tokens/generated';
+import {
+  DEFAULT_DESCRIPTION,
+  SEO_KEYWORDS,
+  SITE_NAME,
+  SITE_URL,
+} from '@/lib/seo';
 import { AppProviders } from './providers';
 
 const displayFont = Bricolage_Grotesque({
@@ -61,10 +67,53 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'TripSplit — Group Travel Expenses & Smart Bill Splitting OS',
-  description:
-    'Effortlessly manage shared group travel expenses, multi-currency budgets with live FX rates, simplify group debts with min-cash-flow algorithms, and scan receipts with on-device AI.',
-  applicationName: 'TripSplit',
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: 'TripSplit × Wakeru — Group Travel Splitting, Direct Hotel Bookings & Wanderlust OS',
+    template: '%s | TripSplit × Wakeru',
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: SEO_KEYWORDS,
+  authors: [{ name: 'Wakeru', url: SITE_URL }],
+  creator: 'Wakeru',
+  publisher: 'Wakeru',
+  alternates: {
+    canonical: '/',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-snippet': -1,
+      'max-image-preview': 'large',
+      'max-video-preview': -1,
+    },
+  },
+  openGraph: {
+    title: 'TripSplit × Wakeru — Split Travel Bills, Book Hotels Directly & Explore',
+    description: DEFAULT_DESCRIPTION,
+    url: SITE_URL,
+    siteName: SITE_NAME,
+    type: 'website',
+    locale: 'en_IN',
+    images: [
+      {
+        url: '/opengraph-image',
+        width: 1200,
+        height: 630,
+        alt: 'TripSplit × Wakeru — Wanderlust Travel & Expense OS',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'TripSplit × Wakeru — Group Travel & Direct Stay OS',
+    description: DEFAULT_DESCRIPTION,
+    images: ['/opengraph-image'],
+  },
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,

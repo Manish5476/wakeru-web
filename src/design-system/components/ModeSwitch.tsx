@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getUserActiveMode } from '@/lib/roleHelpers';
 import { usePlatformFlags } from '@/hooks/usePlatformFlags';
+import { showToast } from '@/stores/toast.store';
 import { AppIcon } from './AppIcon';
 
 export interface ModeSwitchProps {
@@ -53,16 +54,23 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
 
   const isTraveler = activeMode !== 'vendor';
 
-  const handleSelect = async (mode: 'customer' | 'vendor') => {
+  useEffect(() => {
+    router.prefetch('/vendor');
+    router.prefetch('/dashboard');
+  }, [router]);
+
+  const handleSelect = (mode: 'customer' | 'vendor') => {
     if ((mode === 'customer' && isTraveler) || (mode === 'vendor' && !isTraveler)) {
       return;
     }
-    try {
-      await switchActiveMode(mode);
-      router.push(mode === 'vendor' ? '/vendor' : '/dashboard');
-    } catch {
-      // AuthContext surfaces error state
-    }
+    const targetRoute = mode === 'vendor' ? '/vendor' : '/dashboard';
+    router.push(targetRoute);
+    void switchActiveMode(mode).catch(() => {
+      showToast.error(
+        'Sync Delayed',
+        'Could not confirm workspace mode with server yet.',
+      );
+    });
   };
 
   return (
@@ -80,7 +88,7 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
         type="button"
         role="tab"
         aria-selected={isTraveler}
-        onClick={() => void handleSelect('customer')}
+        onClick={() => handleSelect('customer')}
         className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
         style={{
           minHeight: 'var(--token-semantic-sizes-control-sm)',
@@ -101,7 +109,7 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
         type="button"
         role="tab"
         aria-selected={!isTraveler}
-        onClick={() => void handleSelect('vendor')}
+        onClick={() => handleSelect('vendor')}
         className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
         style={{
           minHeight: 'var(--token-semantic-sizes-control-sm)',

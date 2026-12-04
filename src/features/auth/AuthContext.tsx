@@ -609,15 +609,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUserState({ ...prev, activeMode: mode });
     }
     try {
-      const response = await authApi.switchActiveMode(mode);
-      if (response.success && response.data?.user) {
-        const updated = response.data.user;
-        const confirmed = updated.activeMode || mode;
+      const shouldWarmVendor = mode === 'vendor' && !vendor;
+      const [modeResult, vendorResult] = await Promise.all([
+        authApi.switchActiveMode(mode),
+        shouldWarmVendor
+          ? apiClient.post('/vendor/session', {}).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      if (vendorResult) {
+        const vsPayload = getPayload(vendorResult);
+        if (vsPayload.hasVendorAccount === true || vsPayload.vendor) {
+          setVendor(normalizeVendor(vsPayload.vendor));
+          setHasVendorAccount(true);
+        }
+      }
+
+      if (modeResult.success && modeResult.data?.user) {
+        const updated = {
+          ...modeResult.data.user,
+          activeMode: modeResult.data.user.activeMode || mode,
+        };
+        const confirmed = updated.activeMode;
         writePersistedActiveMode(confirmed);
         setUserState(updated);
-        if (confirmed === 'vendor') {
-          await initAuth();
-        }
         return updated;
       }
       return user;
@@ -672,8 +687,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchToVendorSession = async (phone?: string) => {
-    await apiClient.post('/vendor/session', phone ? { phone } : {});
-    await initAuth();
+    const res = await apiClient.post('/vendor/session', phone ? { phone } : {});
+    const payload = getPayload(res);
+    setVendor(normalizeVendor(payload.vendor));
+    setHasVendorAccount(true);
+    writePersistedActiveMode('vendor');
+    setUserState((current) =>
+      current ? { ...current, activeMode: 'vendor' } : current,
+    );
   };
 
   const setRegionCode = async (region: RegionCode) => {

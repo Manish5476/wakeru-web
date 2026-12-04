@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   useActivateBusinessMode,
   useAllVendorBookingRequests,
@@ -28,10 +29,13 @@ type BizFilter = 'ALL' | 'VERIFIED' | 'PENDING';
 
 export default function VendorDashboardPage() {
   const router = useRouter();
+  const { hasVendorAccount: authHasVendor } = useAuth();
   const [filter, setFilter] = useState<BizFilter>('ALL');
 
   const { data: sessionData, isLoading: sessionLoading, refetch: refetchSession } = useVendorSession();
-  const hasVendor = Boolean(sessionData?.hasVendorAccount && sessionData?.vendor);
+  const hasVendor = Boolean(
+    authHasVendor || (sessionData?.hasVendorAccount && sessionData?.vendor),
+  );
 
   const { data: businesses = [], isLoading: bizLoading } = useVendorBusinesses(hasVendor);
   const { data: dashStats } = useVendorDashboard(hasVendor);

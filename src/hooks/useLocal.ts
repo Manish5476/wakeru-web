@@ -39,6 +39,7 @@ import type {
   MasterLookupEntry,
   MasterState,
   Reservation,
+  VendorProfile,
 } from '@/types/local.types';
 
 const MASTER_BOOTSTRAP_STORAGE_PREFIX = 'wakeru:master_bootstrap:';
@@ -802,8 +803,34 @@ export function useServiceTypes(category?: string) {
 // ============================================================
 
 export function useVendorSession() {
+  const { vendor, hasVendorAccount, isAuthenticated } = useAuth();
+  const seededVendor: VendorProfile | null =
+    vendor && typeof vendor.id === 'string'
+      ? {
+          id: vendor.id,
+          email: typeof vendor.email === 'string' ? vendor.email : '',
+          name: typeof vendor.name === 'string' ? vendor.name : 'Partner',
+          phone: typeof vendor.phone === 'string' ? vendor.phone : undefined,
+          status:
+            vendor.status === 'SUSPENDED' ||
+            vendor.status === 'suspended' ||
+            vendor.status === 'active'
+              ? vendor.status
+              : 'ACTIVE',
+        }
+      : null;
+
   return useQuery({
     queryKey: ['local', 'vendor', 'session'],
+    enabled: isAuthenticated,
+    staleTime: 60 * 1000,
+    initialData:
+      hasVendorAccount && seededVendor
+        ? {
+            hasVendorAccount: true,
+            vendor: seededVendor,
+          }
+        : undefined,
     queryFn: async () => {
       const res = await localVendorApi.getSession();
       return res.data;
