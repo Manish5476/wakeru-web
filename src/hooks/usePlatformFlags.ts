@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { configApi } from '@/api/config';
 import type { PlatformFlags, RegionLaunchConfig } from '@/types/local.types';
@@ -47,7 +48,13 @@ export function setCachedPlatformFlags(flags: PlatformFlags): void {
   }
 }
 
+const emptySubscribe = () => () => {};
+const getClientHydrated = () => true;
+const getServerHydrated = () => false;
+
 export function usePlatformFlags() {
+  const hydrated = useSyncExternalStore(emptySubscribe, getClientHydrated, getServerHydrated);
+
   const { data, isLoading, refetch } = useQuery({
     queryKey: PLATFORM_FLAGS_QUERY_KEY,
     queryFn: async () => {
@@ -63,12 +70,11 @@ export function usePlatformFlags() {
       }
       return getCachedPlatformFlags();
     },
-    initialData: getCachedPlatformFlags,
     staleTime: 60 * 1000,
     gcTime: 10 * 60 * 1000,
   });
 
-  const flags = data ?? DEFAULT_FLAGS;
+  const flags = data ?? (hydrated ? getCachedPlatformFlags() : DEFAULT_FLAGS);
 
   return {
     flags,

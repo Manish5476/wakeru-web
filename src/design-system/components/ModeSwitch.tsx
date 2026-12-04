@@ -20,6 +20,12 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
   const activeMode = getUserActiveMode(user);
   const { marketplaceEnabled } = usePlatformFlags();
 
+  useEffect(() => {
+    if (!marketplaceEnabled || !hasVendorAccount) return;
+    router.prefetch('/vendor');
+    router.prefetch('/dashboard');
+  }, [router, marketplaceEnabled, hasVendorAccount]);
+
   if (!marketplaceEnabled) {
     return null;
   }
@@ -53,11 +59,6 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
   }
 
   const isTraveler = activeMode !== 'vendor';
-
-  useEffect(() => {
-    router.prefetch('/vendor');
-    router.prefetch('/dashboard');
-  }, [router]);
 
   const handleSelect = (mode: 'customer' | 'vendor') => {
     if ((mode === 'customer' && isTraveler) || (mode === 'vendor' && !isTraveler)) {
