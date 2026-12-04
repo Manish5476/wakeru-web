@@ -1,25 +1,32 @@
-import React from 'react';
-import { GlassCard, GlassCardVariant, GlassCardPadding } from './GlassCard';
+'use client';
 
-export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
+import React, { type CSSProperties } from 'react';
+import { GlassCard, type GlassCardPadding, type GlassCardVariant } from './GlassCard';
+
+export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'style'> {
   variant?: GlassCardVariant;
-  padding?: GlassCardPadding;
+  padding?: GlassCardPadding | number;
   interactive?: boolean;
+  pressable?: boolean;
+  onPress?: () => void;
+  style?: CSSProperties;
 }
 
-export function Card({ 
+export function Card({
   variant = 'medium',
   padding = 'none',
   interactive = false,
-  className = '', 
-  children, 
-  ...props 
+  pressable = false,
+  className = '',
+  children,
+  ...props
 }: CardProps) {
   return (
-    <GlassCard 
+    <GlassCard
       variant={variant}
       padding={padding}
       interactive={interactive}
+      pressable={pressable}
       className={className}
       {...props}
     >
@@ -28,25 +35,64 @@ export function Card({
   );
 }
 
-export function CardHeader({ className = '', children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function CardHeader({
+  className = '',
+  children,
+  style,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`p-5 sm:p-6 border-b border-white/20 dark:border-white/10 ${className}`} {...props}>
+    <div
+      className={`border-b ${className}`}
+      style={{
+        padding: 'var(--token-semantic-spacing-card-padding)',
+        borderColor: 'var(--token-semantic-colors-border-subtle)',
+        ...style,
+      }}
+      {...props}
+    >
       {children}
     </div>
   );
 }
 
-export function CardTitle({ className = '', children, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
+export function CardTitle({
+  className = '',
+  children,
+  style,
+  ...props
+}: React.HTMLAttributes<HTMLHeadingElement>) {
   return (
-    <h3 className={`text-base sm:text-lg font-semibold tracking-tight text-[var(--color-wakeru-text-primary)] ${className}`} {...props}>
+    <h3
+      className={`font-semibold tracking-tight ${className}`}
+      style={{
+        color: 'var(--token-semantic-colors-text-primary)',
+        fontSize: 'var(--token-primitive-font-size-lg)',
+        lineHeight: 'var(--token-primitive-line-height-snug)',
+        ...style,
+      }}
+      {...props}
+    >
       {children}
     </h3>
   );
 }
 
-export function CardContent({ className = '', children, ...props }: React.HTMLAttributes<HTMLDivElement>) {
+export function CardContent({
+  className = '',
+  children,
+  style,
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={`p-5 sm:p-6 ${className}`} {...props}>
+    <div
+      className={className}
+      style={{
+        padding: 'var(--token-semantic-spacing-card-padding)',
+        ...style,
+      }}
+      {...props}
+    >
       {children}
     </div>
   );

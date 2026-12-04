@@ -8,16 +8,47 @@ import React, {
   useState,
 } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
-import type { IUser } from '@/types/user.types';
+import type { IUser, UserActiveMode } from '@/types/user.types';
 import { authApi } from '@/api/auth';
-import { apiClient, APIError, setRegionCode as setClientRegionCode, getRegionCode, type RegionCode } from '@/api/client';
+import { usersApi } from '@/api/users';
 import {
+  apiClient,
+  APIError,
+  getRegionCode,
+  setRegionCode as setClientRegionCode,
+  type RegionCode,
+} from '@/api/client';
+import {
+  firebaseGetFreshIdToken,
+  firebaseReauthenticateWithGoogle,
+  firebaseReauthenticateWithPassword,
+  firebaseReloadCurrentUser,
+  firebaseSendVerificationEmailCurrent,
   firebaseSignIn,
+  firebaseSignInWithGoogle,
   firebaseSignOut,
   firebaseSignUp,
   getFirebaseAuth,
   isFirebaseConfigured,
 } from '@/lib/firebaseAuth';
+import {
+  clearPersistedActiveMode,
+  readPersistedActiveMode,
+  resolveStartupActiveMode,
+  writePersistedActiveMode,
+} from '@/lib/roleHelpers';
+import { useThemeStore, type ThemeMode } from '@/stores/theme.store';
+
+export interface PendingTwoFactorState {
+  token: string;
+  email?: string;
+  method?: string;
+}
+
+export interface TwoFactorVerifyOutcome {
+  usedBackupCode?: boolean;
+  backupCodesRemaining?: number;
+}
 
 export interface LoginStepResult {
   requires2FA?: boolean;
@@ -36,15 +67,47 @@ interface AuthContextValue {
   hasVendorAccount: boolean;
   role: string | null;
   regionCode: RegionCode;
+  pending2fa: PendingTwoFactorState | null;
   isAuthenticated: boolean;
+  isInitialized: boolean;
   loading: boolean;
   error: string | null;
+  setUser: (user: IUser | null) => void;
+  clearError: () => void;
   login: (email: string, password?: string) => Promise<LoginStepResult | void>;
-  verifyTwoFactor: (pending2faToken: string, code: string, isBackupCode?: boolean) => Promise<void>;
-  register: (email: string, password: string, name: string, phone?: string) => Promise<void>;
+  loginWithGoogle: () => Promise<LoginStepResult | void>;
+  verifyTwoFactor: (
+    pending2faToken: string,
+    code: string,
+    isBackupCode?: boolean,
+  ) => Promise<TwoFactorVerifyOutcome | void>;
+  cancelPendingTwoFactor: () => void;
+  register: (
+    email: string,
+    password: string,
+    name: string,
+    phone?: string,
+  ) => Promise<void>;
   forgotPassword: (email: string) => Promise<void>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+    options?: { signOutOtherDevices?: boolean },
+  ) => Promise<void>;
+  setPassword: (
+    password: string,
+    options?: { signOutOtherDevices?: boolean; forceReauth?: boolean },
+  ) => Promise<void>;
   logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
   refreshUser: () => Promise<void>;
+  updateProfile: (data: Partial<IUser>) => Promise<IUser | null>;
+  switchActiveMode: (mode: UserActiveMode) => Promise<IUser | null>;
+  setUpiId: (upiId: string) => Promise<IUser | null>;
+  verifyUpi: () => Promise<boolean>;
+  resendVerificationEmail: (email?: string) => Promise<void>;
+  reloadFirebaseUser: () => Promise<void>;
+  reauthenticateForSensitiveAction: (password?: string) => Promise<string>;
   switchToVendorSession: (phone?: string) => Promise<void>;
   setRegionCode: (region: RegionCode) => Promise<void>;
   switchRole: (newRole: 'user' | 'admin' | 'business') => Promise<void>;
@@ -56,34 +119,49 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function hydrateUserMode(user: IUser): IUser {
+  const persisted = readPersistedActiveMode();
+  const resolved = resolveStartupActiveMode(user, persisted);
+  if (resolved !== user.activeMode) {
+    return { ...user, activeMode: resolved };
+  }
+  return user;
+}
+
 function normalizeBackendUser(value: unknown, firebaseUid?: string): IUser {
   if (!isRecord(value)) {
     throw new Error('Authentication response did not contain a backend user.');
   }
 
-  const backendId = typeof value._id === 'string' && value._id
-    ? value._id
-    : typeof value.id === 'string' && value.id
-      ? value.id
-      : undefined;
+  const backendId =
+    typeof value._id === 'string' && value._id
+      ? value._id
+      : typeof value.id === 'string' && value.id
+        ? value.id
+        : undefined;
   if (!backendId || typeof value.email !== 'string') {
-    throw new Error('Authentication response did not contain a valid backend user identity.');
+    throw new Error(
+      'Authentication response did not contain a valid backend user identity.',
+    );
   }
 
-  const displayName = typeof value.displayName === 'string'
-    ? value.displayName
-    : typeof value.name === 'string'
-      ? value.name
-      : value.email;
-  const role = value.role === 'premium' || value.role === 'business' || value.role === 'admin'
-    ? value.role
-    : 'user';
-  const returnedFirebaseUid = typeof value.firebaseUid === 'string'
-    ? value.firebaseUid
-    : firebaseUid;
+  const displayName =
+    typeof value.displayName === 'string'
+      ? value.displayName
+      : typeof value.name === 'string'
+        ? value.name
+        : value.email;
+  const role =
+    value.role === 'premium' ||
+    value.role === 'business' ||
+    value.role === 'admin'
+      ? value.role
+      : 'user';
+  const returnedFirebaseUid =
+    typeof value.firebaseUid === 'string' ? value.firebaseUid : firebaseUid;
 
-  return {
-    ...value,
+  const baseUser: IUser = {
+    ...(value as unknown as Partial<IUser>),
     _id: backendId,
     id: typeof value.id === 'string' ? value.id : undefined,
     displayName,
@@ -91,12 +169,13 @@ function normalizeBackendUser(value: unknown, firebaseUid?: string): IUser {
     role,
     ...(returnedFirebaseUid ? { firebaseUid: returnedFirebaseUid } : {}),
   } as IUser;
+
+  return hydrateUserMode(baseUser);
 }
 
 function getPayload(response: unknown): Record<string, unknown> {
   if (!isRecord(response)) return {};
-  const payload = isRecord(response.data) ? response.data : response;
-  return payload;
+  return isRecord(response.data) ? response.data : response;
 }
 
 function normalizeVendor(value: unknown): VendorContextData | null {
@@ -109,102 +188,126 @@ function normalizeVendor(value: unknown): VendorContextData | null {
   };
 }
 
+function syncPreferencesFromBackend() {
+  void usersApi
+    .getPreferences()
+    .then((res) => {
+      const payload = getPayload(res);
+      const prefs = isRecord(payload.preferences) ? payload.preferences : payload;
+      const appearance = isRecord(prefs.appearance) ? prefs.appearance : undefined;
+      const themeMode =
+        prefs.theme === 'light' ||
+        prefs.theme === 'dark' ||
+        prefs.theme === 'system'
+          ? (prefs.theme as ThemeMode)
+          : undefined;
+      if (appearance || themeMode) {
+        useThemeStore.getState().hydrateFromBackend(appearance, themeMode);
+      }
+    })
+    .catch(() => {
+      // Keep local preferences when offline or unauthenticated
+    });
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<IUser | null>(null);
+  const [user, setUserState] = useState<IUser | null>(null);
   const [vendor, setVendor] = useState<VendorContextData | null>(null);
   const [hasVendorAccount, setHasVendorAccount] = useState(false);
-  const [regionCode, setRegionState] = useState<RegionCode>(() => getRegionCode());
+  const [regionCode, setRegionState] = useState<RegionCode>(() =>
+    getRegionCode(),
+  );
   const [loading, setLoading] = useState(true);
+  const [isInitialized, setIsInitialized] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [pendingFirebaseUid, setPendingFirebaseUid] = useState<string | undefined>();
+  const [pendingFirebaseUid, setPendingFirebaseUid] = useState<
+    string | undefined
+  >();
+  const [pending2fa, setPending2fa] = useState<PendingTwoFactorState | null>(
+    null,
+  );
 
-  const applyAuthenticatedPayload = useCallback((
-    payload: Record<string, unknown>,
-    firebaseUid?: string,
-  ) => {
-    const resolvedUser = normalizeBackendUser(payload.user, firebaseUid);
-    setUser(resolvedUser);
-    setVendor(normalizeVendor(payload.vendor));
-    setHasVendorAccount(Boolean(payload.hasVendorAccount || payload.vendor));
-    if (typeof payload.regionCode === 'string') {
-      const code = payload.regionCode.toUpperCase();
-      if (code === 'IN' || code === 'US' || code === 'EU' || code === 'SEA') {
-        setRegionState(code);
-      }
-    }
+  const setUser = useCallback((nextUser: IUser | null) => {
+    setUserState(nextUser);
+  }, []);
+
+  const clearError = useCallback(() => {
     setError(null);
   }, []);
 
-  const loadAuthPayload = useCallback(async () => (
-    getPayload(await authApi.getProfile())
-  ), []);
-
-  const initAuth = useCallback(async (isActive: () => boolean = () => true) => {
-    try {
-      const payload = await loadAuthPayload();
-      if (!isActive()) return;
-
-      if (!payload.user) {
-        setUser(null);
-        setVendor(null);
-        setHasVendorAccount(false);
-        return;
+  const applyAuthenticatedPayload = useCallback(
+    (payload: Record<string, unknown>, firebaseUid?: string) => {
+      const resolvedUser = normalizeBackendUser(payload.user, firebaseUid);
+      setUserState(resolvedUser);
+      setVendor(normalizeVendor(payload.vendor));
+      setHasVendorAccount(Boolean(payload.hasVendorAccount || payload.vendor));
+      if (typeof payload.regionCode === 'string') {
+        const code = payload.regionCode.toUpperCase();
+        if (code === 'IN' || code === 'US' || code === 'EU' || code === 'SEA') {
+          setRegionState(code);
+        }
       }
+      setError(null);
+      syncPreferencesFromBackend();
+    },
+    [],
+  );
 
-      applyAuthenticatedPayload(payload);
-    } catch (authError) {
-      if (!isActive()) return;
-      if (authError instanceof APIError && authError.status === 401) {
-        setUser(null);
-        setVendor(null);
-        setHasVendorAccount(false);
-        return;
+  const loadAuthPayload = useCallback(async () => {
+    return getPayload(await authApi.getProfile());
+  }, []);
+
+  const initAuth = useCallback(
+    async (isActive: () => boolean = () => true) => {
+      try {
+        const payload = await loadAuthPayload();
+        if (!isActive()) return;
+
+        if (!payload.user) {
+          setUserState(null);
+          setVendor(null);
+          setHasVendorAccount(false);
+          return;
+        }
+
+        applyAuthenticatedPayload(payload);
+      } catch (authError) {
+        if (!isActive()) return;
+        if (authError instanceof APIError && authError.status === 401) {
+          setUserState(null);
+          setVendor(null);
+          setHasVendorAccount(false);
+          return;
+        }
+        setError(
+          authError instanceof Error
+            ? authError.message
+            : 'Unable to load the current session.',
+        );
+      } finally {
+        if (isActive()) {
+          setLoading(false);
+          setIsInitialized(true);
+        }
       }
-      setError(authError instanceof Error ? authError.message : 'Unable to load the current session.');
-    } finally {
-      if (isActive()) setLoading(false);
-    }
-  }, [applyAuthenticatedPayload, loadAuthPayload]);
+    },
+    [applyAuthenticatedPayload, loadAuthPayload],
+  );
 
   useEffect(() => {
     let cancelled = false;
-    const initializeSession = async () => {
-      try {
-        const payload = await loadAuthPayload();
-        if (cancelled) return;
-        if (!payload.user) {
-          setUser(null);
-          setVendor(null);
-          setHasVendorAccount(false);
-          return;
-        }
-        applyAuthenticatedPayload(payload);
-      } catch (authError) {
-        if (cancelled) return;
-        if (authError instanceof APIError && authError.status === 401) {
-          setUser(null);
-          setVendor(null);
-          setHasVendorAccount(false);
-          return;
-        }
-        setError(authError instanceof Error ? authError.message : 'Unable to load the current session.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    void initializeSession();
+    void Promise.resolve().then(() => initAuth(() => !cancelled));
     return () => {
       cancelled = true;
     };
-  }, [applyAuthenticatedPayload, loadAuthPayload]);
+  }, [initAuth]);
 
   useEffect(() => {
     if (!isFirebaseConfigured()) return;
     return onAuthStateChanged(getFirebaseAuth(), (firebaseUser) => {
-      setUser((current) => current
-        ? { ...current, firebaseUid: firebaseUser?.uid }
-        : current);
+      setUserState((current) =>
+        current ? { ...current, firebaseUid: firebaseUser?.uid } : current,
+      );
     });
   }, []);
 
@@ -216,6 +319,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const payload = getPayload(response);
     if (payload.requires2FA && typeof payload.pending2faToken === 'string') {
       setPendingFirebaseUid(firebaseUid);
+      setPending2fa({
+        token: payload.pending2faToken,
+        email:
+          typeof payload.email === 'string'
+            ? payload.email
+            : undefined,
+        method:
+          typeof payload.method === 'string'
+            ? payload.method
+            : 'totp',
+      });
       return {
         requires2FA: true,
         pending2faToken: payload.pending2faToken,
@@ -224,7 +338,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     applyAuthenticatedPayload(payload, firebaseUid);
   };
 
-  const login = async (email: string, password?: string): Promise<LoginStepResult | void> => {
+  const login = async (
+    email: string,
+    password?: string,
+  ): Promise<LoginStepResult | void> => {
     if (!email || !password) {
       throw new Error('Email and password are required to sign in.');
     }
@@ -241,21 +358,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: email.trim(),
           password,
         });
-        const payload = getPayload(vendorResponse);
-        applyAuthenticatedPayload(payload);
+        applyAuthenticatedPayload(getPayload(vendorResponse));
         return;
       }
-      return await completeFirebaseLogin(firebaseResult.idToken, firebaseResult.firebaseUid);
+      return await completeFirebaseLogin(
+        firebaseResult.idToken,
+        firebaseResult.firebaseUid,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Sign-in failed.';
+      setError(msg);
+      throw err;
     } finally {
       setLoading(false);
     }
   };
 
+  const loginWithGoogle = async (): Promise<LoginStepResult | void> => {
+    setLoading(true);
+    setError(null);
+    try {
+      const firebaseResult = await firebaseSignInWithGoogle();
+      return await completeFirebaseLogin(
+        firebaseResult.idToken,
+        firebaseResult.firebaseUid,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setError(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelPendingTwoFactor = useCallback(() => {
+    setPending2fa(null);
+    setPendingFirebaseUid(undefined);
+  }, []);
+
   const verifyTwoFactor = async (
     pending2faToken: string,
     code: string,
     isBackupCode = false,
-  ) => {
+  ): Promise<TwoFactorVerifyOutcome | void> => {
     setLoading(true);
     setError(null);
     try {
@@ -264,8 +410,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         code: code.trim(),
         isBackupCode,
       });
-      applyAuthenticatedPayload(getPayload(response), pendingFirebaseUid);
+      const payload = getPayload(response);
+      applyAuthenticatedPayload(payload, pendingFirebaseUid);
       setPendingFirebaseUid(undefined);
+      setPending2fa(null);
+      return {
+        usedBackupCode: Boolean(payload.usedBackupCode),
+        backupCodesRemaining:
+          typeof payload.backupCodesRemaining === 'number'
+            ? payload.backupCodesRemaining
+            : undefined,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '2FA verification failed.';
+      setError(msg);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -286,7 +445,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName: name,
         phone,
       });
-      await completeFirebaseLogin(firebaseResult.idToken, firebaseResult.firebaseUid);
+      await completeFirebaseLogin(
+        firebaseResult.idToken,
+        firebaseResult.firebaseUid,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Registration failed.';
+      setError(msg);
+      throw err;
     } finally {
       setLoading(false);
     }
@@ -296,6 +462,92 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await authApi.forgotPassword(email);
   };
 
+  const changePassword = async (
+    currentPassword: string,
+    newPassword: string,
+    options?: { signOutOtherDevices?: boolean },
+  ) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const targetEmail = user?.email;
+      if (!targetEmail) {
+        throw new Error('No email address found for your account.');
+      }
+      if (currentPassword === newPassword) {
+        throw new Error(
+          'New password must be different from your current password.',
+        );
+      }
+      const idToken = await firebaseReauthenticateWithPassword(
+        targetEmail,
+        currentPassword,
+      );
+      const response = await authApi.changePassword({
+        idToken,
+        newPassword,
+        signOutOtherDevices: options?.signOutOtherDevices !== false,
+      });
+      if (!response.success || !response.data?.user) {
+        throw new Error(response.message || 'Failed to update password.');
+      }
+      setUserState(
+        hydrateUserMode({ ...response.data.user, hasPassword: true }),
+      );
+      await firebaseReloadCurrentUser().catch(() => {});
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to change password.';
+      setError(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const setPassword = async (
+    password: string,
+    options?: { signOutOtherDevices?: boolean; forceReauth?: boolean },
+  ) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const idToken = await firebaseGetFreshIdToken(
+        Boolean(options?.forceReauth),
+      );
+      const response = await authApi.setPassword({
+        idToken,
+        newPassword: password,
+        signOutOtherDevices: options?.signOutOtherDevices !== false,
+      });
+      if (!response.success || !response.data?.user) {
+        throw new Error(response.message || 'Failed to set password.');
+      }
+      setUserState(
+        hydrateUserMode({ ...response.data.user, hasPassword: true }),
+      );
+      await firebaseReloadCurrentUser().catch(() => {});
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to set password.';
+      setError(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const reauthenticateForSensitiveAction = async (password?: string) => {
+    const targetEmail = user?.email;
+    if (password && password.trim()) {
+      if (!targetEmail) {
+        throw new Error('No email address found for your account.');
+      }
+      return firebaseReauthenticateWithPassword(targetEmail, password);
+    }
+    return firebaseReauthenticateWithGoogle();
+  };
+
   const logout = async () => {
     let logoutError: unknown;
     try {
@@ -303,7 +555,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch (caughtError) {
       logoutError = caughtError;
     }
-
+    clearPersistedActiveMode();
     if (isFirebaseConfigured()) {
       try {
         await firebaseSignOut();
@@ -311,17 +563,104 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logoutError ||= caughtError;
       }
     }
-
-    setUser(null);
+    setUserState(null);
     setVendor(null);
     setHasVendorAccount(false);
     setPendingFirebaseUid(undefined);
     if (logoutError) throw logoutError;
   };
 
+  const logoutAll = async () => {
+    await Promise.allSettled([authApi.logoutAll(), firebaseSignOut()]);
+    clearPersistedActiveMode();
+    setUserState(null);
+    setVendor(null);
+    setHasVendorAccount(false);
+    setPendingFirebaseUid(undefined);
+  };
+
   const refreshUser = async () => {
     setLoading(true);
     await initAuth();
+  };
+
+  const updateProfile = async (data: Partial<IUser>) => {
+    const response = await authApi.updateProfile(data);
+    if (response.success && response.data?.user) {
+      const updated = hydrateUserMode(response.data.user);
+      setUserState(updated);
+      return updated;
+    }
+    return null;
+  };
+
+  const switchActiveMode = async (mode: UserActiveMode) => {
+    const prev = user;
+    if (prev) {
+      writePersistedActiveMode(mode);
+      setUserState({ ...prev, activeMode: mode });
+    }
+    try {
+      const response = await authApi.switchActiveMode(mode);
+      if (response.success && response.data?.user) {
+        const updated = response.data.user;
+        const confirmed = updated.activeMode || mode;
+        writePersistedActiveMode(confirmed);
+        setUserState(updated);
+        if (confirmed === 'vendor') {
+          await initAuth();
+        }
+        return updated;
+      }
+      return user;
+    } catch (err) {
+      if (prev) {
+        writePersistedActiveMode(prev.activeMode || 'customer');
+        setUserState(prev);
+      }
+      throw err;
+    }
+  };
+
+  const setUpiId = async (upiId: string) => {
+    const response = await authApi.setUpiId(upiId);
+    if (response.success && response.data?.user) {
+      const updated = hydrateUserMode(response.data.user);
+      setUserState(updated);
+      return updated;
+    }
+    return null;
+  };
+
+  const verifyUpi = async () => {
+    const response = await authApi.verifyUpi();
+    if (response.success) {
+      await initAuth();
+      return Boolean(response.data?.upiVerified);
+    }
+    return false;
+  };
+
+  const resendVerificationEmail = async (email?: string) => {
+    const targetEmail = email || user?.email;
+    if (!targetEmail) {
+      throw new Error(
+        'No active user account or email found to send verification link.',
+      );
+    }
+    try {
+      await authApi.sendVerificationEmail(targetEmail);
+    } catch (backendErr) {
+      if (isFirebaseConfigured()) {
+        await firebaseSendVerificationEmailCurrent();
+      } else {
+        throw backendErr;
+      }
+    }
+  };
+
+  const reloadFirebaseUser = async () => {
+    await firebaseReloadCurrentUser();
   };
 
   const switchToVendorSession = async (phone?: string) => {
@@ -350,15 +689,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         hasVendorAccount,
         role: user?.role || null,
         regionCode,
+        pending2fa,
         isAuthenticated: Boolean(user),
+        isInitialized,
         loading,
         error,
+        setUser,
+        clearError,
         login,
+        loginWithGoogle,
         verifyTwoFactor,
+        cancelPendingTwoFactor,
         register,
         forgotPassword,
+        changePassword,
+        setPassword,
         logout,
+        logoutAll,
         refreshUser,
+        updateProfile,
+        switchActiveMode,
+        setUpiId,
+        verifyUpi,
+        resendVerificationEmail,
+        reloadFirebaseUser,
+        reauthenticateForSensitiveAction,
         switchToVendorSession,
         setRegionCode,
         switchRole,
@@ -372,7 +727,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error('useAuth must be used within an AuthProvider.');
   }
   return context;
 }

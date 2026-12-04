@@ -59,7 +59,6 @@ export default function BusinessMediaPage() {
       await vendorApi.uploadMedia(id, {
         url: mediaUrl.trim(),
         mediaType: isCover ? 'cover' : mediaType,
-        type: isCover ? 'cover' : mediaType,
         altText: altText.trim() || undefined,
         isCover,
       });

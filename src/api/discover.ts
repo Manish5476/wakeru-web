@@ -1,195 +1,470 @@
-import { fetchClient } from './client';
+import apiClient, { fetchClient } from './client';
 import type {
-  Business,
-  BusinessOffer,
-  BusinessService,
+  BookingCheckoutResult,
   BookingRequest,
-  Reservation,
+  Business,
+  BusinessConversation,
+  BusinessMessage,
+  BusinessOffer,
   BusinessReview,
-  VendorOrganizationPortfolio,
+  BusinessService,
+  InventoryHold,
+  Reservation,
+  ReviewSummary,
   ServiceTimeSlot,
-} from '../types/api';
+  VendorOrganizationPortfolio,
+} from '@/types/local.types';
 
 const SAVED_VENUES_KEY = 'wakeru_saved_venues';
 
-function unwrap<T>(res: any): T {
+function unwrap<T>(res: { data?: T } | T): T {
   if (res && typeof res === 'object' && 'data' in res && res.data !== undefined) {
-    return res.data as T;
+    return res.data;
   }
   return res as T;
 }
 
-export const discoveryApi = {
-  // Discovery
-  getNearbyBusinesses: (lat: number, lng: number, radius?: number): Promise<{ data: Business[] }> =>
-    fetchClient<{ data: Business[] }>('/discover/businesses/nearby', {
-      params: { lat, lng, radius },
-    }),
+export const localDiscoverApi = {
+  getNearbyBusinesses: (
+    lat: number,
+    lng: number,
+    radius?: number,
+    category?: string,
+  ) =>
+    apiClient.get<{ success: boolean; data: Business[] }>(
+      '/discover/businesses/nearby',
+      {
+        params: {
+          lat: String(lat),
+          lng: String(lng),
+          radiusKm: String(radius || 15),
+          category: category || undefined,
+        },
+      },
+    ),
 
   getDestinationBusinesses: (
     city: string,
     country: string,
     category?: string,
-  ): Promise<{ data: Business[] }> =>
-    fetchClient<{ data: Business[] }>('/discover/businesses/destination', {
-      params: { city, country, category },
-    }),
+  ) =>
+    apiClient.get<{ success: boolean; data: Business[] }>(
+      '/discover/businesses/destination',
+      { params: { city, country, category } },
+    ),
 
-  compareBusinesses: (ids: string): Promise<{ data: Business[] }> =>
-    fetchClient<{ data: Business[] }>('/discover/businesses/compare', {
-      params: { ids },
-    }),
+  compareBusinesses: (ids: string) =>
+    apiClient.get<{ success: boolean; data: Business[] }>(
+      '/discover/businesses/compare',
+      { params: { ids } },
+    ),
 
-  getBusinessDetail: async (id: string): Promise<Business> => {
-    const res = await fetchClient<any>(`/discover/businesses/${id}`);
-    return unwrap<Business>(res);
-  },
+  getBusinessDetail: (id: string) =>
+    apiClient.get<{ success: boolean; data: Business }>(
+      `/discover/businesses/${id}`,
+    ),
 
-  getOrganizationPortfolio: async (slug: string): Promise<VendorOrganizationPortfolio> => {
-    const res = await fetchClient<any>(`/discover/org/${encodeURIComponent(slug)}`);
-    return unwrap<VendorOrganizationPortfolio>(res);
-  },
+  getOrganizationPortfolio: (slug: string) =>
+    apiClient.get<{ success: boolean; data: VendorOrganizationPortfolio }>(
+      `/discover/org/${encodeURIComponent(slug)}`,
+    ),
 
-  // Services, Time Slots & Inventory Holds
-  getBusinessServices: (id: string): Promise<{ data: BusinessService[] }> =>
-    fetchClient<{ data: BusinessService[] }>(`/discover/businesses/${id}/services`),
-
-  getServiceTimeSlots: async (
+  getServiceTimeSlots: (
     serviceId: string,
     params?: { from?: string; to?: string },
-  ): Promise<{ data: ServiceTimeSlot[] }> => {
-    const res = await fetchClient<any>(`/discover/services/${serviceId}/time-slots`, { params });
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
+  ) =>
+    apiClient.get<{ success: boolean; data: ServiceTimeSlot[] }>(
+      `/discover/services/${serviceId}/time-slots`,
+      params ? { params } : undefined,
+    ),
 
-  createServiceHold: (serviceId: string, payload: any, idempotencyKey?: string) =>
-    fetchClient<any>(`/discover/services/${serviceId}/holds`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      idempotencyKey,
-    }),
+  createServiceHold: (
+    serviceId: string,
+    payload: {
+      businessId?: string;
+      schedulingMode?: string;
+      startAt: string;
+      endAt: string;
+      slotId?: string;
+      quantity?: number;
+      ttlMinutes?: number;
+      idempotencyKey?: string;
+    },
+  ) =>
+    apiClient.post<{ success: boolean; data: InventoryHold }>(
+      `/discover/services/${serviceId}/holds`,
+      payload,
+      payload.idempotencyKey
+        ? { idempotencyKey: payload.idempotencyKey }
+        : undefined,
+    ),
 
   releaseServiceHold: (holdId: string) =>
-    fetchClient<any>(`/discover/holds/${holdId}`, { method: 'DELETE' }),
+    apiClient.delete<{ success: boolean; data?: InventoryHold }>(
+      `/discover/holds/${holdId}`,
+    ),
 
   checkoutBooking: (
     bookingRequestId: string,
-    payload: { paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST'; idempotencyKey?: string },
+    payload: {
+      paymentMode: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+      idempotencyKey?: string;
+    },
   ) =>
-    fetchClient<any>(`/discover/bookings/${bookingRequestId}/checkout`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      idempotencyKey: payload.idempotencyKey,
-    }),
+    apiClient.post<{ success: boolean; data: BookingCheckoutResult }>(
+      `/discover/bookings/${bookingRequestId}/checkout`,
+      payload,
+      payload.idempotencyKey
+        ? { idempotencyKey: payload.idempotencyKey }
+        : undefined,
+    ),
+
+  notifySandboxPaymentWebhook: (
+    provider: 'razorpay' | 'stripe',
+    payload: Record<string, unknown>,
+  ) =>
+    apiClient.post<{ success: boolean; data?: Record<string, unknown> }>(
+      provider === 'stripe'
+        ? '/discover/payments/webhook/stripe'
+        : '/discover/payments/webhook',
+      payload,
+    ),
+
+  getBusinessServices: (id: string) =>
+    apiClient.get<{ success: boolean; data: BusinessService[] }>(
+      `/discover/businesses/${id}/services`,
+    ),
 
   getBusinessOffers: (id: string) =>
-    fetchClient<{ data: BusinessOffer[] }>(`/discover/businesses/${id}/offers`),
+    apiClient.get<{ success: boolean; data: BusinessOffer[] }>(
+      `/discover/businesses/${id}/offers`,
+    ),
 
-  recordInteraction: (id: string, type: 'view' | 'click' | 'save' | 'share') =>
-    fetchClient(`/discover/businesses/${id}/interactions`, {
-      method: 'POST',
-      body: JSON.stringify({ type }),
+  getBusinessReviews: (id: string) =>
+    apiClient.get<{ success: boolean; data: BusinessReview[] }>(
+      `/discover/businesses/${id}/reviews`,
+    ),
+
+  getReviewsSummary: (id: string) =>
+    apiClient.get<{ success: boolean; data: ReviewSummary }>(
+      `/discover/businesses/${id}/reviews/summary`,
+    ),
+
+  recordInteraction: (
+    id: string,
+    type: 'call' | 'whatsapp' | 'directions' | 'view' | 'enquiry' | 'click' | 'save' | 'share',
+  ) =>
+    apiClient.post<{ success: boolean }>(
+      `/discover/businesses/${id}/interactions`,
+      { type, interactionType: type },
+    ),
+
+  reportBusiness: (id: string, reason: string, details?: string) =>
+    apiClient.post<{ success: boolean }>(`/discover/businesses/${id}/report`, {
+      reason,
+      details,
     }),
 
-  reportBusiness: (id: string, reason: string) =>
-    fetchClient(`/discover/businesses/${id}/report`, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    }),
-
-  // Bookings
-  createBookingRequest: async (
+  checkAvailability: (
     businessId: string,
-    payload: any,
-    idempotencyKey: string,
-  ): Promise<BookingRequest> => {
-    const res = await fetchClient<any>(
-      `/discover/businesses/${businessId}/booking-requests`,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-        idempotencyKey,
-      },
-    );
-    return unwrap<BookingRequest>(res);
-  },
+    params: {
+      serviceId?: string;
+      checkIn: string;
+      checkOut?: string;
+      unitsNeeded?: number;
+    },
+  ) =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        businessId: string;
+        serviceId: string;
+        serviceName?: string;
+        available: boolean;
+        availableUnits: number;
+        totalInventory: number;
+        bookedUnits: number;
+        startAt: string;
+        endAt: string;
+      };
+    }>(`/discover/businesses/${businessId}/availability`, { params }),
 
-  getTravelerBookings: (): Promise<{ data: BookingRequest[] }> =>
-    fetchClient<{ data: BookingRequest[] }>('/discover/traveler/bookings'),
+  createBookingRequest: (
+    businessId: string,
+    payload: {
+      serviceId?: string;
+      bookingDate: string;
+      checkInDate?: string;
+      checkOutDate?: string;
+      guestCount?: number;
+      unitsCount?: number;
+      tripId?: string;
+      notes?: string;
+      idempotencyKey?: string;
+      holdId?: string;
+      blueprintId?: string;
+      paymentMode?: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+      customInputs?: Record<string, unknown>;
+    },
+  ) => {
+    const cleanBody: Record<string, unknown> = {
+      bookingDate: payload.bookingDate,
+      guestCount: Number(payload.guestCount) || 1,
+      unitsCount: Number(payload.unitsCount) || 1,
+    };
+    if (payload.serviceId) cleanBody.serviceId = payload.serviceId;
+    if (payload.checkInDate) cleanBody.checkInDate = payload.checkInDate;
+    if (payload.checkOutDate) cleanBody.checkOutDate = payload.checkOutDate;
+    if (payload.tripId) cleanBody.tripId = payload.tripId;
+    if (payload.notes) cleanBody.notes = payload.notes;
+    if (payload.holdId) cleanBody.holdId = payload.holdId;
+    if (payload.blueprintId) cleanBody.blueprintId = payload.blueprintId;
+    if (payload.paymentMode) cleanBody.paymentMode = payload.paymentMode;
+    if (payload.customInputs) cleanBody.customInputs = payload.customInputs;
+    if (payload.idempotencyKey) {
+      cleanBody.idempotencyKey = payload.idempotencyKey;
+    }
+
+    return apiClient.post<{ success: boolean; data: BookingRequest }>(
+      `/discover/businesses/${businessId}/booking-requests`,
+      cleanBody,
+      payload.idempotencyKey
+        ? { idempotencyKey: payload.idempotencyKey }
+        : undefined,
+    );
+  },
 
   cancelBookingRequest: (requestId: string, reason?: string) =>
-    fetchClient<any>(`/discover/booking-requests/${requestId}/cancel`, {
-      method: 'POST',
-      body: JSON.stringify(reason ? { reason } : {}),
-    }),
+    apiClient.post<{ success: boolean; data?: BookingRequest }>(
+      `/discover/booking-requests/${requestId}/cancel`,
+      reason ? { reason } : {},
+    ),
 
-  getBookingDetail: async (id: string): Promise<BookingRequest> => {
-    const res = await fetchClient<any>(`/discover/traveler/bookings/${id}`);
-    return unwrap<BookingRequest>(res);
-  },
+  getTravelerBookings: (params?: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{ success: boolean; data: BookingRequest[] }>(
+      '/discover/traveler/bookings',
+      params ? { params } : undefined,
+    ),
 
-  getReservationDetail: async (id: string): Promise<Reservation> => {
-    const res = await fetchClient<any>(`/discover/traveler/reservations/${id}`);
-    return unwrap<Reservation>(res);
-  },
+  getTravelerBookingDetail: (id: string) =>
+    apiClient.get<{ success: boolean; data: BookingRequest }>(
+      `/discover/traveler/bookings/${id}`,
+    ),
 
   getTravelerReservationDetail: (id: string) =>
-    fetchClient<any>(`/discover/traveler/reservations/${id}`),
+    apiClient.get<{ success: boolean; data: Reservation }>(
+      `/discover/traveler/reservations/${id}`,
+    ),
 
-  // Local Saved Bookmark IDs (data fetched live from compareBusinesses)
+  createReview: (
+    businessId: string,
+    payload: {
+      rating: number;
+      comment?: string;
+      provenance:
+        | 'VERIFIED_BOOKING'
+        | 'VERIFIED_SERVICE'
+        | 'VERIFIED_STAY'
+        | 'DIRECT';
+      reservationId?: string;
+    },
+  ) =>
+    apiClient.post<{ success: boolean; data: BusinessReview }>(
+      `/discover/businesses/${businessId}/reviews`,
+      payload,
+    ),
+
+  reportReview: (reviewId: string, reason: string) =>
+    apiClient.post<{ success: boolean }>(
+      `/discover/reviews/${reviewId}/report`,
+      { reason },
+    ),
+
+  recordAdEvent: (
+    campaignId: string,
+    type: 'impression' | 'click' | 'view' | 'business_view',
+    meta?: {
+      businessId?: string;
+      placement?:
+        | 'trip_local_feed'
+        | 'trip_local_map'
+        | 'trip_destination_page'
+        | 'sponsored_business_card'
+        | 'analytics_sponsor'
+        | 'discovery_page'
+        | 'organic';
+      sessionId?: string;
+      servingToken?: string;
+      tripContext?: string;
+    },
+  ) =>
+    apiClient.post<{ success: boolean }>('/discover/events', {
+      eventType: type,
+      placement: meta?.placement || 'discovery_page',
+      businessId: meta?.businessId || campaignId,
+      campaignId,
+      sessionId: meta?.sessionId,
+      servingToken: meta?.servingToken,
+      tripContext: meta?.tripContext,
+    }),
+
+  getEligibleCampaigns: (category?: string, city?: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: Array<Record<string, unknown>>;
+    }>('/discover/campaigns/eligible', {
+      params: { category, city },
+    }),
+
+  getConversations: () =>
+    apiClient.get<{ success: boolean; data: BusinessConversation[] }>(
+      '/discover/traveler/conversations',
+    ),
+
+  startConversation: (
+    businessId: string,
+    payload?: { message?: string; bookingRequestId?: string },
+  ) =>
+    apiClient.post<{
+      success: boolean;
+      data: {
+        conversation: BusinessConversation;
+        message?: BusinessMessage | null;
+      };
+    }>(`/discover/businesses/${businessId}/conversations`, payload || {}),
+
+  getConversationMessages: (conversationId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { conversation: BusinessConversation; messages: BusinessMessage[] };
+    }>(`/discover/traveler/conversations/${conversationId}/messages`),
+
+  sendConversationMessage: (
+    conversationId: string,
+    body: string,
+    bookingRequestId?: string,
+  ) =>
+    apiClient.post<{
+      success: boolean;
+      data: { conversation: BusinessConversation; message: BusinessMessage };
+    }>(`/discover/traveler/conversations/${conversationId}/messages`, {
+      body,
+      ...(bookingRequestId ? { bookingRequestId } : {}),
+    }),
+};
+
+export const discoveryApi = {
+  ...localDiscoverApi,
+  getBusinessDetail: async (id: string): Promise<Business> => {
+    const res = await fetchClient<{ data: Business }>(
+      `/discover/businesses/${id}`,
+    );
+    return unwrap<Business>(res);
+  },
+  getOrganizationPortfolio: async (
+    slug: string,
+  ): Promise<VendorOrganizationPortfolio> => {
+    const res = await fetchClient<{ data: VendorOrganizationPortfolio }>(
+      `/discover/org/${encodeURIComponent(slug)}`,
+    );
+    return unwrap<VendorOrganizationPortfolio>(res);
+  },
+  createServiceHold: (
+    serviceId: string,
+    payload: {
+      businessId?: string;
+      schedulingMode?: string;
+      startAt: string;
+      endAt: string;
+      slotId?: string;
+      quantity?: number;
+      ttlMinutes?: number;
+    },
+    idempotencyKey?: string,
+  ) =>
+    localDiscoverApi.createServiceHold(serviceId, {
+      ...payload,
+      idempotencyKey,
+    }),
+  createBookingRequest: async (
+    businessId: string,
+    payload: {
+      serviceId?: string;
+      bookingDate: string;
+      checkInDate?: string;
+      checkOutDate?: string;
+      guestCount?: number;
+      unitsCount?: number;
+      tripId?: string;
+      notes?: string;
+      holdId?: string;
+      blueprintId?: string;
+      paymentMode?: 'ONLINE_ESCROW' | 'PAY_AT_HOST';
+      customInputs?: Record<string, unknown>;
+    },
+    idempotencyKey?: string,
+  ): Promise<BookingRequest> => {
+    const res = await localDiscoverApi.createBookingRequest(businessId, {
+      ...payload,
+      idempotencyKey,
+    });
+    return unwrap<BookingRequest>(res);
+  },
+  getBookingDetail: async (id: string): Promise<BookingRequest> => {
+    const res = await localDiscoverApi.getTravelerBookingDetail(id);
+    return unwrap<BookingRequest>(res);
+  },
+  getReservationDetail: async (id: string): Promise<Reservation> => {
+    const res = await localDiscoverApi.getTravelerReservationDetail(id);
+    return unwrap<Reservation>(res);
+  },
+  getBusinessReviewsSummary: (id: string) =>
+    localDiscoverApi.getReviewsSummary(id),
+  createReview: async (
+    businessId: string,
+    payload: {
+      rating: number;
+      comment?: string;
+      provenance:
+        | 'VERIFIED_BOOKING'
+        | 'VERIFIED_SERVICE'
+        | 'VERIFIED_STAY'
+        | 'DIRECT';
+      reservationId?: string;
+    },
+    _idempotencyKey?: string,
+  ): Promise<BusinessReview> => {
+    void _idempotencyKey;
+    const res = await localDiscoverApi.createReview(businessId, payload);
+    return unwrap<BusinessReview>(res);
+  },
   getSavedVenueIds: (): string[] => {
     if (typeof window === 'undefined') return [];
     try {
       const raw = localStorage.getItem(SAVED_VENUES_KEY);
-      if (raw) return JSON.parse(raw);
-    } catch {}
+      if (raw) {
+        const parsed: unknown = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id): id is string => typeof id === 'string');
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
     return [];
   },
-
   toggleSaveVenue: (venueId: string): boolean => {
     if (typeof window === 'undefined') return false;
     const current = discoveryApi.getSavedVenueIds();
     const isSaved = !current.includes(venueId);
-    const updated = isSaved ? [venueId, ...current] : current.filter(id => id !== venueId);
+    const updated = isSaved
+      ? [venueId, ...current]
+      : current.filter((id) => id !== venueId);
     localStorage.setItem(SAVED_VENUES_KEY, JSON.stringify(updated));
     return isSaved;
   },
-
-  // Reviews
-  getBusinessReviews: (id: string): Promise<{ data: BusinessReview[] }> =>
-    fetchClient<{ data: BusinessReview[] }>(`/discover/businesses/${id}/reviews`),
-
-  getBusinessReviewsSummary: (id: string) =>
-    fetchClient(`/discover/businesses/${id}/reviews/summary`),
-
-  createReview: async (
-    businessId: string,
-    payload: any,
-    idempotencyKey: string,
-  ): Promise<BusinessReview> => {
-    const res = await fetchClient<any>(`/discover/businesses/${businessId}/reviews`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-      idempotencyKey,
-    });
-    return unwrap<BusinessReview>(res);
-  },
-
-  reportReview: (reviewId: string, reason: string) =>
-    fetchClient(`/discover/reviews/${reviewId}/report`, {
-      method: 'POST',
-      body: JSON.stringify({ reason }),
-    }),
-
-  // Advertising
-  recordAdEvent: (campaignId: string, type: 'impression' | 'click') =>
-    fetchClient('/discover/events', {
-      method: 'POST',
-      body: JSON.stringify({ campaignId, type }),
-    }),
-
-  getEligibleCampaigns: (category: string, city: string) =>
-    fetchClient<any>('/discover/campaigns/eligible', {
-      params: { category, city },
-    }),
 };

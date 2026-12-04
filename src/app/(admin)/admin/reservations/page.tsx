@@ -16,7 +16,7 @@ export default function AdminReservationsPage() {
       setLoading(true);
       try {
         const res = await adminApi.getReservations();
-        setReservations(res?.data ? res.data : res || []);
+        setReservations(Array.isArray(res?.data) ? res.data : []);
       } catch (e) {
         console.error(e);
       } finally {

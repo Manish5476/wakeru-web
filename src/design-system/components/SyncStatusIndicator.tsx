@@ -1,17 +1,17 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { AppIcon } from './AppIcon';
+import React, { useEffect, useState } from 'react';
 
 export interface SyncStatusIndicatorProps {
   className?: string;
 }
 
 export function SyncStatusIndicator({ className = '' }: SyncStatusIndicatorProps) {
-  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine : true,
+  );
 
   useEffect(() => {
-    setIsOnline(navigator.onLine);
     const handleOnline = () => setIsOnline(true);
     const handleOffline = () => setIsOnline(false);
 
@@ -26,24 +26,37 @@ export function SyncStatusIndicator({ className = '' }: SyncStatusIndicatorProps
 
   return (
     <div
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-300 border ${
+      className={`inline-flex items-center gap-1.5 rounded-full text-xs font-semibold border transition-colors ${className}`}
+      style={{
+        paddingInline: 'var(--token-primitive-spacing-2-5)',
+        paddingBlock: 'var(--token-primitive-spacing-1)',
+        backgroundColor: isOnline
+          ? 'var(--token-semantic-colors-feedback-success-background)'
+          : 'var(--token-semantic-colors-feedback-error-background)',
+        color: isOnline
+          ? 'var(--token-semantic-colors-feedback-success-text)'
+          : 'var(--token-semantic-colors-feedback-error-text)',
+        borderColor: isOnline
+          ? 'var(--token-semantic-colors-feedback-success-border)'
+          : 'var(--token-semantic-colors-feedback-error-border)',
+      }}
+      title={
         isOnline
-          ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
-          : 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/20'
-      } ${className}`}
-      title={isOnline ? 'Real-time WebSocket & API connection active' : 'Network offline: Using local offline storage'}
+          ? 'Live cloud synchronization active'
+          : 'Network offline — waiting for connection'
+      }
     >
-      <span className="relative flex h-2 w-2">
-        {isOnline && (
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-        )}
-        <span
-          className={`relative inline-flex rounded-full h-2 w-2 ${
-            isOnline ? 'bg-emerald-500' : 'bg-rose-500'
-          }`}
-        ></span>
-      </span>
-      <span>{isOnline ? 'Live Cloud Sync' : 'Offline Vault'}</span>
+      <span
+        className="inline-flex rounded-full"
+        style={{
+          width: 'var(--token-primitive-spacing-2)',
+          height: 'var(--token-primitive-spacing-2)',
+          backgroundColor: isOnline
+            ? 'var(--token-semantic-colors-feedback-success)'
+            : 'var(--token-semantic-colors-feedback-danger)',
+        }}
+      />
+      <span>{isOnline ? 'Live Sync' : 'Offline'}</span>
     </div>
   );
 }

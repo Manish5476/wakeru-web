@@ -1,48 +1,163 @@
 import apiClient, { ApiResponse } from './client';
-import { ISettlement } from '@/types/settlement.types';
+import {
+  ISettlement,
+  ISettlementSummary,
+  ISettlementTransaction,
+} from '@/types/settlement.types';
 
 export const settlementsApi = {
-  getSettlement: async (tripId: string): Promise<ApiResponse<{ settlement: ISettlement; summary?: any }>> => {
+  getSettlement: async (
+    tripId: string,
+  ): Promise<
+    ApiResponse<{ settlement: ISettlement; summary?: ISettlementSummary }>
+  > => {
     return apiClient.get(`/settlements/trip/${tripId}`);
   },
 
-  calculateSettlement: async (tripId: string): Promise<ApiResponse<{ settlement: ISettlement }>> => {
+  calculateSettlement: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ settlement: ISettlement }>> => {
     return apiClient.post(`/settlements/trip/${tripId}/calculate`);
   },
 
-  initiatePayment: async (tripId: string, transactionId: string): Promise<ApiResponse<{ transaction: any; upiDeepLink: string }>> => {
+  initiatePayment: async (
+    tripId: string,
+    transactionId: string,
+  ): Promise<
+    ApiResponse<{ transaction: ISettlementTransaction; upiDeepLink: string }>
+  > => {
     return apiClient.post(`/settlements/trip/${tripId}/pay`, { transactionId });
   },
 
-  confirmTransaction: async (tripId: string, transactionId: string, notes?: string): Promise<ApiResponse<{ settlement: ISettlement; isFullySettled: boolean }>> => {
-    return apiClient.post(`/settlements/trip/${tripId}/transactions/${transactionId}/confirm`, { notes });
+  confirmPayment: async (
+    tripId: string,
+    transactionId: string,
+  ): Promise<
+    ApiResponse<{ settlement: ISettlement; isFullySettled: boolean }>
+  > => {
+    return apiClient.post(`/settlements/trip/${tripId}/confirm`, {
+      transactionId,
+    });
   },
 
-  disputePayment: async (tripId: string, transactionId: string): Promise<ApiResponse<{ settlement: ISettlement }>> => {
-    return apiClient.post(`/settlements/trip/${tripId}/dispute`, { transactionId });
+  confirmTransaction: async (
+    tripId: string,
+    transactionId: string,
+    notes?: string,
+  ): Promise<
+    ApiResponse<{ settlement: ISettlement; isFullySettled: boolean }>
+  > => {
+    return apiClient.post(
+      `/settlements/trip/${tripId}/transactions/${transactionId}/confirm`,
+      { notes },
+    );
   },
 
-  settleSingle: async (tripId: string, transactionId: string): Promise<ApiResponse<{ transaction: any; settlement: ISettlement }>> => {
-    return apiClient.post(`/settlements/trip/${tripId}/transactions/${transactionId}/settle`);
+  disputePayment: async (
+    tripId: string,
+    transactionId: string,
+  ): Promise<ApiResponse<{ settlement: ISettlement }>> => {
+    return apiClient.post(`/settlements/trip/${tripId}/dispute`, {
+      transactionId,
+    });
   },
 
-  settleAll: async (tripId: string): Promise<ApiResponse<{ settlement: ISettlement; isFullySettled: boolean }>> => {
+  settleSingle: async (
+    tripId: string,
+    transactionId: string,
+  ): Promise<
+    ApiResponse<{ transaction: ISettlementTransaction; settlement: ISettlement }>
+  > => {
+    return apiClient.post(
+      `/settlements/trip/${tripId}/transactions/${transactionId}/settle`,
+    );
+  },
+
+  rejectPayment: async (
+    tripId: string,
+    transactionId: string,
+    reason: string,
+  ): Promise<ApiResponse<{ settlement: ISettlement }>> => {
+    return apiClient.post(
+      `/settlements/trip/${tripId}/transactions/${transactionId}/reject`,
+      { reason },
+    );
+  },
+
+  remindPayer: async (
+    tripId: string,
+    transactionId: string,
+  ): Promise<ApiResponse<{ message: string }>> => {
+    return apiClient.post(
+      `/settlements/trip/${tripId}/transactions/${transactionId}/remind`,
+    );
+  },
+
+  revertPayment: async (
+    tripId: string,
+    transactionId: string,
+    reason?: string,
+  ): Promise<
+    ApiResponse<{ transaction: ISettlementTransaction; settlement: ISettlement }>
+  > => {
+    return apiClient.post(
+      `/settlements/trip/${tripId}/transactions/${transactionId}/revert`,
+      { reason },
+    );
+  },
+
+  settleAll: async (
+    tripId: string,
+  ): Promise<
+    ApiResponse<{ settlement: ISettlement; isFullySettled: boolean }>
+  > => {
     return apiClient.post(`/settlements/trip/${tripId}/settle-all`);
   },
 
-  getMySettlements: async (): Promise<ApiResponse<any>> => {
+  settleSelected: async (
+    tripId: string,
+    transactionIds: string[],
+  ): Promise<
+    ApiResponse<{ settlement: ISettlement; isFullySettled: boolean }>
+  > => {
+    return apiClient.post(`/settlements/trip/${tripId}/settle-selected`, {
+      transactionIds,
+    });
+  },
+
+  getMySettlements: async (): Promise<
+    ApiResponse<{ settlements: ISettlement[]; summary?: Record<string, unknown> }>
+  > => {
     return apiClient.get('/settlements/mine');
   },
 
-  getSummary: async (tripId: string): Promise<ApiResponse<any>> => {
+  getSummary: async (
+    tripId: string,
+  ): Promise<ApiResponse<ISettlementSummary>> => {
     return apiClient.get(`/settlements/trip/${tripId}/summary`);
   },
 
-  exportSettlement: async (tripId: string, format: 'json' | 'csv' = 'json'): Promise<ApiResponse<any>> => {
-    return apiClient.get(`/settlements/trip/${tripId}/export`, { params: { format } });
+  retryPayment: async (
+    tripId: string,
+    transactionId: string,
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
+    return apiClient.post(`/settlements/trip/${tripId}/retry`, {
+      transactionId,
+    });
   },
 
-  getSettlementHistory: async (tripId: string): Promise<ApiResponse<any>> => {
+  exportSettlement: async (
+    tripId: string,
+    format: 'json' | 'csv' = 'json',
+  ): Promise<ApiResponse<Record<string, unknown>> | string> => {
+    return apiClient.get(`/settlements/trip/${tripId}/export`, {
+      params: { format },
+    });
+  },
+
+  getSettlementHistory: async (
+    tripId: string,
+  ): Promise<ApiResponse<Array<Record<string, unknown>>>> => {
     return apiClient.get(`/settlements/trip/${tripId}/history`);
   },
 };

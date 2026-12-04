@@ -3,9 +3,15 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import type { UserRole } from '@/server/types';
+import type { IUser } from '@/types/user.types';
 import { useAuth } from './AuthContext';
 import { Button } from '@/design-system/components/Button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@/design-system/components/Card';
 
 interface RoleGuardProps {
   children: React.ReactNode;
@@ -14,7 +20,7 @@ interface RoleGuardProps {
 }
 
 function normalizeUserRoles(
-  user: any,
+  user: IUser | null,
   hasVendorAccount: boolean,
 ): UserRole[] {
   const roles = new Set<UserRole>();
@@ -23,31 +29,41 @@ function normalizeUserRoles(
   const rawList: string[] = [
     ...(Array.isArray(user.roles) ? user.roles : []),
     ...(user.role ? [user.role] : []),
-  ].map((r: string) => String(r).toLowerCase());
+  ].map((r) => String(r).toLowerCase());
 
-  if (rawList.some(r => r === 'admin' || r === 'superadmin')) {
+  if (rawList.some((r) => r === 'admin' || r === 'superadmin')) {
     roles.add('ADMIN');
     roles.add('VENDOR');
     roles.add('TRAVELER');
   }
-  if (hasVendorAccount || rawList.some(r => r === 'business' || r === 'vendor')) {
+  if (
+    hasVendorAccount ||
+    rawList.some((r) => r === 'business' || r === 'vendor')
+  ) {
     roles.add('VENDOR');
   }
-  if (roles.size === 0 || rawList.some(r => r === 'user' || r === 'customer' || r === 'traveler')) {
+  if (
+    roles.size === 0 ||
+    rawList.some((r) => r === 'user' || r === 'customer' || r === 'traveler')
+  ) {
     roles.add('TRAVELER');
   }
 
   return Array.from(roles);
 }
 
-export function RoleGuard({ children, allowedRoles, portalName }: RoleGuardProps) {
+export function RoleGuard({
+  children,
+  allowedRoles,
+  portalName,
+}: RoleGuardProps) {
   const { user, hasVendorAccount, loading, switchToVendorSession } = useAuth();
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
 
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center p-6 text-sm text-[var(--color-wakeru-text-secondary)]">
+      <div className="min-h-dvh flex items-center justify-center p-6 text-sm text-semantic-text-secondary">
         Verifying {portalName} session...
       </div>
     );
@@ -55,13 +71,13 @@ export function RoleGuard({ children, allowedRoles, portalName }: RoleGuardProps
 
   if (!user) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center p-6">
-        <Card className="max-w-md w-full border-[var(--color-wakeru-border)]">
+      <div className="min-h-dvh flex items-center justify-center p-6">
+        <Card className="max-w-md w-full border border-semantic-border-default">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl font-bold">
               Sign in to access {portalName}
             </CardTitle>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-1">
+            <p className="text-xs text-semantic-text-secondary mt-1">
               Your session is protected by HTTP-only authentication cookies.
             </p>
           </CardHeader>
@@ -83,47 +99,54 @@ export function RoleGuard({ children, allowedRoles, portalName }: RoleGuardProps
   }
 
   const resolvedRoles = normalizeUserRoles(user, hasVendorAccount);
-  const hasAccess = allowedRoles.some(r => resolvedRoles.includes(r));
+  const hasAccess = allowedRoles.some((r) => resolvedRoles.includes(r));
 
   if (!hasAccess) {
-    const canActivateVendor = allowedRoles.includes('VENDOR') && !allowedRoles.includes('ADMIN');
+    const canActivateVendor =
+      allowedRoles.includes('VENDOR') && !allowedRoles.includes('ADMIN');
     return (
-      <div className="min-h-[80vh] flex items-center justify-center p-6">
-        <Card className="max-w-md w-full border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-950/20">
+      <div className="min-h-dvh flex items-center justify-center p-6">
+        <Card className="max-w-md w-full border border-semantic-status-warning-border bg-semantic-status-warning-surface">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl font-bold">
               {portalName} Access Required
             </CardTitle>
-            <p className="text-xs text-[var(--color-wakeru-text-secondary)] mt-1">
+            <p className="text-xs text-semantic-text-secondary mt-1">
               Signed in as {user.email}. Required role: {allowedRoles.join(', ')}.
             </p>
           </CardHeader>
           <CardContent className="space-y-3 pt-2">
-            {switchError ? (
-              <p className="text-xs text-red-600">{switchError}</p>
-            ) : null}
-
             {canActivateVendor ? (
-              <Button
-                variant="primary"
-                className="w-full text-xs"
-                disabled={switching}
-                onClick={async () => {
-                  try {
+              <>
+                <Button
+                  variant="primary"
+                  className="w-full text-xs"
+                  disabled={switching}
+                  onClick={async () => {
                     setSwitching(true);
                     setSwitchError(null);
-                    await switchToVendorSession();
-                  } catch (err: any) {
-                    setSwitchError(err?.message || 'Unable to activate vendor mode');
-                  } finally {
-                    setSwitching(false);
-                  }
-                }}
-              >
-                {switching ? 'Activating Host Mode...' : 'Enable Vendor Host Mode'}
-              </Button>
+                    try {
+                      await switchToVendorSession();
+                    } catch (err) {
+                      setSwitchError(
+                        err instanceof Error
+                          ? err.message
+                          : 'Failed to activate vendor mode',
+                      );
+                    } finally {
+                      setSwitching(false);
+                    }
+                  }}
+                >
+                  {switching ? 'Enabling Vendor Mode...' : 'Activate Vendor Partner Mode'}
+                </Button>
+                {switchError ? (
+                  <p className="text-xs text-semantic-status-error-text text-center">
+                    {switchError}
+                  </p>
+                ) : null}
+              </>
             ) : null}
-
             <Link href="/trips" className="block">
               <Button variant="outline" className="w-full text-xs">
                 Return to Traveler Hub

@@ -571,23 +571,52 @@ export function calculateItemizedSplits(
   members?: Array<{ userId: string; name?: string }>,
   taxAmount = 0,
   tipAmount = 0,
+  currency: CurrencyCode = 'INR',
 ): ISplit[] {
   const memberTotals = new Map<string, number>();
   let subtotal = 0;
   for (const item of lineItems) {
-    subtotal += item.amount;
     if (item.assignedUserIds.length === 0) continue;
+    subtotal += item.amount;
     const share = item.amount / item.assignedUserIds.length;
     for (const userId of item.assignedUserIds) {
       memberTotals.set(userId, (memberTotals.get(userId) || 0) + share);
     }
   }
 
+  if (memberTotals.size === 0) return [];
+
+  const totalMinor = roundedMinorUnits(subtotal + taxAmount + tipAmount, currency);
   const extraRatio = subtotal > 0 ? (taxAmount + tipAmount) / subtotal : 0;
-  return [...memberTotals.entries()].map(([userId, baseShare]) => ({
-    userId,
-    userName: members?.find((member) => member.userId === userId)?.name || userId,
-    amount: toMajorUnits(roundedMinorUnits(baseShare * (1 + extraRatio), 'INR'), 'INR'),
+  const entries = [...memberTotals.entries()].map(([userId, baseShare]) => {
+    const exactMinor = toMinorUnits(baseShare * (1 + extraRatio), currency);
+    const rawExact =
+      baseShare * (1 + extraRatio) * 10 ** getCurrencyConfig(currency).decimals;
+    return {
+      userId,
+      amountMinor: Math.floor(rawExact),
+      fraction: rawExact - Math.floor(rawExact),
+      fallbackMinor: exactMinor,
+    };
+  });
+
+  const delta =
+    totalMinor - entries.reduce((sum, entry) => sum + entry.amountMinor, 0);
+  const order = entries
+    .map((entry, index) => ({ index, fraction: entry.fraction }))
+    .sort((a, b) => b.fraction - a.fraction);
+
+  for (let i = 0; i < Math.abs(delta); i += 1) {
+    const target = order[i % order.length].index;
+    entries[target].amountMinor += delta >= 0 ? 1 : -1;
+  }
+
+  return entries.map((entry) => ({
+    userId: entry.userId,
+    userName:
+      members?.find((member) => member.userId === entry.userId)?.name ||
+      entry.userId,
+    amount: toMajorUnits(entry.amountMinor, currency),
     paid: false,
   }));
 }

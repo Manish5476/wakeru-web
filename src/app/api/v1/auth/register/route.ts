@@ -41,8 +41,10 @@ export async function POST(request: NextRequest) {
       return buildAuthSessionResponse(payload, regionCode);
     }
 
-    const { refreshToken: _refreshToken, ...safePayload } = payload;
-    const { tokens: _tokens, accessToken: _accessToken, ...sanitizedPayload } = safePayload;
+    const sanitizedPayload = { ...payload };
+    delete sanitizedPayload.refreshToken;
+    delete sanitizedPayload.tokens;
+    delete sanitizedPayload.accessToken;
     return Response.json({ success: true, data: sanitizedPayload });
   } catch (error) {
     return jsonError(

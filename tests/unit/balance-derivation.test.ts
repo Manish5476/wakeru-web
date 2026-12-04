@@ -162,7 +162,7 @@ test('Balance Derivation - Guard against non-array balances preventing balances.
   // Defensive array guard as implemented in page.tsx
   const safeBalances = Array.isArray(rawBalancesObject) ? rawBalancesObject : [];
   assert.doesNotThrow(() => {
-    const found = safeBalances.find((b: any) => b.userId === 'usr_me');
+    const found = safeBalances.find((b: { userId?: string }) => b.userId === 'usr_me');
     assert.equal(found, undefined);
   });
 });

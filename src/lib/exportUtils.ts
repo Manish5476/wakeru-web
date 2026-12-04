@@ -1,7 +1,7 @@
 import { ITrip } from '@/types/trip.types';
 import { IExpense } from '@/types/expense.types';
 import { ISettlement, MemberBalance } from '@/types/settlement.types';
-import { formatCurrency, formatDateShort } from './formatters';
+import { formatCurrency } from './formatters';
 
 /**
  * Generates and triggers a browser download of an RFC-4180 compliant CSV spreadsheet

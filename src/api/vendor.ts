@@ -1,31 +1,43 @@
-import { APIError, fetchClient, getApiBaseUrl } from './client';
+import apiClient, { APIError, fetchClient } from './client';
+import {
+  buildVendorStatusUpdatePayload,
+  VendorStatusActionInput,
+} from '@/lib/bookingHelpers';
 import type {
-  Business,
-  BusinessMedia,
-  BusinessOffer,
-  BusinessService,
   BookingRequest,
-  Reservation,
+  Business,
+  BusinessConversation,
+  BusinessLead,
+  BusinessMedia,
+  BusinessMessage,
+  BusinessOffer,
   BusinessReview,
-  VendorOrganizationPortfolio,
-  VerificationDocumentInput,
+  BusinessService,
+  Campaign,
+  Reservation,
   ServiceAvailabilityOverride,
   ServiceTimeSlot,
-  VendorWalletSummary,
-  VendorWalletLedgerEntry,
+  VendorDashboardData,
   VendorGstStatement,
-  VendorPayoutAccount,
-} from '../types/api';
+  VendorOrganizationPortfolio,
+  VendorPayoutsResponse,
+  VendorProfile,
+  VendorWalletLedgerEntry,
+  VendorWalletSummary,
+  VerificationDocumentInput,
+} from '@/types/local.types';
 
-function unwrap<T>(res: any): T {
+function unwrap<T>(res: { data?: T } | T): T {
   if (res && typeof res === 'object' && 'data' in res && res.data !== undefined) {
-    return res.data as T;
+    return res.data;
   }
   return res as T;
 }
 
-/** Ensures minor-unit BigInt strings format safely to major currency units without 32-bit overflow. */
-export function formatMinorBigIntToMajor(val?: string | number | bigint | null): number {
+/** Ensures minor-unit BigInt strings convert safely to major currency units without 32-bit overflow. */
+export function formatMinorBigIntToMajor(
+  val?: string | number | bigint | null,
+): number {
   if (val === undefined || val === null || val === '') return 0;
   try {
     if (typeof val === 'bigint') return Number(val) / 100;
@@ -37,193 +49,369 @@ export function formatMinorBigIntToMajor(val?: string | number | bigint | null):
   }
 }
 
-export const vendorApi = {
-  // Identity & Session
-  getMe: () => fetchClient<any>('/vendor/me'),
-  getSession: () => fetchClient<any>('/vendor/session'),
-  switchSession: (phone?: string) =>
-    fetchClient<any>('/vendor/session', {
-      method: 'POST',
-      body: JSON.stringify(phone ? { phone } : {}),
-    }),
-  getDashboard: () => fetchClient<any>('/vendor/dashboard'),
-  updateProfile: (data: any) =>
-    fetchClient('/vendor/me', { method: 'PATCH', body: JSON.stringify(data) }),
+export const localVendorApi = {
+  getDashboard: () =>
+    apiClient.get<{ success: boolean; data: VendorDashboardData }>(
+      '/vendor/dashboard',
+    ),
 
-  // Organization Portfolio
-  getOrganization: async (): Promise<VendorOrganizationPortfolio> => {
-    const res = await fetchClient<any>('/vendor/organization');
-    return unwrap<VendorOrganizationPortfolio>(res);
-  },
-  updateOrganization: async (
-    data: Partial<VendorOrganizationPortfolio>,
-  ): Promise<VendorOrganizationPortfolio> => {
-    const res = await fetchClient<any>('/vendor/organization', {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    });
-    return unwrap<VendorOrganizationPortfolio>(res);
-  },
+  getSession: () =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        hasVendorAccount: boolean;
+        vendor: VendorProfile | null;
+        token?: string | null;
+      };
+    }>('/vendor/session'),
 
-  // Businesses
-  createBusiness: async (data: any): Promise<Business> => {
-    const res = await fetchClient<any>('/vendor/businesses', {
-      method: 'POST',
-      body: JSON.stringify(data),
-    });
-    return unwrap<Business>(res);
-  },
+  activateBusinessMode: (phone?: string) =>
+    apiClient.post<{
+      success: boolean;
+      data: { vendor: VendorProfile; isNew?: boolean };
+    }>('/vendor/session', phone ? { phone } : {}),
 
-  getBusinesses: async (): Promise<{ data: Business[] }> => {
-    const res = await fetchClient<any>('/vendor/businesses');
-    const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
-    return { data: list };
-  },
+  getProfile: () =>
+    apiClient.get<{ success: boolean; data: VendorProfile }>('/vendor/me'),
 
-  getBusinessById: async (id: string): Promise<Business> => {
-    const res = await fetchClient<any>(`/vendor/businesses/${id}`);
-    return unwrap<Business>(res);
-  },
+  updateProfile: (data: Partial<VendorProfile>) =>
+    apiClient.patch<{ success: boolean; data: VendorProfile }>(
+      '/vendor/me',
+      data,
+    ),
 
-  updateBusiness: async (id: string, data: any): Promise<Business> => {
-    const res = await fetchClient<any>(`/vendor/businesses/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(data),
-    });
-    return unwrap<Business>(res);
-  },
+  getBusinesses: () =>
+    apiClient.get<{ success: boolean; data: Business[] }>('/vendor/businesses'),
 
-  getBusinessOverview: (id: string) =>
-    fetchClient<any>(`/vendor/businesses/${id}/overview`),
+  createBusiness: (data: Partial<Business> & Record<string, unknown>) =>
+    apiClient.post<{ success: boolean; data: Business }>(
+      '/vendor/businesses',
+      data,
+    ),
 
-  checkCompleteness: (id: string) =>
-    fetchClient<any>(`/vendor/businesses/${id}/completeness`),
+  getBusinessById: (id: string) =>
+    apiClient.get<{ success: boolean; data: Business }>(
+      `/vendor/businesses/${id}`,
+    ),
 
-  // Legal KYC Verification & Expiry Documents
-  getVerification: (businessId: string) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/verification`),
+  updateBusiness: (id: string, data: Partial<Business> & Record<string, unknown>) =>
+    apiClient.patch<{ success: boolean; data: Business }>(
+      `/vendor/businesses/${id}`,
+      data,
+    ),
 
-  submitVerification: (
+  getOverview: (id: string) =>
+    apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
+      `/vendor/businesses/${id}/overview`,
+    ),
+
+  getCompleteness: (id: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { score: number; missingFields: string[] };
+    }>(`/vendor/businesses/${id}/completeness`),
+
+  requestVerification: (
     businessId: string,
-    documents: VerificationDocumentInput[],
+    documents: Array<{
+      documentType: string;
+      documentUrl: string;
+      issuedAt?: string;
+      expiresAt?: string;
+      metadataJson?: Record<string, unknown>;
+    }> = [],
     enforceRequiredDocs = true,
   ) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/verification`, {
-      method: 'POST',
-      body: JSON.stringify({ documents, enforceRequiredDocs }),
-    }),
+    apiClient.post<{ success: boolean; data: Record<string, unknown> }>(
+      `/vendor/businesses/${businessId}/verification`,
+      { documents, enforceRequiredDocs },
+    ),
 
-  // Media
-  getMedia: async (businessId: string): Promise<{ data: BusinessMedia[] }> => {
-    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/media`);
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
+  getVerification: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
+      `/vendor/businesses/${businessId}/verification`,
+    ),
 
-  uploadMedia: (businessId: string, data: any) =>
-    fetchClient<BusinessMedia>(`/vendor/businesses/${businessId}/media`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+  getMedia: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessMedia[] }>(
+      `/vendor/businesses/${businessId}/media`,
+    ),
+
+  uploadMedia: (businessId: string, data: Partial<BusinessMedia>) =>
+    apiClient.post<{ success: boolean; data: BusinessMedia }>(
+      `/vendor/businesses/${businessId}/media`,
+      data,
+    ),
 
   deleteMedia: (mediaId: string) =>
-    fetchClient(`/vendor/media/${mediaId}`, { method: 'DELETE' }),
+    apiClient.delete<{ success: boolean }>(`/vendor/media/${mediaId}`),
 
-  reorderMedia: (businessId: string, updates: any[]) =>
-    fetchClient(`/vendor/businesses/${businessId}/media/reorder`, {
-      method: 'PATCH',
-      body: JSON.stringify({ updates }),
-    }),
+  reorderMedia: (
+    businessId: string,
+    updates: { id: string; sortOrder: number }[],
+  ) =>
+    apiClient.patch<{ success: boolean }>(
+      `/vendor/businesses/${businessId}/media/reorder`,
+      { updates },
+    ),
 
   setCoverMedia: (businessId: string, mediaId: string) =>
-    fetchClient(`/vendor/businesses/${businessId}/media/cover`, {
-      method: 'PATCH',
-      body: JSON.stringify({ mediaId }),
-    }),
+    apiClient.patch<{ success: boolean }>(
+      `/vendor/businesses/${businessId}/media/cover`,
+      { mediaId },
+    ),
 
-  // Offers
-  getOffers: async (businessId: string): Promise<{ data: BusinessOffer[] }> => {
-    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/offers`);
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
+  getOffers: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessOffer[] }>(
+      `/vendor/businesses/${businessId}/offers`,
+    ),
 
-  createOffer: (businessId: string, data: any) =>
-    fetchClient<BusinessOffer>(`/vendor/businesses/${businessId}/offers`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+  createOffer: (businessId: string, data: Partial<BusinessOffer>) =>
+    apiClient.post<{ success: boolean; data: BusinessOffer }>(
+      `/vendor/businesses/${businessId}/offers`,
+      data,
+    ),
 
-  updateOfferStatus: (offerId: string, status: string) =>
-    fetchClient<BusinessOffer>(`/vendor/offers/${offerId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    }),
+  updateOfferStatus: (
+    offerId: string,
+    status: 'active' | 'inactive' | 'expired' | string,
+  ) =>
+    apiClient.patch<{ success: boolean; data: BusinessOffer }>(
+      `/vendor/offers/${offerId}/status`,
+      { status },
+    ),
 
   deleteOffer: (offerId: string) =>
-    fetchClient(`/vendor/offers/${offerId}`, { method: 'DELETE' }),
+    apiClient.delete<{ success: boolean }>(`/vendor/offers/${offerId}`),
 
-  // Services & Universal Blueprint Attributes
-  getServices: async (businessId: string): Promise<{ data: BusinessService[] }> => {
-    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/services`);
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
+  getServices: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessService[] }>(
+      `/vendor/businesses/${businessId}/services`,
+    ),
 
-  createService: (businessId: string, data: any) =>
-    fetchClient<BusinessService>(`/vendor/businesses/${businessId}/services`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
+  createService: (businessId: string, data: Partial<BusinessService>) =>
+    apiClient.post<{ success: boolean; data: BusinessService }>(
+      `/vendor/businesses/${businessId}/services`,
+      data,
+    ),
 
-  updateService: (serviceId: string, data: any) =>
-    fetchClient<BusinessService>(`/vendor/services/${serviceId}`, {
-      method: 'PATCH',
-      body: JSON.stringify(data),
-    }),
+  updateService: (serviceId: string, data: Partial<BusinessService>) =>
+    apiClient.patch<{ success: boolean; data: BusinessService }>(
+      `/vendor/services/${serviceId}`,
+      data,
+    ),
 
   deleteService: (serviceId: string) =>
-    fetchClient(`/vendor/services/${serviceId}`, { method: 'DELETE' }),
+    apiClient.delete<{ success: boolean }>(`/vendor/services/${serviceId}`),
 
-  // Bulk Availability Overrides & Recurring Time Slots
-  getAvailabilityOverrides: async (
-    businessId: string,
-  ): Promise<{ data: ServiceAvailabilityOverride[] }> => {
-    const res = await fetchClient<any>(
-      `/vendor/businesses/${businessId}/availability-overrides`,
-    );
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
+  duplicateService: (serviceId: string) =>
+    apiClient.post<{ success: boolean; data: BusinessService }>(
+      `/vendor/services/${serviceId}/duplicate`,
+    ),
 
-  upsertAvailabilityOverride: (
+  getLeads: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessLead[] }>(
+      `/vendor/businesses/${businessId}/leads`,
+    ),
+
+  updateLeadStatus: (leadId: string, status: string, notes?: string) =>
+    apiClient.patch<{ success: boolean }>(`/vendor/leads/${leadId}/status`, {
+      status,
+      ...(notes ? { notes } : {}),
+    }),
+
+  getAllBookingRequests: (params?: {
+    statusGroup?: 'new' | 'accepted' | 'upcoming' | 'past' | 'all';
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: BookingRequest[];
+      requests?: BookingRequest[];
+      pagination?: {
+        page: number;
+        limit: number;
+        total: number;
+        totalPages: number;
+      };
+    }>('/vendor/booking-requests', { params }),
+
+  getBookingRequests: (
     businessId: string,
-    payload: {
-      serviceId?: string | null;
-      startDate: string;
-      endDate?: string;
-      inclusiveEnd?: boolean;
-      isBlocked?: boolean;
-      priceOverrideMinor?: number | null;
-      unitsAvailableOverride?: number | null;
-      note?: string | null;
-    },
+    params?: { status?: string; page?: number; limit?: number },
   ) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/availability-overrides`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    apiClient.get<{
+      success: boolean;
+      data: BookingRequest[];
+      pagination?: { page: number; limit: number; total: number; totalPages: number };
+    }>(
+      `/vendor/businesses/${businessId}/booking-requests`,
+      params ? { params } : undefined,
+    ),
 
-  deleteAvailabilityOverride: (overrideId: string) =>
-    fetchClient<any>(`/vendor/availability-overrides/${overrideId}`, {
-      method: 'DELETE',
-    }),
+  getBookingRequestDetail: (requestId: string) =>
+    apiClient.get<{ success: boolean; data: BookingRequest }>(
+      `/vendor/booking-requests/${requestId}`,
+    ),
 
-  getTimeSlots: async (
-    serviceId: string,
-    params?: { from?: string; to?: string },
-  ): Promise<{ data: ServiceTimeSlot[] }> => {
-    const res = await fetchClient<any>(`/vendor/services/${serviceId}/time-slots`, {
-      params,
-    });
-    return { data: Array.isArray(res?.data) ? res.data : [] };
+  updateBookingRequestStatus: (
+    requestId: string,
+    status: VendorStatusActionInput,
+    reason?: string,
+  ) => {
+    const payload = buildVendorStatusUpdatePayload(status, reason);
+    if (payload.action === 'complete') {
+      return apiClient
+        .patch<{ success: boolean; data: BookingRequest | Reservation }>(
+          `/vendor/reservations/${requestId}/complete`,
+        )
+        .catch(() =>
+          apiClient.patch<{ success: boolean; data: BookingRequest }>(
+            `/vendor/booking-requests/${requestId}`,
+            {
+              action: 'complete',
+              status: 'COMPLETED',
+            },
+          ),
+        );
+    }
+
+    return apiClient.patch<{ success: boolean; data: BookingRequest }>(
+      `/vendor/booking-requests/${requestId}`,
+      payload,
+    );
   },
+
+  getReservations: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: Reservation[] }>(
+      `/vendor/businesses/${businessId}/reservations`,
+    ),
+
+  completeReservation: (reservationId: string) =>
+    apiClient.patch<{ success: boolean; data: Reservation }>(
+      `/vendor/reservations/${reservationId}/complete`,
+    ),
+
+  getReviews: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessReview[] }>(
+      `/vendor/businesses/${businessId}/reviews`,
+    ),
+
+  replyToReview: (reviewId: string, reply: string) =>
+    apiClient.post<{ success: boolean; data: BusinessReview }>(
+      `/vendor/reviews/${reviewId}/reply`,
+      { reply, replyText: reply },
+    ),
+
+  getCampaigns: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: Campaign[] }>(
+      `/vendor/businesses/${businessId}/campaigns`,
+    ),
+
+  createCampaign: (businessId: string, data: Partial<Campaign>) =>
+    apiClient.post<{ success: boolean; data: Campaign }>(
+      `/vendor/businesses/${businessId}/campaigns`,
+      data,
+    ),
+
+  updateCampaignStatus: (campaignId: string, status: string) =>
+    apiClient.patch<{ success: boolean; data: Campaign }>(
+      `/vendor/campaigns/${campaignId}/status`,
+      { status },
+    ),
+
+  getAnalytics: (businessId: string, timeframe?: string) =>
+    apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
+      `/vendor/businesses/${businessId}/analytics`,
+      { params: { timeframe } },
+    ),
+
+  getInboxConversations: (businessId?: string) =>
+    apiClient.get<{ success: boolean; data: BusinessConversation[] }>(
+      '/vendor/inbox/conversations',
+      businessId ? { params: { businessId } } : undefined,
+    ),
+
+  getConversationMessages: (conversationId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { conversation: BusinessConversation; messages: BusinessMessage[] };
+    }>(`/vendor/inbox/conversations/${conversationId}/messages`),
+
+  sendConversationMessage: (
+    conversationId: string,
+    body: string,
+    bookingRequestId?: string,
+  ) =>
+    apiClient.post<{
+      success: boolean;
+      data: { conversation: BusinessConversation; message: BusinessMessage };
+    }>(`/vendor/inbox/conversations/${conversationId}/messages`, {
+      body,
+      ...(bookingRequestId ? { bookingRequestId } : {}),
+    }),
+
+  markConversationRead: (conversationId: string) =>
+    apiClient.patch<{ success: boolean }>(
+      `/vendor/inbox/conversations/${conversationId}/read`,
+    ),
+
+  getPayoutSettings: () =>
+    apiClient.get<{ success: boolean; data: VendorPayoutsResponse }>(
+      '/vendor/payouts',
+    ),
+
+  verifyPayoutStepUp: (payload: {
+    password?: string;
+    idToken?: string;
+    confirmEmail?: string;
+    confirmPhrase?: string;
+  }) =>
+    fetchClient<{
+      success: boolean;
+      data: { verified: boolean; expiresInSeconds: number };
+    }>('/vendor/payouts/step-up', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  updatePayoutSettings: (data: {
+    accountHolderName: string;
+    upiId?: string;
+    bankName?: string;
+    accountNumber?: string;
+    ifscCode?: string;
+    payoutSchedule?: 'daily' | 'weekly' | 'monthly';
+    razorpayLinkedAccountId?: string;
+    stripeConnectedAccountId?: string;
+    iban?: string;
+    swiftCode?: string;
+    bankCountry?: string;
+    payoutCurrency?: string;
+  }) =>
+    apiClient.put<{ success: boolean; data: VendorPayoutsResponse }>(
+      '/vendor/payouts',
+      data,
+    ),
+
+  getOrganization: () =>
+    apiClient.get<{ success: boolean; data: VendorOrganizationPortfolio }>(
+      '/vendor/organization',
+    ),
+
+  updateOrganization: (data: Partial<VendorOrganizationPortfolio>) =>
+    apiClient.patch<{ success: boolean; data: VendorOrganizationPortfolio }>(
+      '/vendor/organization',
+      data,
+    ),
+
+  getTimeSlots: (serviceId: string, params?: { from?: string; to?: string }) =>
+    apiClient.get<{ success: boolean; data: ServiceTimeSlot[] }>(
+      `/vendor/services/${serviceId}/time-slots`,
+      params ? { params } : undefined,
+    ),
 
   upsertTimeSlots: (
     serviceId: string,
@@ -235,232 +423,169 @@ export const vendorApi = {
       isBlocked?: boolean;
     }>,
   ) =>
-    fetchClient<any>(`/vendor/services/${serviceId}/time-slots`, {
-      method: 'POST',
-      body: JSON.stringify({ slots }),
-    }),
+    apiClient.post<{ success: boolean; data: ServiceTimeSlot[] }>(
+      `/vendor/services/${serviceId}/time-slots`,
+      { slots },
+    ),
 
-  // CRM: Leads, Bookings & Reservations
-  getLeads: (businessId: string) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/leads`),
+  getWallet: () =>
+    apiClient.get<{ success: boolean; data: VendorWalletSummary }>(
+      '/vendor/wallet',
+    ),
 
-  updateLeadStatus: (leadId: string, status: string, notes?: string) =>
-    fetchClient<any>(`/vendor/leads/${leadId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status, notes }),
-    }),
+  getLedger: (page = 1, limit = 25) =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        items: VendorWalletLedgerEntry[];
+        pagination: {
+          page: number;
+          limit: number;
+          total: number;
+          totalPages: number;
+        };
+      };
+    }>('/vendor/ledger', { params: { page, limit } }),
 
-  getBookingRequests: async (
+  createPayoutBatch: (amountMinor?: string | number) =>
+    apiClient.post<{ success: boolean; data: Record<string, unknown> }>(
+      '/vendor/payouts/batch',
+      amountMinor !== undefined ? { amountMinor: String(amountMinor) } : {},
+    ),
+
+  getGstStatements: (params?: { from?: string; to?: string }) =>
+    apiClient.get<{ success: boolean; data: VendorGstStatement }>(
+      '/vendor/gst-statements',
+      params ? { params } : undefined,
+    ),
+
+  getAvailabilityOverrides: (
     businessId: string,
-  ): Promise<{ data: BookingRequest[] }> => {
-    const res = await fetchClient<any>(
-      `/vendor/businesses/${businessId}/booking-requests`,
-    );
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
+    params?: { serviceId?: string; from?: string; to?: string },
+  ) =>
+    apiClient.get<{ success: boolean; data: ServiceAvailabilityOverride[] }>(
+      `/vendor/businesses/${businessId}/availability-overrides`,
+      params ? { params } : undefined,
+    ),
 
+  upsertAvailabilityOverride: (
+    businessId: string,
+    data: {
+      serviceId?: string | null;
+      startDate: string;
+      endDate?: string;
+      inclusiveEnd?: boolean;
+      isBlocked?: boolean;
+      priceOverrideMinor?: number | null;
+      unitsAvailableOverride?: number | null;
+      note?: string | null;
+    },
+  ) =>
+    apiClient.post<{ success: boolean; data: ServiceAvailabilityOverride }>(
+      `/vendor/businesses/${businessId}/availability-overrides`,
+      data,
+    ),
+
+  deleteAvailabilityOverride: (overrideId: string) =>
+    apiClient.delete<{ success: boolean }>(
+      `/vendor/availability-overrides/${overrideId}`,
+    ),
+};
+
+export const vendorApi = {
+  ...localVendorApi,
+  getMe: localVendorApi.getProfile,
+  switchSession: localVendorApi.activateBusinessMode,
+  getOrganization: async (): Promise<VendorOrganizationPortfolio> => {
+    const res = await localVendorApi.getOrganization();
+    return unwrap(res);
+  },
+  updateOrganization: async (
+    data: Partial<VendorOrganizationPortfolio>,
+  ): Promise<VendorOrganizationPortfolio> => {
+    const res = await localVendorApi.updateOrganization(data);
+    return unwrap(res);
+  },
+  createBusiness: async (
+    data: Partial<Business> & Record<string, unknown>,
+  ): Promise<Business> => {
+    const res = await localVendorApi.createBusiness(data);
+    return unwrap(res);
+  },
+  getBusinessById: async (id: string): Promise<Business> => {
+    const res = await localVendorApi.getBusinessById(id);
+    return unwrap(res);
+  },
+  updateBusiness: async (
+    id: string,
+    data: Partial<Business> & Record<string, unknown>,
+  ): Promise<Business> => {
+    const res = await localVendorApi.updateBusiness(id, data);
+    return unwrap(res);
+  },
+  getBusinessOverview: localVendorApi.getOverview,
+  checkCompleteness: localVendorApi.getCompleteness,
+  submitVerification: (
+    businessId: string,
+    documents: VerificationDocumentInput[],
+    enforceRequiredDocs = true,
+  ) =>
+    localVendorApi.requestVerification(
+      businessId,
+      documents,
+      enforceRequiredDocs,
+    ),
   reviewBookingRequest: async (
     requestId: string,
     action: 'accept' | 'decline' | 'confirm' | 'complete' | 'cancel',
     reason?: string,
   ): Promise<BookingRequest> => {
-    const res = await fetchClient<any>(`/vendor/booking-requests/${requestId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action, ...(reason ? { reason, rejectionReason: reason } : {}) }),
-    });
-    return unwrap<BookingRequest>(res);
-  },
-
-  acceptBookingRequest: async (requestId: string): Promise<BookingRequest> => {
-    return vendorApi.reviewBookingRequest(requestId, 'accept');
-  },
-
-  declineBookingRequest: async (
-    requestId: string,
-    reason?: string,
-  ): Promise<BookingRequest> => {
-    return vendorApi.reviewBookingRequest(requestId, 'decline', reason || 'Dates unavailable');
-  },
-
-  getReservations: async (businessId: string): Promise<{ data: Reservation[] }> => {
-    const res = await fetchClient<any>(
-      `/vendor/businesses/${businessId}/reservations`,
-    );
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
-
-  completeReservation: (reservationId: string) =>
-    fetchClient<Reservation>(`/vendor/reservations/${reservationId}/complete`, {
-      method: 'PATCH',
-    }),
-
-  // Inbox Two-Way Chat
-  getInboxConversations: (businessId?: string) =>
-    fetchClient<any>('/vendor/inbox/conversations', {
-      params: businessId ? { businessId } : undefined,
-    }),
-
-  getInboxMessages: (conversationId: string) =>
-    fetchClient<any>(`/vendor/inbox/conversations/${conversationId}/messages`),
-
-  sendInboxMessage: (conversationId: string, body: string) =>
-    fetchClient<any>(`/vendor/inbox/conversations/${conversationId}/messages`, {
-      method: 'POST',
-      body: JSON.stringify({ body }),
-    }),
-
-  markInboxRead: (conversationId: string) =>
-    fetchClient<any>(`/vendor/inbox/conversations/${conversationId}/read`, {
-      method: 'PATCH',
-    }),
-
-  // Reviews
-  getReviews: async (businessId: string): Promise<{ data: BusinessReview[] }> => {
-    const res = await fetchClient<any>(`/vendor/businesses/${businessId}/reviews`);
-    return { data: Array.isArray(res?.data) ? res.data : [] };
-  },
-
-  replyToReview: (reviewId: string, reply: string) =>
-    fetchClient<BusinessReview>(`/vendor/reviews/${reviewId}/reply`, {
-      method: 'POST',
-      body: JSON.stringify({ reply }),
-    }),
-
-  // Advertising Campaigns
-  getCampaigns: (businessId: string) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/campaigns`),
-
-  createCampaign: (businessId: string, data: any) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/campaigns`, {
-      method: 'POST',
-      body: JSON.stringify(data),
-    }),
-
-  updateCampaignStatus: (campaignId: string, status: string) =>
-    fetchClient<any>(`/vendor/campaigns/${campaignId}/status`, {
-      method: 'PATCH',
-      body: JSON.stringify({ status }),
-    }),
-
-  // Analytics
-  getAnalytics: (businessId: string, timeframe: string) =>
-    fetchClient<any>(`/vendor/businesses/${businessId}/analytics`, {
-      params: { timeframe },
-    }),
-
-  // Live BigInt Wallet, Ledger, Payout Step-Up & GST Statements
-  getPayoutSettings: () =>
-    fetchClient<{ success: boolean; data: { payoutAccount: VendorPayoutAccount | null; summary: any } }>(
-      '/vendor/payouts',
-    ),
-
-  verifyPayoutStepUp: async (payload: {
-    password?: string;
-    idToken?: string;
-    confirmEmail?: string;
-    confirmPhrase?: string;
-  }): Promise<{ success: boolean; data: { verified: boolean; expiresInSeconds: number } }> => {
-    if (getApiBaseUrl().startsWith('/')) {
-      return fetchClient<{ success: boolean; data: { verified: boolean; expiresInSeconds: number } }>(
-        '/vendor/payouts/step-up',
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
-    }
-
-    const vendorRes = await vendorApi.getMe();
-    const vendorProfile = vendorRes?.data || vendorRes;
-    const vendorEmail = String(vendorProfile?.email || '').trim().toLowerCase();
-    let verified = false;
-
-    if (payload.idToken) {
-      const authRes = await fetchClient<any>('/auth/login', {
-        method: 'POST',
-        body: { idToken: payload.idToken },
-      }).catch(() => null);
-      const authUser = authRes?.data?.user || authRes?.user;
-      if (
-        authRes?.success &&
-        (!vendorEmail || String(authUser?.email || '').trim().toLowerCase() === vendorEmail)
-      ) {
-        verified = true;
-      }
-    } else if (payload.password && vendorEmail) {
-      const loginRes = await fetchClient<any>('/vendor/login', {
-        method: 'POST',
-        body: { email: vendorEmail, password: payload.password },
-      }).catch(() => null);
-      if (loginRes?.success) {
-        verified = true;
-      }
-    } else if (
-      payload.confirmEmail &&
-      payload.confirmEmail.trim().toLowerCase() === vendorEmail &&
-      String(payload.confirmPhrase || '').trim().toUpperCase() === 'CONFIRM'
-    ) {
-      verified = true;
-    }
-
-    if (!verified) {
-      throw new APIError(
-        403,
-        'STEP_UP_FAILED',
-        'Step-up verification failed. Confirm your registered vendor email and type CONFIRM, or provide your password/re-auth token.',
-      );
-    }
-
-    return {
-      success: true,
-      data: { verified: true, expiresInSeconds: 300 },
+    const statusMap: Record<typeof action, VendorStatusActionInput> = {
+      accept: 'ACCEPTED',
+      decline: 'DECLINED',
+      confirm: 'CONFIRMED',
+      complete: 'COMPLETED',
+      cancel: 'CANCELLED',
     };
+    const res = await localVendorApi.updateBookingRequestStatus(
+      requestId,
+      statusMap[action],
+      reason,
+    );
+    return unwrap(res) as BookingRequest;
   },
-
-  updatePayoutSettings: (payload: {
-    accountHolderName: string;
-    upiId?: string;
-    bankName?: string;
-    accountNumber?: string;
-    ifscCode?: string;
-    stripeConnectedAccountId?: string;
-    iban?: string;
-    swiftCode?: string;
-    bankCountry?: string;
-    payoutCurrency?: string;
-    payoutSchedule: 'daily' | 'weekly' | 'monthly';
-  }) =>
-    fetchClient<any>('/vendor/payouts', {
-      method: 'PUT',
-      body: JSON.stringify(payload),
-    }),
-
+  acceptBookingRequest: (requestId: string) =>
+    vendorApi.reviewBookingRequest(requestId, 'accept'),
+  declineBookingRequest: (requestId: string, reason?: string) =>
+    vendorApi.reviewBookingRequest(
+      requestId,
+      'decline',
+      reason || 'Dates unavailable',
+    ),
+  getInboxMessages: localVendorApi.getConversationMessages,
+  sendInboxMessage: localVendorApi.sendConversationMessage,
+  markInboxRead: localVendorApi.markConversationRead,
   getWallet: async (): Promise<VendorWalletSummary> => {
-    const res = await fetchClient<any>('/vendor/wallet');
-    return unwrap<VendorWalletSummary>(res);
+    const res = await localVendorApi.getWallet();
+    return unwrap(res);
   },
-
   getLedger: async (
     page = 1,
     limit = 25,
-  ): Promise<{ items: VendorWalletLedgerEntry[]; pagination: any }> => {
-    const res = await fetchClient<any>('/vendor/ledger', {
-      params: { page, limit },
-    });
-    return unwrap<{ items: VendorWalletLedgerEntry[]; pagination: any }>(res);
+  ): Promise<{
+    items: VendorWalletLedgerEntry[];
+    pagination: { page: number; limit: number; total: number; totalPages: number };
+  }> => {
+    const res = await localVendorApi.getLedger(page, limit);
+    return unwrap(res);
   },
-
-  createPayoutBatch: (amountMinor?: string | number) =>
-    fetchClient<any>('/vendor/payouts/batch', {
-      method: 'POST',
-      body: JSON.stringify(amountMinor ? { amountMinor: String(amountMinor) } : {}),
-    }),
-
   getGstStatements: async (params?: {
     from?: string;
     to?: string;
   }): Promise<VendorGstStatement> => {
-    const res = await fetchClient<any>('/vendor/gst-statements', { params });
-    return unwrap<VendorGstStatement>(res);
+    const res = await localVendorApi.getGstStatements(params);
+    return unwrap(res);
   },
 };
+
+export { APIError };

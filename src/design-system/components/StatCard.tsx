@@ -1,5 +1,8 @@
-import React from 'react';
+'use client';
+
+import React, { type CSSProperties } from 'react';
 import { GlassCard } from './GlassCard';
+import { AmountDisplay, Typography } from './Typography';
 
 export type StatCardVariant = 'default' | 'success' | 'warning' | 'danger';
 
@@ -17,45 +20,41 @@ export interface StatCardProps {
 
 const VARIANT_CONFIG: Record<
   StatCardVariant,
-  { color: string; iconBg: string; textClass: string; badgeBg: string }
+  { iconBg: string; iconColor: string; iconBorder: string; textColor: string; badgeBg: string; badgeColor: string }
 > = {
   default: {
-    color: '#3B82F6',
-    iconBg: 'bg-blue-500/10 text-blue-500 border border-blue-500/20',
-    textClass: 'text-[var(--color-wakeru-text-primary)]',
-    badgeBg: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
+    iconBg: 'var(--token-semantic-colors-feedback-info-background)',
+    iconColor: 'var(--token-semantic-colors-feedback-info-text)',
+    iconBorder: 'var(--token-semantic-colors-feedback-info-border)',
+    textColor: 'var(--token-semantic-colors-text-primary)',
+    badgeBg: 'var(--token-semantic-colors-feedback-info-background)',
+    badgeColor: 'var(--token-semantic-colors-feedback-info-text)',
   },
   success: {
-    color: '#10B981',
-    iconBg: 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/20',
-    textClass: 'text-emerald-600 dark:text-emerald-400',
-    badgeBg: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    iconBg: 'var(--token-semantic-colors-feedback-success-background)',
+    iconColor: 'var(--token-semantic-colors-feedback-success-text)',
+    iconBorder: 'var(--token-semantic-colors-feedback-success-border)',
+    textColor: 'var(--token-semantic-colors-balance-owed-to-me-text)',
+    badgeBg: 'var(--token-semantic-colors-feedback-success-background)',
+    badgeColor: 'var(--token-semantic-colors-feedback-success-text)',
   },
   warning: {
-    color: '#F59E0B',
-    iconBg: 'bg-amber-500/10 text-amber-500 border border-amber-500/20',
-    textClass: 'text-amber-600 dark:text-amber-400',
-    badgeBg: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+    iconBg: 'var(--token-semantic-colors-feedback-warning-background)',
+    iconColor: 'var(--token-semantic-colors-feedback-warning-text)',
+    iconBorder: 'var(--token-semantic-colors-feedback-warning-border)',
+    textColor: 'var(--token-semantic-colors-balance-pending-text)',
+    badgeBg: 'var(--token-semantic-colors-feedback-warning-background)',
+    badgeColor: 'var(--token-semantic-colors-feedback-warning-text)',
   },
   danger: {
-    color: '#EF4444',
-    iconBg: 'bg-rose-500/10 text-rose-500 border border-rose-500/20',
-    textClass: 'text-rose-600 dark:text-rose-400',
-    badgeBg: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
+    iconBg: 'var(--token-semantic-colors-feedback-error-background)',
+    iconColor: 'var(--token-semantic-colors-feedback-error-text)',
+    iconBorder: 'var(--token-semantic-colors-feedback-error-border)',
+    textColor: 'var(--token-semantic-colors-balance-i-owe-text)',
+    badgeBg: 'var(--token-semantic-colors-feedback-error-background)',
+    badgeColor: 'var(--token-semantic-colors-feedback-error-text)',
   },
 };
-
-function formatStatAmount(amount: number | string, currency = 'INR'): string {
-  if (typeof amount === 'string') return amount;
-  const num = Number(amount) || 0;
-  const formatted = num.toLocaleString('en-IN', {
-    minimumFractionDigits: num % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  });
-
-  const currSymbol = currency === 'INR' || currency === '₹' ? '₹' : currency === 'USD' ? '$' : `${currency} `;
-  return `${currSymbol}${formatted}`;
-}
 
 export function StatCard({
   title,
@@ -69,7 +68,17 @@ export function StatCard({
   className = '',
 }: StatCardProps) {
   const meta = VARIANT_CONFIG[variant] || VARIANT_CONFIG.default;
-  const displayValue = formatStatAmount(amount, currency);
+
+  const iconWrapStyle: CSSProperties = {
+    width: 'var(--token-semantic-sizes-avatar-md)',
+    height: 'var(--token-semantic-sizes-avatar-md)',
+    borderRadius: 'var(--token-semantic-radii-card)',
+    backgroundColor: meta.iconBg,
+    color: meta.iconColor,
+    borderWidth: 'var(--token-semantic-borders-default)',
+    borderStyle: 'solid',
+    borderColor: meta.iconBorder,
+  };
 
   return (
     <GlassCard
@@ -80,34 +89,57 @@ export function StatCard({
       className={`relative group ${className}`}
     >
       <div className="flex items-center justify-between gap-3 mb-3">
-        <span className="text-xs font-semibold tracking-wider uppercase text-[var(--color-wakeru-text-tertiary)]">
+        <Typography variant="overline" color="textSecondary" truncate>
           {title}
-        </span>
-        {icon && (
-          <div className={`w-10 h-10 rounded-2xl flex items-center justify-center transition-transform group-hover:scale-105 duration-200 ${meta.iconBg}`}>
+        </Typography>
+        {icon ? (
+          <div className="flex items-center justify-center shrink-0" style={iconWrapStyle}>
             {icon}
           </div>
-        )}
+        ) : null}
       </div>
 
       <div className="flex items-baseline gap-2 mb-1">
-        <span className={`text-2xl sm:text-3xl font-extrabold tracking-tight ${meta.textClass}`}>
-          {displayValue}
-        </span>
+        {typeof amount === 'number' ? (
+          <AmountDisplay
+            amount={amount}
+            currency={currency}
+            size="xl"
+            color={meta.textColor}
+          />
+        ) : (
+          <Typography variant="h1" weight="extrabold" style={{ color: meta.textColor }}>
+            {amount}
+          </Typography>
+        )}
       </div>
 
-      {(subtitle || trend) && (
-        <div className="flex items-center justify-between text-xs mt-2 pt-2 border-t border-white/10 dark:border-white/5">
-          {subtitle && (
-            <span className="text-[var(--color-wakeru-text-muted)] truncate">{subtitle}</span>
+      {subtitle || trend ? (
+        <div
+          className="flex items-center justify-between text-xs mt-2 pt-2 border-t"
+          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+        >
+          {subtitle ? (
+            <Typography variant="caption" color="textSecondary" truncate>
+              {subtitle}
+            </Typography>
+          ) : (
+            <span />
           )}
-          {trend && (
-            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-medium ${trend.isPositive ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'}`}>
+          {trend ? (
+            <span
+              className="rounded-full px-2 py-0.5 font-semibold"
+              style={{
+                backgroundColor: meta.badgeBg,
+                color: meta.badgeColor,
+                fontSize: 'var(--token-semantic-typography-2xs-size)',
+              }}
+            >
               {trend.isPositive ? '↑' : '↓'} {Math.abs(trend.value)}%
             </span>
-          )}
+          ) : null}
         </div>
-      )}
+      ) : null}
     </GlassCard>
   );
 }

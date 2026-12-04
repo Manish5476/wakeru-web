@@ -74,7 +74,6 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  // Fallback for direct vendor-only cookie session
   const vendorMe = await callWakeruUpstream('/vendor/me', {
     method: 'GET',
     vendorToken,
@@ -111,4 +110,67 @@ export async function GET(req: NextRequest) {
     }),
     { status: 200, headers: resHeaders },
   );
+}
+
+export async function PATCH(req: NextRequest) {
+  const { accessToken, refreshToken, regionCode } = getSessionTokensFromRequest(req);
+  if (!accessToken) {
+    return jsonError('UNAUTHORIZED', 'Not authenticated', 401);
+  }
+
+  const rawText = await req.text();
+  const upstream = await callWakeruUpstream('/auth/me', {
+    method: 'PATCH',
+    body: rawText || '{}',
+    accessToken,
+    refreshToken,
+    regionCode,
+    idempotencyKey: req.headers.get('idempotency-key') || undefined,
+  });
+
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    'X-Region-Code': regionCode,
+  });
+  for (const cookie of upstream.setCookieHeaders) {
+    headers.append('Set-Cookie', cookie);
+  }
+
+  return new Response(JSON.stringify(upstream.data ?? {}), {
+    status: upstream.status,
+    headers,
+  });
+}
+
+export async function DELETE(req: NextRequest) {
+  const { accessToken, refreshToken, regionCode } = getSessionTokensFromRequest(req);
+  if (!accessToken) {
+    return jsonError('UNAUTHORIZED', 'Not authenticated', 401);
+  }
+
+  const upstream = await callWakeruUpstream('/auth/me', {
+    method: 'DELETE',
+    accessToken,
+    refreshToken,
+    regionCode,
+    idempotencyKey: req.headers.get('idempotency-key') || undefined,
+  });
+
+  const headers = new Headers({
+    'Content-Type': 'application/json',
+    'X-Region-Code': regionCode,
+  });
+  for (const cookie of upstream.setCookieHeaders) {
+    headers.append('Set-Cookie', cookie);
+  }
+  if (upstream.status < 400) {
+    for (const c of clearAllSessionCookieHeaders()) {
+      headers.append('Set-Cookie', c);
+    }
+  }
+
+  return new Response(JSON.stringify(upstream.data ?? { success: true }), {
+    status: upstream.status,
+    headers,
+  });
 }

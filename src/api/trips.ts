@@ -1,14 +1,55 @@
 import apiClient, { ApiResponse } from './client';
-import { ITrip, IStop, ITripMember } from '@/types/trip.types';
-import { ITravelPlan } from '@/types/travelPlan.types';
+import { IStop, ITrip, ITripMember } from '@/types/trip.types';
+import { IContact, ITravelPlan } from '@/types/travelPlan.types';
+
+export interface TripsQueryParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  archived?: boolean;
+  [key: string]: string | number | boolean | undefined;
+}
 
 export const tripsApi = {
-  // ────────────────── TRIP CRUD ──────────────────
-  getMyTrips: async (params?: Record<string, any>): Promise<ApiResponse<{
-    trips: ITrip[];
-    pagination?: { totalCount: number; totalPages: number; page: number; limit: number };
-    stats?: { activeTripsCount: number; totalSpentBase: number; totalCountries: number; totalTravelers: number };
-  }>> => {
+  getTemplates: async (): Promise<
+    ApiResponse<{ templates: Array<Record<string, unknown>> }>
+  > => {
+    return apiClient.get('/trips/templates');
+  },
+
+  createFromTemplate: async (
+    template: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ trip: ITrip }>> => {
+    return apiClient.post(`/trips/template/${template}`, data);
+  },
+
+  create: async (
+    data: Partial<ITrip> & Record<string, unknown>,
+  ): Promise<ApiResponse<{ trip: ITrip }>> => {
+    return apiClient.post('/trips', data);
+  },
+
+  getMyTrips: async (
+    params?: TripsQueryParams,
+  ): Promise<
+    ApiResponse<{
+      trips: ITrip[];
+      pagination: {
+        totalCount: number;
+        totalPages: number;
+        page: number;
+        limit: number;
+      };
+      stats: {
+        activeTripsCount: number;
+        totalSpentBase: number;
+        totalCountries: number;
+        totalTravelers: number;
+      };
+    }>
+  > => {
     return apiClient.get('/trips', { params });
   },
 
@@ -16,11 +57,10 @@ export const tripsApi = {
     return apiClient.get(`/trips/${tripId}`);
   },
 
-  create: async (data: Partial<ITrip>): Promise<ApiResponse<{ trip: ITrip }>> => {
-    return apiClient.post('/trips', data);
-  },
-
-  updateTrip: async (tripId: string, data: Partial<ITrip>): Promise<ApiResponse<{ trip: ITrip }>> => {
+  updateTrip: async (
+    tripId: string,
+    data: Partial<ITrip> & Record<string, unknown>,
+  ): Promise<ApiResponse<{ trip: ITrip }>> => {
     return apiClient.patch(`/trips/${tripId}`, data);
   },
 
@@ -36,116 +76,419 @@ export const tripsApi = {
     return apiClient.delete(`/trips/${tripId}/permanent`);
   },
 
-  // ────────────────── DASHBOARD & INSIGHTS ──────────────────
-  getTripSummary: async (tripId: string): Promise<ApiResponse<{ summary: any }>> => {
+  getTripSummary: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ summary: Record<string, unknown> }>> => {
     return apiClient.get(`/trips/${tripId}/summary`);
   },
 
-  getInsights: async (tripId: string): Promise<ApiResponse<any>> => {
+  getInsights: async (
+    tripId: string,
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
     return apiClient.get(`/trips/${tripId}/insights`);
   },
 
-  getTripStory: async (tripId: string): Promise<ApiResponse<{ story: any }>> => {
+  getTripStory: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ story: Record<string, unknown> }>> => {
     return apiClient.get(`/trips/${tripId}/story`);
   },
 
-  // ────────────────── STOPS ──────────────────
-  addStop: async (tripId: string, data: Partial<IStop>): Promise<ApiResponse<{ stop: IStop; trip: ITrip }>> => {
+  addStop: async (
+    tripId: string,
+    data: Partial<IStop> & Record<string, unknown>,
+  ): Promise<ApiResponse<{ stop: IStop; trip: ITrip }>> => {
     return apiClient.post(`/trips/${tripId}/stops`, data);
   },
 
-  updateStop: async (tripId: string, stopId: string, data: Partial<IStop>): Promise<ApiResponse<{ stop: IStop }>> => {
+  updateStop: async (
+    tripId: string,
+    stopId: string,
+    data: Partial<IStop> & Record<string, unknown>,
+  ): Promise<ApiResponse<{ stop: IStop }>> => {
     return apiClient.patch(`/trips/${tripId}/stops/${stopId}`, data);
   },
 
-  reorderStops: async (tripId: string, stopIds: string[]): Promise<ApiResponse<{ stops: IStop[] }>> => {
+  updateStopRate: async (
+    tripId: string,
+    stopId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ stop: IStop }>> => {
+    return apiClient.patch(`/trips/${tripId}/stops/${stopId}/rate`, data);
+  },
+
+  reorderStops: async (
+    tripId: string,
+    stopIds: string[],
+  ): Promise<ApiResponse<{ stops: IStop[] }>> => {
     return apiClient.patch(`/trips/${tripId}/stops/reorder`, { stopIds });
   },
 
-  deleteStop: async (tripId: string, stopId: string): Promise<ApiResponse<void>> => {
+  deleteStop: async (
+    tripId: string,
+    stopId: string,
+  ): Promise<ApiResponse<void>> => {
     return apiClient.delete(`/trips/${tripId}/stops/${stopId}`);
   },
 
-  // ────────────────── MEMBERS & ROLES ──────────────────
-  getMembers: async (tripId: string): Promise<ApiResponse<{ members: ITripMember[] }>> => {
+  getMembers: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ members: ITripMember[] }>> => {
     return apiClient.get(`/trips/${tripId}/members`);
   },
 
-  addMember: async (tripId: string, userId: string, role = 'member'): Promise<ApiResponse<{ trip: ITrip }>> => {
+  addMember: async (
+    tripId: string,
+    userId: string,
+    role = 'member',
+  ): Promise<ApiResponse<{ trip: ITrip }>> => {
     return apiClient.post(`/trips/${tripId}/members`, { userId, role });
   },
 
-  updateMemberRole: async (tripId: string, userId: string, role: string): Promise<ApiResponse<void>> => {
+  updateMemberRole: async (
+    tripId: string,
+    userId: string,
+    role: string,
+  ): Promise<ApiResponse<void>> => {
     return apiClient.patch(`/trips/${tripId}/members/${userId}/role`, { role });
   },
 
-  removeMember: async (tripId: string, userId: string): Promise<ApiResponse<void>> => {
+  removeMember: async (
+    tripId: string,
+    userId: string,
+  ): Promise<ApiResponse<void>> => {
     return apiClient.delete(`/trips/${tripId}/members/${userId}`);
   },
 
-  // ────────────────── INVITATIONS & JOIN ──────────────────
-  generateInvite: async (tripId: string, expiresInDays?: number): Promise<ApiResponse<{ inviteCode: string; expiresAt: string; joinUrl: string }>> => {
-    return apiClient.post(`/trips/${tripId}/invite/generate`, { expiresInDays });
+  getTripPreview: async (
+    inviteCode: string,
+  ): Promise<ApiResponse<{ trip: Partial<ITrip> }>> => {
+    return apiClient.get(`/trips/join/${inviteCode}`);
+  },
+
+  joinTrip: async (
+    inviteCode: string,
+  ): Promise<ApiResponse<{ joinRequest?: Record<string, unknown>; trip?: ITrip }>> => {
+    return apiClient.post(`/trips/join/${inviteCode}`);
+  },
+
+  generateInvite: async (
+    tripId: string,
+    expiresInDays?: number,
+  ): Promise<
+    ApiResponse<{ inviteCode: string; expiresAt: string; joinUrl: string }>
+  > => {
+    return apiClient.post(`/trips/${tripId}/invite/generate`, {
+      expiresInDays,
+    });
   },
 
   revokeInvite: async (tripId: string): Promise<ApiResponse<void>> => {
     return apiClient.delete(`/trips/${tripId}/invite`);
   },
 
-  getTripPreview: async (inviteCode: string): Promise<ApiResponse<{ trip: any }>> => {
-    return apiClient.get(`/trips/join/${inviteCode}`);
-  },
-
-  joinTrip: async (inviteCode: string): Promise<ApiResponse<{ joinRequest?: any; trip?: ITrip }>> => {
-    return apiClient.post(`/trips/join/${inviteCode}`);
-  },
-
-  getPendingJoinRequests: async (tripId: string): Promise<ApiResponse<{ requests: any[]; count: number }>> => {
+  getPendingJoinRequests: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ requests: Array<Record<string, unknown>>; count: number }>> => {
     return apiClient.get(`/trips/${tripId}/join-requests`);
   },
 
-  approveJoinRequest: async (tripId: string, requestId: string): Promise<ApiResponse<{ trip: ITrip }>> => {
-    return apiClient.post(`/trips/${tripId}/join-requests/${requestId}/approve`);
+  approveJoinRequest: async (
+    tripId: string,
+    requestId: string,
+  ): Promise<ApiResponse<{ trip: ITrip }>> => {
+    return apiClient.post(
+      `/trips/${tripId}/join-requests/${requestId}/approve`,
+    );
   },
 
-  rejectJoinRequest: async (tripId: string, requestId: string): Promise<ApiResponse<void>> => {
+  rejectJoinRequest: async (
+    tripId: string,
+    requestId: string,
+  ): Promise<ApiResponse<void>> => {
     return apiClient.post(`/trips/${tripId}/join-requests/${requestId}/reject`);
   },
 
-  // ────────────────── TRAVEL PLAN & CHECKLISTS ──────────────────
-  getTravelPlan: async (tripId: string): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  getAdminJoinRequests: async (): Promise<
+    ApiResponse<{ requests: Array<Record<string, unknown>>; count: number }>
+  > => {
+    return apiClient.get('/trips/join-requests/all');
+  },
+
+  getTravelPlan: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.get(`/trips/${tripId}/plan`);
   },
 
-  updateTravelPlan: async (tripId: string, data: any): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  updateTravelPlan: async (
+    tripId: string,
+    data: Partial<ITravelPlan> & Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan`, data);
   },
 
-  addChecklistItem: async (tripId: string, data: any): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  updatePlanSection: async (
+    tripId: string,
+    section: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(`/trips/${tripId}/plan/section/${section}`, data);
+  },
+
+  getBudgetAnalysis: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ data: Record<string, unknown> }>> => {
+    return apiClient.get(`/trips/${tripId}/plan/budget`);
+  },
+
+  updateBudget: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(`/trips/${tripId}/plan/budget`, data);
+  },
+
+  addChecklistItem: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/checklist`, data);
   },
 
-  toggleChecklistItem: async (tripId: string, itemId: string): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  updateChecklistItem: async (
+    tripId: string,
+    itemId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(`/trips/${tripId}/plan/checklist/${itemId}`, data);
+  },
+
+  toggleChecklistItem: async (
+    tripId: string,
+    itemId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/checklist/${itemId}/toggle`);
   },
 
-  deleteChecklistItem: async (tripId: string, itemId: string): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  deleteChecklistItem: async (
+    tripId: string,
+    itemId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/checklist/${itemId}`);
   },
 
-  initializePackingList: async (tripId: string): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  generateItinerary: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/itinerary/generate`);
+  },
+
+  addItineraryDay: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/itinerary`, data);
+  },
+
+  updateItineraryDay: async (
+    tripId: string,
+    dayId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(`/trips/${tripId}/plan/itinerary/${dayId}`, data);
+  },
+
+  deleteItineraryDay: async (
+    tripId: string,
+    dayId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.delete(`/trips/${tripId}/plan/itinerary/${dayId}`);
+  },
+
+  addFlight: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/flights`, data);
+  },
+
+  updateFlight: async (
+    tripId: string,
+    flightId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(`/trips/${tripId}/plan/flights/${flightId}`, data);
+  },
+
+  deleteFlight: async (
+    tripId: string,
+    flightId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.delete(`/trips/${tripId}/plan/flights/${flightId}`);
+  },
+
+  addAccommodation: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/accommodations`, data);
+  },
+
+  updateAccommodation: async (
+    tripId: string,
+    accommodationId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(
+      `/trips/${tripId}/plan/accommodations/${accommodationId}`,
+      data,
+    );
+  },
+
+  deleteAccommodation: async (
+    tripId: string,
+    accommodationId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.delete(
+      `/trips/${tripId}/plan/accommodations/${accommodationId}`,
+    );
+  },
+
+  addTransport: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/transport`, data);
+  },
+
+  updateTransport: async (
+    tripId: string,
+    transportId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(
+      `/trips/${tripId}/plan/transport/${transportId}`,
+      data,
+    );
+  },
+
+  deleteTransport: async (
+    tripId: string,
+    transportId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.delete(`/trips/${tripId}/plan/transport/${transportId}`);
+  },
+
+  addPackingItem: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/packing`, data);
+  },
+
+  togglePackingItem: async (
+    tripId: string,
+    categoryId: string,
+    itemId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(
+      `/trips/${tripId}/plan/packing/${categoryId}/items/${itemId}/toggle`,
+    );
+  },
+
+  deletePackingItem: async (
+    tripId: string,
+    categoryId: string,
+    itemId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.delete(
+      `/trips/${tripId}/plan/packing/${categoryId}/items/${itemId}`,
+    );
+  },
+
+  initializePackingList: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/packing/init`);
   },
 
-  togglePackingItem: async (tripId: string, categoryId: string, itemId: string): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
-    return apiClient.patch(`/trips/${tripId}/plan/packing/${categoryId}/items/${itemId}/toggle`);
+  addDocument: async (
+    tripId: string,
+    data: Record<string, unknown>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/documents`, data);
   },
 
-  addContact: async (tripId: string, data: any): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  verifyDocument: async (
+    tripId: string,
+    documentId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(
+      `/trips/${tripId}/plan/documents/${documentId}/verify`,
+    );
+  },
+
+  getContacts: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ data: IContact[] }>> => {
+    return apiClient.get(`/trips/${tripId}/plan/contacts`);
+  },
+
+  addContact: async (
+    tripId: string,
+    data: Partial<IContact>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/contacts`, data);
   },
 
-  getTemplates: async (): Promise<ApiResponse<{ templates: any[] }>> => {
-    return apiClient.get('/trips/templates');
+  updateContact: async (
+    tripId: string,
+    contactId: string,
+    data: Partial<IContact>,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(`/trips/${tripId}/plan/contacts/${contactId}`, data);
+  },
+
+  deleteContact: async (
+    tripId: string,
+    contactId: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.delete(`/trips/${tripId}/plan/contacts/${contactId}`);
+  },
+
+  setPrimaryContact: async (
+    tripId: string,
+    contactId: string,
+    type: string,
+  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+    return apiClient.patch(
+      `/trips/${tripId}/plan/contacts/${contactId}/primary`,
+      { type },
+    );
+  },
+
+  getPlanningProgress: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ data: Record<string, unknown> }>> => {
+    return apiClient.get(`/trips/${tripId}/plan/progress`);
+  },
+
+  getPlanSummary: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ data: Record<string, unknown> }>> => {
+    return apiClient.get(`/trips/${tripId}/plan/summary`);
+  },
+
+  activateTravelPlan: async (
+    tripId: string,
+  ): Promise<ApiResponse<{ trip: ITrip; plan: ITravelPlan }>> => {
+    return apiClient.post(`/trips/${tripId}/plan/activate`);
+  },
+
+  completeTrip: async (
+    tripId: string,
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
+    return apiClient.post(`/trips/${tripId}/plan/complete`);
   },
 };

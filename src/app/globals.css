@@ -3,6 +3,14 @@
 
 html {
   scroll-behavior: smooth;
+  accent-color: var(--token-semantic-colors-interaction-primary-default);
+  scrollbar-color: var(--token-semantic-colors-scrollbar-thumb) var(--token-semantic-colors-scrollbar-track);
+}
+
+[data-shell="business"] {
+  --token-semantic-colors-interaction-primary-default: var(--token-semantic-colors-business-accent);
+  --token-semantic-colors-interaction-primary: var(--token-semantic-colors-business-accent);
+  --token-semantic-colors-interaction-on-primary: var(--token-semantic-colors-business-on-accent);
 }
 
 body {
@@ -291,4 +299,48 @@ dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
+  background-color: var(--token-component-colors-modal-backdrop);
+  backdrop-filter: blur(var(--token-primitive-blur-sm));
+}
+
+.safe-pt { padding-top: var(--token-semantic-spacing-safe-top); }
+.safe-pb { padding-bottom: var(--token-semantic-spacing-safe-bottom); }
+.safe-pl { padding-left: var(--token-semantic-spacing-safe-left); }
+.safe-pr { padding-right: var(--token-semantic-spacing-safe-right); }
+
+.card-solid {
+  background-color: var(--token-semantic-colors-surface-raised);
+  border: var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default);
+  box-shadow: var(--token-semantic-shadows-card);
+}
+
+.card-solid-elevated {
+  background-color: var(--token-semantic-colors-surface-overlay);
+  border: var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default);
+  box-shadow: var(--token-semantic-shadows-raised);
+}
+
+.card-soft {
+  background-color: var(--token-semantic-colors-surface-sunken);
+  border: var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-subtle);
+}
+
+.card-outlined {
+  background-color: var(--token-semantic-colors-surface-raised);
+  border: var(--token-semantic-borders-strong) solid var(--token-semantic-colors-border-strong);
+}
+
+@media (forced-colors: active) {
+  [role="tab"][aria-selected="true"] {
+    outline: var(--token-semantic-borders-strong) solid Highlight;
+  }
+
+  .glass-panel,
+  .glass-panel-subtle,
+  .glass-panel-prominent,
+  .card-solid,
+  .card-soft,
+  .card-outlined {
+    border: var(--token-semantic-borders-default) solid CanvasText;
+  }
 }

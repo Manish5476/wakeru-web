@@ -1,51 +1,127 @@
-import React from 'react';
+'use client';
 
-export type GlassCardVariant = 'subtle' | 'medium' | 'prominent' | 'soft' | 'warm';
+import React, { type CSSProperties, type KeyboardEvent } from 'react';
+import { useThemeStore } from '@/stores/theme.store';
+
+export type GlassCardVariant =
+  | 'subtle'
+  | 'medium'
+  | 'prominent'
+  | 'soft'
+  | 'warm'
+  | 'solid'
+  | 'outlined';
+
 export type GlassCardPadding = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
 
-export interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
+export interface GlassCardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'style'> {
   variant?: GlassCardVariant;
-  padding?: GlassCardPadding;
+  padding?: GlassCardPadding | number;
   interactive?: boolean;
+  pressable?: boolean;
+  solid?: boolean;
+  softMode?: boolean;
+  onPress?: () => void;
+  style?: CSSProperties;
   children: React.ReactNode;
 }
 
-const paddingStyles: Record<GlassCardPadding, string> = {
-  none: 'p-0',
-  xs: 'p-2',
-  sm: 'p-3',
-  md: 'p-5',
-  lg: 'p-6 sm:p-7',
-  xl: 'p-8 sm:p-10',
-};
-
-const variantClasses: Record<GlassCardVariant, string> = {
-  subtle: 'glass-panel-subtle',
-  medium: 'glass-panel',
-  prominent: 'glass-panel-prominent',
-  soft: 'glass-panel-soft',
-  warm: 'glass-panel-warm',
+const PADDING_MAP: Record<GlassCardPadding, string> = {
+  none: 'var(--token-primitive-spacing-0)',
+  xs: 'var(--token-primitive-spacing-2)',
+  sm: 'var(--token-primitive-spacing-3)',
+  md: 'var(--token-primitive-spacing-4)',
+  lg: 'var(--token-primitive-spacing-6)',
+  xl: 'var(--token-primitive-spacing-8)',
 };
 
 export function GlassCard({
   variant = 'medium',
   padding = 'md',
   interactive = false,
+  pressable = false,
+  solid = false,
+  softMode = false,
   className = '',
   children,
   onClick,
+  onPress,
+  style,
   ...rest
 }: GlassCardProps) {
-  const panelClass = variantClasses[variant] || variantClasses.medium;
-  const padClass = paddingStyles[padding];
-  const interactiveClasses = interactive
-    ? 'cursor-pointer transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-xl active:scale-[0.99]'
-    : 'transition-all duration-200';
+  const storeCardStyle = useThemeStore((s) => s.cardStyle);
+  const isInteractive = Boolean(interactive || pressable || onClick || onPress);
+
+  const resolveSurfaceClass = (): string => {
+    if (solid || variant === 'solid') {
+      return 'card-solid';
+    }
+    if (variant === 'outlined') {
+      return 'card-outlined';
+    }
+    if (softMode || variant === 'soft') {
+      return 'card-soft';
+    }
+    if (storeCardStyle === 'solid') {
+      return variant === 'prominent' ? 'card-solid-elevated' : 'card-solid';
+    }
+    if (storeCardStyle === 'soft') {
+      return 'card-soft';
+    }
+    if (storeCardStyle === 'outlined') {
+      return 'card-outlined';
+    }
+
+    switch (variant) {
+      case 'subtle':
+        return 'glass-panel-subtle';
+      case 'prominent':
+        return 'glass-panel-prominent card-sheen';
+      case 'warm':
+        return 'glass-panel-warm';
+      case 'medium':
+      default:
+        return 'glass-panel';
+    }
+  };
+
+  const resolvedPadding =
+    typeof padding === 'number'
+      ? `calc(var(--token-primitive-spacing-1) * ${padding / 4})`
+      : PADDING_MAP[padding] || PADDING_MAP.md;
+
+  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    onClick?.(e);
+    onPress?.();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!onClick && !onPress) return;
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      onClick?.(e as unknown as React.MouseEvent<HTMLDivElement>);
+      onPress?.();
+    }
+  };
+
+  const interactiveClasses = isInteractive
+    ? 'cursor-pointer transition-transform hover:-translate-y-0.5 active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2'
+    : 'transition-colors';
 
   return (
     <div
-      onClick={onClick}
-      className={`rounded-[20px] overflow-hidden ${panelClass} ${padClass} ${interactiveClasses} ${className}`}
+      role={onClick || onPress ? 'button' : rest.role}
+      tabIndex={onClick || onPress ? 0 : rest.tabIndex}
+      onClick={onClick || onPress ? handleClick : undefined}
+      onKeyDown={onClick || onPress ? handleKeyDown : rest.onKeyDown}
+      className={`overflow-hidden ${resolveSurfaceClass()} ${interactiveClasses} ${className}`}
+      style={{
+        borderRadius: 'var(--token-semantic-radii-card)',
+        padding: resolvedPadding,
+        transitionDuration: 'var(--token-semantic-motion-duration-fast)',
+        outlineColor: 'var(--token-semantic-colors-focus-ring)',
+        ...style,
+      }}
       {...rest}
     >
       {children}
@@ -53,4 +129,5 @@ export function GlassCard({
   );
 }
 
+export const GlassPanel = GlassCard;
 export default GlassCard;

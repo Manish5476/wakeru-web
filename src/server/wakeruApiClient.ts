@@ -194,6 +194,9 @@ export interface UpstreamCallOptions {
 export interface UpstreamCallResult<T = UpstreamApiEnvelope> {
   status: number;
   data: T;
+  rawBody?: ArrayBuffer;
+  contentType?: string;
+  contentDisposition?: string;
   setCookieHeaders: string[];
   accessToken?: string | null;
   refreshToken?: string | null;
@@ -265,7 +268,7 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
 
   const executeFetch = async (tokenToSend: string | null) => {
     const headers = new Headers(options.headers);
-    headers.set('Accept', 'application/json');
+    headers.set('Accept', options.headers?.['Accept'] || 'application/json');
     headers.set('X-Region-Code', regionCode);
 
     const isFormData =
@@ -356,13 +359,30 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
   }
 
   let data: unknown = null;
+  let rawBody: ArrayBuffer | undefined;
+  const upstreamContentType = upstreamRes.headers.get('content-type') || '';
+  const contentDisposition = upstreamRes.headers.get('content-disposition') || undefined;
+
   if (upstreamRes.status !== 204) {
-    const text = await upstreamRes.text();
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { success: upstreamRes.ok, message: text };
+    if (
+      upstreamRes.ok &&
+      upstreamContentType &&
+      !upstreamContentType.toLowerCase().includes('application/json') &&
+      !upstreamContentType.toLowerCase().includes('text/plain')
+    ) {
+      rawBody = await upstreamRes.arrayBuffer();
+    } else {
+      const text = await upstreamRes.text();
+      if (text) {
+        try {
+          data = JSON.parse(text);
+        } catch {
+          if (upstreamRes.ok && upstreamContentType.toLowerCase().includes('text/csv')) {
+            rawBody = new TextEncoder().encode(text).buffer;
+          } else {
+            data = { success: upstreamRes.ok, message: text };
+          }
+        }
       }
     }
   }
@@ -370,6 +390,9 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
   return {
     status: upstreamRes.status,
     data: data as T,
+    rawBody,
+    contentType: upstreamContentType || undefined,
+    contentDisposition,
     setCookieHeaders,
     accessToken: activeAccessToken,
     refreshToken: activeRefreshToken,
@@ -405,6 +428,10 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
 
     let body: BodyInit | Record<string, unknown> | null = null;
     const forwardHeaders: Record<string, string> = {};
+    const acceptHeader = request.headers.get('accept');
+    if (acceptHeader) {
+      forwardHeaders['Accept'] = acceptHeader;
+    }
 
     if (!['GET', 'HEAD'].includes(request.method.toUpperCase())) {
       if (contentType.includes('multipart/form-data')) {
@@ -440,6 +467,19 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
 
     if (upstream.status === 204) {
       return new Response(null, { status: 204, headers: resHeaders });
+    }
+
+    if (upstream.rawBody) {
+      if (upstream.contentType) {
+        resHeaders.set('Content-Type', upstream.contentType);
+      }
+      if (upstream.contentDisposition) {
+        resHeaders.set('Content-Disposition', upstream.contentDisposition);
+      }
+      return new Response(upstream.rawBody, {
+        status: upstream.status,
+        headers: resHeaders,
+      });
     }
 
     return new Response(JSON.stringify(upstream.data ?? {}), {

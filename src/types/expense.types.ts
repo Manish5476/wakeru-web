@@ -1,3 +1,5 @@
+import type { SplitMethod } from './trip.types';
+
 export type SplitType =
   | 'EQUAL'
   | 'EXACT'
@@ -6,23 +8,29 @@ export type SplitType =
   | 'ITEMIZED';
 
 export type ExpenseCategory =
-  | 'stay'
   | 'food'
+  | 'stay'
   | 'transport'
   | 'activity'
   | 'shopping'
+  | 'health'
   | 'entertainment'
   | 'groceries'
   | 'other';
 
 export interface ISplit {
   userId: string;
+  displayName?: string;
   userName?: string;
+  amountLocal?: number;
+  amountBase?: number;
   amount: number;
   percentage?: number;
   shares?: number;
+  isPaid?: boolean;
   paid?: boolean;
   paidAt?: string;
+  paymentId?: string;
 }
 
 export interface IPayer {
@@ -39,42 +47,68 @@ export interface IExpenseLineItem {
   assignedUserIds: string[];
 }
 
+export interface IExpenseComment {
+  _id: string;
+  userId?: string;
+  userName?: string;
+  displayName?: string;
+  text: string;
+  createdAt: string;
+}
+
 export interface IExpense {
   _id: string;
   id?: string;
   tripId: string;
   stopId?: string;
-  title?: string;
+  title: string;
   description?: string;
-  amount: number;
-  currency: string;
   category: ExpenseCategory;
-  date: string;
-  paidBy: string; // primary payer userId
-  paidByName?: string;
-  payers?: IPayer[]; // multi-payer breakdown
-  splitType: SplitType;
-  splits: ISplit[];
-  lineItems?: IExpenseLineItem[];
-  receiptUrl?: string;
   notes?: string;
-  isSettled?: boolean;
-  comments?: Array<{
-    _id: string;
-    userId?: string;
-    userName?: string;
-    text: string;
-    createdAt: string;
-  }>;
+  receiptImages?: string[];
+  receiptUrl?: string;
+  date: string;
+  amountLocal?: number;
+  amountBase?: number;
+  amount: number;
+  localCurrency?: string;
+  baseCurrency?: string;
+  currency: string;
+  exchangeRateUsed?: number;
   exchangeRate?: number;
   convertedAmountBase?: number;
+  paidBy: string;
+  paidByName?: string;
+  payers?: IPayer[];
+  splitMethod?: SplitMethod;
+  splitType?: SplitType;
+  splits: ISplit[];
+  lineItems?: IExpenseLineItem[];
+  comments?: IExpenseComment[];
+  isSettled?: boolean;
+  isArchived?: boolean;
+  addedBy?: string;
+  editedBy?: string;
+  editedAt?: string;
+  receiptHash?: string;
+  receiptNumber?: string;
+  receiptMerchant?: string;
+  receiptDate?: string;
+  ocrParserVersion?: string;
+  location?: {
+    lat?: number;
+    lng?: number;
+    latitude?: number;
+    longitude?: number;
+    name?: string;
+  };
   createdAt: string;
   updatedAt: string;
 }
 
 export interface ExpenseSummary {
   totalAmount: number;
-  categoryBreakdown: Record<ExpenseCategory, number>;
+  categoryBreakdown: Record<string, number>;
   myTotalPaid: number;
   myTotalShare: number;
   myNetBalance: number;

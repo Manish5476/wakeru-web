@@ -1,0 +1,113 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { usersApi } from '@/api/users';
+import { useAuth } from '@/features/auth/AuthContext';
+import type { IBankingDetails, IUser } from '@/types/user.types';
+import { queryKeys } from './queryKeys';
+
+export function useSearchUsers(query: string) {
+  return useQuery({
+    queryKey: ['users', 'search', query],
+    queryFn: async () => {
+      if (!query || query.length < 2) return [];
+      const response = await usersApi.searchUsers(query);
+      const data = response.data as
+        | { users?: IUser[]; items?: IUser[] }
+        | undefined;
+      return data?.users || data?.items || [];
+    },
+    enabled: query.length >= 2,
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
+export function useUpdateBankingDetails() {
+  const queryClient = useQueryClient();
+  const { setUser } = useAuth();
+
+  return useMutation({
+    mutationFn: async (data: IBankingDetails) => {
+      const response = await usersApi.updateBankingDetails(data);
+      if (!response.success || !response.data?.user) {
+        throw new Error(
+          response.message || 'Could not update banking details.',
+        );
+      }
+      return response.data.user;
+    },
+    onSuccess: (user) => {
+      setUser(user);
+      queryClient.setQueryData(queryKeys.auth.profile, user);
+    },
+  });
+}
+
+export function useReactivateAccount() {
+  return useMutation({
+    mutationFn: async () => {
+      const response = await usersApi.reactivateAccount();
+      return response.data;
+    },
+  });
+}
+
+export function useUserStats() {
+  return useQuery({
+    queryKey: queryKeys.users.stats,
+    queryFn: async () => {
+      const response = await usersApi.getStats();
+      return response.data?.stats ?? response.data;
+    },
+  });
+}
+
+export function usePublicProfile(userId: string) {
+  return useQuery({
+    queryKey: queryKeys.users.publicProfile(userId),
+    queryFn: async () => {
+      if (!userId) return null;
+      const response = await usersApi.getPublicProfile(userId);
+      const data = response.data as
+        | { profile?: IUser; user?: IUser }
+        | undefined;
+      return data?.profile || data?.user || null;
+    },
+    enabled: Boolean(userId),
+  });
+}
+
+export function useUpgradeRole() {
+  return useMutation({
+    mutationFn: async ({ userId, role }: { userId: string; role: string }) => {
+      const response = await usersApi.upgradeRole(userId, { role });
+      return response.data;
+    },
+  });
+}
+
+export function useUserProfile() {
+  return useQuery({
+    queryKey: queryKeys.users.profile,
+    queryFn: async () => {
+      const response = await usersApi.getProfile();
+      return response.data?.user ?? null;
+    },
+  });
+}
+
+export function useUpdateUserProfile() {
+  const queryClient = useQueryClient();
+  const { setUser } = useAuth();
+
+  return useMutation({
+    mutationFn: async (data: Record<string, unknown>) => {
+      const response = await usersApi.updatePreferences(data);
+      return response.data?.user ?? null;
+    },
+    onSuccess: (user) => {
+      if (user) {
+        setUser(user);
+        queryClient.setQueryData(queryKeys.users.profile, user);
+      }
+    },
+  });
+}

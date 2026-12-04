@@ -38,7 +38,7 @@ export default function BusinessInboxPage({
     vendorApi
       .getInboxConversations(id)
       .then((res) => {
-        const list = res?.data?.conversations || res?.data || [];
+        const list = res?.data || [];
         const arr = Array.isArray(list) ? list : [];
         setConversations(arr);
         if (arr[0]?.id) setActiveId(arr[0].id);

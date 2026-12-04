@@ -131,7 +131,9 @@ export default function VendorReviewsPage({ params }: { params: Promise<{ id: st
                     <span>Host Official Response:</span>
                   </div>
                   <p className="text-[var(--color-wakeru-text-secondary)] leading-relaxed">
-                    {review.vendorReply}
+                    {typeof review.vendorReply === 'string'
+                      ? review.vendorReply
+                      : review.vendorReply.replyText}
                   </p>
                 </div>
               ) : (

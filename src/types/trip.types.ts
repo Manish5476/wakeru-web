@@ -1,21 +1,10 @@
-export type TripRole = 'owner' | 'organizer' | 'editor' | 'member' | 'viewer';
-export type TripVisibility = 'private' | 'shared' | 'public';
 export type TripStatus = 'planning' | 'active' | 'completed' | 'archived';
-
-export interface ITripMember {
-  id: string;
-  userId: string;
-  name: string;
-  email?: string;
-  avatarUrl?: string;
-  avatar?: string;
-  role: TripRole;
-  joinedAt: string;
-  upiId?: string;
-}
+export type TripRole = 'owner' | 'organizer' | 'editor' | 'admin' | 'member' | 'viewer';
+export type TripVisibility = 'private' | 'shared' | 'public';
+export type SplitMethod = 'equal' | 'percentage' | 'exact' | 'shares' | 'personal';
 
 export interface IStop {
-  _id?: string;
+  _id: string;
   id?: string;
   name: string;
   emoji?: string;
@@ -26,11 +15,36 @@ export interface IStop {
     formattedAddress?: string;
   };
   currency?: string;
+  currentExchangeRate?: number;
+  rateLastUpdated?: string;
+  budget?: number;
+  budgetBase?: number;
+  order?: number;
   startDate?: string;
   endDate?: string;
-  budget?: number;
   notes?: string;
+  coverImage?: string;
+  totalSpentLocal?: number;
+  totalSpentBase?: number;
+  expenseCount?: number;
   clientOperationId?: string;
+}
+
+export interface ITripMember {
+  id?: string;
+  avatarUrl?: string;
+  userId: string;
+  displayName?: string;
+  name?: string;
+  email?: string;
+  photoURL?: string;
+  avatar?: string;
+  role: TripRole;
+  joinedAt: string;
+  isActive?: boolean;
+  totalPaidBase?: number;
+  totalOwesBase?: number;
+  upiId?: string;
 }
 
 export interface ITrip {
@@ -39,21 +53,35 @@ export interface ITrip {
   title: string;
   name?: string;
   description?: string;
-  destination: string;
+  destination?: string;
   country?: string;
-  startDate: string;
-  endDate: string;
-  currency: string;
-  budget?: number;
-  spentBase?: number;
   coverImage?: string;
   emoji?: string;
-  visibility: TripVisibility;
+  startDate: string;
+  endDate: string;
   status: TripStatus;
-  ownerId: string;
+  visibility?: TripVisibility;
+  baseCurrency: string;
+  currency?: string;
+  totalBudget?: number;
+  budget?: number;
+  createdBy?: string | { _id?: string; id?: string; displayName?: string };
+  ownerId?: string;
+  adminId?: string;
   members: ITripMember[];
-  stops?: IStop[];
-  inviteCode?: string;
+  stops: IStop[];
+  stopCount?: number;
+  totalSpentBase: number;
+  spentBase?: number;
+  inviteCode?: string | { code?: string; expiresAt?: string } | null;
+  inviteCodeExpiresAt?: string;
+  defaultSplitMethod?: SplitMethod;
+  allowAnyPayer?: boolean;
+  allowOthersToArchiveTrip?: boolean;
+  isArchived?: boolean;
+  template?: 'quick' | 'domestic' | 'international';
+  clonedFromBlueprintSlug?: string;
+  plannedGroupSize?: number;
   createdAt: string;
   updatedAt: string;
 }
@@ -71,7 +99,7 @@ export interface TripSummary {
   currency: string;
   budgetHealth: 'HEALTHY' | 'WARNING' | 'EXCEEDED';
   budgetPercentage: number;
-  userBalance: number; // positive = owed money, negative = owes money
+  userBalance: number;
   memberCount: number;
   expenseCount: number;
 }

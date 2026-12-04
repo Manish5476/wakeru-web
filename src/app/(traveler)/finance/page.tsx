@@ -119,7 +119,7 @@ export default function PersonalFinancePage() {
 
     try {
       setTxSubmitting(true);
-      const newTx: Partial<Transaction> = {
+      const newTx = {
         title: txTitle.trim(),
         amount: amountVal,
         type: txType,
@@ -181,14 +181,12 @@ export default function PersonalFinancePage() {
     }
 
     try {
-      const newRecord: Partial<LendingRecord> = {
+      const newRecord = {
         type: lendType,
         personName: lendPersonName.trim(),
         amount: amountVal,
         currency: 'INR',
         date: new Date().toISOString(),
-        status: 'pending',
-        amountPaid: 0,
         notes: lendNotes,
       };
 
@@ -196,6 +194,8 @@ export default function PersonalFinancePage() {
       const created = (res as any)?.data?.record || (res as any)?.record || {
         ...newRecord,
         _id: `lend_${Date.now()}`,
+        status: 'pending' as const,
+        paidAmount: 0,
         createdAt: new Date().toISOString(),
       };
 
@@ -215,16 +215,16 @@ export default function PersonalFinancePage() {
     if (isNaN(amountVal) || amountVal <= 0) return;
 
     try {
-      const id = selectedLending._id || selectedLending.id || '';
+      const id = selectedLending._id || '';
       await financeApi.recordRepayment(id, { amount: amountVal, paymentMethod: 'UPI' });
 
       setLending(prev =>
         prev.map(item => {
-          if ((item._id || item.id) === id) {
-            const newPaid = (item.amountPaid || 0) + amountVal;
+          if (item._id === id) {
+            const newPaid = (item.paidAmount || 0) + amountVal;
             return {
               ...item,
-              amountPaid: newPaid,
+              paidAmount: newPaid,
               status: newPaid >= item.amount ? 'settled' : 'partially_paid',
             };
           }
@@ -241,8 +241,8 @@ export default function PersonalFinancePage() {
   };
 
   // Derived calculations
-  const totalIncome = overview?.income ?? transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
-  const totalExpense = overview?.expenses ?? transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+  const totalIncome = overview?.totalIncome ?? transactions.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+  const totalExpense = overview?.totalExpense ?? transactions.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
   const netSavings = totalIncome - totalExpense;
 
   const filteredTransactions = transactions.filter(tx => {
@@ -444,7 +444,7 @@ export default function PersonalFinancePage() {
               <CardContent className="pt-1 space-y-2.5">
                 {bills.length > 0 ? (
                   bills.slice(0, 3).map(b => (
-                    <div key={b._id || b.id} className="p-2.5 rounded-lg bg-[var(--color-wakeru-surface-muted)] text-xs flex justify-between">
+                    <div key={b._id || b.title} className="p-2.5 rounded-lg bg-[var(--color-wakeru-surface-muted)] text-xs flex justify-between">
                       <div>
                         <p className="font-bold text-[var(--color-wakeru-text-primary)]">{b.title}</p>
                         <p className="text-[10px] text-[var(--color-wakeru-text-secondary)]">Due: {b.dueDate}</p>
@@ -505,7 +505,7 @@ export default function PersonalFinancePage() {
               </thead>
               <tbody className="divide-y divide-[var(--color-wakeru-border)]">
                 {filteredTransactions.map(tx => (
-                  <tr key={tx._id || tx.id} className="hover:bg-[var(--color-wakeru-surface-muted)]/50 transition-colors">
+                  <tr key={tx._id} className="hover:bg-[var(--color-wakeru-surface-muted)]/50 transition-colors">
                     <td className="py-3 px-4 font-bold text-[var(--color-wakeru-text-primary)]">
                       <div>
                         <p>{tx.title}</p>
@@ -607,10 +607,10 @@ export default function PersonalFinancePage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {lending.map(item => {
                 const isLent = item.type === 'lent';
-                const remaining = item.amount - (item.amountPaid || 0);
+                const remaining = item.amount - (item.paidAmount || 0);
 
                 return (
-                  <Card key={item._id || item.id} className="border-[var(--color-wakeru-border)]">
+                  <Card key={item._id} className="border-[var(--color-wakeru-border)]">
                     <CardHeader className="pb-2">
                       <div className="flex justify-between items-start">
                         <div>

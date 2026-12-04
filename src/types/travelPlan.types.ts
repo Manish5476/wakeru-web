@@ -1,39 +1,208 @@
+export interface IChecklistItem {
+  _id?: string;
+  id?: string;
+  item: string;
+  checked: boolean;
+  priority?: 'low' | 'medium' | 'high';
+  dueDate?: string;
+  category?: string;
+}
+
+export interface IContact {
+  _id?: string;
+  id?: string;
+  type?: 'emergency' | 'insurance' | 'hotel' | 'embassy' | 'localEmergency';
+  name: string;
+  role?: string;
+  phone: string;
+  email?: string;
+  address?: string;
+  relation?: string;
+  provider?: string;
+  policyNo?: string;
+  coverage?: string;
+  country?: string;
+  workingHours?: string;
+  notes?: string;
+  isPrimary?: boolean;
+}
+
+export type ItineraryActivityCategory =
+  | 'sightseeing'
+  | 'food'
+  | 'stay'
+  | 'transit'
+  | 'activity'
+  | 'shopping'
+  | 'other';
+
+export interface IItineraryVendorRef {
+  isWakeruPartner?: boolean;
+  businessId?: string;
+  serviceId?: string;
+  businessNameSnapshot?: string;
+  serviceTitleSnapshot?: string;
+  schedulingMode?: 'DATE_RANGE' | 'ROUTE_DISPATCH' | 'TIME_SLOT';
+}
+
+export interface IItineraryActivity {
+  _id?: string;
+  time: string;
+  activity: string;
+  category?: ItineraryActivityCategory;
+  location?: string;
+  cost?: number;
+  currency?: string;
+  notes?: string;
+  vendorRef?: IItineraryVendorRef;
+}
+
 export interface IItineraryDay {
-  dayNumber: number;
+  _id?: string;
+  dayNumber?: number;
   date?: string;
+  day?: string;
   theme?: string;
+  destination?: string;
+  transport?: string;
+  accommodation?: string;
+  notes?: string;
+  stopId?: string;
+  location?: string;
+  activities?: IItineraryActivity[];
+  meals?: Record<string, string>;
   morning?: string;
   afternoon?: string;
   sunset?: string;
-  accommodation?: string;
-  transport?: string;
-  notes?: string;
+  morningActivity?: string;
+  afternoonActivity?: string;
+  sunsetActivity?: string;
+  eveningActivity?: string;
+  transitNotes?: string;
+}
+
+export interface IFlightDetail {
+  _id?: string;
+  type: 'departure' | 'return' | 'connecting';
+  airline: string;
+  flightNo: string;
+  from: string;
+  to: string;
+  date: string;
+  time: string;
+  cost?: number;
+  confirmationNo?: string;
+  status?: 'confirmed' | 'pending' | 'cancelled';
+}
+
+export interface IAccommodationDetail {
+  _id?: string;
+  hotelName: string;
+  address: string;
+  checkIn: string;
+  checkOut: string;
+  confirmationNo: string;
+  contact: string;
+  notes: string;
+  cost?: number;
+  status?: 'confirmed' | 'pending' | 'cancelled';
+}
+
+export interface ITransportDetail {
+  _id?: string;
+  type:
+    | 'train'
+    | 'bus'
+    | 'taxi'
+    | 'ferry'
+    | 'cab'
+    | 'car-rental'
+    | 'flight'
+    | 'other';
+  operator: string;
+  pnr: string;
+  from: string;
+  to: string;
+  date: string;
+  time: string;
+  notes: string;
+  cost?: number;
+  status?: 'confirmed' | 'pending' | 'cancelled';
 }
 
 export interface IPackingItem {
-  id: string;
+  _id?: string;
+  id?: string;
   name: string;
-  category: 'essentials' | 'clothing' | 'toiletries' | 'electronics' | 'documents' | 'medical';
   checked: boolean;
+  quantity?: number;
+  priority?: 'essential' | 'recommended' | 'optional';
+  category?: string;
   assignedTo?: string;
   assignedToName?: string;
 }
 
-export interface IContact {
-  id: string;
+export interface IPackingCategory {
+  _id?: string;
+  category: string;
+  icon?: string;
+  items: IPackingItem[];
+}
+
+export interface IDocumentDetail {
+  _id?: string;
+  type: 'passport' | 'visa' | 'insurance' | 'ticket' | 'reservation' | 'other';
   name: string;
-  role: string;
-  phone: string;
-  email?: string;
+  number?: string;
+  issueDate?: string;
+  expiryDate?: string;
+  verified: boolean;
   notes?: string;
+}
+
+export interface IBudgetOverview {
+  total: number;
+  spent: number;
+  currency: string;
+  flights: number;
+  accommodation: number;
+  transport: number;
+  food: number;
+  activities: number;
+  shopping: number;
+  miscellaneous: number;
+}
+
+export interface IPlanningProgress {
+  overall: number;
+  checklist: number;
+  packing: number;
+  bookings: number;
+  documents: number;
 }
 
 export interface ITravelPlan {
   _id: string;
   tripId: string;
+  tripStatus?: 'planning' | 'active' | 'completed' | 'cancelled';
+  tripDaysUntil?: number;
+  groupSize?: number;
+  purpose?: string;
+  travelStyle?: 'luxury' | 'comfort' | 'backpacking' | 'business';
+  budgetOverview?: IBudgetOverview;
+  planningProgress?: IPlanningProgress;
+  checklist?: IChecklistItem[];
   itinerary: IItineraryDay[];
-  packingList: IPackingItem[];
-  emergencyContacts: IContact[];
+  flightDetails?: IFlightDetail[];
+  accommodationDetails?: IAccommodationDetail[];
+  transportDetails?: ITransportDetail[];
+  packingList: IPackingCategory[] | IPackingItem[];
+  documents?: IDocumentDetail[];
+  importantContacts?: IContact[];
+  emergencyContacts?: IContact[];
+  notes?: string;
   aiAssistantNotes?: string;
+  travelGoals?: string[];
+  createdAt?: string;
   updatedAt: string;
 }

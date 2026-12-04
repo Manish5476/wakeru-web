@@ -1,7 +1,14 @@
+'use client';
+
 import React, { useState } from 'react';
 import Link from 'next/link';
+import { formatCurrency } from '@/lib/formatters';
+import { getTripCoverImage } from '@/lib/tripImage';
 import { GlassCard } from './GlassCard';
-import { Badge } from './Badge';
+import { Badge, type BadgeVariant } from './Badge';
+import { AvatarGroup } from './Primitives';
+import { ProgressBar } from './Feedback';
+import { Typography } from './Typography';
 
 export interface TripCardMember {
   userId: string;
@@ -35,7 +42,16 @@ export interface TripCardProps {
   className?: string;
 }
 
-const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80';
+const STATUS_MAP: Record<string, { label: string; variant: BadgeVariant }> = {
+  active: { label: 'Live', variant: 'success' },
+  ongoing: { label: 'Live', variant: 'success' },
+  planning: { label: 'Planning', variant: 'info' },
+  planned: { label: 'Planning', variant: 'info' },
+  upcoming: { label: 'Upcoming', variant: 'warning' },
+  completed: { label: 'Done', variant: 'neutral' },
+  cancelled: { label: 'Cancelled', variant: 'danger' },
+  archived: { label: 'Archived', variant: 'neutral' },
+};
 
 export function TripCard({ trip, className = '' }: TripCardProps) {
   const tripId = trip.id || trip._id || '';
@@ -43,35 +59,33 @@ export function TripCard({ trip, className = '' }: TripCardProps) {
   const currency = trip.baseCurrency || trip.currency || 'INR';
   const budget = trip.totalBudget || trip.budget || 0;
   const spent = trip.totalSpent || trip.totalSpentBase || 0;
-  const status = trip.status || 'planning';
+  const status = (trip.status || 'planning').toLowerCase();
   const members = trip.members || [];
 
-  const [imgSrc, setImgSrc] = useState(trip.coverImage || FALLBACK_IMAGE);
+  const [imgSrc, setImgSrc] = useState(() =>
+    getTripCoverImage({ title, coverImage: trip.coverImage }),
+  );
 
-  // Status mapping matching native TripCard
-  const statusConfig: Record<string, { label: string; variant: 'success' | 'info' | 'warning' | 'neutral' }> = {
-    active: { label: '🟢 Live', variant: 'success' },
-    planning: { label: '📅 Planning', variant: 'info' },
-    completed: { label: '✅ Done', variant: 'neutral' },
-    archived: { label: 'Archived', variant: 'neutral' },
-  };
-  const currentStatus = statusConfig[status.toLowerCase()] || { label: status, variant: 'neutral' };
+  const currentStatus = STATUS_MAP[status] || { label: status, variant: 'neutral' as BadgeVariant };
 
-  // Date formatting
-  const formattedDates = trip.startDate && trip.endDate
-    ? `${new Date(trip.startDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${new Date(trip.endDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
-    : 'Dates pending';
+  const formattedDates =
+    trip.startDate && trip.endDate
+      ? `${new Date(trip.startDate).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+        })} – ${new Date(trip.endDate).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })}`
+      : 'Dates pending';
 
-  // Budget calculations
   const percentSpent = budget > 0 ? Math.round((spent / budget) * 100) : 0;
-  const isBudgetWarning = percentSpent >= 80 && percentSpent < 100;
-  const isBudgetExceeded = percentSpent >= 100;
+  const progressVariant =
+    percentSpent >= 100 ? 'danger' : percentSpent >= 80 ? 'warning' : 'success';
 
-  const barColor = isBudgetExceeded
-    ? 'bg-rose-500'
-    : isBudgetWarning
-    ? 'bg-amber-500'
-    : 'bg-emerald-500';
+  const memberUrls = members.map((m) => m.photoURL || m.avatarUrl || '');
+  const memberNames = members.map((m, i) => m.displayName || m.name || `Member ${i + 1}`);
 
   return (
     <Link href={`/trips/${tripId}`} className="block group">
@@ -81,87 +95,94 @@ export function TripCard({ trip, className = '' }: TripCardProps) {
         interactive
         className={`flex flex-col h-full ${className}`}
       >
-        {/* Cover Image with Scrim */}
-        <div className="relative h-44 w-full overflow-hidden bg-zinc-900">
+        <div
+          className="relative h-44 w-full overflow-hidden"
+          style={{ backgroundColor: 'var(--token-semantic-colors-surface-fixed-dark)' }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imgSrc}
             alt={title}
-            onError={() => setImgSrc(FALLBACK_IMAGE)}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            onError={() => setImgSrc(getTripCoverImage({ title }))}
+            className="w-full h-full object-cover transition-transform group-hover:scale-105"
+            style={{ transitionDuration: 'var(--token-semantic-motion-duration-slow)' }}
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(to top, var(--token-domain-colors-trip-cover-overlay-strong), var(--token-domain-colors-trip-cover-overlay), transparent)',
+            }}
+          />
 
-          {/* Badges on Cover */}
-          <div className="absolute top-3 left-3 right-3 flex items-center justify-between">
+          <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
             <Badge variant={currentStatus.variant} size="sm">
               {currentStatus.label}
             </Badge>
-            <span className="text-[11px] font-semibold tracking-wide text-white/90 bg-black/40 backdrop-blur-md px-2.5 py-1 rounded-full border border-white/20">
+            <span
+              className="rounded-full px-2.5 py-0.5 font-semibold"
+              style={{
+                fontSize: 'var(--token-semantic-typography-2xs-size)',
+                backgroundColor: 'var(--token-semantic-colors-surface-fixed-dark)',
+                color: 'var(--token-semantic-colors-text-on-fixed-dark)',
+                border: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-subtle)',
+              }}
+            >
               {currency}
             </span>
           </div>
 
-          {/* Title on Scrim */}
           <div className="absolute bottom-3 left-4 right-4">
-            <h3 className="text-lg font-bold text-white tracking-tight leading-snug drop-shadow-sm truncate">
+            <h3
+              className="text-lg font-bold tracking-tight truncate"
+              style={{ color: 'var(--token-semantic-colors-text-on-fixed-dark)' }}
+            >
               {title}
             </h3>
-            <p className="text-xs text-white/80 font-medium">
+            <p
+              className="text-xs font-medium opacity-90"
+              style={{ color: 'var(--token-semantic-colors-text-on-fixed-dark)' }}
+            >
               {formattedDates}
             </p>
           </div>
         </div>
 
-        {/* Card Body */}
-        <div className="p-5 flex-1 flex flex-col justify-between gap-4">
-          {/* Budget Health Bar */}
+        <div
+          className="flex-1 flex flex-col justify-between"
+          style={{
+            padding: 'var(--token-semantic-spacing-card-padding)',
+            gap: 'var(--token-primitive-spacing-4)',
+          }}
+        >
           <div>
-            <div className="flex items-center justify-between text-xs mb-1.5 font-medium">
-              <span className="text-[var(--color-wakeru-text-tertiary)]">Budget Spent</span>
-              <span className={isBudgetExceeded ? 'text-rose-500 font-bold' : isBudgetWarning ? 'text-amber-500 font-bold' : 'text-[var(--color-wakeru-text-secondary)]'}>
-                {percentSpent}%
-              </span>
-            </div>
-            <div className="h-2 w-full bg-black/5 dark:bg-white/10 rounded-full overflow-hidden">
-              <div
-                className={`h-full ${barColor} rounded-full transition-all duration-500`}
-                style={{ width: `${Math.min(percentSpent, 100)}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-[var(--color-wakeru-text-muted)] mt-1.5">
-              <span>Spent: {currency} {spent.toLocaleString()}</span>
-              {budget > 0 && <span>Cap: {currency} {budget.toLocaleString()}</span>}
+            <ProgressBar
+              progress={budget > 0 ? spent / budget : 0}
+              variant={progressVariant}
+              label="Budget Spent"
+              showLabel
+            />
+            <div className="flex items-center justify-between text-xs mt-1.5">
+              <Typography variant="caption" color="textSecondary">
+                Spent: {formatCurrency(spent, currency)}
+              </Typography>
+              {budget > 0 ? (
+                <Typography variant="caption" color="textSecondary">
+                  Cap: {formatCurrency(budget, currency)}
+                </Typography>
+              ) : null}
             </div>
           </div>
 
-          {/* Footer: Members Avatar Pile */}
-          <div className="flex items-center justify-between pt-3 border-t border-white/10 dark:border-white/5">
-            <div className="flex items-center -space-x-2">
-              {members.slice(0, 4).map((m, idx) => {
-                const name = m.displayName || m.name || `User ${idx + 1}`;
-                const avatar = m.photoURL || m.avatarUrl;
-                return (
-                  <div
-                    key={m.userId || idx}
-                    title={name}
-                    className="w-7 h-7 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-200 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold text-zinc-700 dark:text-zinc-300 overflow-hidden"
-                  >
-                    {avatar ? (
-                      <img src={avatar} alt={name} className="w-full h-full object-cover" />
-                    ) : (
-                      name.charAt(0).toUpperCase()
-                    )}
-                  </div>
-                );
-              })}
-              {members.length > 4 && (
-                <div className="w-7 h-7 rounded-full border-2 border-white dark:border-zinc-900 bg-zinc-100 dark:bg-zinc-800 flex items-center justify-center text-[10px] font-bold text-zinc-500">
-                  +{members.length - 4}
-                </div>
-              )}
-            </div>
-
-            <span className="text-xs font-semibold text-[var(--color-wakeru-brand-gold)] group-hover:translate-x-0.5 transition-transform">
+          <div
+            className="flex items-center justify-between pt-3 border-t"
+            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+          >
+            <AvatarGroup urls={memberUrls} names={memberNames} max={4} size="xs" />
+            <span
+              className="text-xs font-semibold"
+              style={{ color: 'var(--token-semantic-colors-text-link)' }}
+            >
               View Hub →
             </span>
           </div>

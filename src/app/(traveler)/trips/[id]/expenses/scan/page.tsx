@@ -473,9 +473,9 @@ export default function ReceiptScannerPage({ params }: { params: Promise<{ id: s
                               }`}
                             >
                               <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-black ${isAssigned ? 'bg-white/25' : 'bg-[var(--color-wakeru-surface-muted)]'}`}>
-                                {getInitials(m.name)}
+                                {getInitials(m.name || m.displayName || 'Member')}
                               </span>
-                              <span>{m.name.split(' ')[0]}</span>
+                              <span>{(m.name || m.displayName || 'Member').split(' ')[0]}</span>
                             </button>
                           );
                         })}

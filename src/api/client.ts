@@ -15,6 +15,10 @@ export class APIError extends Error {
     this.code = code;
     this.details = details;
   }
+
+  get statusCode(): number {
+    return this.status;
+  }
 }
 
 export interface ApiResponse<T = unknown> {
@@ -56,10 +60,13 @@ export interface PaginatedResponse<T> {
 }
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
-  params?: Record<string, string | number | boolean | undefined | null>;
+  params?: Record<string, string | number | boolean | undefined | null | string[]>;
   idempotencyKey?: string;
   regionCode?: RegionCode;
   body?: BodyInit | object | null;
+  responseType?: 'json' | 'blob' | 'text';
+  skipRetry?: boolean;
+  skipAuthRefresh?: boolean;
 }
 
 export type RegionCode = 'IN' | 'US' | 'EU' | 'SEA';
@@ -101,6 +108,58 @@ function createIdempotencyKey(): string {
   throw new Error('A secure random UUID implementation is required for API mutations.');
 }
 
+const MAX_TRANSIENT_RETRIES = 2;
+const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+
+let refreshPromise: Promise<boolean> | null = null;
+
+async function refreshBffSession(): Promise<boolean> {
+  if (refreshPromise) {
+    return refreshPromise;
+  }
+
+  refreshPromise = (async () => {
+    try {
+      const response = await fetch(`${getApiBaseUrl()}/auth/refresh-token`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-Region-Code': getRegionCode(),
+        },
+        body: JSON.stringify({}),
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      return response.ok;
+    } catch {
+      return false;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableMethod(method: string, headers: Headers): boolean {
+  if (method === 'GET' || method === 'HEAD' || method === 'OPTIONS') {
+    return true;
+  }
+  return headers.has('Idempotency-Key');
+}
+
+function shouldAttemptAuthRefresh(endpoint: string): boolean {
+  const clean = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  if (clean.startsWith('/auth/')) return false;
+  if (clean.startsWith('/vendor/') || clean.startsWith('/admin/')) return false;
+  return true;
+}
+
 function buildRequestUrl(
   endpoint: string,
   params?: RequestOptions['params'],
@@ -110,10 +169,31 @@ function buildRequestUrl(
   }
 
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
-  const url = new URL(`${getApiBaseUrl()}${cleanEndpoint}`, window.location.origin);
+  if (
+    /(?:^|\/)(undefined|null)(?:\/|\?|$)/.test(cleanEndpoint)
+  ) {
+    throw new APIError(
+      400,
+      'INVALID_URL',
+      'Invalid request URL (undefined/null segment)',
+    );
+  }
+
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost';
+  const url = new URL(`${getApiBaseUrl()}${cleanEndpoint}`, origin);
   if (params) {
     for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== null && value !== '') {
+      if (value === undefined || value === null || value === '') continue;
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          if (item !== undefined && item !== null && item !== '') {
+            url.searchParams.append(key, String(item));
+          }
+        }
+      } else {
         url.searchParams.set(key, String(value));
       }
     }
@@ -121,7 +201,27 @@ function buildRequestUrl(
   return `${url.pathname}${url.search}`;
 }
 
-async function readResponseBody(response: Response): Promise<unknown> {
+async function readResponseBody(
+  response: Response,
+  responseType: RequestOptions['responseType'],
+): Promise<unknown> {
+  if (response.status === 204) {
+    return undefined;
+  }
+  if (responseType === 'blob') {
+    if (!response.ok) {
+      const text = await response.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { message: text };
+      }
+    }
+    return response.blob();
+  }
+  if (responseType === 'text') {
+    return response.text();
+  }
   const text = await response.text();
   if (!text) return undefined;
   try {
@@ -132,21 +232,26 @@ async function readResponseBody(response: Response): Promise<unknown> {
 }
 
 function throwApiError(response: Response, body: unknown): never {
-  const payload = body && typeof body === 'object'
-    ? body as Record<string, unknown>
-    : {};
-  const error = payload.error && typeof payload.error === 'object'
-    ? payload.error as Record<string, unknown>
-    : {};
+  const payload =
+    body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
+  const error =
+    payload.error && typeof payload.error === 'object'
+      ? (payload.error as Record<string, unknown>)
+      : {};
   const message = String(
     error.message ||
-    payload.message ||
-    (response.status === 401
-      ? 'Session expired or unauthorized.'
-      : response.statusText || 'An error occurred during the request.'),
+      payload.message ||
+      (response.status === 401
+        ? 'Session expired or unauthorized.'
+        : response.statusText || 'An error occurred during the request.'),
   );
   const code = String(error.code || payload.code || 'API_ERROR');
-  throw new APIError(response.status, code, message, error.details || payload.details);
+  throw new APIError(
+    response.status,
+    code,
+    message,
+    error.details || payload.details,
+  );
 }
 
 export async function fetchClient<T>(
@@ -159,23 +264,48 @@ export async function fetchClient<T>(
     regionCode,
     body,
     headers: suppliedHeaders,
+    responseType = 'json',
+    skipRetry = false,
+    skipAuthRefresh = false,
     ...requestOptions
   } = options;
   const method = (requestOptions.method || 'GET').toUpperCase();
+  const requestUrl = buildRequestUrl(endpoint, params);
+
   const headers = new Headers(suppliedHeaders);
-  headers.set('Accept', 'application/json');
+  if (!headers.has('Accept')) {
+    headers.set(
+      'Accept',
+      responseType === 'blob'
+        ? 'application/octet-stream, text/csv, application/pdf, application/json'
+        : 'application/json',
+    );
+  }
   headers.set('X-Region-Code', regionCode || getRegionCode());
 
-  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
-  if (body !== undefined && body !== null && !isFormData && !headers.has('Content-Type')) {
+  const isFormData =
+    typeof FormData !== 'undefined' && body instanceof FormData;
+  if (
+    body !== undefined &&
+    body !== null &&
+    !isFormData &&
+    !headers.has('Content-Type')
+  ) {
     headers.set('Content-Type', 'application/json');
   }
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !headers.has('Idempotency-Key')) {
+  if (
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+    !headers.has('Idempotency-Key')
+  ) {
     headers.set('Idempotency-Key', idempotencyKey || createIdempotencyKey());
   }
 
   let serializedBody: BodyInit | undefined;
-  if (body !== undefined && body !== null && !['GET', 'HEAD'].includes(method)) {
+  if (
+    body !== undefined &&
+    body !== null &&
+    !['GET', 'HEAD'].includes(method)
+  ) {
     if (
       typeof body === 'string' ||
       isFormData ||
@@ -189,30 +319,78 @@ export async function fetchClient<T>(
     }
   }
 
-  const response = await fetch(buildRequestUrl(endpoint, params), {
-    ...requestOptions,
-    method,
-    body: serializedBody,
-    headers,
-    credentials: 'include',
-    cache: 'no-store',
-  });
-  const responseBody = await readResponseBody(response);
+  const canRetryTransient = !skipRetry && isRetryableMethod(method, headers);
 
-  if (!response.ok) {
-    throwApiError(response, responseBody);
+  let attempt = 0;
+  let hasRetried401 = false;
+
+  while (true) {
+    let response: Response;
+    try {
+      response = await fetch(requestUrl, {
+        ...requestOptions,
+        method,
+        body: serializedBody,
+        headers,
+        credentials: 'include',
+        cache: 'no-store',
+      });
+    } catch (error) {
+      if (canRetryTransient && attempt < MAX_TRANSIENT_RETRIES) {
+        attempt += 1;
+        await sleep(50 * 2 ** (attempt - 1));
+        continue;
+      }
+      throw new APIError(
+        0,
+        'NETWORK_ERROR',
+        error instanceof Error
+          ? error.message
+          : 'Network error. Please check your connection.',
+      );
+    }
+
+    if (
+      response.status === 401 &&
+      !hasRetried401 &&
+      !skipAuthRefresh &&
+      shouldAttemptAuthRefresh(endpoint)
+    ) {
+      hasRetried401 = true;
+      const refreshed = await refreshBffSession();
+      if (refreshed) {
+        continue;
+      }
+    }
+
+    if (
+      canRetryTransient &&
+      RETRYABLE_STATUS_CODES.has(response.status) &&
+      attempt < MAX_TRANSIENT_RETRIES
+    ) {
+      attempt += 1;
+      await sleep(50 * 2 ** (attempt - 1));
+      continue;
+    }
+
+    const responseBody = await readResponseBody(response, responseType);
+
+    if (!response.ok) {
+      throwApiError(response, responseBody);
+    }
+
+    if (
+      responseType === 'json' &&
+      responseBody &&
+      typeof responseBody === 'object' &&
+      'success' in responseBody &&
+      !(responseBody as { success?: boolean }).success
+    ) {
+      throwApiError(response, responseBody);
+    }
+
+    return responseBody as T;
   }
-
-  if (
-    responseBody &&
-    typeof responseBody === 'object' &&
-    'success' in responseBody &&
-    !(responseBody as { success?: boolean }).success
-  ) {
-    throwApiError(response, responseBody);
-  }
-
-  return responseBody as T;
 }
 
 export const apiClient = {

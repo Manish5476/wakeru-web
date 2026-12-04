@@ -62,7 +62,7 @@ function deriveMemberBalances(
 
   // Initialize with trip members
   trip.members.forEach(member => {
-    const id = member.userId || member.id;
+    const id = member.userId || member.id || '';
     balanceMap.set(id, {
       userId: id,
       userName: member.name || 'Member',
@@ -220,15 +220,17 @@ export default function TripHubPage({ params }: { params: Promise<{ id: string }
   };
 
   const handleCopyInviteCode = () => {
-    if (!trip?.inviteCode) return;
-    navigator.clipboard.writeText(trip.inviteCode);
+    const inv = typeof trip?.inviteCode === 'string' ? trip.inviteCode : trip?.inviteCode?.code;
+    if (!inv) return;
+    navigator.clipboard.writeText(inv);
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 2000);
   };
 
   const handleCopyInviteLink = () => {
-    if (typeof window === 'undefined' || !trip?.inviteCode) return;
-    const url = `${window.location.origin}/trips/join/${trip.inviteCode}`;
+    const inv = typeof trip?.inviteCode === 'string' ? trip.inviteCode : trip?.inviteCode?.code;
+    if (typeof window === 'undefined' || !inv) return;
+    const url = `${window.location.origin}/trips/join/${inv}`;
     navigator.clipboard.writeText(url);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2000);
@@ -261,7 +263,8 @@ export default function TripHubPage({ params }: { params: Promise<{ id: string }
 
   const handleTogglePackingItem = async (itemId: string) => {
     if (!travelPlan) return;
-    const updatedList = travelPlan.packingList.map(item =>
+    const list = (Array.isArray(travelPlan.packingList) ? travelPlan.packingList : []) as IPackingItem[];
+    const updatedList = list.map(item =>
       item.id === itemId ? { ...item, checked: !item.checked } : item,
     );
     setTravelPlan({ ...travelPlan, packingList: updatedList });
@@ -306,7 +309,8 @@ export default function TripHubPage({ params }: { params: Promise<{ id: string }
       assignedToName: newPackAssigned,
     };
 
-    const updated = [...travelPlan.packingList, newItem];
+    const list = (Array.isArray(travelPlan.packingList) ? travelPlan.packingList : []) as IPackingItem[];
+    const updated = [...list, newItem];
     setTravelPlan({ ...travelPlan, packingList: updated });
     await tripsApi.updateTravelPlan(tripId, { packingList: updated });
 
@@ -411,7 +415,7 @@ export default function TripHubPage({ params }: { params: Promise<{ id: string }
                 title="Click to copy invite code"
               >
                 <AppIcon name="users" size={14} />
-                <span>Code: #{trip.inviteCode}</span>
+                <span>Code: #{typeof trip.inviteCode === 'string' ? trip.inviteCode : trip.inviteCode?.code}</span>
                 {copiedCode ? (
                   <span className="text-emerald-400 font-sans text-[10px]">Copied!</span>
                 ) : (
@@ -1414,10 +1418,10 @@ export default function TripHubPage({ params }: { params: Promise<{ id: string }
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {travelPlan.packingList.map(item => (
+                {((Array.isArray(travelPlan.packingList) ? travelPlan.packingList : []) as IPackingItem[]).map(item => (
                   <div
-                    key={item.id}
-                    onClick={() => handleTogglePackingItem(item.id)}
+                    key={item.id || item.name}
+                    onClick={() => item.id && handleTogglePackingItem(item.id)}
                     className={`cursor-pointer p-3.5 rounded-xl border flex items-center justify-between transition-all ${
                       item.checked
                         ? 'bg-[var(--color-wakeru-surface-muted)] border-[var(--color-wakeru-border)] opacity-60'
@@ -1762,7 +1766,7 @@ export default function TripHubPage({ params }: { params: Promise<{ id: string }
               6-Character Invite Code
             </div>
             <div className="text-3xl font-mono font-black tracking-widest text-[var(--color-wakeru-primary)] py-3 px-6 rounded-2xl bg-[var(--color-wakeru-surface-muted)] border border-[var(--color-wakeru-border-strong)] inline-block">
-              {trip.inviteCode}
+              {typeof trip.inviteCode === 'string' ? trip.inviteCode : trip.inviteCode?.code}
             </div>
           </div>
 

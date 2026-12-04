@@ -22,6 +22,7 @@ const publicEnvSchema = z.object({
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: z.string().optional(),
   NEXT_PUBLIC_FIREBASE_APP_ID: z.string().optional(),
   NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: z.string().optional(),
+  NEXT_PUBLIC_API_TIMEOUT: z.coerce.number().int().positive().default(15000),
 });
 
 export const publicEnv = publicEnvSchema.parse({
@@ -35,7 +36,33 @@ export const publicEnv = publicEnvSchema.parse({
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
   NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID: process.env.NEXT_PUBLIC_GOOGLE_WEB_CLIENT_ID,
+  NEXT_PUBLIC_API_TIMEOUT: process.env.NEXT_PUBLIC_API_TIMEOUT,
 });
+
+export const runtimeConfig = {
+  APP_NAME: 'TripSplit',
+  ENVIRONMENT: publicEnv.NEXT_PUBLIC_APP_ENV,
+  IS_DEV: publicEnv.NEXT_PUBLIC_APP_ENV === 'development',
+  API_URL: publicEnv.NEXT_PUBLIC_API_BASE_URL,
+  API_TIMEOUT: publicEnv.NEXT_PUBLIC_API_TIMEOUT,
+  DEFAULT_PAGE_SIZE: 20,
+  MAX_PAGE_SIZE: 100,
+  CACHE_TTL: {
+    USER_PROFILE: 3600,
+    TRIPS_LIST: 300,
+    EXPENSES_LIST: 120,
+    SETTLEMENTS: 600,
+  },
+  UPLOAD: {
+    MAX_IMAGE_SIZE: 10 * 1024 * 1024,
+    ALLOWED_IMAGE_TYPES: [
+      'image/jpeg',
+      'image/png',
+      'image/heic',
+      'image/webp',
+    ] as const,
+  },
+} as const;
 
 const firebaseConfigSchema = z.object({
   apiKey: z.string().min(1),

@@ -1,0 +1,511 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { tripsApi, type TripsQueryParams } from '@/api/trips';
+import { showToast } from '@/stores/toast.store';
+import type { IStop, ITrip } from '@/types/trip.types';
+import { queryKeys } from './queryKeys';
+
+interface PaginatedTripsPayload {
+  trips: ITrip[];
+  pagination: {
+    totalCount?: number;
+    totalPages?: number;
+    pages?: number;
+    total?: number;
+    page: number;
+    limit: number;
+    hasMore?: boolean;
+  };
+  stats?: {
+    activeTripsCount?: number;
+    totalSpentBase?: number;
+    totalCountries?: number;
+    totalTravelers?: number;
+  };
+}
+
+export function useTripTemplates() {
+  return useQuery({
+    queryKey: queryKeys.trips.templates,
+    queryFn: async () => {
+      const response = await tripsApi.getTemplates();
+      return response.data?.templates || [];
+    },
+    staleTime: Infinity,
+  });
+}
+
+export function useMyTrips(filters?: {
+  status?: string;
+  includeArchived?: boolean;
+  searchName?: string;
+  searchUser?: string;
+  dateRange?: string;
+}) {
+  return useInfiniteQuery({
+    queryKey: queryKeys.trips.list(filters),
+    queryFn: async ({ pageParam = 1 }): Promise<PaginatedTripsPayload> => {
+      const params: TripsQueryParams = {
+        ...filters,
+        page: pageParam,
+        limit: 10,
+      };
+      const response = await tripsApi.getMyTrips(params);
+      return (
+        response.data || {
+          trips: [],
+          pagination: { page: pageParam, limit: 10, totalPages: 1, totalCount: 0 },
+        }
+      );
+    },
+    getNextPageParam: (lastPage) => {
+      const pagination = lastPage?.pagination;
+      if (!pagination) return undefined;
+      const currentPage = Number(pagination.page ?? 1);
+      const totalPages = Number(pagination.totalPages ?? pagination.pages ?? 1);
+      if (pagination.hasMore === true || currentPage < totalPages) {
+        return currentPage + 1;
+      }
+      return undefined;
+    },
+    initialPageParam: 1,
+    retry: 1,
+  });
+}
+
+export function useLatestTrip() {
+  return useQuery({
+    queryKey: queryKeys.trips.latest,
+    queryFn: async () => {
+      const response = await tripsApi.getMyTrips({ limit: 1 });
+      return response.data?.trips?.[0] || null;
+    },
+  });
+}
+
+export function useTrip(tripId: string) {
+  return useQuery({
+    queryKey: queryKeys.trips.detail(tripId),
+    queryFn: async () => {
+      const response = await tripsApi.getTrip(tripId);
+      return response.data?.trip ?? null;
+    },
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useTripSummary(tripId: string) {
+  return useQuery({
+    queryKey: queryKeys.trips.summary(tripId),
+    queryFn: async () => {
+      const response = await tripsApi.getTripSummary(tripId);
+      return response.data?.summary ?? null;
+    },
+    enabled: Boolean(tripId),
+    staleTime: 1000 * 30,
+  });
+}
+
+export function useTripStory(tripId: string) {
+  return useQuery({
+    queryKey: queryKeys.trips.story(tripId),
+    queryFn: async () => {
+      const response = await tripsApi.getTripStory(tripId);
+      return response.data?.story ?? null;
+    },
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useTripMembers(tripId: string) {
+  return useQuery({
+    queryKey: queryKeys.trips.members(tripId),
+    queryFn: async () => {
+      const response = await tripsApi.getMembers(tripId);
+      return response.data;
+    },
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useCreateTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      template,
+      data,
+    }: {
+      template?: string;
+      data: Partial<ITrip> & Record<string, unknown>;
+    }) => {
+      const response = template
+        ? await tripsApi.createFromTemplate(template, data)
+        : await tripsApi.create(data);
+      const serverTrip = response.data?.trip;
+      if (!serverTrip) {
+        throw new Error(response.message || 'Failed to create trip');
+      }
+      queryClient.setQueryData(
+        queryKeys.trips.detail(serverTrip._id),
+        serverTrip,
+      );
+      return serverTrip;
+    },
+    onSuccess: (trip) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      if (trip?._id) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.trips.detail(trip._id),
+        });
+      }
+      showToast.success('Trip Created! ✈️', 'Ready to add stops and split expenses.');
+    },
+  });
+}
+
+export function useUpdateTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      data,
+    }: {
+      tripId: string;
+      data: Partial<ITrip> & Record<string, unknown>;
+    }) => {
+      const response = await tripsApi.updateTrip(tripId, data);
+      return response.data?.trip;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['invitations'] });
+      showToast.success('Trip Updated', 'Trip details saved successfully.');
+    },
+  });
+}
+
+export function useArchiveTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (tripId: string) => tripsApi.archiveTrip(tripId),
+    onSuccess: (_res, tripId) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.info('Trip Archived', 'Moved to archived trips.');
+    },
+  });
+}
+
+export function useUnarchiveTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (tripId: string) => tripsApi.unarchiveTrip(tripId),
+    onSuccess: (_res, tripId) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.success('Trip Restored', 'Trip moved back to active.');
+    },
+  });
+}
+
+export function useDeleteTripPermanent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (tripId: string) => tripsApi.deleteTripPermanent(tripId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.latest });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      showToast.info('Trip Deleted', 'Trip permanently deleted.');
+    },
+  });
+}
+
+export function useJoinTrip() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (inviteCode: string) => {
+      const response = await tripsApi.joinTrip(inviteCode);
+      return response.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+      showToast.success(
+        'Request Sent! ✉️',
+        'Your request has been sent to the trip admin.',
+      );
+    },
+  });
+}
+
+export function useAddStop() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      data,
+    }: {
+      tripId: string;
+      data: Partial<IStop> & Record<string, unknown>;
+    }) => {
+      const response = await tripsApi.addStop(tripId, data);
+      return response.data;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      showToast.success('Stop Added! 📍', 'New destination added to the trip.');
+    },
+  });
+}
+
+export function useUpdateStop() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      stopId,
+      data,
+    }: {
+      tripId: string;
+      stopId: string;
+      data: Partial<IStop> & Record<string, unknown>;
+    }) => {
+      const response = await tripsApi.updateStop(tripId, stopId, data);
+      return response.data?.stop;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      showToast.success('Stop Updated', 'Destination details updated.');
+    },
+  });
+}
+
+export function useUpdateStopRate() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      stopId,
+      data,
+    }: {
+      tripId: string;
+      stopId: string;
+      data: Record<string, unknown>;
+    }) => {
+      const response = await tripsApi.updateStopRate(tripId, stopId, data);
+      return response.data?.stop;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.expenses.byTrip(tripId),
+      });
+      showToast.success('Rate Updated', 'Exchange rate saved.');
+    },
+  });
+}
+
+export function useReorderStops() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      stopIds,
+    }: {
+      tripId: string;
+      stopIds: string[];
+    }) => {
+      const response = await tripsApi.reorderStops(tripId, stopIds);
+      return response.data?.stops;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.info('Itinerary Updated', 'Stops reordered.');
+    },
+  });
+}
+
+export function useDeleteStop() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      stopId,
+    }: {
+      tripId: string;
+      stopId: string;
+    }) => tripsApi.deleteStop(tripId, stopId),
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      showToast.info('Stop Removed', 'Destination removed from trip.');
+    },
+  });
+}
+
+export function useUpdateMemberRole() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      userId,
+      role,
+    }: {
+      tripId: string;
+      userId: string;
+      role: string;
+    }) => tripsApi.updateMemberRole(tripId, userId, role),
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.members(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.success('Role Updated', 'Member role updated successfully.');
+    },
+  });
+}
+
+export function useAddTripMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      userId,
+      role = 'member',
+    }: {
+      tripId: string;
+      userId: string;
+      role?: string;
+    }) => tripsApi.addMember(tripId, userId, role),
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.members(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      showToast.success('Member Added! 👤', 'New companion joined the trip.');
+    },
+  });
+}
+
+export function useRemoveMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      userId,
+    }: {
+      tripId: string;
+      userId: string;
+    }) => tripsApi.removeMember(tripId, userId),
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.members(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.info('Member Removed', 'User removed from trip.');
+    },
+  });
+}
+
+export function useGenerateInvite() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      expiresInDays,
+    }: {
+      tripId: string;
+      expiresInDays?: number;
+    }) => {
+      const response = await tripsApi.generateInvite(tripId, expiresInDays);
+      return response.data;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.success(
+        'Invite Code Generated 🔗',
+        'Share the code with your companions.',
+      );
+    },
+  });
+}
+
+export function useRevokeInvite() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (tripId: string) => tripsApi.revokeInvite(tripId),
+    onSuccess: (_res, tripId) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.info(
+        'Invite Revoked',
+        'Previous invite code has been deactivated.',
+      );
+    },
+  });
+}

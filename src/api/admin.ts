@@ -1,48 +1,73 @@
-import { fetchClient } from './client';
-import type { Business, BusinessMedia, PlatformFlags, RegionLaunchConfig, Vendor } from '../types/api';
+import apiClient, { fetchClient } from './client';
+import type {
+  AuditLog,
+  BookingRequest,
+  Business,
+  BusinessMedia,
+  Campaign,
+  DemandInsight,
+  PlatformFlags,
+  RegionLaunchConfig,
+  Reservation,
+  VendorProfile,
+} from '@/types/local.types';
 
-function unwrap<T>(res: any): T {
+function unwrap<T>(res: { data?: T } | T): T {
   if (res && typeof res === 'object' && 'data' in res && res.data !== undefined) {
-    return res.data as T;
+    return res.data;
   }
   return res as T;
 }
 
-export const adminApi = {
-  // Businesses & KYC Moderation
-  getBusinesses: (page = 1, status?: string): Promise<{ data: Business[]; pagination: any }> =>
-    fetchClient<{ data: Business[]; pagination: any }>('/admin/businesses', {
+export interface AdminPagination {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export const localAdminApi = {
+  getBusinesses: (page = 1, status?: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: Business[];
+      pagination?: AdminPagination;
+    }>('/admin/businesses', {
       params: { page, ...(status && status !== 'ALL' ? { status } : {}) },
     }),
 
-  getBusinessById: async (id: string): Promise<Business> => {
-    const res = await fetchClient<any>(`/admin/businesses/${id}`);
-    return unwrap<Business>(res);
-  },
+  getBusinessById: (id: string) =>
+    apiClient.get<{ success: boolean; data: Business }>(
+      `/admin/businesses/${id}`,
+    ),
 
   verifyBusiness: (
     id: string,
-    statusOrAction: string,
-    reason?: string,
+    verificationStatus: 'VERIFIED' | 'REJECTED' | 'REVOKED' | string,
+    rejectionReason?: string,
   ) => {
-    const upper = String(statusOrAction).toUpperCase();
-    const action: 'approve' | 'reject' =
-      upper === 'APPROVE' || upper === 'APPROVED' || upper === 'VERIFIED'
-        ? 'approve'
-        : 'reject';
+    const upper = String(verificationStatus).toUpperCase();
+    const isApproved =
+      upper === 'VERIFIED' || upper === 'APPROVE' || upper === 'APPROVED';
+    const normalizedStatus: 'VERIFIED' | 'REJECTED' | 'REVOKED' = isApproved
+      ? 'VERIFIED'
+      : upper === 'REVOKED'
+        ? 'REVOKED'
+        : 'REJECTED';
 
-    return fetchClient(`/admin/businesses/${id}/verify`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        action,
-        ...(action === 'reject'
-          ? {
-              reason: reason?.trim() || 'Does not meet verification criteria',
-              rejectionReason: reason?.trim() || 'Does not meet verification criteria',
-            }
-          : {}),
-      }),
-    });
+    return apiClient.patch<{ success: boolean; data: Business }>(
+      `/admin/businesses/${id}/verify`,
+      {
+        verificationStatus: normalizedStatus,
+        status: isApproved ? 'approved' : 'rejected',
+        action: isApproved ? 'approve' : 'reject',
+        rejectionReason:
+          rejectionReason ||
+          (!isApproved
+            ? 'Listing details do not meet marketplace verification requirements.'
+            : undefined),
+      },
+    );
   },
 
   reviewVerification: (
@@ -55,110 +80,193 @@ export const adminApi = {
       documentsVerified?: boolean;
     },
   ) =>
-    fetchClient(`/admin/verifications/${verificationId}/review`, {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    fetchClient<Record<string, unknown>>(
+      `/admin/verifications/${verificationId}/review`,
+      {
+        method: 'POST',
+        body: payload,
+      },
+    ),
 
-  // Media Moderation
-  getMediaQueue: (): Promise<{ data: BusinessMedia[] }> =>
-    fetchClient<{ data: BusinessMedia[] }>('/admin/media'),
+  getMediaQueue: () =>
+    apiClient.get<{ success: boolean; data: BusinessMedia[] }>('/admin/media'),
 
-  reviewMedia: (id: string, status: string, reason?: string) => {
-    const upper = String(status).toUpperCase();
-    const action = upper === 'APPROVED' || upper === 'APPROVE' ? 'approve' : 'reject';
-    return fetchClient(`/admin/media/${id}/review`, {
-      method: 'POST',
-      body: JSON.stringify({
-        action,
-        moderationStatus: upper === 'APPROVE' ? 'APPROVED' : upper === 'REJECT' ? 'REJECTED' : upper,
-        ...(reason ? { reason } : {}),
-      }),
+  reviewMedia: (
+    id: string,
+    moderationStatus: 'APPROVED' | 'REJECTED' | 'HIDDEN' | string,
+    reason?: string,
+  ) => {
+    const upper = String(moderationStatus).toUpperCase();
+    const action =
+      upper === 'APPROVED' || upper === 'APPROVE'
+        ? 'approve'
+        : upper === 'HIDDEN'
+          ? 'hide'
+          : 'reject';
+    const normalized =
+      upper === 'APPROVE'
+        ? 'APPROVED'
+        : upper === 'REJECT'
+          ? 'REJECTED'
+          : upper;
+
+    return apiClient.post<{ success: boolean }>(`/admin/media/${id}/review`, {
+      action,
+      moderationStatus: normalized,
+      status: normalized,
+      reason:
+        reason ||
+        (action !== 'approve'
+          ? 'Media violates content guidelines.'
+          : undefined),
     });
   },
 
-  // Vendors
-  getVendors: (page = 1): Promise<{ data: Vendor[]; pagination: any }> =>
-    fetchClient<{ data: Vendor[]; pagination: any }>('/admin/vendors', {
+  getReviewReports: () =>
+    apiClient.get<{ success: boolean; data: Array<Record<string, unknown>> }>(
+      '/admin/reviews/reports',
+    ),
+
+  dismissReviewReport: (reportId: string) =>
+    apiClient.patch<{ success: boolean }>(
+      `/admin/reviews/reports/${reportId}/dismiss`,
+    ),
+
+  deleteReview: (reviewId: string) =>
+    apiClient.delete<{ success: boolean }>(`/admin/reviews/${reviewId}`),
+
+  getVendors: (page = 1) =>
+    apiClient.get<{
+      success: boolean;
+      data: VendorProfile[];
+      pagination?: AdminPagination;
+    }>('/admin/vendors', {
       params: { page },
     }),
 
   suspendVendor: (id: string) =>
-    fetchClient(`/admin/vendors/${id}/suspend`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action: 'suspend' }),
+    apiClient.patch<{ success: boolean }>(`/admin/vendors/${id}/suspend`, {
+      action: 'suspend',
     }),
 
-  // Reviews & Reports
-  getReviewReports: () => fetchClient<any>('/admin/reviews/reports'),
-
-  dismissReviewReport: (reportId: string) =>
-    fetchClient(`/admin/reviews/reports/${reportId}/dismiss`, { method: 'PATCH' }),
-
-  deleteReview: (reviewId: string) =>
-    fetchClient(`/admin/reviews/${reviewId}`, { method: 'DELETE' }),
-
-  // Bookings & Reservations
   getBookingQueue: (page = 1) =>
-    fetchClient<any>('/admin/booking-requests', { params: { page } }),
+    apiClient.get<{ success: boolean; data: BookingRequest[] }>(
+      '/admin/booking-requests',
+      { params: { page } },
+    ),
 
   getBookingById: (id: string) =>
-    fetchClient<any>(`/admin/booking-requests/${id}`),
+    apiClient.get<{ success: boolean; data: BookingRequest }>(
+      `/admin/booking-requests/${id}`,
+    ),
 
   getReservations: (page = 1) =>
-    fetchClient<any>('/admin/reservations', { params: { page } }),
+    apiClient.get<{ success: boolean; data: Reservation[] }>(
+      '/admin/reservations',
+      { params: { page } },
+    ),
 
   getReservationById: (id: string) =>
-    fetchClient<any>(`/admin/reservations/${id}`),
+    apiClient.get<{ success: boolean; data: Reservation }>(
+      `/admin/reservations/${id}`,
+    ),
 
-  // Advertising Campaigns
   getCampaigns: (page = 1) =>
-    fetchClient<any>('/admin/campaigns', { params: { page } }),
+    apiClient.get<{ success: boolean; data: Campaign[] }>(
+      '/admin/campaigns',
+      { params: { page } },
+    ),
 
-  reviewCampaign: (id: string, status: string, reason?: string) => {
+  reviewCampaign: (
+    id: string,
+    status: 'active' | 'rejected' | string,
+    reason?: string,
+  ) => {
     const upper = String(status).toUpperCase();
-    const action = upper === 'ACTIVE' || upper === 'APPROVE' || upper === 'APPROVED' ? 'approve' : 'reject';
-    return fetchClient(`/admin/campaigns/${id}/review`, {
-      method: 'PATCH',
-      body: JSON.stringify({ action, ...(reason ? { reason } : {}) }),
-    });
+    const action =
+      upper === 'ACTIVE' || upper === 'APPROVE' || upper === 'APPROVED'
+        ? 'approve'
+        : 'reject';
+    return apiClient.post<{ success: boolean }>(
+      `/admin/campaigns/${id}/review`,
+      {
+        action,
+        status: action === 'approve' ? 'active' : 'rejected',
+        reason:
+          reason ||
+          (action !== 'approve'
+            ? 'Campaign violates advertising guidelines.'
+            : undefined),
+      },
+    );
   },
-
-  // Analytics, Insights & Runtime Flags
-  getDemandInsights: (city?: string) =>
-    fetchClient<any>('/admin/demand-insights', { params: city ? { city } : undefined }),
-
-  getStats: () => fetchClient<any>('/admin/stats'),
 
   getAuditLogs: (page = 1) =>
-    fetchClient<any>('/admin/local/audit-logs', { params: { page } }),
+    apiClient.get<{
+      success: boolean;
+      data: AuditLog[];
+      pagination?: AdminPagination;
+    }>('/admin/local/audit-logs', {
+      params: { page },
+    }),
+
+  getDemandInsights: (city?: string) =>
+    apiClient.get<{ success: boolean; data: DemandInsight[] }>(
+      '/admin/demand-insights',
+      { params: city ? { city } : undefined },
+    ),
+
+  getStats: () =>
+    apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
+      '/admin/stats',
+    ),
 
   getFlags: async (): Promise<PlatformFlags> => {
-    const res = await fetchClient<any>('/admin/flags');
-    return unwrap<PlatformFlags>(res);
+    const res = await fetchClient<{ data: PlatformFlags }>('/admin/flags');
+    return unwrap(res);
   },
 
-  updateFlags: async (payload: Partial<PlatformFlags>): Promise<PlatformFlags> => {
-    const res = await fetchClient<any>('/admin/flags', {
+  updateFlags: async (
+    payload: Partial<PlatformFlags>,
+  ): Promise<PlatformFlags> => {
+    const res = await fetchClient<{ data: PlatformFlags }>('/admin/flags', {
       method: 'PATCH',
-      body: JSON.stringify(payload),
+      body: payload,
     });
-    return unwrap<PlatformFlags>(res);
+    return unwrap(res);
   },
 
   getRegions: async (): Promise<RegionLaunchConfig[]> => {
-    const res = await fetchClient<any>('/admin/regions');
-    return unwrap<RegionLaunchConfig[]>(res);
+    const res = await fetchClient<{ data: RegionLaunchConfig[] }>(
+      '/admin/regions',
+    );
+    return unwrap(res);
   },
 
   updateRegionFlags: async (
     regionCode: string,
-    payload: Partial<Pick<RegionLaunchConfig, 'marketplaceEnabled' | 'checkoutEnabled' | 'isActive' | 'readOnlyMode'>>,
+    payload: Partial<
+      Pick<
+        RegionLaunchConfig,
+        'marketplaceEnabled' | 'checkoutEnabled' | 'isActive' | 'readOnlyMode'
+      >
+    >,
   ): Promise<RegionLaunchConfig> => {
-    const res = await fetchClient<any>(`/admin/regions/${encodeURIComponent(regionCode)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    });
-    return unwrap<RegionLaunchConfig>(res);
+    const res = await fetchClient<{ data: RegionLaunchConfig }>(
+      `/admin/regions/${encodeURIComponent(regionCode)}`,
+      {
+        method: 'PATCH',
+        body: payload,
+      },
+    );
+    return unwrap(res);
+  },
+};
+
+export const adminApi = {
+  ...localAdminApi,
+  getBusinessById: async (id: string): Promise<Business> => {
+    const res = await localAdminApi.getBusinessById(id);
+    return unwrap(res);
   },
 };

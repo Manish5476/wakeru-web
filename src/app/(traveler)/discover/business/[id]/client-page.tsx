@@ -374,7 +374,9 @@ export default function BusinessDetailClientPage() {
                           <p className="text-xs font-bold uppercase tracking-wider text-[var(--color-wakeru-text-secondary)] mb-1">
                             Response from host
                           </p>
-                          <p className="text-sm text-[var(--color-wakeru-text-secondary)]">{r.vendorReply}</p>
+                          <p className="text-sm text-[var(--color-wakeru-text-secondary)]">
+                            {typeof r.vendorReply === 'string' ? r.vendorReply : r.vendorReply.replyText}
+                          </p>
                         </div>
                       )}
                     </CardContent>

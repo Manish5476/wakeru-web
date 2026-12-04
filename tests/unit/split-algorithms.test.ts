@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateExpenseSplitsMinor,
+  calculateItemizedSplits,
   createMoney,
   simplifyDebtsNative,
   splitByPercentage,
@@ -140,4 +141,42 @@ test('native settlement cutoff excludes balances at 0.009 and includes values ab
     { userId: 'debtor', displayName: 'Debtor', netBalance: -0.0091 },
     { userId: 'creditor', displayName: 'Creditor', netBalance: 0.0091 },
   ]).map((transaction) => transaction.amount), [0.01]);
+});
+
+test('multi-currency base conversions and multi-party debt simplification match @tripsplit/domain', () => {
+  const splits = calculateExpenseSplitsMinor({
+    amountLocal: 250,
+    exchangeRate: 1.5,
+    splitMethod: 'percentage',
+    payerId: 'u1',
+    members: [
+      { userId: 'u1', displayName: 'Alice', percentage: 40 },
+      { userId: 'u2', displayName: 'Bob', percentage: 40 },
+      { userId: 'u3', displayName: 'Charlie', percentage: 20 },
+    ],
+  });
+  assert.deepEqual(splits.map((s) => s.amountLocalMinor), [10000, 10000, 5000]);
+  assert.deepEqual(splits.map((s) => s.amountBaseMinor), [15000, 15000, 7500]);
+
+  const multiParty = simplifyDebtsNative([
+    { userId: 'u1', displayName: 'Alice', netBalance: -50 },
+    { userId: 'u2', displayName: 'Bob', netBalance: -30 },
+    { userId: 'u3', displayName: 'Charlie', netBalance: 40 },
+    { userId: 'u4', displayName: 'David', netBalance: 40 },
+  ]);
+  const totalSettled = multiParty.reduce((sum, tx) => sum + tx.amount, 0);
+  assert.equal(totalSettled, 80);
+  assert.ok(multiParty.length <= 3);
+});
+
+test('itemized splits with tax and tip preserve exact minor-unit sum across 3-way splits', () => {
+  const itemized = calculateItemizedSplits(
+    [{ id: 'item-1', name: 'Shared Platter', amount: 100, assignedUserIds: ['u1', 'u2', 'u3'] }],
+    members.map((m) => ({ userId: m.userId, name: m.displayName })),
+    18,
+    2,
+  );
+  assert.equal(itemized.length, 3);
+  const sum = itemized.reduce((acc, s) => acc + Math.round(s.amount * 100), 0);
+  assert.equal(sum, 12000);
 });

@@ -57,9 +57,9 @@ export default function VendorCampaignsPage({ params }: { params: Promise<{ id: 
     setIsCreating(true);
     try {
       await vendorApi.createCampaign(id, {
-        name: name.trim(),
-        dailyBudgetMinor: (Number(dailyBudget) || 500) * 100,
-        status: 'ACTIVE',
+        title: name.trim(),
+        budgetMinor: (Number(dailyBudget) || 500) * 100,
+        status: 'active',
       });
       setName('');
       setShowForm(false);

@@ -22,7 +22,7 @@ export function calculateMemberBalances(
     balanceMap.set(m.userId, {
       paid: 0,
       share: 0,
-      name: m.name,
+      name: m.name || m.displayName || 'Member',
       avatarUrl: m.avatarUrl,
     });
   }

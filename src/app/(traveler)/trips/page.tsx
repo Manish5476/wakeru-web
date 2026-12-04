@@ -45,7 +45,10 @@ export default function TripsPortfolioPage() {
       setJoinError('Please enter a 6-character trip code.');
       return;
     }
-    const found = trips.find(t => t.inviteCode?.toUpperCase() === cleanCode);
+    const found = trips.find(t => {
+      const inv = typeof t.inviteCode === 'string' ? t.inviteCode : t.inviteCode?.code;
+      return inv?.toUpperCase() === cleanCode;
+    });
     if (found) {
       setJoinModalOpen(false);
       router.push(`/trips/${found._id || found.id || ''}`);

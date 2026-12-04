@@ -76,7 +76,7 @@ export default function WriteReviewPage({ params }: { params: Promise<{ id: stri
       const payload = {
         rating,
         comment: combinedComment,
-        provenance,
+        provenance: provenance as 'VERIFIED_BOOKING' | 'VERIFIED_SERVICE' | 'VERIFIED_STAY' | 'DIRECT',
       };
 
       await discoveryApi.createReview(businessId, payload, idempotencyKey);

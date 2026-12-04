@@ -1,34 +1,111 @@
-import apiClient, { ApiResponse } from './client';
-import { IUser, IUserPreferences, IBankingDetails } from '@/types/user.types';
+import apiClient, { ApiResponse, PaginatedResponse } from './client';
+import { IBankingDetails, IUser, IUserPreferences } from '@/types/user.types';
+
+async function resolveAvatarBlob(
+  fileOrUrl: File | Blob | string,
+): Promise<{ blob: Blob; filename: string }> {
+  if (typeof File !== 'undefined' && fileOrUrl instanceof File) {
+    return {
+      blob: fileOrUrl,
+      filename: fileOrUrl.name || `profile-${Date.now()}.jpg`,
+    };
+  }
+  if (typeof Blob !== 'undefined' && fileOrUrl instanceof Blob) {
+    return { blob: fileOrUrl, filename: `profile-${Date.now()}.jpg` };
+  }
+  const uri = String(fileOrUrl);
+  const extensionMatch = uri.match(/\.([a-zA-Z0-9]+)(\?.*)?$/);
+  const rawExt = (
+    extensionMatch ? extensionMatch[1].toLowerCase() : 'jpg'
+  ).replace('jpeg', 'jpg');
+  const ext = ['png', 'jpg', 'webp', 'heic'].includes(rawExt) ? rawExt : 'jpg';
+  const res = await fetch(uri);
+  const blob = await res.blob();
+  return { blob, filename: `profile-${Date.now()}.${ext}` };
+}
 
 export const usersApi = {
-  getPreferences: async (): Promise<ApiResponse<{ preferences: IUserPreferences }>> => {
-    return apiClient.get('/users/preferences');
-  },
-
-  updatePreferences: async (data: Partial<IUserPreferences>): Promise<ApiResponse<{ user: IUser }>> => {
-    return apiClient.put('/users/preferences', data);
-  },
-
-  updateBankingDetails: async (data: IBankingDetails): Promise<ApiResponse<{ user: IUser }>> => {
-    return apiClient.put('/users/banking', data);
-  },
-
-  uploadProfilePicture: async (file: File): Promise<ApiResponse<{ photoURL: string }>> => {
-    const formData = new FormData();
-    formData.append('profilePicture', file);
-    return apiClient.upload('/users/profile-picture', formData);
-  },
-
-  getStats: async (): Promise<ApiResponse<any>> => {
-    return apiClient.get('/users/stats');
-  },
-
-  searchUsers: async (query: string, page = 1, limit = 10): Promise<ApiResponse<any>> => {
+  searchUsers: async (
+    query: string,
+    page = 1,
+    limit = 10,
+  ): Promise<ApiResponse<PaginatedResponse<IUser>>> => {
     return apiClient.get('/users/search', { params: { query, page, limit } });
   },
 
-  getPublicProfile: async (userId: string): Promise<ApiResponse<{ user: IUser }>> => {
+  updateBankingDetails: async (
+    data: IBankingDetails,
+  ): Promise<ApiResponse<{ user: IUser }>> => {
+    return apiClient.put('/users/banking', data);
+  },
+
+  getLinkedAccounts: async (): Promise<
+    ApiResponse<{ accounts: Array<Record<string, unknown>> }>
+  > => {
+    return apiClient.get('/users/linked-accounts');
+  },
+
+  getPreferences: async (): Promise<
+    ApiResponse<{ preferences: IUserPreferences }>
+  > => {
+    return apiClient.get('/users/preferences');
+  },
+
+  updatePreferences: async (
+    data: Partial<IUserPreferences> & Record<string, unknown>,
+  ): Promise<ApiResponse<{ user: IUser }>> => {
+    return apiClient.put('/users/preferences', data);
+  },
+
+  deactivateAccount: async (reason?: string): Promise<ApiResponse<void>> => {
+    return apiClient.post('/users/deactivate', { reason });
+  },
+
+  deleteAccount: async (): Promise<ApiResponse<void>> => {
+    return apiClient.delete('/users/account');
+  },
+
+  uploadProfilePicture: async (
+    fileOrUrl: File | Blob | string,
+  ): Promise<ApiResponse<{ photoURL: string; user?: IUser }>> => {
+    const formData = new FormData();
+    const { blob, filename } = await resolveAvatarBlob(fileOrUrl);
+    formData.append('profilePicture', blob, filename);
+    return apiClient.upload('/users/profile-picture', formData);
+  },
+
+  registerFCMToken: async (token: string): Promise<ApiResponse<void>> => {
+    return apiClient.post('/users/fcm-token', { token });
+  },
+
+  reactivateAccount: async (): Promise<ApiResponse<void>> => {
+    return apiClient.post('/users/reactivate');
+  },
+
+  getStats: async (): Promise<ApiResponse<Record<string, unknown>>> => {
+    return apiClient.get('/users/stats');
+  },
+
+  getPublicProfile: async (
+    userId: string,
+  ): Promise<ApiResponse<{ user: IUser }>> => {
+    if (!userId || userId === 'undefined' || userId === 'null') {
+      throw new Error('Valid userId is required to get public profile');
+    }
     return apiClient.get(`/users/${userId}`);
+  },
+
+  upgradeRole: async (
+    userId: string,
+    data: { role: string },
+  ): Promise<ApiResponse<{ user: IUser }>> => {
+    if (!userId || userId === 'undefined' || userId === 'null') {
+      throw new Error('Valid userId is required to upgrade role');
+    }
+    return apiClient.put(`/users/${userId}/role`, data);
+  },
+
+  getProfile: async (): Promise<ApiResponse<{ user: IUser }>> => {
+    return apiClient.get('/users/profile');
   },
 };

@@ -93,8 +93,8 @@ export default function CreateBusinessPage() {
         const items = res?.data?.data || res?.data;
         if (Array.isArray(items) && items.length > 0) {
           const mapped: CategoryOption[] = items.map((item: MasterItem) => ({
-            key: item.code.toLowerCase(),
-            label: item.name || item.code,
+            key: (item.code || item.slug || item.name).toLowerCase(),
+            label: item.name || item.code || item.slug,
           }));
           setCategories(mapped);
           if (!category && mapped.length > 0) {

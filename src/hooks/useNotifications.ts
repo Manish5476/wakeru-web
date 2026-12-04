@@ -1,0 +1,320 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  notificationsApi,
+  type NotificationItem,
+} from '@/api/notifications';
+import { queryKeys } from './queryKeys';
+import { showToast } from '@/stores/toast.store';
+
+interface NotificationsListPayload {
+  notifications: NotificationItem[];
+  unreadCount?: number;
+  pagination?: {
+    total?: number;
+    page: number;
+    limit: number;
+    pages?: number;
+    hasMore?: boolean;
+  };
+}
+
+function patchNotificationListCache(
+  old: unknown,
+  updater: (items: NotificationItem[]) => NotificationItem[],
+): unknown {
+  if (!old) return old;
+  if (Array.isArray(old)) {
+    return updater(old as NotificationItem[]);
+  }
+  if (typeof old === 'object' && 'notifications' in old) {
+    const obj = old as NotificationsListPayload;
+    if (Array.isArray(obj.notifications)) {
+      return {
+        ...obj,
+        notifications: updater(obj.notifications),
+      };
+    }
+  }
+  return old;
+}
+
+export function useNotifications(filters?: {
+  page?: number;
+  limit?: number;
+  unreadOnly?: boolean;
+  type?: string;
+}) {
+  return useQuery({
+    queryKey: queryKeys.notifications.all(filters),
+    queryFn: async (): Promise<NotificationsListPayload> => {
+      try {
+        const response = await notificationsApi.getNotifications(filters);
+        return (
+          response.data || {
+            notifications: [],
+            pagination: { total: 0, page: 1, limit: 20, pages: 1 },
+          }
+        );
+      } catch {
+        return {
+          notifications: [],
+          pagination: { total: 0, page: 1, limit: 20, pages: 1 },
+        };
+      }
+    },
+  });
+}
+
+export function useUnreadCount() {
+  return useQuery({
+    queryKey: queryKeys.notifications.unreadCount,
+    queryFn: async () => {
+      try {
+        const response = await notificationsApi.getUnreadCount();
+        return response.data?.unreadCount ?? 0;
+      } catch {
+        return 0;
+      }
+    },
+    staleTime: 15000,
+    refetchInterval: 45000,
+  });
+}
+
+export function useMarkAsRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (notificationId: string) => {
+      return notificationsApi.markAsRead(notificationId);
+    },
+    onMutate: async (notificationId: string) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousData = queryClient.getQueryData(
+        queryKeys.notifications.all(),
+      );
+
+      queryClient.setQueriesData(
+        { queryKey: ['notifications', 'list'] },
+        (old: unknown) =>
+          patchNotificationListCache(old, (list) =>
+            list.map((n) =>
+              n._id === notificationId || n.id === notificationId
+                ? { ...n, isRead: true, read: true }
+                : n,
+            ),
+          ),
+      );
+
+      queryClient.setQueryData(
+        queryKeys.notifications.unreadCount,
+        (prev: unknown) => {
+          const count =
+            typeof prev === 'number'
+              ? prev
+              : typeof prev === 'object' &&
+                  prev !== null &&
+                  'unreadCount' in prev
+                ? Number((prev as { unreadCount?: number }).unreadCount ?? 1)
+                : 1;
+          return Math.max(0, count - 1);
+        },
+      );
+
+      return { previousData };
+    },
+    onError: (_err, _id, context) => {
+      if (context?.previousData) {
+        queryClient.setQueryData(
+          queryKeys.notifications.all(),
+          context.previousData,
+        );
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useMarkAllAsRead() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      return notificationsApi.markAllAsRead();
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousData = queryClient.getQueryData(
+        queryKeys.notifications.all(),
+      );
+
+      queryClient.setQueriesData(
+        { queryKey: ['notifications', 'list'] },
+        (old: unknown) =>
+          patchNotificationListCache(old, (list) =>
+            list.map((n) => ({ ...n, isRead: true, read: true })),
+          ),
+      );
+
+      queryClient.setQueryData(queryKeys.notifications.unreadCount, 0);
+      return { previousData };
+    },
+    onSuccess: () => {
+      showToast.success('Done', 'All notifications marked as read.');
+    },
+    onError: (err, _vars, context) => {
+      showToast.fromError(err, 'Failed to mark all as read');
+      if (context?.previousData) {
+        queryClient.setQueryData(
+          queryKeys.notifications.all(),
+          context.previousData,
+        );
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useDeleteNotification() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (notificationId: string) => {
+      return notificationsApi.deleteNotification(notificationId);
+    },
+    onMutate: async (notificationId: string) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousData = queryClient.getQueryData(
+        queryKeys.notifications.all(),
+      );
+
+      queryClient.setQueriesData(
+        { queryKey: ['notifications', 'list'] },
+        (old: unknown) =>
+          patchNotificationListCache(old, (list) =>
+            list.filter(
+              (n) => n._id !== notificationId && n.id !== notificationId,
+            ),
+          ),
+      );
+
+      return { previousData };
+    },
+    onSuccess: () => {
+      showToast.info('Notification removed');
+    },
+    onError: (err, _id, context) => {
+      showToast.fromError(err, 'Failed to delete notification');
+      if (context?.previousData) {
+        queryClient.setQueryData(
+          queryKeys.notifications.all(),
+          context.previousData,
+        );
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useClearAllNotifications() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      return notificationsApi.clearAll();
+    },
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications'] });
+      const previousData = queryClient.getQueryData(
+        queryKeys.notifications.all(),
+      );
+
+      queryClient.setQueriesData(
+        { queryKey: ['notifications', 'list'] },
+        () => ({
+          notifications: [],
+          pagination: {
+            total: 0,
+            page: 1,
+            limit: 20,
+            pages: 0,
+            hasMore: false,
+          },
+          unreadCount: 0,
+        }),
+      );
+
+      queryClient.setQueryData(queryKeys.notifications.unreadCount, 0);
+      queryClient.setQueryData(queryKeys.notifications.stats, {
+        total: 0,
+        unread: 0,
+        read: 0,
+      });
+
+      return { previousData };
+    },
+    onSuccess: () => {
+      showToast.success('Feed Cleared', 'All notifications have been removed.');
+    },
+    onError: (err, _variables, context) => {
+      showToast.fromError(err, 'Failed to clear notifications');
+      if (context?.previousData) {
+        queryClient.setQueryData(
+          queryKeys.notifications.all(),
+          context.previousData,
+        );
+      }
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useNotificationStats() {
+  return useQuery({
+    queryKey: queryKeys.notifications.stats,
+    queryFn: async () => {
+      const response = await notificationsApi.getNotificationStats();
+      return response.data?.stats || null;
+    },
+  });
+}
+
+export function useMarkAsReadByType() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (type: string) => {
+      return notificationsApi.markAsReadByType(type);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
+export function useDeleteOldNotifications() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (days?: number) => {
+      return notificationsApi.deleteOld(days ?? 30);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}

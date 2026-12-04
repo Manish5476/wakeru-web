@@ -15,7 +15,7 @@ export default function AdminCampaignsPage() {
     setLoading(true);
     try {
       const res = await adminApi.getCampaigns();
-      setCampaigns(res?.data ? res.data : res || []);
+      setCampaigns(Array.isArray(res?.data) ? res.data : []);
     } catch (e) {
       console.error(e);
     } finally {

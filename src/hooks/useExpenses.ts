@@ -1,0 +1,386 @@
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { expensesApi, type ExpensesQueryParams } from '@/api/expenses';
+import type { PaginatedResponse } from '@/api/client';
+import { showToast } from '@/stores/toast.store';
+import type { IExpense } from '@/types/expense.types';
+import { queryKeys } from './queryKeys';
+
+function getNextExpensePage(
+  lastPage: PaginatedResponse<IExpense> | undefined,
+): number | undefined {
+  const p = lastPage?.pagination;
+  if (!p) return undefined;
+  const totalPages = p.totalPages ?? p.pages ?? 1;
+  if (p.hasMore === true || p.page < totalPages) {
+    return p.page + 1;
+  }
+  return undefined;
+}
+
+export function useStopExpenses(
+  stopId: string,
+  filters?: ExpensesQueryParams,
+) {
+  return useQuery({
+    queryKey: queryKeys.expenses.byStop(stopId, filters),
+    queryFn: async () => {
+      const response = await expensesApi.getStopExpenses(stopId, filters);
+      return response.data;
+    },
+    enabled: Boolean(stopId),
+  });
+}
+
+export function useInfiniteStopExpenses(
+  stopId: string,
+  filters?: ExpensesQueryParams,
+) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.expenses.byStop(stopId, filters), 'infinite'],
+    queryFn: async ({ pageParam = 1 }) => {
+      const response = await expensesApi.getStopExpenses(stopId, {
+        ...filters,
+        page: pageParam,
+        limit: 30,
+      });
+      return response.data;
+    },
+    getNextPageParam: getNextExpensePage,
+    initialPageParam: 1,
+    enabled: Boolean(stopId),
+  });
+}
+
+export function useStopExpenseSummary(stopId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.expenses.byStop(stopId), 'summary'],
+    queryFn: async () => {
+      const response = await expensesApi.getStopExpenseSummary(stopId);
+      return response.data;
+    },
+    enabled: Boolean(stopId),
+  });
+}
+
+export function useTripExpenses(
+  tripId: string,
+  filters?: ExpensesQueryParams,
+) {
+  return useQuery({
+    queryKey: queryKeys.expenses.byTrip(tripId, filters),
+    queryFn: async () => {
+      const response = await expensesApi.getTripExpenses(tripId, filters);
+      return response.data;
+    },
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useInfiniteTripExpenses(
+  tripId: string,
+  filters?: ExpensesQueryParams,
+) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.expenses.byTrip(tripId, filters), 'infinite'],
+    queryFn: async ({ pageParam = 1 }) => {
+      const response = await expensesApi.getTripExpenses(tripId, {
+        ...filters,
+        page: pageParam,
+        limit: 30,
+      });
+      return response.data;
+    },
+    getNextPageParam: getNextExpensePage,
+    initialPageParam: 1,
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useMyExpenses(filters?: ExpensesQueryParams) {
+  return useQuery({
+    queryKey: queryKeys.expenses.mine(filters),
+    queryFn: async () => {
+      const response = await expensesApi.getMyExpenses(filters);
+      return response.data;
+    },
+  });
+}
+
+export function useInfiniteMyExpenses(filters?: ExpensesQueryParams) {
+  return useInfiniteQuery({
+    queryKey: [...queryKeys.expenses.mine(filters), 'infinite'],
+    queryFn: async ({ pageParam = 1 }) => {
+      const response = await expensesApi.getMyExpenses({
+        ...filters,
+        page: pageParam,
+        limit: 30,
+      });
+      return response.data;
+    },
+    getNextPageParam: getNextExpensePage,
+    initialPageParam: 1,
+  });
+}
+
+export function useExpense(expenseId: string) {
+  return useQuery({
+    queryKey: queryKeys.expenses.detail(expenseId),
+    queryFn: async () => {
+      const response = await expensesApi.getExpense(expenseId);
+      return response.data?.expense ?? null;
+    },
+    enabled: Boolean(expenseId),
+  });
+}
+
+function invalidateExpenseRelations(
+  queryClient: ReturnType<typeof useQueryClient>,
+  tripId?: string,
+  stopId?: string,
+  expenseId?: string,
+) {
+  if (expenseId) {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.expenses.detail(expenseId),
+    });
+  }
+  if (stopId) {
+    void queryClient.invalidateQueries({
+      queryKey: ['expenses', 'stop', stopId],
+    });
+  }
+  if (tripId) {
+    void queryClient.invalidateQueries({
+      queryKey: ['expenses', 'trip', tripId],
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.trips.summary(tripId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.trips.detail(tripId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.settlements.detail(tripId),
+    });
+  }
+  void queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
+  void queryClient.invalidateQueries({ queryKey: ['trips'] });
+  void queryClient.invalidateQueries({ queryKey: ['balances'] });
+  void queryClient.invalidateQueries({ queryKey: ['ledger'] });
+  void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+  void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+}
+
+export function useCreateExpense() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: Partial<IExpense> & Record<string, unknown>) => {
+      const response = await expensesApi.create(data);
+      if (!response.data?.expense) {
+        throw new Error(response.message || 'Failed to create expense');
+      }
+      return response.data.expense;
+    },
+    onSuccess: (expense, variables) => {
+      invalidateExpenseRelations(
+        queryClient,
+        expense.tripId || (variables.tripId as string | undefined),
+        expense.stopId || (variables.stopId as string | undefined),
+        expense._id,
+      );
+      showToast.success(
+        'Expense Added! 💸',
+        expense.title
+          ? `"${expense.title}" added.`
+          : 'Expense recorded successfully.',
+      );
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Failed to Add Expense');
+    },
+  });
+}
+
+export function useUpdateExpense() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      expenseId,
+      data,
+    }: {
+      expenseId: string;
+      data: Partial<IExpense> & Record<string, unknown>;
+    }) => {
+      const response = await expensesApi.updateExpense(expenseId, data);
+      return response.data?.expense;
+    },
+    onSuccess: (expense, variables) => {
+      invalidateExpenseRelations(
+        queryClient,
+        expense?.tripId || (variables.data.tripId as string | undefined),
+        expense?.stopId || (variables.data.stopId as string | undefined),
+        expense?._id || variables.expenseId,
+      );
+      showToast.success(
+        'Expense Updated',
+        expense?.title
+          ? `"${expense.title}" updated.`
+          : 'Expense updated successfully.',
+      );
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Failed to Update Expense');
+    },
+  });
+}
+
+export function useArchiveExpense() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (expenseId: string) => {
+      await expensesApi.archiveExpense(expenseId);
+      return expenseId;
+    },
+    onSuccess: (expenseId) => {
+      invalidateExpenseRelations(queryClient, undefined, undefined, expenseId);
+      showToast.info('Expense Archived', 'Moved to archived expenses.');
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Failed to Archive Expense');
+    },
+  });
+}
+
+export function useUnarchiveExpense() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (expenseId: string) => {
+      await expensesApi.unarchiveExpense(expenseId);
+      return expenseId;
+    },
+    onSuccess: (expenseId) => {
+      invalidateExpenseRelations(queryClient, undefined, undefined, expenseId);
+      showToast.success('Expense Restored', 'The expense is active again.');
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Failed to Restore Expense');
+    },
+  });
+}
+
+export function useDeleteExpensePermanent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (expenseId: string) => {
+      await expensesApi.deleteExpensePermanent(expenseId);
+      return expenseId;
+    },
+    onSuccess: (expenseId) => {
+      invalidateExpenseRelations(queryClient, undefined, undefined, expenseId);
+      showToast.success(
+        'Expense Deleted',
+        'The expense has been permanently deleted.',
+      );
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Failed to Delete Expense');
+    },
+  });
+}
+
+export function useMarkSplitPaid() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      expenseId,
+      userId,
+      paymentId,
+    }: {
+      expenseId: string;
+      userId: string;
+      paymentId?: string;
+    }) => {
+      const response = await expensesApi.markSplitPaid(
+        expenseId,
+        userId,
+        paymentId,
+      );
+      return response.data;
+    },
+    onSuccess: (data, { expenseId }) => {
+      invalidateExpenseRelations(
+        queryClient,
+        data?.expense?.tripId,
+        data?.expense?.stopId,
+        expenseId,
+      );
+      showToast.success('Split Settled', 'Member split marked as paid.');
+    },
+  });
+}
+
+export function useTripAnalytics(tripId: string) {
+  return useQuery({
+    queryKey: [...queryKeys.expenses.byTrip(tripId), 'analytics'],
+    queryFn: async () => {
+      const response = await expensesApi.getTripAnalytics(tripId);
+      return response.data;
+    },
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useAddComment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      expenseId,
+      content,
+    }: {
+      expenseId: string;
+      content: string;
+    }) => {
+      const response = await expensesApi.addComment(expenseId, content);
+      return response.data;
+    },
+    onSuccess: (_data, { expenseId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.expenses.detail(expenseId),
+      });
+    },
+  });
+}
+
+export function useDeleteComment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      expenseId,
+      commentId,
+    }: {
+      expenseId: string;
+      commentId: string;
+    }) => {
+      const response = await expensesApi.deleteComment(expenseId, commentId);
+      return response.data;
+    },
+    onSuccess: (_data, { expenseId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.expenses.detail(expenseId),
+      });
+    },
+  });
+}

@@ -1,0 +1,124 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useAuth } from '@/features/auth/AuthContext';
+import { getUserActiveMode } from '@/lib/roleHelpers';
+import { usePlatformFlags } from '@/hooks/usePlatformFlags';
+import { AppIcon } from './AppIcon';
+
+export interface ModeSwitchProps {
+  compact?: boolean;
+  className?: string;
+}
+
+export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps) {
+  const router = useRouter();
+  const { user, hasVendorAccount, switchActiveMode } = useAuth();
+  const activeMode = getUserActiveMode(user);
+  const { marketplaceEnabled } = usePlatformFlags();
+
+  if (!marketplaceEnabled) {
+    return null;
+  }
+
+  if (!hasVendorAccount) {
+    return (
+      <Link
+        href="/vendor"
+        className={`inline-flex items-center gap-2 rounded-full border text-xs font-semibold transition-colors ${className}`}
+        style={{
+          minHeight: 'var(--token-semantic-sizes-control-md)',
+          paddingInline: 'var(--token-primitive-spacing-3)',
+          backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+          borderColor: 'var(--token-semantic-colors-border-strong)',
+          color: 'var(--token-semantic-colors-text-primary)',
+        }}
+      >
+        <span
+          aria-hidden="true"
+          className="inline-block rounded-full"
+          style={{
+            width: 'var(--token-primitive-spacing-2)',
+            height: 'var(--token-primitive-spacing-2)',
+            backgroundColor: 'var(--token-domain-colors-business-accent)',
+          }}
+        />
+        <span>{compact ? 'Become Partner' : 'Become a Host / Partner'}</span>
+        <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-secondary)" />
+      </Link>
+    );
+  }
+
+  const isTraveler = activeMode !== 'vendor';
+
+  const handleSelect = async (mode: 'customer' | 'vendor') => {
+    if ((mode === 'customer' && isTraveler) || (mode === 'vendor' && !isTraveler)) {
+      return;
+    }
+    try {
+      await switchActiveMode(mode);
+      router.push(mode === 'vendor' ? '/vendor' : '/dashboard');
+    } catch {
+      // AuthContext surfaces error state
+    }
+  };
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Shell workspace mode"
+      className={`inline-flex items-center rounded-full border p-0.5 ${className}`}
+      style={{
+        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+        borderColor: 'var(--token-semantic-colors-border-default)',
+        gap: 'var(--token-primitive-spacing-1)',
+      }}
+    >
+      <button
+        type="button"
+        role="tab"
+        aria-selected={isTraveler}
+        onClick={() => void handleSelect('customer')}
+        className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+        style={{
+          minHeight: 'var(--token-semantic-sizes-control-sm)',
+          paddingInline: compact ? 'var(--token-primitive-spacing-2-5)' : 'var(--token-primitive-spacing-3)',
+          backgroundColor: isTraveler
+            ? 'var(--token-semantic-colors-interaction-primary-default)'
+            : 'transparent',
+          color: isTraveler
+            ? 'var(--token-semantic-colors-interaction-on-primary)'
+            : 'var(--token-semantic-colors-text-secondary)',
+        }}
+      >
+        <AppIcon name="plane" size={13} />
+        <span>Traveler</span>
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        aria-selected={!isTraveler}
+        onClick={() => void handleSelect('vendor')}
+        className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+        style={{
+          minHeight: 'var(--token-semantic-sizes-control-sm)',
+          paddingInline: compact ? 'var(--token-primitive-spacing-2-5)' : 'var(--token-primitive-spacing-3)',
+          backgroundColor: !isTraveler
+            ? 'var(--token-domain-colors-business-accent)'
+            : 'transparent',
+          color: !isTraveler
+            ? 'var(--token-domain-colors-business-on-accent)'
+            : 'var(--token-semantic-colors-text-secondary)',
+        }}
+      >
+        <AppIcon name="store" size={13} />
+        <span>Business</span>
+      </button>
+    </div>
+  );
+}
+
+export default ModeSwitch;

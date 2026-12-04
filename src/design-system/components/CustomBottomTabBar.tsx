@@ -3,7 +3,9 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AppIcon, AppIconName } from './AppIcon';
+import { useAuth } from '@/features/auth/AuthContext';
+import { getUserActiveMode } from '@/lib/roleHelpers';
+import { AppIcon, type AppIconName } from './AppIcon';
 
 interface BottomNavItem {
   key: string;
@@ -13,7 +15,7 @@ interface BottomNavItem {
   badge?: number;
 }
 
-interface CustomBottomTabBarProps {
+export interface CustomBottomTabBarProps {
   unreadCount?: number;
   onMenuPress: () => void;
 }
@@ -23,53 +25,116 @@ export function CustomBottomTabBar({
   onMenuPress,
 }: CustomBottomTabBarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
+  const activeMode = getUserActiveMode(user);
+  const isBusiness = activeMode === 'vendor' || pathname.startsWith('/vendor');
 
-  const NAV_ITEMS: BottomNavItem[] = [
-    { key: 'dashboard', label: 'Home', icon: 'home', route: '/dashboard' },
-    { key: 'trips', label: 'Trips', icon: 'plane', route: '/trips' },
-    { key: 'expenses', label: 'Splits', icon: 'arrow-left-right', route: '/expenses' },
-    { key: 'notifications', label: 'Alerts', icon: 'bell', route: '/notifications', badge: unreadCount },
-    { key: 'profile', label: 'Profile', icon: 'user', route: '/profile' },
-  ];
+  const navItems: BottomNavItem[] = isBusiness
+    ? [
+        { key: 'vendor-home', label: 'Home', icon: 'home', route: '/vendor' },
+        { key: 'vendor-bookings', label: 'Bookings', icon: 'calendar', route: '/vendor/bookings' },
+        { key: 'vendor-businesses', label: 'Listings', icon: 'store', route: '/vendor/businesses' },
+        { key: 'vendor-inbox', label: 'Inbox', icon: 'mail', route: '/vendor/inbox' },
+        { key: 'vendor-account', label: 'Account', icon: 'user', route: '/vendor/account' },
+      ]
+    : [
+        { key: 'dashboard', label: 'Home', icon: 'home', route: '/dashboard' },
+        { key: 'trips', label: 'Trips', icon: 'plane', route: '/trips' },
+        { key: 'expenses', label: 'Expenses', icon: 'receipt', route: '/expenses' },
+        { key: 'finance', label: 'Finance', icon: 'wallet', route: '/finance' },
+        {
+          key: 'notifications',
+          label: 'Alerts',
+          icon: 'bell',
+          route: '/notifications',
+          badge: unreadCount,
+        },
+        { key: 'profile', label: 'Profile', icon: 'user', route: '/profile' },
+      ];
 
   return (
-    <nav className="md:hidden fixed bottom-3 left-3 right-3 z-40 glass-panel-prominent rounded-[22px] px-2 py-1.5 flex items-center justify-around shadow-2xl border border-black/10 dark:border-white/10">
-      {/* ── Drawer Hamburger Menu Button ── */}
+    <nav
+      aria-label="Mobile primary navigation"
+      className="md:hidden fixed bottom-0 inset-x-0 glass-panel-prominent border-t flex items-center justify-around safe-pb"
+      style={{
+        zIndex: 'var(--token-semantic-z-index-overlay)',
+        minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',
+        paddingInline: 'var(--token-primitive-spacing-1)',
+        paddingTop: 'var(--token-primitive-spacing-1)',
+        borderColor: 'var(--token-semantic-colors-border-default)',
+      }}
+    >
       <button
         type="button"
         onClick={onMenuPress}
-        className="flex flex-col items-center justify-center p-2 rounded-xl text-zinc-500 hover:text-zinc-900 dark:hover:text-white transition-colors"
-        aria-label="Open Full Navigation Menu"
+        aria-label="Open full navigation menu"
+        className="flex flex-col items-center justify-center rounded-xl cursor-pointer transition-colors shrink-0"
+        style={{
+          minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+          minWidth: 'var(--token-semantic-sizes-touch-target-min)',
+          color: 'var(--token-semantic-colors-text-secondary)',
+        }}
       >
         <AppIcon name="menu" size={18} />
-        <span className="text-[10px] font-semibold mt-0.5 tracking-tight">Menu</span>
+        <span
+          className="font-semibold mt-0.5"
+          style={{ fontSize: 'var(--token-semantic-typography-2xs-size)' }}
+        >
+          Menu
+        </span>
       </button>
 
-      {/* ── Tab Pills ── */}
-      {NAV_ITEMS.map(item => {
+      {navItems.map((item) => {
         const isActive =
-          pathname === item.route ||
-          (item.route !== '/' && pathname.startsWith(item.route + '/'));
+          item.route === '/vendor'
+            ? pathname === '/vendor'
+            : pathname === item.route || pathname.startsWith(`${item.route}/`);
 
         return (
           <Link
             key={item.key}
             href={item.route}
-            className={`flex flex-col items-center justify-center px-3 py-1.5 rounded-xl relative transition-all duration-200 ${
-              isActive
-                ? 'text-amber-600 dark:text-amber-400 font-bold bg-amber-500/15 border border-amber-500/25 scale-105'
-                : 'text-[var(--color-wakeru-text-muted)] hover:text-[var(--color-wakeru-text-primary)]'
-            }`}
+            aria-current={isActive ? 'page' : undefined}
+            className="flex flex-col items-center justify-center rounded-xl relative transition-colors min-w-0 flex-1"
+            style={{
+              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+              paddingInline: 'var(--token-primitive-spacing-1)',
+              backgroundColor: isActive
+                ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                : 'transparent',
+              color: isActive
+                ? 'var(--token-semantic-colors-interaction-primary-default)'
+                : 'var(--token-semantic-colors-text-secondary)',
+              fontWeight: isActive
+                ? 'var(--token-primitive-font-weight-bold)'
+                : 'var(--token-primitive-font-weight-medium)',
+            }}
           >
-            <div className="relative">
+            <div className="relative flex items-center justify-center">
               <AppIcon name={item.icon} size={18} />
-              {Boolean(item.badge && item.badge > 0) && (
-                <span className="absolute -top-1 -right-2 bg-rose-500 text-white text-[9px] font-black rounded-full h-3.5 w-3.5 flex items-center justify-center shadow-xs">
-                  {item.badge! > 9 ? '9+' : item.badge}
+              {item.badge && item.badge > 0 ? (
+                <span
+                  aria-label={`${item.badge} unread`}
+                  className="absolute -top-1.5 -right-2 rounded-full inline-flex items-center justify-center font-bold"
+                  style={{
+                    minWidth: 'var(--token-primitive-spacing-4)',
+                    height: 'var(--token-primitive-spacing-4)',
+                    paddingInline: 'var(--token-primitive-spacing-1)',
+                    fontSize: 'var(--token-semantic-typography-2xs-size)',
+                    backgroundColor: 'var(--token-semantic-colors-feedback-danger)',
+                    color: 'var(--token-semantic-colors-text-inverse)',
+                  }}
+                >
+                  {item.badge > 9 ? '9+' : item.badge}
                 </span>
-              )}
+              ) : null}
             </div>
-            <span className="text-[10px] mt-0.5 tracking-tight">{item.label}</span>
+            <span
+              className="truncate max-w-full mt-0.5"
+              style={{ fontSize: 'var(--token-semantic-typography-2xs-size)' }}
+            >
+              {item.label}
+            </span>
           </Link>
         );
       })}

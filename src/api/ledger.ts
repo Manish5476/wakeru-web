@@ -1,4 +1,4 @@
-import apiClient, { ApiResponse } from './client';
+import { apiClient, ApiResponse } from './client';
 
 export interface CounterpartyBalance {
   counterpartyId: string;
@@ -44,8 +44,12 @@ export interface BalanceBreakdown {
 }
 
 export const ledgerApi = {
-  getBalances: async (tripId?: string): Promise<ApiResponse<AuthoritativeBalances>> => {
-    return apiClient.get('/ledger/balances', { params: tripId ? { tripId } : undefined });
+  getBalances: async (
+    tripId?: string,
+  ): Promise<ApiResponse<AuthoritativeBalances>> => {
+    return apiClient.get('/ledger/balances', {
+      params: tripId ? { tripId } : undefined,
+    });
   },
 
   getBreakdown: async (): Promise<ApiResponse<BalanceBreakdown>> => {

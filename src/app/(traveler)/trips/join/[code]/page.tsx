@@ -43,7 +43,10 @@ export default function JoinTripPage({ params }: { params: Promise<{ code: strin
 
       const res = await tripsApi.getMyTrips();
       const tripsList: ITrip[] = (res as any)?.data?.trips || (res as any)?.trips || [];
-      const match = tripsList.find((t: ITrip) => t.inviteCode?.toUpperCase() === code);
+      const match = tripsList.find((t: ITrip) => {
+        const inv = typeof t.inviteCode === 'string' ? t.inviteCode : t.inviteCode?.code;
+        return inv?.toUpperCase() === code;
+      });
       if (match) {
         setTrip(match);
       } else {
@@ -127,7 +130,7 @@ export default function JoinTripPage({ params }: { params: Promise<{ code: strin
           />
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent" />
           <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-xs font-mono font-bold text-white">
-            Code: #{trip.inviteCode}
+            Code: #{typeof trip.inviteCode === 'string' ? trip.inviteCode : trip.inviteCode?.code}
           </div>
           <div className="absolute bottom-4 left-6 right-6 text-white">
             <span className="text-2xl mb-1 block">{trip.emoji}</span>

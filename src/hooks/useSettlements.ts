@@ -1,0 +1,453 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { settlementsApi } from '@/api/settlements';
+import { showToast } from '@/stores/toast.store';
+import { queryKeys } from './queryKeys';
+
+interface SettlementNotificationMeta {
+  notificationStatus?: string;
+}
+
+export function useSettlement(tripId: string) {
+  return useQuery({
+    queryKey: queryKeys.settlements.detail(tripId),
+    queryFn: async () => {
+      const response = await settlementsApi.getSettlement(tripId);
+      return response.data;
+    },
+    enabled: Boolean(tripId),
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useCalculateSettlement() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (tripId: string) => {
+      if (!tripId) throw new Error('Trip ID is required');
+      const response = await settlementsApi.calculateSettlement(tripId);
+      return response.data?.settlement;
+    },
+    onSuccess: (_res, tripId) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+    },
+  });
+}
+
+export function useInitiatePayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+    }: {
+      tripId: string;
+      transactionId: string;
+    }) => {
+      const response = await settlementsApi.initiatePayment(
+        tripId,
+        transactionId,
+      );
+      return response.data;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+    },
+  });
+}
+
+export function useConfirmPayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+    }: {
+      tripId: string;
+      transactionId: string;
+    }) => {
+      const response = await settlementsApi.confirmPayment(
+        tripId,
+        transactionId,
+      );
+      return response.data as typeof response.data & SettlementNotificationMeta;
+    },
+    onSuccess: (data, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.expenses.byTrip(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.success(
+        'Payment Confirmed! 🎉',
+        'Transfer confirmed and balance settled.',
+      );
+      if (data?.notificationStatus === 'FAILED') {
+        showToast.info(
+          'Notification Queued',
+          'Payment is recorded. Recipient notification will sync shortly.',
+        );
+      }
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Confirmation Failed');
+    },
+  });
+}
+
+export function useConfirmTransaction() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+      notes,
+    }: {
+      tripId: string;
+      transactionId: string;
+      notes?: string;
+    }) => {
+      const response = await settlementsApi.confirmTransaction(
+        tripId,
+        transactionId,
+        notes,
+      );
+      return response.data as typeof response.data & SettlementNotificationMeta;
+    },
+    onSuccess: (data, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.expenses.byTrip(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      showToast.success(
+        'Payment Confirmed! 🎉',
+        'Transfer confirmed and balance settled.',
+      );
+      if (data?.notificationStatus === 'FAILED') {
+        showToast.info(
+          'Notification Queued',
+          'Payment is recorded. Recipient notification will sync shortly.',
+        );
+      }
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Confirmation Failed');
+    },
+  });
+}
+
+export function useSettleAll() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ tripId }: { tripId: string }) => {
+      const response = await settlementsApi.settleAll(tripId);
+      return response.data as typeof response.data & SettlementNotificationMeta;
+    },
+    onSuccess: (data, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      showToast.success(
+        'Transfers Marked as Sent 💸',
+        'Recipients notified to confirm receipt.',
+      );
+      if (data?.notificationStatus === 'FAILED') {
+        showToast.info(
+          'Notification Pending',
+          'Payments initiated. Notification delivery will retry.',
+        );
+      }
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Action Failed');
+    },
+  });
+}
+
+export function useSettleSelected() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionIds,
+    }: {
+      tripId: string;
+      transactionIds: string[];
+    }) => {
+      const response = await settlementsApi.settleSelected(
+        tripId,
+        transactionIds,
+      );
+      return response.data as typeof response.data & SettlementNotificationMeta;
+    },
+    onSuccess: (data, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      showToast.success('Payments Marked as Sent 💸', 'Selected payments updated.');
+      if (data?.notificationStatus === 'FAILED') {
+        showToast.info(
+          'Notification Pending',
+          'Payments initiated. Notification delivery will retry.',
+        );
+      }
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Action Failed');
+    },
+  });
+}
+
+export function useSettleSingle() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+    }: {
+      tripId: string;
+      transactionId: string;
+    }) => {
+      const response = await settlementsApi.settleSingle(tripId, transactionId);
+      return response.data as typeof response.data & SettlementNotificationMeta;
+    },
+    onSuccess: (data, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      showToast.success(
+        'Payment Marked as Sent 💸',
+        'Recipient notified to confirm receipt.',
+      );
+      if (data?.notificationStatus === 'FAILED') {
+        showToast.info(
+          'Notification Pending',
+          'Payment recorded. Notification delivery will retry.',
+        );
+      }
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Action Failed');
+    },
+  });
+}
+
+export function useRejectPayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+      reason,
+    }: {
+      tripId: string;
+      transactionId: string;
+      reason: string;
+    }) => {
+      const response = await settlementsApi.rejectPayment(
+        tripId,
+        transactionId,
+        reason,
+      );
+      return response.data;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      showToast.info('Payment Rejected', 'Payer notified to retry transfer.');
+    },
+  });
+}
+
+export function useRevertPayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+      reason,
+    }: {
+      tripId: string;
+      transactionId: string;
+      reason?: string;
+    }) => {
+      const response = await settlementsApi.revertPayment(
+        tripId,
+        transactionId,
+        reason,
+      );
+      return response.data;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['settlements'] });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.expenses.byTrip(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.summary(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ['balances'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({ queryKey: ['friends'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      showToast.info('Payment Reverted', 'Transaction reset back to pending.');
+    },
+  });
+}
+
+export function useRemindPayer() {
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+    }: {
+      tripId: string;
+      transactionId: string;
+    }) => {
+      const response = await settlementsApi.remindPayer(tripId, transactionId);
+      return response.data;
+    },
+    onSuccess: () => {
+      showToast.success(
+        'Reminder Sent! 🔔',
+        'A gentle reminder was sent to the payer.',
+      );
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Reminder Failed');
+    },
+  });
+}
+
+export function useDisputePayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+    }: {
+      tripId: string;
+      transactionId: string;
+    }) => {
+      const response = await settlementsApi.disputePayment(
+        tripId,
+        transactionId,
+      );
+      return response.data?.settlement;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      showToast.warning(
+        'Dispute Flagged ⚠️',
+        'Flagged for review by the trip admin.',
+      );
+    },
+  });
+}
+
+export function useSettlementHistory(
+  tripId: string,
+  options?: { enabled?: boolean },
+) {
+  return useQuery({
+    queryKey: queryKeys.settlements.history(tripId),
+    queryFn: async () => {
+      const response = await settlementsApi.getSettlementHistory(tripId);
+      const data = response?.data as
+        | Array<Record<string, unknown>>
+        | { data?: Array<Record<string, unknown>>; history?: Array<Record<string, unknown>> }
+        | undefined;
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data?.data)) return data.data;
+      if (Array.isArray(data?.history)) return data.history;
+      return [];
+    },
+    enabled: (options?.enabled ?? true) && Boolean(tripId),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useMySettlements() {
+  return useQuery({
+    queryKey: queryKeys.settlements.mine,
+    queryFn: async () => {
+      const response = await settlementsApi.getMySettlements();
+      return response.data;
+    },
+    staleTime: 10 * 1000,
+  });
+}
+
+export function useSettlementSummary(tripId: string) {
+  return useQuery({
+    queryKey: queryKeys.settlements.summary(tripId),
+    queryFn: async () => {
+      const response = await settlementsApi.getSummary(tripId);
+      return response.data;
+    },
+    enabled: Boolean(tripId),
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useRetryPayment() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      transactionId,
+    }: {
+      tripId: string;
+      transactionId: string;
+    }) => {
+      const response = await settlementsApi.retryPayment(tripId, transactionId);
+      return response.data;
+    },
+    onSuccess: (_res, { tripId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.detail(tripId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.summary(tripId),
+      });
+    },
+  });
+}

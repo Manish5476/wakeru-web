@@ -17,7 +17,7 @@ export default function AdminBookingsPage() {
       setLoading(true);
       try {
         const res = await adminApi.getBookingQueue();
-        setBookings(res?.data ? res.data : res || []);
+        setBookings(Array.isArray(res?.data) ? res.data : []);
       } catch (e) {
         console.error(e);
       } finally {
