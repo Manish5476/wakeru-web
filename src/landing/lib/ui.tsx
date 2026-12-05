@@ -59,12 +59,12 @@ export function Reveal({
   return (
     <div
       ref={ref}
-      className={className}
+      className={`landing-reveal ${className}`}
       style={{
         ...style,
         opacity: on ? 1 : 0,
         transform: on ? "none" : `translateY(${y}px)`,
-        transition: `opacity 0.75s ease ${delay}ms, transform 0.85s cubic-bezier(0.16,1,0.3,1) ${delay}ms`,
+        transition: `opacity 0.6s ease ${delay}ms, transform 0.7s cubic-bezier(0.16,1,0.3,1) ${delay}ms`,
       }}
     >
       {children}
@@ -146,11 +146,13 @@ export function CountUp({
 export function Kicker({ children, dark = true }: { children: ReactNode; dark?: boolean }) {
   return (
     <p
-      className={`font-mono text-[11px] sm:text-xs uppercase tracking-[0.22em] flex items-center gap-2.5 ${
-        dark ? "text-coral2" : "text-coral"
+      className={`inline-flex w-fit items-center gap-2 rounded-full border px-3 py-1.5 font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.18em] ${
+        dark
+          ? "border-coral2/20 bg-coral/8 text-coral2"
+          : "border-coral/20 bg-coral/6 text-coral"
       }`}
     >
-      <span className={`inline-block h-px w-8 ${dark ? "bg-coral2/70" : "bg-coral/70"}`} />
+      <span className={`inline-block h-1.5 w-1.5 rounded-full ${dark ? "bg-coral2" : "bg-coral"}`} />
       {children}
     </p>
   );
@@ -160,7 +162,7 @@ export function SectionHead({
   kicker,
   title,
   copy,
-  dark = true,
+  dark = false,
   center = false,
 }: {
   kicker: string;
@@ -178,7 +180,7 @@ export function SectionHead({
       </Reveal>
       <MaskLines
         as="h2"
-        className={`font-display font-bold tracking-tight text-balance mt-4 text-[clamp(1.9rem,4.6vw,3.4rem)] leading-[1.04] ${
+        className={`font-display font-bold tracking-[-0.035em] text-balance mt-5 text-[clamp(1.9rem,4.4vw,3.25rem)] leading-[1.04] ${
           dark ? "text-paper" : "text-ink"
         }`}
         lines={title}

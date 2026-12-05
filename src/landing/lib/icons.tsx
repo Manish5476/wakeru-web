@@ -1,4 +1,5 @@
 'use client';
+import Image from "next/image";
 import type { SVGProps } from "react";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };
@@ -18,22 +19,15 @@ const base = (p: P) => {
   };
 };
 
-/** TripSplit logo — location pin that splits into two travel paths */
-export function Logo({ size = 30, ...rest }: P) {
+export function Logo({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" fill="none" {...rest}>
-      <path
-        d="M16 2.6C10 2.6 5.2 7.4 5.2 13.4c0 7.8 10.8 16 10.8 16s10.8-8.2 10.8-16C26.8 7.4 22 2.6 16 2.6z"
-        fill="#FF5A36"
-      />
-      <path
-        d="M11.6 10.6h8.8M16 10.6v4.2m0 0l-3.6 3.8m3.6-3.8l3.6 3.8"
-        stroke="#FCF8EE"
-        strokeWidth="2.3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    <Image
+      src="/icons/icon-192.png"
+      alt=""
+      width={size}
+      height={size}
+      unoptimized
+    />
   );
 }
 

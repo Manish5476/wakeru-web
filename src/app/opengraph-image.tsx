@@ -1,6 +1,8 @@
 import { ImageResponse } from 'next/og';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 
-export const runtime = 'edge';
+export const runtime = 'nodejs';
 export const alt =
   'TripSplit × Wakeru — Group Travel Splitting, Direct Hotel Bookings & Wanderlust Itineraries';
 export const size = {
@@ -9,7 +11,10 @@ export const size = {
 };
 export const contentType = 'image/png';
 
-export default function OpenGraphImage() {
+export default async function OpenGraphImage() {
+  const logo = await readFile(join(process.cwd(), 'public', 'icons', 'icon-192.png'));
+  const logoSrc = `data:image/png;base64,${logo.toString('base64')}`;
+
   return new ImageResponse(
     (
       <div
@@ -32,22 +37,14 @@ export default function OpenGraphImage() {
             gap: '16px',
           }}
         >
-          <div
-            style={{
-              width: '56px',
-              height: '56px',
-              borderRadius: '16px',
-              background: '#ff5a36',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '30px',
-              fontWeight: 900,
-              color: '#fcf8ee',
-            }}
-          >
-            TS
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse renders this embedded data URL. */}
+          <img
+            src={logoSrc}
+            alt=""
+            width={72}
+            height={72}
+            style={{ borderRadius: '18px' }}
+          />
           <div
             style={{
               fontSize: '26px',

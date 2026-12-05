@@ -37,9 +37,9 @@ const QUOTES = [
 
 export function Testimonials() {
   return (
-    <section id="stories" className="relative bg-ink text-cream noise overflow-hidden">
+    <section id="stories" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           kicker="Postcards from real trips"
           title={[<>Travelers do the math.</>, <>We just made it disappear.</>]}
@@ -65,7 +65,7 @@ export function Testimonials() {
                     <span className="block font-bold text-[0.95rem]">{t.name}</span>
                     <span className="block font-mono text-[10px] uppercase tracking-wider text-ink/50 mt-0.5">{t.trip}</span>
                   </span>
-                  <span className="stamp ml-auto text-sea text-[8px] px-2.5 py-1.5 uppercase">Verified trip</span>
+                  <span className="stamp ml-auto text-ink text-[8px] px-2.5 py-1.5 uppercase">Verified trip</span>
                 </figcaption>
               </figure>
             </Reveal>
@@ -106,8 +106,8 @@ const FEATURES: { icon: React.ReactNode; title: string; copy: string }[] = [
 
 export function FeatureGrid() {
   return (
-    <section id="all-features" className="relative bg-cream text-ink noise overflow-hidden">
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-28">
+    <section id="all-features" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           dark={false}
           kicker="The full toolkit"
@@ -117,7 +117,7 @@ export function FeatureGrid() {
           {FEATURES.map((f, i) => (
             <Reveal key={f.title} delay={(i % 3) * 90}>
               <div className="group flex items-start gap-4 rounded-2xl bg-paper border border-ink/10 p-5 transition-all duration-300 hover:border-coral/50 hover:-translate-y-1 hover:shadow-lift h-full">
-                <span className="grid place-items-center h-10 w-10 rounded-xl bg-ink text-coral2 transition-all duration-500 group-hover:bg-coral group-hover:text-paper group-hover:-rotate-6 shrink-0">
+                <span className="grid place-items-center h-10 w-10 rounded-xl bg-paper text-coral transition-all duration-500 group-hover:bg-coral group-hover:text-ink group-hover:-rotate-6 shrink-0">
                   {f.icon}
                 </span>
                 <span>
@@ -136,9 +136,9 @@ export function FeatureGrid() {
 /* ================= PRICING ================= */
 export function Pricing() {
   return (
-    <section id="pricing" className="relative bg-ink text-cream noise overflow-hidden">
-      <div className="absolute inset-0 dots-dark opacity-60" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+    <section id="pricing" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+      <div className="absolute inset-0 dots-light opacity-60" aria-hidden />
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           center
           kicker="Pricing"
@@ -149,58 +149,58 @@ export function Pricing() {
         <div className="mt-14 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
           {/* free */}
           <Reveal>
-            <div className="relative h-full rounded-[1.5rem] border border-cream/12 bg-ink2/85 p-7 sm:p-8 flex flex-col overflow-hidden">
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-cream/50">Drifter</p>
-              <p className="mt-3 font-display font-bold text-[2.6rem] text-paper leading-none">Free</p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-cream/45">forever · every trip</p>
+            <div className="relative h-full rounded-[1.5rem] border border-ink/10 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden">
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/65">Drifter</p>
+              <p className="mt-3 font-display font-bold text-[2.6rem] text-ink leading-none">Free</p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">forever · every trip</p>
               <div className="my-6 flex items-center gap-4" aria-hidden>
-                <span className="h-px flex-1 bg-cream/10" />
+                <span className="h-px flex-1 bg-paper" />
                 <span className="perf-y h-6" />
-                <span className="h-px flex-1 bg-cream/10" />
+                <span className="h-px flex-1 bg-paper" />
               </div>
               <ul className="space-y-3">
                 {["Unlimited trips & itineraries", "Expense tracking & smart splitting", "Simplified settlements", "Trip budgets & timeline", "Invite up to 8 travelers per trip"].map((f) => (
-                  <li key={f} className="flex items-center gap-3 text-[0.92rem] text-cream/80">
-                    <span className="grid place-items-center rounded-full bg-sea/15 text-sea" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
+                  <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
+                    <span className="grid place-items-center rounded-full bg-sea/15 text-ink" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
                     {f}
                   </li>
                 ))}
               </ul>
-              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full border border-cream/25 hover:border-cream/60 hover:bg-cream/8 px-6 py-3.5 font-bold text-[0.92rem] transition-all duration-300 hover:-translate-y-0.5">
+              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full border border-ink/10 hover:border-ink/10 hover:bg-paper px-6 py-3.5 font-bold text-[0.92rem] transition-all duration-300 hover:-translate-y-0.5">
                 Start for free <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
               </a>
             </div>
           </Reveal>
           {/* plus */}
           <Reveal delay={140}>
-            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-gradient-to-b from-ink3 to-ink2 p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_24px_60px_-24px_rgb(255_90_54/0.4)]">
-              <span className="stamp absolute right-5 top-5 text-sun text-[9px] px-3 py-2 uppercase">Early access</span>
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral2">Explorer</p>
-              <p className="mt-3 font-display font-bold text-[2.6rem] text-paper leading-none">
-                {inr(149)} <span className="text-[1rem] font-body font-medium text-cream/55">per trip</span>
+            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-gradient-to-b from-cream to-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_24px_60px_-24px_rgb(255_90_54/0.4)]">
+              <span className="stamp absolute right-5 top-5 text-ink text-[9px] px-3 py-2 uppercase">Early access</span>
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Explorer</p>
+              <p className="mt-3 font-display font-bold text-[2.6rem] text-ink leading-none">
+                {inr(149)} <span className="text-[1rem] font-body font-medium text-ink/65">per trip</span>
               </p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-cream/45">split it — that&apos;s the point</p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">split it — that&apos;s the point</p>
               <div className="my-6 flex items-center gap-4" aria-hidden>
-                <span className="h-px flex-1 bg-cream/10" />
+                <span className="h-px flex-1 bg-paper" />
                 <span className="perf-y h-6" />
-                <span className="h-px flex-1 bg-cream/10" />
+                <span className="h-px flex-1 bg-paper" />
               </div>
               <ul className="space-y-3">
                 {["Everything in Drifter", "Receipt scanning & auto-filing", "Insights & spending analytics", "Trip stories & Year in Review", "Achievements & leaderboards", "Unlimited travelers per trip"].map((f) => (
-                  <li key={f} className="flex items-center gap-3 text-[0.92rem] text-cream/85">
-                    <span className="grid place-items-center rounded-full bg-coral/15 text-coral2" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
+                  <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
+                    <span className="grid place-items-center rounded-full bg-coral/15 text-coral" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
                     {f}
                   </li>
                 ))}
               </ul>
-              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-paper transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_rgb(255_90_54/0.7)]">
+              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_rgb(255_90_54/0.7)]">
                 Get Explorer <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
               </a>
             </div>
           </Reveal>
         </div>
         <Reveal delay={250}>
-          <p className="mt-8 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-cream/45">
+          <p className="mt-8 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-ink/65">
             Free to get started · Explorer is rolling out to early-access crews first
           </p>
         </Reveal>
@@ -238,9 +238,9 @@ const FAQS = [
 export function Faq() {
   const [open, setOpen] = useState(0);
   return (
-    <section id="faq" className="relative bg-cream text-ink noise overflow-hidden">
+    <section id="faq" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-4xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-4xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           dark={false}
           center
@@ -257,7 +257,7 @@ export function Faq() {
                   className="w-full flex items-center justify-between gap-4 px-5 sm:px-6 py-4.5 text-left py-5"
                 >
                   <span className="font-display font-bold text-[1.02rem] tracking-tight">{f.q}</span>
-                  <span className={`grid place-items-center h-8 w-8 rounded-full shrink-0 transition-all duration-400 ${open === i ? "bg-coral text-paper rotate-45" : "bg-ink/6 text-ink/60"}`}>
+                  <span className={`grid place-items-center h-8 w-8 rounded-full shrink-0 transition-all duration-400 ${open === i ? "bg-coral text-ink rotate-45" : "bg-ink/6 text-ink/60"}`}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
                   </span>
                 </button>
@@ -278,7 +278,7 @@ export function Faq() {
 /* ================= FINAL CTA ================= */
 export function FinalCta() {
   return (
-    <section id="get-started" className="relative overflow-hidden noise">
+    <section id="get-started" className="relative bg-ink overflow-hidden noise">
       <Image src={IMG.ctaFinal} alt="Friends walking along a shoreline at dusk" fill unoptimized className="object-cover" />
       <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/45" />
       <div className="relative z-10 mx-auto max-w-5xl px-5 sm:px-8 py-28 lg:py-40 text-center">
@@ -348,7 +348,7 @@ export function Footer() {
           <div>
             <a href="#top" className="flex items-center gap-2.5 w-fit group">
               <span className="transition-transform duration-500 group-hover:rotate-[14deg]"><Logo size={34} /></span>
-              <span className="font-display font-bold text-[1.5rem] tracking-tight text-paper">Trip<span className="text-coral">Split</span></span>
+              <span className="font-display font-bold text-[1.5rem] tracking-tight text-paper">Trip<span className="text-sky2">Split</span></span>
             </a>
             <p className="mt-4 font-display font-bold text-[1.1rem] text-cream/85">Travel together. Split smarter.</p>
             <p className="mt-2 text-[0.9rem] text-cream/55 max-w-xs leading-relaxed">

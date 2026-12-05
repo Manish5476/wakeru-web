@@ -1,10 +1,18 @@
 export const IMG = {
-  heroBali: "https://image.qwenlm.ai/generated-images/d5387519-4746-47ef-95f7-6552850b65a4/_result.png",
-  heroSantorini: "https://image.qwenlm.ai/generated-images/c3b28378-9280-4c75-8f3a-48ebf9b60525/_result.png",
-  heroTokyo: "https://image.qwenlm.ai/generated-images/3930263b-1625-4788-9d82-76bc6ce6b53e/_result.png",
-  storyBeach: "https://image.qwenlm.ai/generated-images/20c55141-88ff-4c2a-b74e-6d37a5211dcb/_result.png",
-  storyFood: "https://image.qwenlm.ai/generated-images/0a122d65-a3bb-4689-b53a-ac61227a872b/_result.png",
-  storyScooter: "https://image.qwenlm.ai/generated-images/93643503-dae5-4e81-a83a-fb7c4e3a9cd2/_result.png",
-  storySunset: "https://image.qwenlm.ai/generated-images/d47a5c44-de45-4b66-9827-e51c4f3728e1/_result.png",
-  ctaFinal: "https://image.qwenlm.ai/generated-images/06245406-9cf2-44bf-a0ca-8ee70d0e9c1c/_result.png",
+  heroBali:
+    "https://images.pexels.com/photos/34729522/pexels-photo-34729522.jpeg?auto=compress&cs=tinysrgb&w=1600", // Ocean cliffs in Bali, Indonesia
+  heroSantorini:
+    "https://images.pexels.com/photos/40422467/pexels-photo-40422467.jpeg?auto=compress&cs=tinysrgb&w=1600", // Sunset over Oia, Santorini
+  heroTokyo:
+    "https://images.pexels.com/photos/41392485/pexels-photo-41392485.jpeg?auto=compress&cs=tinysrgb&w=1600", // Night street scene in Tokyo
+  storyBeach:
+    "https://images.pexels.com/photos/39615995/pexels-photo-39615995.jpeg?auto=compress&cs=tinysrgb&w=1200", // Tropical beach with turquoise waters & palms
+  storyFood:
+    "https://images.pexels.com/photos/11186008/pexels-photo-11186008.jpeg?auto=compress&cs=tinysrgb&w=1200", // Friends enjoying dinner together
+  storyScooter:
+    "https://images.pexels.com/photos/20637879/pexels-photo-20637879.jpeg?auto=compress&cs=tinysrgb&w=1200", // Motor scooter on a palm-lined tropical road
+  storySunset:
+    "https://images.pexels.com/photos/12030228/pexels-photo-12030228.jpeg?auto=compress&cs=tinysrgb&w=1200", // Golden hour sunset over the sea
+  ctaFinal:
+    "https://images.pexels.com/photos/9895976/pexels-photo-9895976.jpeg?auto=compress&cs=tinysrgb&w=1600", // Winding mountain road trip
 } as const;

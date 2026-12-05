@@ -27,8 +27,8 @@ export function MapSection() {
   const s = STOPS[sel];
 
   return (
-    <section id="explore" className="relative bg-cream text-ink noise overflow-hidden">
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+    <section id="explore" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           dark={false}
           kicker="Map & travel"
@@ -117,15 +117,15 @@ export function MapSection() {
               </svg>
 
               {/* selected stop card */}
-              <div key={s.id} className="anim-pop absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[320px] rounded-2xl bg-ink/92 backdrop-blur-xl border border-cream/15 p-4 text-cream shadow-card">
+              <div key={s.id} className="anim-pop absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[320px] rounded-2xl bg-cream backdrop-blur-xl border border-ink/10 p-4 text-ink shadow-card">
                 <div className="flex items-center justify-between">
-                  <p className="font-display font-bold text-[1.1rem] text-paper flex items-center gap-2">
-                    <IconPin size={15} className="text-coral2" /> {s.name}
+                  <p className="font-display font-bold text-[1.1rem] text-ink flex items-center gap-2">
+                    <IconPin size={15} className="text-coral" /> {s.name}
                   </p>
-                  <span className="font-mono text-[10px] text-cream/50 uppercase tracking-wider">{s.date}</span>
+                  <span className="font-mono text-[10px] text-ink/65 uppercase tracking-wider">{s.date}</span>
                 </div>
-                <p className="mt-1.5 text-[0.82rem] text-cream/70">{s.notes}</p>
-                <p className="mt-2.5 font-mono text-[11px] text-sun">Spent here · <strong className="text-[0.95rem]">{inr(s.spend)}</strong></p>
+                <p className="mt-1.5 text-[0.82rem] text-ink/65">{s.notes}</p>
+                <p className="mt-2.5 font-mono text-[11px] text-ink">Spent here · <strong className="text-[0.95rem]">{inr(s.spend)}</strong></p>
               </div>
             </div>
           </Reveal>
@@ -137,17 +137,17 @@ export function MapSection() {
                 <button
                   onClick={() => setSel(i)}
                   className={`w-full text-left flex items-center gap-4 rounded-2xl border px-4.5 py-4 transition-all duration-300 px-5 ${
-                    sel === i ? "bg-ink text-cream border-ink shadow-card -translate-y-0.5" : "bg-paper border-ink/10 hover:border-coral/50 hover:-translate-y-0.5"
+                    sel === i ? "bg-paper text-ink border-ink shadow-card -translate-y-0.5" : "bg-paper border-ink/10 hover:border-coral/50 hover:-translate-y-0.5"
                   }`}
                 >
-                  <span className={`grid place-items-center h-9 w-9 rounded-full font-mono text-[13px] font-semibold shrink-0 ${sel === i ? "bg-coral text-paper" : "bg-coral/10 text-coral"}`}>
+                  <span className={`grid place-items-center h-9 w-9 rounded-full font-mono text-[13px] font-semibold shrink-0 ${sel === i ? "bg-coral text-ink" : "bg-coral/10 text-coral"}`}>
                     {p.n}
                   </span>
                   <span className="flex-1">
                     <span className="block font-display font-bold text-[1.02rem]">{p.name}</span>
-                    <span className={`block font-mono text-[10.5px] mt-0.5 uppercase tracking-wider ${sel === i ? "text-cream/55" : "text-ink/50"}`}>{p.date}</span>
+                    <span className={`block font-mono text-[10.5px] mt-0.5 uppercase tracking-wider ${sel === i ? "text-ink/65" : "text-ink/50"}`}>{p.date}</span>
                   </span>
-                  <span className={`font-display font-bold tabular-nums ${sel === i ? "text-sun" : "text-ink"}`}>{inr(p.spend)}</span>
+                  <span className={`font-display font-bold tabular-nums ${sel === i ? "text-ink" : "text-ink"}`}>{inr(p.spend)}</span>
                 </button>
               </Reveal>
             ))}
@@ -165,11 +165,11 @@ export function MapSection() {
 
 /* ================= FRIENDS ================= */
 const ACTIVITY = [
-  { who: "Rahul", text: "joined Goa Getaway", time: "2d ago", icon: "👋", tint: "bg-sea/10 text-sea" },
-  { who: "Sarah", text: "added Dinner — ₹4,820", time: "1d ago", icon: "🍜", tint: "bg-sun/12 text-sun" },
+  { who: "Rahul", text: "joined Goa Getaway", time: "2d ago", icon: "👋", tint: "bg-sea/10 text-ink" },
+  { who: "Sarah", text: "added Dinner — ₹4,820", time: "1d ago", icon: "🍜", tint: "bg-sun/12 text-ink" },
   { who: "Priya", text: "shared 12 photos to the trip", time: "1d ago", icon: "📸", tint: "bg-coral/10 text-coral" },
-  { who: "Arjun", text: "settled up with Nehal · ₹1,240", time: "22h ago", icon: "🤝", tint: "bg-sea/10 text-sea" },
-  { who: "Nehal", text: "completed the trip ✓", time: "5h ago", icon: "🏁", tint: "bg-sky2/12 text-sky2" },
+  { who: "Arjun", text: "settled up with Nehal · ₹1,240", time: "22h ago", icon: "🤝", tint: "bg-sea/10 text-ink" },
+  { who: "Nehal", text: "completed the trip ✓", time: "5h ago", icon: "🏁", tint: "bg-sky2/12 text-ink" },
 ];
 
 export function Friends() {
@@ -177,35 +177,35 @@ export function Friends() {
   const crew = ["Nehal", "Rahul", "Sarah", "Arjun", "Priya"];
 
   return (
-    <section id="friends" className="relative bg-ink text-cream noise overflow-hidden">
-      <div className="absolute inset-0 dots-dark opacity-70" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+    <section id="friends" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+      <div className="absolute inset-0 dots-light opacity-70" aria-hidden />
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           kicker="Friends & crew"
-          title={[<>Trips are better</>, <>with <span className="text-coral2">your people.</span></>]}
+          title={[<>Trips are better</>, <>with <span className="text-coral">your people.</span></>]}
           copy="Invite friends, manage groups, follow shared trips and activity — TripSplit feels like traveling together, not filing invoices."
         />
 
         <div className="mt-14 grid lg:grid-cols-[0.95fr_1.05fr] gap-6">
           {/* crew card */}
           <Reveal>
-            <div className="h-full rounded-[1.5rem] border border-cream/10 bg-ink2/85 p-6 sm:p-8">
+            <div className="h-full rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-8">
               <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[1.3rem] text-paper flex items-center gap-2.5">
-                  <IconUsers size={20} className="text-coral2" /> Your crew
+                <h3 className="font-display font-bold text-[1.3rem] text-ink flex items-center gap-2.5">
+                  <IconUsers size={20} className="text-coral" /> Your crew
                 </h3>
-                <span className="font-mono text-[10.5px] uppercase tracking-wider text-cream/50">5 travelers</span>
+                <span className="font-mono text-[10.5px] uppercase tracking-wider text-ink/65">5 travelers</span>
               </div>
               <ul className="mt-6 space-y-3">
                 {crew.map((n, i) => (
-                  <li key={n} className="anim-pop flex items-center gap-3.5 rounded-xl bg-ink border border-cream/8 px-4 py-3 transition-colors hover:border-cream/25" style={{ animationDelay: `${i * 100}ms` }}>
+                  <li key={n} className="anim-pop flex items-center gap-3.5 rounded-xl bg-paper border border-ink/10 px-4 py-3 transition-colors hover:border-ink/10" style={{ animationDelay: `${i * 100}ms` }}>
                     <span className="relative">
                       <Avatar name={n} size={38} />
                       {i < 4 && <span className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-sea ring-2 ring-ink" />}
                     </span>
                     <span className="flex-1">
                       <span className="block font-semibold text-[0.95rem]">{n}</span>
-                      <span className="block text-[0.72rem] font-mono text-cream/45 uppercase tracking-wider">
+                      <span className="block text-[0.72rem] font-mono text-ink/65 uppercase tracking-wider">
                         {i === 0 ? "Trip admin · 8 trips" : i === 1 ? "6 shared trips" : i === 2 ? "4 shared trips" : i === 3 ? "9 shared trips" : "New to the crew"}
                       </span>
                     </span>
@@ -215,9 +215,9 @@ export function Friends() {
               </ul>
               {/* invite */}
               <div className="mt-6 rounded-xl border border-dashed border-coral/40 bg-coral/6 p-4">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral2">Invite a friend</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Invite a friend</p>
                 <div className="mt-2.5 flex gap-2">
-                  <code className="flex-1 truncate rounded-lg bg-ink border border-cream/10 px-3.5 py-2.5 font-mono text-[11.5px] text-cream/70">
+                  <code className="flex-1 truncate rounded-lg bg-paper border border-ink/10 px-3.5 py-2.5 font-mono text-[11.5px] text-ink/65">
                     tripsplit.app/i/goa-8k2
                   </code>
                   <button
@@ -226,7 +226,7 @@ export function Friends() {
                       window.setTimeout(() => setCopied(false), 1800);
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2.5 text-[0.8rem] font-bold transition-all duration-300 ${
-                      copied ? "bg-sea text-ink" : "bg-coral text-paper hover:bg-coral2"
+                      copied ? "bg-sea text-ink" : "bg-coral text-ink hover:bg-coral2"
                     }`}
                   >
                     {copied ? <><IconCheck size={13} /> Copied</> : <><IconLink size={13} /> Copy</>}
@@ -238,18 +238,18 @@ export function Friends() {
 
           {/* activity */}
           <Reveal delay={140}>
-            <div className="h-full rounded-[1.5rem] border border-cream/10 bg-ink2/85 p-6 sm:p-8">
-              <h3 className="font-display font-bold text-[1.3rem] text-paper">Trip activity</h3>
+            <div className="h-full rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-8">
+              <h3 className="font-display font-bold text-[1.3rem] text-ink">Trip activity</h3>
               <ul className="mt-6 relative">
-                <span className="absolute left-[19px] top-3 bottom-3 w-px bg-cream/10" aria-hidden />
+                <span className="absolute left-[19px] top-3 bottom-3 w-px bg-paper" aria-hidden />
                 {ACTIVITY.map((a, i) => (
                   <li key={i} className="relative flex gap-4 pb-5 last:pb-0">
-                    <span className={`relative z-10 grid place-items-center h-10 w-10 rounded-full border border-cream/10 bg-ink2 text-[1.05rem] shrink-0`}>{a.icon}</span>
-                    <div className={`flex-1 rounded-xl border border-cream/8 bg-ink px-4 py-3 transition-all duration-300 hover:border-cream/25 hover:translate-x-1`}>
+                    <span className={`relative z-10 grid place-items-center h-10 w-10 rounded-full border border-ink/10 bg-paper text-[1.05rem] shrink-0`}>{a.icon}</span>
+                    <div className={`flex-1 rounded-xl border border-ink/10 bg-paper px-4 py-3 transition-all duration-300 hover:border-ink/10 hover:translate-x-1`}>
                       <p className="text-[0.9rem] leading-snug">
-                        <strong className="text-paper">{a.who}</strong> <span className="text-cream/70">{a.text}</span>
+                        <strong className="text-ink">{a.who}</strong> <span className="text-ink/65">{a.text}</span>
                       </p>
-                      <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-cream/40 flex items-center gap-2">
+                      <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-ink/65 flex items-center gap-2">
                         <span className={`inline-block h-1.5 w-1.5 rounded-full ${a.tint.split(" ")[0]}`} /> {a.time} · Goa Getaway
                       </p>
                     </div>
@@ -258,7 +258,7 @@ export function Friends() {
               </ul>
               <div className="mt-6 flex flex-wrap gap-2">
                 {["Goa Getaway ✓", "Bali Escape · live", "Europe Adventure · planned"].map((t) => (
-                  <span key={t} className="rounded-full border border-cream/15 bg-cream/5 px-3.5 py-1.5 text-[0.75rem] font-mono text-cream/70 transition-colors hover:border-coral/50 hover:text-cream cursor-default">
+                  <span key={t} className="rounded-full border border-ink/10 bg-paper px-3.5 py-1.5 text-[0.75rem] font-mono text-ink/65 transition-colors hover:border-coral/50 hover:text-ink cursor-default">
                     {t}
                   </span>
                 ))}
@@ -278,9 +278,9 @@ export function Reminders() {
   const labels = ["Payment reminders", "Debt nudges (friendly ones)", "Weekly trip digest"];
 
   return (
-    <section id="reminders" className="relative bg-cream text-ink noise overflow-hidden">
+    <section id="reminders" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
           <div>
             <SectionHead
@@ -317,22 +317,22 @@ export function Reminders() {
           {/* notifications */}
           <div className="relative max-w-md mx-auto w-full">
             <Reveal delay={100}>
-              <div className="anim-float rounded-[1.4rem] bg-ink text-cream p-5 shadow-card border border-cream/12" style={{ ["--rot" as string]: "-1.2deg" }}>
+              <div className="anim-float rounded-[1.4rem] bg-paper text-ink p-5 shadow-card border border-ink/10" style={{ ["--rot" as string]: "-1.2deg" }}>
                 <div className="flex items-center gap-3">
-                  <span className="grid place-items-center h-11 w-11 rounded-xl bg-coral/15 text-coral2"><IconBell size={20} /></span>
+                  <span className="grid place-items-center h-11 w-11 rounded-xl bg-coral/15 text-coral"><IconBell size={20} /></span>
                   <div className="flex-1">
-                    <p className="font-bold text-[1rem] text-paper">You still owe Rahul {inr(1240)}</p>
-                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-cream/50 mt-0.5">Goa Getaway · due today</p>
+                    <p className="font-bold text-[1rem] text-ink">You still owe Rahul {inr(1240)}</p>
+                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink/65 mt-0.5">Goa Getaway · due today</p>
                   </div>
                 </div>
                 <div className="mt-4 flex gap-2.5">
                   <button
                     onClick={() => setDebt(true)}
-                    className={`flex-1 rounded-xl py-3 text-[0.88rem] font-bold transition-all duration-300 ${debt ? "bg-sea text-ink" : "bg-coral text-paper hover:bg-coral2"}`}
+                    className={`flex-1 rounded-xl py-3 text-[0.88rem] font-bold transition-all duration-300 ${debt ? "bg-sea text-ink" : "bg-coral text-ink hover:bg-coral2"}`}
                   >
                     {debt ? "✓ Settled — nice one" : "Settle Now"}
                   </button>
-                  <button onClick={() => setDebt(false)} className="rounded-xl border border-cream/20 px-4 text-[0.82rem] font-semibold text-cream/70 hover:text-cream transition-colors">
+                  <button onClick={() => setDebt(false)} className="rounded-xl border border-ink/10 px-4 text-[0.82rem] font-semibold text-ink/65 hover:text-ink transition-colors">
                     Later
                   </button>
                 </div>

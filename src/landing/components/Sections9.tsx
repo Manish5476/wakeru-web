@@ -41,9 +41,9 @@ export function AIReceipt() {
   const total = subtotal + gst + tip;
 
   return (
-    <section id="ai-receipt" className="relative bg-cream text-ink noise overflow-hidden">
+    <section id="ai-receipt" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
           <div>
             <SectionHead
@@ -58,7 +58,7 @@ export function AIReceipt() {
                   <div key={s.n} className={`flex items-center gap-2 rounded-full border px-3.5 py-2 transition-all duration-500 ${stage > i ? "bg-sea/10 border-sea/40 text-ink" : "bg-paper border-ink/10 text-ink/50"}`}>
                     <span className="text-sm">{s.emoji}</span>
                     <span className="font-mono text-[10px] uppercase tracking-wider font-semibold">{s.label}</span>
-                    {stage > i && <IconCheck size={12} className="text-sea" />}
+                    {stage > i && <IconCheck size={12} className="text-ink" />}
                   </div>
                 ))}
               </div>
@@ -104,14 +104,14 @@ export function AIReceipt() {
 
               {/* line-item assignment */}
               {stage >= 3 && (
-                <div className="anim-pop rounded-[1.3rem] bg-ink text-cream p-5 shadow-card">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral2">Line-item assignment</p>
+                <div className="anim-pop rounded-[1.3rem] bg-paper text-ink p-5 shadow-card">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Line-item assignment</p>
                   <ul className="mt-3 space-y-2.5">
                     {LINE_ITEMS.map((l) => (
-                      <li key={l.name} className="flex items-center gap-3 rounded-xl bg-cream/5 border border-cream/8 px-3.5 py-2.5">
+                      <li key={l.name} className="flex items-center gap-3 rounded-xl bg-paper border border-ink/10 px-3.5 py-2.5">
                         <span className="flex-1 min-w-0">
-                          <span className="block font-semibold text-[0.85rem] text-paper truncate">{l.name}</span>
-                          <span className="block font-mono text-[10px] text-cream/40 mt-0.5">₹{l.price}</span>
+                          <span className="block font-semibold text-[0.85rem] text-ink truncate">{l.name}</span>
+                          <span className="block font-mono text-[10px] text-ink/65 mt-0.5">₹{l.price}</span>
                         </span>
                         <div className="flex -space-x-1.5">
                           {l.assigned.map((n) => (
@@ -122,15 +122,15 @@ export function AIReceipt() {
                     ))}
                   </ul>
                   <div className="mt-4 flex items-center justify-between rounded-xl bg-sea/10 border border-sea/25 px-4 py-2.5">
-                    <span className="font-mono text-[10px] uppercase tracking-wider text-sea">Tax & tip allocated proportionally</span>
-                    <IconCheck size={14} className="text-sea" />
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-ink">Tax & tip allocated proportionally</span>
+                    <IconCheck size={14} className="text-ink" />
                   </div>
                 </div>
               )}
 
               <button
                 onClick={startScan}
-                className="w-full rounded-xl bg-coral hover:bg-coral2 text-paper font-bold py-3.5 transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_28px_-10px_rgb(255_90_54/0.7)] flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-coral hover:bg-coral2 text-ink font-bold py-3.5 transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_28px_-10px_rgb(255_90_54/0.7)] flex items-center justify-center gap-2"
               >
                 <IconCamera size={16} /> {scanning ? "Scanning…" : "Scan Receipt"}
               </button>
@@ -160,20 +160,20 @@ export function WhatsAppSettlement() {
 ✅ All group debts settled via TripSplit!`;
 
   return (
-    <section id="whatsapp-settle" className="relative bg-ink text-cream noise overflow-hidden">
+    <section id="whatsapp-settle" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
           <div>
             <SectionHead
               kicker="1-click settlement"
-              title={[<>Share the ledger.</>, <><span className="text-coral2">On WhatsApp.</span></>]}
+              title={[<>Share the ledger.</>, <><span className="text-coral">On WhatsApp.</span></>]}
               copy="One tap generates a beautifully formatted settlement summary, copies it to your clipboard, and opens WhatsApp with the message pre-filled — ready to send to the group."
             />
             <Reveal delay={200}>
               <div className="mt-8 flex flex-wrap gap-2.5">
                 {["Formatted summary", "1-tap clipboard copy", "WhatsApp pre-filled", "Group-wide broadcast", "Shareable link"].map((f) => (
-                  <span key={f} className="rounded-full border border-cream/15 bg-cream/5 px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-cream/65">{f}</span>
+                  <span key={f} className="rounded-full border border-ink/10 bg-paper px-3.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-ink/65">{f}</span>
                 ))}
               </div>
             </Reveal>
@@ -183,27 +183,27 @@ export function WhatsAppSettlement() {
           <Reveal delay={150}>
             <div className="relative mx-auto max-w-sm">
               <div className="anim-float" style={{ ["--rot" as string]: "-1.2deg" }}>
-                <div className="rounded-[1.4rem] bg-[#0b141a] border border-cream/10 p-5 shadow-card">
+                <div className="rounded-[1.4rem] bg-[#0b141a] border border-ink/10 p-5 shadow-card">
                   {/* WhatsApp header */}
-                  <div className="flex items-center gap-3 pb-3 border-b border-cream/8">
-                    <span className="grid place-items-center h-9 w-9 rounded-full bg-sea/20 text-sea font-bold text-sm">G</span>
+                  <div className="flex items-center gap-3 pb-3 border-b border-ink/10">
+                    <span className="grid place-items-center h-9 w-9 rounded-full bg-sea/20 text-ink font-bold text-sm">G</span>
                     <div>
-                      <p className="font-semibold text-[0.9rem] text-paper">Goa Crew 🌴</p>
-                      <p className="font-mono text-[9.5px] text-cream/40">4 members · online</p>
+                      <p className="font-semibold text-[0.9rem] text-ink">Goa Crew 🌴</p>
+                      <p className="font-mono text-[9.5px] text-ink/65">4 members · online</p>
                     </div>
                   </div>
 
                   {/* message bubble */}
                   <div className="mt-4 rounded-xl bg-[#005c4b] p-4 max-w-[90%] ml-auto shadow-lift">
-                    <pre className="font-mono text-[11px] text-cream/90 whitespace-pre-wrap leading-relaxed">{ledger}</pre>
-                    <p className="mt-2 text-right font-mono text-[9px] text-cream/40">12:42 PM ✓✓</p>
+                    <pre className="font-mono text-[11px] text-ink/65 whitespace-pre-wrap leading-relaxed">{ledger}</pre>
+                    <p className="mt-2 text-right font-mono text-[9px] text-ink/65">12:42 PM ✓✓</p>
                   </div>
 
                   {/* action buttons */}
                   <div className="mt-4 flex gap-2">
                     <button
                       onClick={() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }}
-                      className={`flex-1 rounded-lg py-2.5 font-bold text-[0.82rem] transition-all duration-300 ${copied ? "bg-sea text-ink" : "bg-cream/10 text-cream hover:bg-cream/20"}`}
+                      className={`flex-1 rounded-lg py-2.5 font-bold text-[0.82rem] transition-all duration-300 ${copied ? "bg-sea text-ink" : "bg-paper text-ink hover:bg-paper"}`}
                     >
                       {copied ? "✓ Copied" : "📋 Copy"}
                     </button>
@@ -274,9 +274,9 @@ export function ExpeditionSchedule() {
   const [day, setDay] = useState(0);
 
   return (
-    <section id="expedition" className="relative bg-cream text-ink noise overflow-hidden">
+    <section id="expedition" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           dark={false}
           kicker="Expedition planner"
@@ -287,10 +287,10 @@ export function ExpeditionSchedule() {
         <div className="mt-14 grid lg:grid-cols-[1.1fr_0.9fr] gap-6">
           {/* expedition timeline */}
           <Reveal>
-            <div className="rounded-[1.5rem] bg-ink text-cream p-6 sm:p-7 shadow-card">
+            <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card">
               <div className="flex items-center justify-between mb-5">
-                <h3 className="font-display font-bold text-[1.2rem] text-paper">Goa Coastal Retreat</h3>
-                <span className="stamp text-sun text-[9px] px-2.5 py-1.5 uppercase">3 Days</span>
+                <h3 className="font-display font-bold text-[1.2rem] text-ink">Goa Coastal Retreat</h3>
+                <span className="stamp text-ink text-[9px] px-2.5 py-1.5 uppercase">3 Days</span>
               </div>
 
               {/* day selector */}
@@ -299,7 +299,7 @@ export function ExpeditionSchedule() {
                   <button
                     key={d.day}
                     onClick={() => setDay(i)}
-                    className={`flex-1 rounded-xl px-3 py-2.5 text-center transition-all duration-300 ${day === i ? "bg-coral text-paper shadow-lg" : "bg-cream/5 text-cream/60 hover:bg-cream/10"}`}
+                    className={`flex-1 rounded-xl px-3 py-2.5 text-center transition-all duration-300 ${day === i ? "bg-coral text-ink shadow-lg" : "bg-paper text-ink/65 hover:bg-paper"}`}
                   >
                     <span className="block font-display font-bold text-[0.9rem]">{d.day}</span>
                     <span className="block font-mono text-[9px] uppercase tracking-wider mt-0.5">{d.date}</span>
@@ -310,11 +310,11 @@ export function ExpeditionSchedule() {
               {/* segments */}
               <div className="space-y-3">
                 {EXPEDITION[day].segments.map((s, i) => (
-                  <div key={s.time} className="anim-pop flex items-start gap-3 rounded-xl bg-cream/5 border border-cream/8 px-4 py-3" style={{ animationDelay: `${i * 80}ms` }}>
+                  <div key={s.time} className="anim-pop flex items-start gap-3 rounded-xl bg-paper border border-ink/10 px-4 py-3" style={{ animationDelay: `${i * 80}ms` }}>
                     <span className="text-[1.1rem] mt-0.5">{s.time.split(" ")[0]}</span>
                     <div className="flex-1">
-                      <p className="font-semibold text-[0.88rem] text-paper">{s.activity}</p>
-                      <p className="font-mono text-[10px] text-cream/45 mt-0.5">{s.detail}</p>
+                      <p className="font-semibold text-[0.88rem] text-ink">{s.activity}</p>
+                      <p className="font-mono text-[10px] text-ink/65 mt-0.5">{s.detail}</p>
                     </div>
                   </div>
                 ))}
@@ -327,7 +327,7 @@ export function ExpeditionSchedule() {
             <div className="rounded-[1.5rem] bg-paper border border-ink/10 p-6 sm:p-7 shadow-lift">
               <div className="flex items-center justify-between mb-5">
                 <h3 className="font-display font-bold text-[1.2rem]">Group Packing</h3>
-                <span className="rounded-full bg-sea/10 text-sea px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-semibold">
+                <span className="rounded-full bg-sea/10 text-ink px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-semibold">
                   {Math.round(PACKING.reduce((s, p) => s + p.progress, 0) / PACKING.length)}% done
                 </span>
               </div>
@@ -391,27 +391,27 @@ export function MultiCurrency() {
   const pct = (spent / budget) * 100;
 
   return (
-    <section id="multi-currency" className="relative bg-ink text-cream noise overflow-hidden">
+    <section id="multi-currency" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           kicker="Multi-currency"
-          title={[<>One amount.</>, <><span className="text-coral2">Seven currencies.</span></>]}
+          title={[<>One amount.</>, <><span className="text-coral">Seven currencies.</span></>]}
           copy="Instant conversion between INR, USD, EUR, GBP, JPY, AED, and THB — with a live budget health gauge that tracks spend against your group's total."
         />
 
         <div className="mt-14 grid lg:grid-cols-2 gap-6">
           {/* converter */}
           <Reveal>
-            <div className="rounded-[1.5rem] border border-cream/10 bg-ink2/85 p-6 sm:p-7 shadow-card">
-              <h3 className="font-display font-bold text-[1.15rem] text-paper mb-5">Live converter</h3>
+            <div className="rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-7 shadow-card">
+              <h3 className="font-display font-bold text-[1.15rem] text-ink mb-5">Live converter</h3>
 
               {/* input */}
               <div className="flex gap-3 mb-5">
                 <select
                   value={from}
                   onChange={(e) => setFrom(e.target.value)}
-                  className="rounded-xl bg-ink border border-cream/12 px-4 py-3 font-mono text-[0.9rem] text-paper outline-none focus:border-coral/60 transition-colors"
+                  className="rounded-xl bg-paper border border-ink/10 px-4 py-3 font-mono text-[0.9rem] text-ink outline-none focus:border-coral/60 transition-colors"
                 >
                   {CURRENCIES.map((c) => (
                     <option key={c.code} value={c.code}>{c.code}</option>
@@ -421,16 +421,16 @@ export function MultiCurrency() {
                   type="number"
                   value={amount}
                   onChange={(e) => setAmount(Math.max(0, Number(e.target.value)))}
-                  className="flex-1 rounded-xl bg-ink border border-cream/12 px-4 py-3 font-display font-bold text-[1.1rem] text-paper outline-none focus:border-coral/60 transition-colors tabular-nums"
+                  className="flex-1 rounded-xl bg-paper border border-ink/10 px-4 py-3 font-display font-bold text-[1.1rem] text-ink outline-none focus:border-coral/60 transition-colors tabular-nums"
                 />
               </div>
 
               {/* converted values */}
               <div className="space-y-2">
                 {converted.map((c) => (
-                  <div key={c.code} className="flex items-center justify-between rounded-xl bg-ink border border-cream/8 px-4 py-2.5 transition-colors hover:border-cream/20">
-                    <span className="font-mono text-[11px] text-cream/50">{c.code}</span>
-                    <span className="font-display font-bold text-[1rem] text-paper tabular-nums">
+                  <div key={c.code} className="flex items-center justify-between rounded-xl bg-paper border border-ink/10 px-4 py-2.5 transition-colors hover:border-ink/10">
+                    <span className="font-mono text-[11px] text-ink/65">{c.code}</span>
+                    <span className="font-display font-bold text-[1rem] text-ink tabular-nums">
                       {c.symbol}{c.value.toLocaleString()}
                     </span>
                   </div>
@@ -441,24 +441,24 @@ export function MultiCurrency() {
 
           {/* budget health */}
           <Reveal delay={150}>
-            <div className="rounded-[1.5rem] border border-cream/10 bg-ink2/85 p-6 sm:p-7 shadow-card">
-              <h3 className="font-display font-bold text-[1.15rem] text-paper mb-5">Budget health</h3>
+            <div className="rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-7 shadow-card">
+              <h3 className="font-display font-bold text-[1.15rem] text-ink mb-5">Budget health</h3>
 
               {/* gauge */}
               <div className="relative mb-6">
                 <div className="flex items-end justify-between mb-2">
-                  <span className="font-display font-bold text-[2rem] text-paper tabular-nums">{inr(spent)}</span>
-                  <span className="font-mono text-[11px] text-cream/50">of {inr(budget)}</span>
+                  <span className="font-display font-bold text-[2rem] text-ink tabular-nums">{inr(spent)}</span>
+                  <span className="font-mono text-[11px] text-ink/65">of {inr(budget)}</span>
                 </div>
-                <div className="h-4 rounded-full bg-ink overflow-hidden border border-cream/10">
+                <div className="h-4 rounded-full bg-paper overflow-hidden border border-ink/10">
                   <div
                     className="h-full rounded-full bg-gradient-to-r from-sea via-sun to-coral transition-all duration-1000"
                     style={{ width: `${pct}%` }}
                   />
                 </div>
-                <div className="flex justify-between mt-2 font-mono text-[10px] text-cream/50">
+                <div className="flex justify-between mt-2 font-mono text-[10px] text-ink/65">
                   <span>{Math.round(pct)}% consumed</span>
-                  <span className="text-sea">{inr(budget - spent)} remaining</span>
+                  <span className="text-ink">{inr(budget - spent)} remaining</span>
                 </div>
               </div>
 
@@ -473,10 +473,10 @@ export function MultiCurrency() {
                 ].map((c) => (
                   <div key={c.cat}>
                     <div className="flex items-center justify-between mb-1">
-                      <span className="font-semibold text-[0.85rem] text-cream/80">{c.cat}</span>
-                      <span className="font-mono text-[10px] text-cream/50">{c.pct}%</span>
+                      <span className="font-semibold text-[0.85rem] text-ink/65">{c.cat}</span>
+                      <span className="font-mono text-[10px] text-ink/65">{c.pct}%</span>
                     </div>
-                    <div className="h-2 rounded-full bg-ink overflow-hidden">
+                    <div className="h-2 rounded-full bg-paper overflow-hidden">
                       <div className="h-full rounded-full transition-all duration-700" style={{ width: `${c.pct}%`, backgroundColor: c.color }} />
                     </div>
                   </div>
@@ -512,9 +512,9 @@ export function DiscoverDirectory() {
   };
 
   return (
-    <section id="discover" className="relative bg-cream text-ink noise overflow-hidden">
+    <section id="discover" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-24 lg:py-32">
+      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
           dark={false}
           kicker="Discover directory"
@@ -533,7 +533,7 @@ export function DiscoverDirectory() {
                 placeholder="Search venues, cities, categories…"
                 className="flex-1 rounded-full bg-paper border border-ink/12 px-6 py-3.5 font-body text-[0.95rem] text-ink outline-none focus:border-coral/60 transition-colors shadow-lift"
               />
-              <button className="rounded-full bg-ink text-cream px-6 py-3.5 font-bold text-[0.9rem] hover:bg-ink3 transition-colors shadow-lift">
+              <button className="rounded-full bg-paper text-ink px-6 py-3.5 font-bold text-[0.9rem] hover:bg-cream transition-colors shadow-lift">
                 🔍 Search
               </button>
             </div>
@@ -547,25 +547,25 @@ export function DiscoverDirectory() {
                 <Reveal key={v.name} delay={i * 80}>
                   <button
                     onClick={() => toggle(i)}
-                    className={`w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-ink text-cream border-coral/50 shadow-card" : "bg-paper border-ink/10 hover:border-coral/40"}`}
+                    className={`w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-paper text-ink border-coral/50 shadow-card" : "bg-paper border-ink/10 hover:border-coral/40"}`}
                   >
                     <div className="flex items-center justify-between mb-3">
-                      <span className={`rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider font-semibold ${isSelected ? "bg-coral/15 text-coral2" : "bg-cream2 text-ink/60"}`}>{v.cat}</span>
-                      {isSelected && <IconCheck size={14} className="text-sea" />}
+                      <span className={`rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider font-semibold ${isSelected ? "bg-coral/15 text-coral" : "bg-cream2 text-ink/60"}`}>{v.cat}</span>
+                      {isSelected && <IconCheck size={14} className="text-ink" />}
                     </div>
-                    <h3 className={`font-display font-bold text-[1.05rem] ${isSelected ? "text-paper" : "text-ink"}`}>{v.name}</h3>
+                    <h3 className={`font-display font-bold text-[1.05rem] ${isSelected ? "text-ink" : "text-ink"}`}>{v.name}</h3>
                     <div className="mt-2 flex items-center gap-2">
-                      <span className={`font-display font-bold text-[1.1rem] tabular-nums ${isSelected ? "text-sun" : "text-ink"}`}>₹{v.price.toLocaleString()}</span>
-                      <span className={`font-mono text-[10px] ${isSelected ? "text-cream/40" : "text-ink/40"}`}>/ person</span>
+                      <span className={`font-display font-bold text-[1.1rem] tabular-nums ${isSelected ? "text-ink" : "text-ink"}`}>₹{v.price.toLocaleString()}</span>
+                      <span className={`font-mono text-[10px] ${isSelected ? "text-ink/65" : "text-ink/40"}`}>/ person</span>
                     </div>
                     <div className="mt-2 flex items-center gap-2">
                       <span className="text-amber-500">⭐</span>
-                      <span className={`font-semibold text-[0.85rem] ${isSelected ? "text-cream/80" : "text-ink/70"}`}>{v.rating}</span>
-                      <span className={`font-mono text-[10px] ${isSelected ? "text-cream/40" : "text-ink/40"}`}>· {v.capacity} pax</span>
+                      <span className={`font-semibold text-[0.85rem] ${isSelected ? "text-ink/65" : "text-ink/70"}`}>{v.rating}</span>
+                      <span className={`font-mono text-[10px] ${isSelected ? "text-ink/65" : "text-ink/40"}`}>· {v.capacity} pax</span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {v.amenities.map((a) => (
-                        <span key={a} className={`rounded-full px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider ${isSelected ? "bg-cream/10 text-cream/60" : "bg-cream2 text-ink/50"}`}>{a}</span>
+                        <span key={a} className={`rounded-full px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider ${isSelected ? "bg-paper text-ink/65" : "bg-cream2 text-ink/50"}`}>{a}</span>
                       ))}
                     </div>
                   </button>
@@ -577,18 +577,18 @@ export function DiscoverDirectory() {
           {/* comparison matrix */}
           {selected.length >= 2 && (
             <Reveal delay={200}>
-              <div className="rounded-[1.5rem] bg-ink text-cream p-6 sm:p-7 shadow-card anim-pop">
+              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card anim-pop">
                 <div className="flex items-center justify-between mb-5">
-                  <h3 className="font-display font-bold text-[1.15rem] text-paper">Side-by-side comparison</h3>
-                  <span className="font-mono text-[10px] text-cream/40">{selected.length} venues selected</span>
+                  <h3 className="font-display font-bold text-[1.15rem] text-ink">Side-by-side comparison</h3>
+                  <span className="font-mono text-[10px] text-ink/65">{selected.length} venues selected</span>
                 </div>
                 <div className="overflow-x-auto scrollbar-none">
                   <table className="w-full min-w-[500px]">
                     <thead>
-                      <tr className="border-b border-cream/10">
-                        <th className="text-left font-mono text-[10px] uppercase tracking-wider text-cream/40 pb-3 pr-4">Feature</th>
+                      <tr className="border-b border-ink/10">
+                        <th className="text-left font-mono text-[10px] uppercase tracking-wider text-ink/65 pb-3 pr-4">Feature</th>
                         {selected.map((i) => (
-                          <th key={i} className="text-left font-display font-bold text-[0.9rem] text-paper pb-3 pr-4">{VENUES[i].name}</th>
+                          <th key={i} className="text-left font-display font-bold text-[0.9rem] text-ink pb-3 pr-4">{VENUES[i].name}</th>
                         ))}
                       </tr>
                     </thead>
@@ -601,9 +601,9 @@ export function DiscoverDirectory() {
                         { label: "Amenities", render: (v: typeof VENUES[0]) => v.amenities.join(", ") },
                       ].map((row) => (
                         <tr key={row.label}>
-                          <td className="font-mono text-[10px] uppercase tracking-wider text-cream/40 py-3 pr-4">{row.label}</td>
+                          <td className="font-mono text-[10px] uppercase tracking-wider text-ink/65 py-3 pr-4">{row.label}</td>
                           {selected.map((i) => (
-                            <td key={i} className="font-semibold text-[0.85rem] text-cream/80 py-3 pr-4">{row.render(VENUES[i])}</td>
+                            <td key={i} className="font-semibold text-[0.85rem] text-ink/65 py-3 pr-4">{row.render(VENUES[i])}</td>
                           ))}
                         </tr>
                       ))}
