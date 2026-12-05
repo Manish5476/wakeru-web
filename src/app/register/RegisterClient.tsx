@@ -5,10 +5,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useAuth } from '@/features/auth/AuthContext';
+import { getDefaultCountryIsoForRegion, validatePhoneInput } from '@/lib/phone';
+import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { Input } from '@/design-system/components/Input';
+import { PhoneInput } from '@/design-system/components/PhoneInput';
 import { Typography } from '@/design-system/components/Typography';
 
 const REGISTER_FEATURES = [
@@ -33,8 +36,10 @@ export function RegisterClient() {
   const router = useRouter();
   const { register, loginWithGoogle, error, clearError } = useAuth();
 
+  const regionCode = useRegionStore((s) => s.regionCode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -68,9 +73,21 @@ export function RegisterClient() {
       return;
     }
 
+    const phoneCheck = validatePhoneInput(
+      phone,
+      getDefaultCountryIsoForRegion(regionCode),
+    );
+    if (!phoneCheck.valid) {
+      showToast.warning(
+        'Invalid Phone Number',
+        phoneCheck.error || 'Enter a valid phone number.',
+      );
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      await register(trimmedEmail, password, trimmedName, '');
+      await register(trimmedEmail, password, trimmedName, phoneCheck.e164);
       showToast.success(
         'Account Created!',
         'A verification link has been sent to your email.',
@@ -169,6 +186,15 @@ export function RegisterClient() {
             }}
             leftIcon={<AppIcon name="mail" size={18} />}
             required
+          />
+
+          <PhoneInput
+            label="Phone Number (Optional)"
+            value={phone}
+            onChange={(nextVal) => {
+              setPhone(nextVal);
+              clearError();
+            }}
           />
 
           <Input

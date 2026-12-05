@@ -2,12 +2,15 @@ import React from 'react';
 
 export function Table({
   className = '',
+  containerClassName = '',
   children,
   ...props
-}: React.TableHTMLAttributes<HTMLTableElement>) {
+}: React.TableHTMLAttributes<HTMLTableElement> & {
+  containerClassName?: string;
+}) {
   return (
     <div
-      className="w-full overflow-auto"
+      className={`w-full max-w-full min-w-0 overflow-x-auto ${containerClassName}`}
       style={{
         borderRadius: 'var(--token-semantic-radii-control)',
         border: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-strong)',

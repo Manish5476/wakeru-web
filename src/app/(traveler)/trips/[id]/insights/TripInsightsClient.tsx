@@ -1,12 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { tripsApi } from '@/api/trips';
+import { queryKeys } from '@/hooks/queryKeys';
 import { useTrip } from '@/hooks/useTrips';
 import { formatCurrency } from '@/lib/formatters';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import {
@@ -18,39 +20,137 @@ import {
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Typography } from '@/design-system/components/Typography';
 
-interface InsightsResponseShape {
+interface NativeTripInsightsRaw {
   totalSpent?: number;
   dailyAverage?: number;
   topCategory?: string;
-  categories?: Array<{
-    category: string;
-    amount: number;
-    percentage: number;
+  predictions?: {
+    estimatedFinalCost?: number;
+    budgetStatus?: string;
+    daysRemaining?: number;
+  };
+  spendingPatterns?: {
+    averageDailySpend?: number;
+    peakSpendingDay?: string;
+    mostExpensiveDay?: { amount?: number; date?: string };
+  };
+  categoryInsights?: {
+    categoryRanking?: Array<{ category: string; amount: number; percentage?: number }>;
+  };
+  memberInsights?: {
+    memberRanking?: Array<{
+      userId?: string;
+      displayName?: string;
+      totalPaid?: number;
+      totalSpend?: number;
+    }>;
+  };
+  categories?: Array<{ category: string; amount: number; percentage: number }>;
+  recommendations?: Array<{
+    priority?: 'high' | 'medium' | 'low';
+    title?: string;
+    message?: string;
+    detail?: string;
+    description?: string;
+    text?: string;
   }>;
-  recommendations?: Array<{ title?: string; description?: string; text?: string }>;
-  funFacts?: Array<string | { title?: string; text?: string }>;
+  funFacts?: Array<string | { title?: string; text?: string; message?: string }>;
 }
 
 export function TripInsightsClient({ tripId }: { tripId: string }) {
   const router = useRouter();
   const { data: trip } = useTrip(tripId);
-  const { data, isLoading, isError, error, refetch } = useQuery({
-    queryKey: ['trips', tripId, 'insights'],
+  const { data: raw, isLoading, isError, error, refetch } = useQuery<NativeTripInsightsRaw>({
+    queryKey: queryKeys.insights.trip(tripId),
     queryFn: async () => {
       const res = await tripsApi.getInsights(tripId);
-      const raw = res.data as
-        | { insights?: InsightsResponseShape }
-        | InsightsResponseShape
+      const body = res.data as
+        | { insights?: NativeTripInsightsRaw }
+        | NativeTripInsightsRaw
         | undefined;
-      if (raw && 'insights' in raw && raw.insights) {
-        return raw.insights;
+      if (body && 'insights' in body && body.insights) {
+        return body.insights;
       }
-      return (raw as InsightsResponseShape) || {};
+      return (body as NativeTripInsightsRaw) || {};
     },
     enabled: Boolean(tripId),
   });
 
   const baseCurrency = trip?.baseCurrency || 'INR';
+
+  const normalized = useMemo(() => {
+    if (!raw) return null;
+    const rawCats = raw.categoryInsights?.categoryRanking || raw.categories || [];
+    const totalCatAmount =
+      rawCats.reduce((sum, c) => sum + Number(c.amount || 0), 0) || 1;
+    const categories = rawCats.map((c) => ({
+      category: c.category,
+      amount: Number(c.amount || 0),
+      percentage:
+        typeof c.percentage === 'number'
+          ? c.percentage
+          : (Number(c.amount || 0) / totalCatAmount) * 100,
+    }));
+
+    const members = (raw.memberInsights?.memberRanking || []).slice(0, 6);
+    const averageDailySpend =
+      raw.spendingPatterns?.averageDailySpend ?? raw.dailyAverage ?? 0;
+    const totalSpent = raw.totalSpent ?? trip?.totalSpentBase ?? totalCatAmount;
+    const estimatedFinalCost = raw.predictions?.estimatedFinalCost ?? totalSpent;
+    const isOverBudget =
+      raw.predictions?.budgetStatus && raw.predictions.budgetStatus !== 'on_track';
+    const recs = raw.recommendations || [];
+
+    const totalBudget = Number(trip?.budget || 0);
+    let score = 100;
+    if (isOverBudget) {
+      const ratio =
+        totalBudget > 0 ? (estimatedFinalCost - totalBudget) / totalBudget : 0.25;
+      score -= Math.min(50, Math.floor(Math.max(0, ratio) * 100));
+    }
+    if (recs.some((r) => r.priority === 'high')) score -= 15;
+    if (recs.some((r) => r.priority === 'medium')) score -= 5;
+    score = Math.max(0, Math.min(100, score));
+
+    const generatedFacts: string[] = [];
+    if (Array.isArray(raw.funFacts) && raw.funFacts.length > 0) {
+      raw.funFacts.forEach((f) => {
+        if (typeof f === 'string') generatedFacts.push(f);
+        else generatedFacts.push(f.message || f.text || f.title || '');
+      });
+    } else {
+      if (categories[0]) {
+        generatedFacts.push(
+          `Most spending went to ${categories[0].category} (${Math.round(categories[0].percentage)}%).`,
+        );
+      }
+      if (raw.spendingPatterns?.peakSpendingDay) {
+        generatedFacts.push(
+          `${raw.spendingPatterns.peakSpendingDay} is your peak spending day of the week.`,
+        );
+      }
+      if (members[0]) {
+        generatedFacts.push(
+          `${members[0].displayName || 'Top contributor'} has funded the largest share so far.`,
+        );
+      }
+    }
+
+    return {
+      totalSpent,
+      averageDailySpend,
+      estimatedFinalCost,
+      daysRemaining: raw.predictions?.daysRemaining ?? 0,
+      isOverBudget: Boolean(isOverBudget),
+      healthScore: score,
+      healthLabel: score >= 80 ? 'Excellent' : score >= 50 ? 'Fair' : 'Needs Attention',
+      topCategory: raw.topCategory || categories[0]?.category || 'Mixed',
+      categories,
+      members,
+      recommendations: recs,
+      funFacts: generatedFacts.filter(Boolean),
+    };
+  }, [raw, trip?.totalSpentBase, trip?.budget]);
 
   return (
     <div className="space-y-6">
@@ -68,14 +168,15 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
             Trip Insights
           </Typography>
           <Typography variant="caption" color="textSecondary">
-            Smart intelligence &amp; spending highlights for {trip?.title || 'this trip'}
+            Smart intelligence &amp; spending forecast for {trip?.title || 'this trip'}
           </Typography>
         </div>
       </div>
 
       {isLoading ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <Skeleton height={96} />
             <Skeleton height={96} />
             <Skeleton height={96} />
             <Skeleton height={96} />
@@ -92,7 +193,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
           }
           onRetry={() => void refetch()}
         />
-      ) : !data ? (
+      ) : !normalized ? (
         <EmptyState
           icon="sparkles"
           title="No insights yet"
@@ -100,40 +201,69 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
         />
       ) : (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
+            <Card variant="outlined" padding="md">
+              <Typography variant="caption" color="textTertiary">
+                BUDGET HEALTH SCORE
+              </Typography>
+              <div className="mt-1 flex items-center gap-2">
+                <Typography variant="h2" weight="bold" color="textPrimary">
+                  {normalized.healthScore}/100
+                </Typography>
+                <Badge
+                  variant={
+                    normalized.healthScore >= 80
+                      ? 'success'
+                      : normalized.healthScore >= 50
+                        ? 'warning'
+                        : 'danger'
+                  }
+                  size="sm"
+                >
+                  {normalized.healthLabel}
+                </Badge>
+              </div>
+            </Card>
+
             <Card variant="outlined" padding="md">
               <Typography variant="caption" color="textTertiary">
                 TOTAL SPENT
               </Typography>
               <Typography variant="h2" weight="bold" color="textPrimary">
-                {formatCurrency(data.totalSpent ?? trip?.totalSpentBase ?? 0, baseCurrency)}
+                {formatCurrency(normalized.totalSpent, baseCurrency)}
               </Typography>
             </Card>
+
             <Card variant="outlined" padding="md">
               <Typography variant="caption" color="textTertiary">
-                DAILY AVERAGE
+                ESTIMATED FINAL COST
+              </Typography>
+              <Typography
+                variant="h2"
+                weight="bold"
+                color={normalized.isOverBudget ? 'danger' : 'success'}
+              >
+                {formatCurrency(normalized.estimatedFinalCost, baseCurrency)}
+              </Typography>
+            </Card>
+
+            <Card variant="outlined" padding="md">
+              <Typography variant="caption" color="textTertiary">
+                DAILY AVERAGE ({normalized.topCategory})
               </Typography>
               <Typography variant="h2" weight="bold" color="primary">
-                {formatCurrency(data.dailyAverage ?? 0, baseCurrency)}
-              </Typography>
-            </Card>
-            <Card variant="outlined" padding="md">
-              <Typography variant="caption" color="textTertiary">
-                TOP CATEGORY
-              </Typography>
-              <Typography variant="h2" weight="bold" color="textPrimary">
-                {data.topCategory || 'Mixed'}
+                {formatCurrency(normalized.averageDailySpend, baseCurrency)}
               </Typography>
             </Card>
           </div>
 
-          {Array.isArray(data.categories) && data.categories.length > 0 ? (
+          {normalized.categories.length > 0 && (
             <GlassCard padding="lg" className="space-y-4">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Category Ranking
               </Typography>
               <div className="space-y-3">
-                {data.categories.map((cat, idx) => (
+                {normalized.categories.map((cat, idx) => (
                   <div key={cat.category} className="space-y-1">
                     <div className="flex justify-between text-xs">
                       <Typography variant="caption" weight="semibold" color="textPrimary">
@@ -148,46 +278,82 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
                 ))}
               </div>
             </GlassCard>
-          ) : null}
+          )}
 
-          {Array.isArray(data.recommendations) && data.recommendations.length > 0 ? (
+          {normalized.members.length > 0 && (
+            <GlassCard padding="lg" className="space-y-3">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Top Contributors
+              </Typography>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {normalized.members.map((m, i) => (
+                  <Card key={m.userId || i} variant="outlined" padding="sm">
+                    <div className="flex items-center justify-between">
+                      <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                        {m.displayName || 'Traveler'}
+                      </Typography>
+                      <Typography variant="bodySm" weight="bold" color="primary" className="tabular-nums">
+                        {formatCurrency(m.totalPaid ?? m.totalSpend ?? 0, baseCurrency)}
+                      </Typography>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </GlassCard>
+          )}
+
+          {normalized.recommendations.length > 0 && (
             <GlassCard padding="lg" className="space-y-3">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Recommendations
               </Typography>
               <div className="space-y-2.5">
-                {data.recommendations.map((rec, i) => (
-                  <Card key={i} variant="outlined" padding="sm">
-                    <Typography variant="bodySm" weight="semibold" color="textPrimary">
-                      {rec.title || 'Budget Tip'}
-                    </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      {rec.description || rec.text || ''}
-                    </Typography>
+                {normalized.recommendations.map((rec, i) => (
+                  <Card key={i} variant="outlined" padding="sm" className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Badge
+                        variant={
+                          rec.priority === 'high'
+                            ? 'danger'
+                            : rec.priority === 'medium'
+                              ? 'warning'
+                              : 'success'
+                        }
+                        size="sm"
+                      >
+                        {(rec.priority || 'tip').toUpperCase()}
+                      </Badge>
+                      <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                        {rec.message || rec.title || 'Budget Tip'}
+                      </Typography>
+                    </div>
+                    {(rec.detail || rec.description || rec.text) && (
+                      <Typography variant="caption" color="textSecondary">
+                        {rec.detail || rec.description || rec.text}
+                      </Typography>
+                    )}
                   </Card>
                 ))}
               </div>
             </GlassCard>
-          ) : null}
+          )}
 
-          {Array.isArray(data.funFacts) && data.funFacts.length > 0 ? (
+          {normalized.funFacts.length > 0 && (
             <GlassCard padding="lg" className="space-y-3">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Trip Highlights
               </Typography>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {data.funFacts.map((fact, idx) => (
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                {normalized.funFacts.map((fact, idx) => (
                   <Card key={idx} variant="outlined" padding="sm">
                     <Typography variant="bodySm" color="textPrimary">
-                      {typeof fact === 'string'
-                        ? fact
-                        : fact.text || fact.title || ''}
+                      {fact}
                     </Typography>
                   </Card>
                 ))}
               </div>
             </GlassCard>
-          ) : null}
+          )}
         </div>
       )}
     </div>

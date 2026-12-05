@@ -28,12 +28,17 @@ interface SummaryPayload {
     name?: string;
     emoji?: string;
     totalSpentBase?: number;
+    totalBase?: number;
+    expenseCount?: number;
+    budgetHealth?: string;
+    currency?: string;
   }>;
   members?: Array<{
     userId?: string;
     displayName?: string;
     name?: string;
     totalPaid?: number;
+    totalPaidBase?: number;
     totalShare?: number;
     netBalance?: number;
   }>;
@@ -151,7 +156,7 @@ export function TripSummaryClient({ tripId }: { tripId: string }) {
                       {m.displayName || m.name || 'Member'}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Paid {formatCurrency(m.totalPaid ?? 0, baseCurrency)} · Share{' '}
+                      Paid {formatCurrency(m.totalPaidBase ?? m.totalPaid ?? 0, baseCurrency)} · Share{' '}
                       {formatCurrency(m.totalShare ?? 0, baseCurrency)}
                     </Typography>
                   </div>
@@ -177,11 +182,22 @@ export function TripSummaryClient({ tripId }: { tripId: string }) {
                 padding="sm"
                 className="flex items-center justify-between gap-2"
               >
-                <Typography variant="bodySm" weight="semibold" color="textPrimary">
-                  {s.emoji || '📍'} {s.name || 'Stop'}
-                </Typography>
+                <div>
+                  <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                    {s.emoji || '📍'} {s.name || 'Stop'}
+                  </Typography>
+                  {(s.expenseCount !== undefined || s.budgetHealth) && (
+                    <Typography variant="caption" color="textSecondary">
+                      {s.expenseCount !== undefined ? `${s.expenseCount} expenses` : ''}
+                      {s.budgetHealth ? ` · ${s.budgetHealth}` : ''}
+                    </Typography>
+                  )}
+                </div>
                 <Typography variant="bodySm" weight="bold" color="textPrimary">
-                  {formatCurrency(s.totalSpentBase ?? 0, baseCurrency)}
+                  {formatCurrency(
+                    s.totalSpentBase ?? s.totalBase ?? 0,
+                    s.currency || baseCurrency,
+                  )}
                 </Typography>
               </Card>
             ))}

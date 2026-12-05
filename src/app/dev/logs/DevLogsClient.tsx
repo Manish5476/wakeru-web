@@ -1,27 +1,77 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
+import { devLogsApi, type BackendDevLogEntry } from '@/api/devLogs';
 import { useAuth } from '@/features/auth/AuthContext';
+import { queryKeys } from '@/hooks/queryKeys';
+import { appLogger, type LogEntry } from '@/lib/appLogger';
+import { formatDate } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import { EmptyState } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
 type HealthState = 'idle' | 'checking' | 'connected' | 'unreachable';
+type FilterLevel = 'ALL' | 'INFO' | 'WARN' | 'ERROR' | 'DEBUG';
+
+interface NormalizedLogRow {
+  id: string;
+  level: 'INFO' | 'WARN' | 'ERROR' | 'DEBUG';
+  source: string;
+  message: string;
+  timestamp: string;
+  meta?: Record<string, unknown>;
+}
+
+function normalizeLevel(raw?: string): 'INFO' | 'WARN' | 'ERROR' | 'DEBUG' {
+  const upper = String(raw || 'INFO').trim().toUpperCase();
+  if (upper === 'WARN' || upper === 'WARNING') return 'WARN';
+  if (upper === 'ERROR' || upper === 'FATAL') return 'ERROR';
+  if (upper === 'DEBUG' || upper === 'TRACE') return 'DEBUG';
+  return 'INFO';
+}
 
 export function DevLogsClient() {
   const router = useRouter();
   const { user, isAuthenticated } = useAuth();
-  const [filter, setFilter] = useState<'ALL' | 'INFO' | 'WARN' | 'ERROR'>('ALL');
+  const [filter, setFilter] = useState<FilterLevel>('ALL');
+  const [searchText, setSearchText] = useState('');
+  const [sourceTab, setSourceTab] = useState<'client' | 'backend'>('client');
+  const [localLogs, setLocalLogs] = useState<LogEntry[]>(() => appLogger.getLogs());
   const [health, setHealth] = useState<{
     state: HealthState;
     latencyMs?: number;
     detail?: string;
   }>({ state: 'idle' });
+
+  useEffect(() => {
+    return appLogger.subscribe(() => {
+      setLocalLogs(appLogger.getLogs());
+    });
+  }, []);
+
+  const backendLogsQuery = useQuery<BackendDevLogEntry[]>({
+    queryKey: queryKeys.devLogs.list({ limit: 100 }),
+    queryFn: async () => {
+      const res = await devLogsApi.getLogs({ limit: 100 });
+      const raw = res?.data;
+      if (Array.isArray(raw)) return raw;
+      if (raw && typeof raw === 'object') {
+        return raw.logs || raw.items || [];
+      }
+      return [];
+    },
+    enabled: sourceTab === 'backend',
+    retry: false,
+  });
 
   const checkHealth = async () => {
     const start = performance.now();
@@ -29,46 +79,98 @@ export function DevLogsClient() {
     try {
       const res = await fetch('/api/health');
       const latencyMs = Math.round(performance.now() - start);
-      const body = (await res.json().catch(() => ({}))) as { status?: string; service?: string };
+      const body = (await res.json().catch(() => ({}))) as {
+        status?: string;
+        service?: string;
+      };
       if (res.ok) {
+        appLogger.info('bff-health', `Health check passed (${latencyMs}ms)`, {
+          status: res.status,
+          service: body.service || body.status,
+        });
         setHealth({
           state: 'connected',
           latencyMs,
           detail: body.service || body.status || `HTTP ${res.status}`,
         });
       } else {
-        setHealth({ state: 'unreachable', latencyMs, detail: `HTTP ${res.status}` });
+        appLogger.error('bff-health', `Health check failed HTTP ${res.status}`);
+        setHealth({
+          state: 'unreachable',
+          latencyMs,
+          detail: `HTTP ${res.status}`,
+        });
       }
     } catch (err: unknown) {
-      setHealth({
-        state: 'unreachable',
-        detail: err instanceof Error ? err.message : 'Request failed',
-      });
+      const msg = err instanceof Error ? err.message : 'Request failed';
+      appLogger.error('bff-health', `Health probe exception: ${msg}`);
+      setHealth({ state: 'unreachable', detail: msg });
     }
   };
 
-  const events = [
-    {
-      id: 'evt_auth',
-      level: 'INFO' as const,
-      source: 'web-session',
-      message: isAuthenticated
-        ? `Authenticated session active for ${user?.email || user?._id || 'user'}`
-        : 'Guest / unauthenticated session',
-    },
-    {
-      id: 'evt_health',
-      level: health.state === 'unreachable' ? ('ERROR' as const) : ('INFO' as const),
-      source: 'bff-health',
-      message:
-        health.state === 'idle'
-          ? 'Health probe not yet executed'
-          : `${health.state.toUpperCase()} (${health.detail || ''}) ${health.latencyMs ? `· ${health.latencyMs}ms` : ''}`,
-    },
-  ].filter((ev) => filter === 'ALL' || ev.level === filter);
+  const rows = useMemo<NormalizedLogRow[]>(() => {
+    const base: NormalizedLogRow[] =
+      sourceTab === 'client'
+        ? localLogs.map((entry) => ({
+            id: entry.id,
+            level: normalizeLevel(entry.level),
+            source: entry.category || 'app',
+            message: entry.message,
+            timestamp: entry.timestamp,
+            meta: entry.meta,
+          }))
+        : (backendLogsQuery.data || []).map((entry, idx) => ({
+            id: String(entry.id || entry._id || `srv-${idx}`),
+            level: normalizeLevel(entry.level),
+            source: entry.method && entry.path
+              ? `${entry.method} ${entry.path}`
+              : 'backend',
+            message:
+              entry.message ||
+              (entry.statusCode
+                ? `HTTP ${entry.statusCode}${entry.durationMs ? ` (${entry.durationMs}ms)` : ''}`
+                : 'Log entry'),
+            timestamp: entry.timestamp || entry.createdAt || '',
+            meta: entry.meta,
+          }));
+
+    const q = searchText.trim().toLowerCase();
+    return base.filter((row) => {
+      if (filter !== 'ALL' && row.level !== filter) return false;
+      if (!q) return true;
+      return (
+        row.message.toLowerCase().includes(q) ||
+        row.source.toLowerCase().includes(q)
+      );
+    });
+  }, [sourceTab, localLogs, backendLogsQuery.data, filter, searchText]);
+
+  const handleClearLogs = async () => {
+    if (sourceTab === 'client') {
+      appLogger.clearLogs();
+      showToast.info('Cleared', 'Client diagnostic log buffer cleared.');
+      return;
+    }
+    try {
+      await devLogsApi.clearLogs();
+      await backendLogsQuery.refetch();
+      showToast.info('Cleared', 'Backend diagnostic logs cleared.');
+    } catch (err: unknown) {
+      showToast.error(
+        'Clear Failed',
+        err instanceof Error ? err.message : 'Unable to clear backend logs.',
+      );
+    }
+  };
+
+  const copyRow = async (row: NormalizedLogRow) => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(JSON.stringify(row, null, 2));
+    showToast.success('Copied', 'Log entry JSON copied to clipboard.');
+  };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 p-4 sm:p-8">
+    <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button
@@ -84,24 +186,31 @@ export function DevLogsClient() {
               Developer Diagnostics
             </Typography>
             <Typography variant="caption" color="textSecondary">
-              Available in non-production environments only.
+              Live client appLogger stream and backend /dev/logs inspector.
             </Typography>
           </div>
         </div>
 
-        <Button variant="primary" size="sm" onClick={() => void checkHealth()}>
-          Probe /api/health
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => void handleClearLogs()}>
+            Clear {sourceTab === 'client' ? 'Buffer' : 'Server Logs'}
+          </Button>
+          <Button variant="primary" size="sm" onClick={() => void checkHealth()}>
+            Probe /api/health
+          </Button>
+        </div>
       </div>
 
       <GlassCard variant="prominent" padding="md">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Typography variant="caption" color="textSecondary">
-              SESSION ROLES
+              SESSION IDENTITY
             </Typography>
             <Typography variant="body" weight="bold" color="textPrimary">
-              {(user?.roles || [user?.role || 'traveler']).join(', ')}
+              {isAuthenticated
+                ? `${user?.email || user?._id || 'Authenticated'} (${(user?.roles || [user?.role || 'traveler']).join(', ')})`
+                : 'Guest / Unauthenticated'}
             </Typography>
           </div>
           <Badge
@@ -115,38 +224,93 @@ export function DevLogsClient() {
             size="sm"
           >
             BFF: {health.state.toUpperCase()}
+            {health.latencyMs !== undefined ? ` · ${health.latencyMs}ms` : ''}
           </Badge>
         </div>
       </GlassCard>
 
-      <SegmentedTabs<'ALL' | 'INFO' | 'WARN' | 'ERROR'>
-        tabs={[
-          { key: 'ALL', label: 'All' },
-          { key: 'INFO', label: 'Info' },
-          { key: 'WARN', label: 'Warn' },
-          { key: 'ERROR', label: 'Error' },
-        ]}
-        activeKey={filter}
-        onChange={setFilter}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SegmentedTabs<'client' | 'backend'>
+          tabs={[
+            { key: 'client', label: `Client Stream (${localLogs.length})` },
+            { key: 'backend', label: 'Backend /dev/logs' },
+          ]}
+          activeKey={sourceTab}
+          onChange={setSourceTab}
+        />
+
+        <SegmentedTabs<FilterLevel>
+          tabs={[
+            { key: 'ALL', label: 'All' },
+            { key: 'INFO', label: 'Info' },
+            { key: 'WARN', label: 'Warn' },
+            { key: 'ERROR', label: 'Error' },
+            { key: 'DEBUG', label: 'Debug' },
+          ]}
+          activeKey={filter}
+          onChange={setFilter}
+        />
+      </div>
+
+      <Input
+        placeholder="Filter log messages or sources..."
+        value={searchText}
+        onChangeText={setSearchText}
       />
 
       <Card variant="outlined" padding="md" className="space-y-3">
-        {events.map((ev) => (
-          <div
-            key={ev.id}
-            className="flex items-start justify-between gap-3 border-b pb-2.5 last:border-b-0"
-            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
-          >
-            <div>
-              <Badge variant={ev.level === 'ERROR' ? 'danger' : 'info'} size="sm">
-                {ev.level} · {ev.source}
-              </Badge>
-              <Typography variant="body" color="textPrimary" className="mt-1">
-                {ev.message}
-              </Typography>
+        {rows.length === 0 ? (
+          <EmptyState
+            icon="file-text"
+            title="No Diagnostic Logs"
+            description={
+              sourceTab === 'backend' && backendLogsQuery.isError
+                ? 'Backend /dev/logs returned an error or is disabled in this environment.'
+                : 'Run actions or probe /api/health to populate diagnostic events.'
+            }
+          />
+        ) : (
+          rows.map((ev) => (
+            <div
+              key={ev.id}
+              className="flex flex-wrap items-start justify-between gap-3 border-b pb-2.5 last:border-b-0"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant={
+                      ev.level === 'ERROR'
+                        ? 'danger'
+                        : ev.level === 'WARN'
+                          ? 'warning'
+                          : 'info'
+                    }
+                    size="sm"
+                  >
+                    {ev.level} · {ev.source}
+                  </Badge>
+                  {ev.timestamp && (
+                    <Typography variant="caption" color="textSecondary">
+                      {formatDate(ev.timestamp)}
+                    </Typography>
+                  )}
+                </div>
+                <Typography variant="body" color="textPrimary">
+                  {ev.message}
+                </Typography>
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => void copyRow(ev)}
+                leftIcon={<AppIcon name="copy" size={14} />}
+              >
+                Copy
+              </Button>
             </div>
-          </div>
-        ))}
+          ))
+        )}
       </Card>
     </div>
   );

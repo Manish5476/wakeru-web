@@ -1,6 +1,6 @@
 # TripSplitNative -> wakeru-web Porting Progress
 
-Last updated: Step 2 Foundations (API contracts, 28 API modules, 30 hooks, Zustand stores, AuthContext, middleware, FOUC-proof theme bootstrap) complete.
+Last updated: All Steps (Steps 0–5: Security, Inventory, API Contracts & Schema Validation, Regional/i18n/Phone/Currency, Server-Enforced Admin & Generic Master-Data Manager, and Cross-App Parity Fixes) complete and verified.
 
 Status legend:
 - `Pending`: Not yet ported/verified against native source.
@@ -252,3 +252,15 @@ Status legend:
 | `src/services/logger/appLogger.ts` | Web dev ring-buffer logger (`src/lib/appLogger.ts`) | Complete |
 | `src/services/report/tripReport.service.ts`, `src/services/backup/dataExport.ts` | Web CSV/JSON/Print export (`src/lib/exportUtils.ts`) | Complete |
 | `src/services/ocr/ocr.web.ts` | Receipt upload + backend OCR (`src/app/(traveler)/receipts/upload/ReceiptUploadClient.tsx`, `src/app/(traveler)/receipts/confirm/ReceiptConfirmClient.tsx`) | Complete |
+
+---
+
+## Parity Remediation, Regionalization, Admin & Master Data (Steps 1–5)
+
+| Step | Scope | Key Web Files | Verification | Status |
+|---|---|---|---|---|
+| Step 1 | Full Native vs Web vs Backend Parity Audit + Live Probe | `docs/porting/PARITY-AUDIT.md` | Verified against `TripSplitNative`, `wakeru`, and live staging probes | Complete |
+| Step 2 | API Contract Normalization, BFF Sub-routes, Zod Envelope Validation | `docs/porting/api-contract.md`, `src/api/schemas.ts`, `src/api/{admin,discover,expenses,friends,location,master,settlements,subscription,trips,vendor,devLogs}.ts`, `src/app/api/v1/trips/[id]/{expenses,settlements}/route.ts`, `tests/unit/api-contracts.test.ts` | 9/9 contract unit tests | Complete |
+| Step 3 | Regional Shards, i18n, Intl Currency/Date/Timezone Formatters, E.164 Phone, Multi-Currency Plans & Payout Rails | `docs/porting/REGIONAL.md`, `src/stores/region.store.ts`, `src/lib/{i18n,formatters,phone}.ts`, `src/design-system/components/PhoneInput.tsx`, `src/components/regional/RegionalSettingsCard.tsx`, `src/app/(traveler)/{discover,compare,plans,profile}/`, `src/app/(vendor)/vendor/{account,payouts}/page.tsx` | Offline unit suite + typecheck/lint | Complete |
+| Step 4 | Server Admin Guards, Admin Mock Removal, Full Plan Editor, Generic Reusable Master-Data Manager (`/admin/master`), Master Consumer Wiring | `docs/porting/ADMIN.md`, `src/server/adminGuard.ts`, `src/app/api/v1/{admin,master}/**`, `src/app/(admin)/admin/{layout,page,demand,plans,plans/[id],master}/`, `src/features/admin/master/*`, `src/app/(vendor)/vendor/businesses/create/page.tsx`, `src/app/(traveler)/discover/client-page.tsx`, `tests/unit/master-and-regional.test.ts` | Unit tests + tokens + stylelint + tsc + eslint | Complete |
+| Step 5 | Mock Removal & UI/Behavior Parity across Traveler, Finance, Settlements, Discover, Bookings, Community, Vendor & Navigation Chrome | `src/app/(traveler)/{expenses,insights,trips/[id]/insights,trips/[id]/summary,trips/[id]/analytics,trips/[id]/stops/[stopId],settlements,settlements/[tripId],finance,finance/transactions,finance/transaction/[id],reminders,notifications,discover,discover/business/[id],discover/org/[slug],bookings/[id],reservations/[id],community/[slug],profile/dashboard,profile/feedback}/`, `src/app/(vendor)/vendor/{businesses,businesses/[id],bookings,inbox}/`, `src/app/dev/logs/`, `src/design-system/components/{AppSidebar,GlobalHeader,CustomBottomTabBar}.tsx`, `src/components/{trips/StopFormClient,security/PasswordForm}.tsx` | Full build, tokens, stylelint, tsc, eslint & tests | Complete |

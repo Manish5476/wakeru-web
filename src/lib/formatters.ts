@@ -1,44 +1,141 @@
 import { ExpenseCategory } from '../types/expense.types';
+import { getCurrencyConfig } from './money';
+import { useRegionStore } from '@/stores/region.store';
+
+export interface FormatDateOptions {
+  locale?: string;
+  timezone?: string;
+}
+
+function resolveCurrencyLocale(currency: string, localeOverride?: string): string {
+  if (localeOverride) return localeOverride;
+  const upper = currency.toUpperCase();
+  if (upper === 'INR') return 'en-IN';
+  const stateLocale = useRegionStore.getState().locale;
+  if (stateLocale) return stateLocale;
+  if (upper === 'GBP') return 'en-GB';
+  if (upper === 'EUR') return 'en-IE';
+  if (upper === 'SGD') return 'en-SG';
+  return 'en-US';
+}
+
+function resolveDateLocaleAndZone(opts?: FormatDateOptions): {
+  locale: string;
+  timeZone?: string;
+} {
+  const state = useRegionStore.getState();
+  return {
+    locale: opts?.locale || state.locale || 'en-IN',
+    timeZone: opts?.timezone || state.timezone || undefined,
+  };
+}
 
 export function formatCurrency(
   amount: number,
-  currency: string = 'INR',
+  currency?: string,
+  localeOverride?: string,
 ): string {
+  const resolvedCurrency = (
+    currency ||
+    useRegionStore.getState().currency ||
+    'INR'
+  ).toUpperCase();
+  const cfg = getCurrencyConfig(resolvedCurrency);
+  const safeAmount = Number.isFinite(amount) ? amount : 0;
+
   try {
-    return new Intl.NumberFormat('en-IN', {
+    return new Intl.NumberFormat(resolveCurrencyLocale(resolvedCurrency, localeOverride), {
       style: 'currency',
-      currency: currency.toUpperCase(),
-      maximumFractionDigits: 2,
-    }).format(amount);
+      currency: resolvedCurrency,
+      minimumFractionDigits: cfg.decimals === 0 ? 0 : 0,
+      maximumFractionDigits: cfg.decimals,
+    }).format(safeAmount);
   } catch {
-    return `${currency.toUpperCase()} ${amount.toFixed(2)}`;
+    return `${cfg.symbol} ${safeAmount.toFixed(cfg.decimals)}`;
   }
 }
 
-export function formatDate(dateString?: string): string {
+export function formatCompactCurrency(
+  amount: number,
+  currency?: string,
+): string {
+  const resolvedCurrency = (
+    currency ||
+    useRegionStore.getState().currency ||
+    'INR'
+  ).toUpperCase();
+  const cfg = getCurrencyConfig(resolvedCurrency);
+  const abs = Math.abs(amount);
+  const sign = amount < 0 ? '-' : '';
+
+  if (resolvedCurrency === 'INR') {
+    if (abs >= 10_000_000) return `${sign}${cfg.symbol}${(abs / 10_000_000).toFixed(2)}Cr`;
+    if (abs >= 100_000) return `${sign}${cfg.symbol}${(abs / 100_000).toFixed(2)}L`;
+    if (abs >= 1_000) return `${sign}${cfg.symbol}${(abs / 1_000).toFixed(1)}K`;
+    return formatCurrency(amount, resolvedCurrency);
+  }
+
+  if (abs >= 1_000_000) return `${sign}${cfg.symbol}${(abs / 1_000_000).toFixed(2)}M`;
+  if (abs >= 1_000) return `${sign}${cfg.symbol}${(abs / 1_000).toFixed(1)}K`;
+  return formatCurrency(amount, resolvedCurrency);
+}
+
+export function formatDate(
+  dateString?: string,
+  opts?: FormatDateOptions,
+): string {
   if (!dateString) return 'TBD';
   try {
     const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    return d.toLocaleDateString('en-US', {
+    if (Number.isNaN(d.getTime())) return dateString;
+    const { locale, timeZone } = resolveDateLocaleAndZone(opts);
+    return new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
-    });
+      ...(timeZone ? { timeZone } : {}),
+    }).format(d);
   } catch {
     return dateString;
   }
 }
 
-export function formatShortDate(dateString?: string): string {
+export function formatDateTime(
+  dateString?: string,
+  opts?: FormatDateOptions,
+): string {
+  if (!dateString) return 'TBD';
+  try {
+    const d = new Date(dateString);
+    if (Number.isNaN(d.getTime())) return dateString;
+    const { locale, timeZone } = resolveDateLocaleAndZone(opts);
+    return new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      ...(timeZone ? { timeZone } : {}),
+    }).format(d);
+  } catch {
+    return dateString;
+  }
+}
+
+export function formatShortDate(
+  dateString?: string,
+  opts?: FormatDateOptions,
+): string {
   if (!dateString) return '';
   try {
     const d = new Date(dateString);
-    if (isNaN(d.getTime())) return dateString;
-    return d.toLocaleDateString('en-US', {
+    if (Number.isNaN(d.getTime())) return dateString;
+    const { locale, timeZone } = resolveDateLocaleAndZone(opts);
+    return new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
-    });
+      ...(timeZone ? { timeZone } : {}),
+    }).format(d);
   } catch {
     return dateString;
   }
@@ -46,25 +143,47 @@ export function formatShortDate(dateString?: string): string {
 
 export const formatDateShort = formatShortDate;
 
-export function formatDateRange(startDate?: string, endDate?: string): string {
+export function formatDateRange(
+  startDate?: string,
+  endDate?: string,
+  opts?: FormatDateOptions,
+): string {
   if (!startDate) return 'Dates TBD';
-  if (!endDate || startDate === endDate) return formatDate(startDate);
+  if (!endDate || startDate === endDate) return formatDate(startDate, opts);
   try {
     const start = new Date(startDate);
     const end = new Date(endDate);
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
       return `${startDate} - ${endDate}`;
     }
-    const startMonth = start.toLocaleDateString('en-US', { month: 'short' });
-    const endMonth = end.toLocaleDateString('en-US', { month: 'short' });
-    const startDay = start.getDate();
-    const endDay = end.getDate();
-    const year = end.getFullYear();
+    const { locale, timeZone } = resolveDateLocaleAndZone(opts);
+    const monthFmt = new Intl.DateTimeFormat(locale, {
+      month: 'short',
+      ...(timeZone ? { timeZone } : {}),
+    });
+    const dayFmt = new Intl.DateTimeFormat(locale, {
+      day: 'numeric',
+      ...(timeZone ? { timeZone } : {}),
+    });
+    const yearFmt = new Intl.DateTimeFormat(locale, {
+      year: 'numeric',
+      ...(timeZone ? { timeZone } : {}),
+    });
 
-    if (startMonth === endMonth) {
-      return `${startMonth} ${startDay} - ${endDay}, ${year}`;
+    const startMonth = monthFmt.format(start);
+    const endMonth = monthFmt.format(end);
+    const startDay = dayFmt.format(start);
+    const endDay = dayFmt.format(end);
+    const startYear = yearFmt.format(start);
+    const endYear = yearFmt.format(end);
+
+    if (startYear !== endYear) {
+      return `${formatDate(startDate, opts)} - ${formatDate(endDate, opts)}`;
     }
-    return `${startMonth} ${startDay} - ${endMonth} ${endDay}, ${year}`;
+    if (startMonth === endMonth) {
+      return `${startMonth} ${startDay} - ${endDay}, ${endYear}`;
+    }
+    return `${startMonth} ${startDay} - ${endMonth} ${endDay}, ${endYear}`;
   } catch {
     return `${startDate} - ${endDate}`;
   }

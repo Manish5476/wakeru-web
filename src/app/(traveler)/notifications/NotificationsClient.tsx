@@ -294,6 +294,37 @@ export function NotificationsClient() {
     }
   };
 
+  const handleNavigateNotification = (item: NotificationItem) => {
+    if (!item.isRead) {
+      markAsRead(item._id);
+    }
+    const payload = (item.data || {}) as Record<string, string | undefined>;
+    const actionUrl = payload.actionUrl || payload.url;
+    if (typeof actionUrl === 'string' && actionUrl.startsWith('/')) {
+      router.push(actionUrl);
+      return;
+    }
+    if (payload.settlementId && payload.tripId) {
+      router.push(`/settlements/${payload.tripId}`);
+      return;
+    }
+    if (payload.expenseId) {
+      router.push(`/expenses/${payload.expenseId}`);
+      return;
+    }
+    if (payload.bookingId) {
+      router.push(`/bookings/${payload.bookingId}`);
+      return;
+    }
+    if (payload.tripId) {
+      router.push(`/trips/${payload.tripId}`);
+      return;
+    }
+    if (item.type === 'FRIEND_REQUEST' || item.type === 'FRIEND_ACCEPTED') {
+      router.push('/friends');
+    }
+  };
+
   const handleClearAll = () => {
     showConfirmDialog({
       title: 'Clear All',
@@ -395,6 +426,15 @@ export function NotificationsClient() {
           {filtered.map((item) => {
             const iconName = TYPE_ICONS[item.type] || 'bell';
             const busy = actionInProgressId === item._id;
+            const customButtons = (
+              item as NotificationItem & {
+                actionButtons?: Array<{
+                  label?: string;
+                  action?: string;
+                  actionUrl?: string;
+                }>;
+              }
+            ).actionButtons;
 
             return (
               <Card
@@ -404,7 +444,11 @@ export function NotificationsClient() {
                 className="space-y-3"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleNavigateNotification(item)}
+                    className="flex min-w-0 flex-1 items-start gap-3 text-left cursor-pointer"
+                  >
                     <div
                       className="inline-flex items-center justify-center rounded-xl p-2 shrink-0"
                       style={{
@@ -432,7 +476,7 @@ export function NotificationsClient() {
                         {formatNotifTime(item.createdAt)}
                       </Typography>
                     </div>
-                  </div>
+                  </button>
 
                   <div className="flex items-center gap-1 shrink-0">
                     {!item.isRead ? (
@@ -458,7 +502,29 @@ export function NotificationsClient() {
                   </div>
                 </div>
 
-                {isActionableItem(item) ? (
+                {Array.isArray(customButtons) && customButtons.length > 0 ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    {customButtons.map((btn, idx) => (
+                      <Button
+                        key={`${item._id}-btn-${idx}`}
+                        variant={idx === 0 ? 'primary' : 'outline'}
+                        size="sm"
+                        loading={busy}
+                        disabled={busy}
+                        onClick={() => {
+                          if (btn.actionUrl?.startsWith('/')) {
+                            if (!item.isRead) markAsRead(item._id);
+                            router.push(btn.actionUrl);
+                          } else {
+                            void handleAction(item, btn.action || 'accept');
+                          }
+                        }}
+                      >
+                        {btn.label || 'Open'}
+                      </Button>
+                    ))}
+                  </div>
+                ) : isActionableItem(item) ? (
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <Button
                       variant="primary"

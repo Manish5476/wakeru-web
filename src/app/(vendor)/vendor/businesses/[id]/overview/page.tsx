@@ -74,7 +74,7 @@ export default function OverviewPage() {
     return <div className="p-8 text-center text-secondary">Loading business overview...</div>;
   }
 
-  const score = completeness?.score ?? completeness?.completenessScore ?? 80;
+  const score = completeness?.score ?? completeness?.completenessScore ?? 0;
   const isVerified = overview?.verificationStatus === 'VERIFIED';
 
   return (
@@ -133,7 +133,7 @@ export default function OverviewPage() {
             <div className="w-full bg-surface-muted h-2.5 rounded-full overflow-hidden">
               <div
                 className="bg-primary h-2.5 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(100, Math.max(10, score))}%` }}
+                style={{ width: `${Math.min(100, Math.max(0, score))}%` }}
               />
             </div>
 

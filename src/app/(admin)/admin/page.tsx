@@ -3,10 +3,12 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { adminApi } from '@/api/admin';
+import { masterAdminApi } from '@/api/master';
 import type { RegionLaunchConfig } from '@/types/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
+import { AppIcon } from '@/design-system/components/AppIcon';
 
 interface DemandDestination {
   city: string;
@@ -32,6 +34,15 @@ interface AdminAuditLog {
   target?: string;
 }
 
+type DashboardTab = 'overview' | 'marketplace' | 'insights' | 'controls';
+
+const DASHBOARD_TABS: Array<{ id: DashboardTab; label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'marketplace', label: 'Marketplace' },
+  { id: 'insights', label: 'Insights & audit' },
+  { id: 'controls', label: 'Controls' },
+];
+
 function extractArray<T>(value: unknown): T[] {
   if (Array.isArray(value)) return value as T[];
   if (value && typeof value === 'object' && 'data' in value && Array.isArray((value as { data: unknown }).data)) {
@@ -41,12 +52,15 @@ function extractArray<T>(value: unknown): T[] {
 }
 
 export default function AdminDashboardPage() {
+  const [activeTab, setActiveTab] = useState<DashboardTab>('overview');
   const [stats, setStats] = useState({
     totalBusinesses: 0,
     pendingMedia: 0,
     recentAudits: 0,
-    totalVendors: 2,
-    activeCampaigns: 1,
+    totalVendors: 0,
+    activeCampaigns: 0,
+    masterCategories: 0,
+    masterItems: 0,
   });
   const [demandInsights, setDemandInsights] = useState<DemandInsightsSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<AdminAuditLog[]>([]);
@@ -60,7 +74,18 @@ export default function AdminDashboardPage() {
     let active = true;
     async function loadDashboard() {
       try {
-        const [businessesRes, mediaRes, auditLogsRes, demandRes, vendorsRes, flagsRes, regionsRes] = await Promise.all([
+        const [
+          businessesRes,
+          mediaRes,
+          auditLogsRes,
+          demandRes,
+          vendorsRes,
+          flagsRes,
+          regionsRes,
+          campaignsRes,
+          masterStatsRes,
+          overviewStatsRes,
+        ] = await Promise.all([
           adminApi.getBusinesses(1).catch(() => ({ data: [] })),
           adminApi.getMediaQueue().catch(() => ({ data: [] })),
           adminApi.getAuditLogs().catch(() => ({ data: [] })),
@@ -68,6 +93,9 @@ export default function AdminDashboardPage() {
           adminApi.getVendors().catch(() => ({ data: [] })),
           adminApi.getFlags().catch(() => null),
           adminApi.getRegions().catch(() => []),
+          adminApi.getCampaigns(1).catch(() => ({ data: [] })),
+          masterAdminApi.getStats().catch(() => null),
+          adminApi.getStats().catch(() => null),
         ]);
 
         if (!active) return;
@@ -76,13 +104,28 @@ export default function AdminDashboardPage() {
         const mediaList = extractArray<unknown>(mediaRes);
         const auditList = extractArray<AdminAuditLog>(auditLogsRes);
         const vendorList = extractArray<unknown>(vendorsRes);
+        const campaignList = extractArray<{ status?: string }>(campaignsRes);
+        const masterStats =
+          masterStatsRes && typeof masterStatsRes === 'object' && 'data' in masterStatsRes
+            ? ((masterStatsRes as { data?: Record<string, unknown> }).data ?? {})
+            : {};
+        const overviewStats =
+          overviewStatsRes && typeof overviewStatsRes === 'object' && 'data' in overviewStatsRes
+            ? ((overviewStatsRes as { data?: Record<string, unknown> }).data ?? {})
+            : {};
 
         setStats({
-          totalBusinesses: bizList.length,
-          pendingMedia: mediaList.length,
-          recentAudits: auditList.length,
-          totalVendors: vendorList.length || 2,
-          activeCampaigns: 1,
+          totalBusinesses: Number(overviewStats.totalBusinesses ?? bizList.length),
+          pendingMedia: Number(overviewStats.pendingMedia ?? mediaList.length),
+          recentAudits: Number(overviewStats.recentAudits ?? auditList.length),
+          totalVendors: Number(overviewStats.totalVendors ?? vendorList.length),
+          activeCampaigns: campaignList.filter(
+            (c) => String(c.status || '').toLowerCase() === 'active',
+          ).length,
+          masterCategories: Number(
+            masterStats.totalCategories ?? masterStats.categoryCount ?? 0,
+          ),
+          masterItems: Number(masterStats.totalItems ?? masterStats.itemCount ?? 0),
         });
         setAuditLogs(auditList.slice(0, 5));
 
@@ -106,43 +149,72 @@ export default function AdminDashboardPage() {
   }, []);
 
   return (
-    <div className="space-y-8 p-6 sm:p-8 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-default pb-6">
+    <div className="mx-auto flex min-h-full max-w-7xl flex-col gap-4 p-4 sm:p-6">
+      <header className="flex flex-col justify-between gap-3 border-b border-default pb-4 sm:flex-row sm:items-center">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
+          <div className="mb-1.5 inline-flex items-center rounded-full bg-surface-muted px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-secondary">
             Platform Operations Center
           </div>
-          <h1 className="text-3xl font-extrabold text-primary">
+          <h1 className="text-2xl font-bold text-primary">
             Admin Dashboard
           </h1>
-          <p className="text-sm text-secondary mt-1">
+          <p className="mt-1 text-xs text-secondary">
             Real-time partner moderation, listing compliance, audit traces, and regional demand velocity.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Link href="/trips">
-            <Button variant="outline" className="text-xs">
-              Traveler Portal
-            </Button>
-          </Link>
-          <Link href="/vendor">
-            <Button variant="outline" className="text-xs">
-              Vendor Portal
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/admin/master">
+            <Button variant="primary" size="sm">
+              Master Lists ({stats.masterCategories}/{stats.masterItems})
             </Button>
           </Link>
         </div>
+      </header>
+
+      <div
+        role="tablist"
+        aria-label="Admin dashboard sections"
+        className="flex w-fit max-w-full gap-1 overflow-x-auto rounded-lg border border-default bg-surface-sunken p-1"
+      >
+        {DASHBOARD_TABS.map(tab => (
+          <button
+            key={tab.id}
+            id={`dashboard-tab-${tab.id}`}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            aria-controls="dashboard-content-panel"
+            onClick={() => setActiveTab(tab.id)}
+            className={`shrink-0 rounded-md px-3 py-2 text-xs font-semibold transition-colors ${
+              activeTab === tab.id
+                ? 'bg-surface-raised text-primary shadow-sm'
+                : 'text-secondary hover:text-primary'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
+      <div
+        id="dashboard-content-panel"
+        role="tabpanel"
+        aria-labelledby={`dashboard-tab-${activeTab}`}
+        tabIndex={0}
+        className="min-w-0"
+      >
       {loading ? (
-        <div className="grid gap-6 md:grid-cols-4">
+        <div className="grid gap-4 md:grid-cols-4">
           {[1, 2, 3, 4].map(i => (
-            <div key={i} className="animate-pulse h-28 bg-surface-muted rounded-card" />
+            <div key={i} className="h-24 animate-pulse rounded-card bg-surface-muted" />
           ))}
         </div>
       ) : (
         <>
-          <div className="grid gap-6 grid-cols-2 md:grid-cols-4">
+          {activeTab === 'overview' && (
+          <section className="space-y-4">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <Card>
               <CardHeader className="pb-1">
                 <CardTitle className="text-xs font-bold uppercase tracking-wider text-secondary">
@@ -208,7 +280,50 @@ export default function AdminDashboardPage() {
             </Card>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { label: 'Booking queue', href: '/admin/bookings', icon: 'calendar' },
+              { label: 'Reservations', href: '/admin/reservations', icon: 'ticket' },
+              { label: 'Master data', href: '/admin/master', icon: 'layers' },
+              { label: 'Audit logs', href: '/admin/audit-logs', icon: 'file-text' },
+            ].map(item => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className="flex items-center gap-2 rounded-lg border border-default bg-surface-raised px-3 py-2.5 text-xs font-semibold text-primary transition-colors hover:bg-surface-sunken"
+              >
+                <span className="text-accent"><AppIcon name={item.icon} size={15} /></span>
+                {item.label}
+              </Link>
+            ))}
+          </div>
+          </section>
+          )}
+
+          {activeTab === 'marketplace' && (
+            <section aria-label="Marketplace overview" className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {[
+                { label: 'Registered partners', value: stats.totalBusinesses, href: '/admin/businesses', action: 'Review businesses' },
+                { label: 'Pending media', value: stats.pendingMedia, href: '/admin/media', action: 'Review media' },
+                { label: 'Verified vendors', value: stats.totalVendors, href: '/admin/vendors', action: 'Open directory' },
+                { label: 'Active campaigns', value: stats.activeCampaigns, href: '/admin/campaigns', action: 'Manage campaigns' },
+              ].map(item => (
+                <Card key={item.label} className="flex min-h-28 flex-col justify-between p-3">
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-secondary">{item.label}</p>
+                    <p className="mt-2 text-2xl font-bold text-primary">{item.value}</p>
+                  </div>
+                  <Link href={item.href} className="mt-2 text-xs font-semibold text-accent hover:underline">
+                    {item.action}
+                  </Link>
+                </Card>
+              ))}
+            </section>
+          )}
+
+          {activeTab === 'insights' && (
+          <section aria-label="Insights and audit" className="grid gap-4 lg:grid-cols-2">
+          <div className="grid gap-4">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -239,7 +354,9 @@ export default function AdminDashboardPage() {
                 )}
               </CardContent>
             </Card>
+          </div>
 
+          <div className="grid gap-4">
             <Card>
               <CardHeader>
                 <CardTitle className="text-base flex items-center gap-2">
@@ -270,7 +387,11 @@ export default function AdminDashboardPage() {
               </CardContent>
             </Card>
           </div>
+          </section>
+          )}
 
+          {activeTab === 'controls' && (
+          <section aria-label="Platform controls" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="text-base">Runtime Feature Flags (/api/v1/admin/flags)</CardTitle>
@@ -391,8 +512,11 @@ export default function AdminDashboardPage() {
               )}
             </CardContent>
           </Card>
+          </section>
+          )}
         </>
       )}
+      </div>
     </div>
   );
 }

@@ -2,8 +2,13 @@
 
 import React, { Suspense, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useCompareBusinesses, useDestinationBusinesses } from '@/hooks/useLocal';
+import {
+  useCompareBusinesses,
+  useDestinationBusinesses,
+  useMasterDestinations,
+} from '@/hooks/useLocal';
 import { formatCurrency } from '@/lib/formatters';
+import { getRegionMeta, useRegionStore } from '@/stores/region.store';
 import { RouteLoadingView } from '@/components/common/RouteBoundaries';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
@@ -12,14 +17,40 @@ import { Card } from '@/design-system/components/Card';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { Typography } from '@/design-system/components/Typography';
 
+interface DestEntry {
+  city?: string;
+  name?: string;
+  country?: string;
+  regionCode?: string;
+}
+
 function CompareInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialIds = searchParams.get('ids') || '';
   const [idsInput, setIdsInput] = useState(initialIds);
 
+  const regionCode = useRegionStore((s) => s.regionCode);
+  const regionMeta = getRegionMeta(regionCode);
+  const { data: destinationsRaw } = useMasterDestinations();
+
+  const defaultSuggestTarget = useMemo(() => {
+    const raw = destinationsRaw as { destinations?: DestEntry[] } | DestEntry[] | undefined;
+    const list = Array.isArray(raw) ? raw : raw?.destinations || [];
+    const firstRegional = list.find(
+      (d) => !d.regionCode || d.regionCode.toUpperCase() === regionCode,
+    );
+    return {
+      city: firstRegional?.city || firstRegional?.name || undefined,
+      country: firstRegional?.country || regionMeta.label,
+    };
+  }, [destinationsRaw, regionCode, regionMeta.label]);
+
   const { data: comparedBusinesses = [], isLoading } = useCompareBusinesses(idsInput);
-  const { data: suggestions = [] } = useDestinationBusinesses('Goa', 'India');
+  const { data: suggestions = [] } = useDestinationBusinesses(
+    defaultSuggestTarget.city,
+    defaultSuggestTarget.country,
+  );
 
   const idList = useMemo(
     () => idsInput.split(',').map((s) => s.trim()).filter(Boolean),
@@ -83,7 +114,7 @@ function CompareInner() {
           {suggestions.length > 0 && (
             <Card variant="outlined" padding="md" className="space-y-3">
               <Typography variant="h3" weight="bold" color="textPrimary">
-                Quick Add Venues
+                Quick Add Venues ({defaultSuggestTarget.city || regionMeta.label})
               </Typography>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {suggestions.slice(0, 6).map((b) => (
@@ -114,6 +145,10 @@ function CompareInner() {
               .map((s) => s.basePriceMinor ?? s.priceMinor ?? 0)
               .filter((p) => p > 0);
             const minMinor = prices.length > 0 ? Math.min(...prices) : 0;
+            const bizCurrency =
+              biz.currency ||
+              biz.services?.[0]?.currency ||
+              regionMeta.currency;
 
             return (
               <Card key={biz.id} variant="outlined" padding="md" className="space-y-4">
@@ -159,7 +194,7 @@ function CompareInner() {
                   <div className="flex justify-between py-2 tabular-nums">
                     <span className="text-text-secondary">Starting Price</span>
                     <span className="font-bold text-text-primary">
-                      {minMinor > 0 ? formatCurrency(minMinor / 100, 'INR') : 'Quote'}
+                      {minMinor > 0 ? formatCurrency(minMinor / 100, bizCurrency) : 'Quote'}
                     </span>
                   </div>
                 </div>

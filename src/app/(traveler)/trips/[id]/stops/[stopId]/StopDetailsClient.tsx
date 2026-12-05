@@ -89,7 +89,7 @@ export function StopDetailsClient({
       await updateRateMutation.mutateAsync({
         tripId,
         stopId,
-        data: { rate: num, exchangeRate: num },
+        data: { currentExchangeRate: num },
       });
       setRateInput('');
     } catch (err) {
@@ -98,6 +98,14 @@ export function StopDetailsClient({
   };
 
   const handleDeleteStop = () => {
+    const linkedCount = stop?.expenseCount ?? expenses.length;
+    if (linkedCount > 0) {
+      showToast.warning(
+        'Cannot Delete Stop',
+        `This stop has ${linkedCount} logged expense(s). Move or delete those expenses first.`,
+      );
+      return;
+    }
     showConfirmDialog({
       title: 'Delete Stop',
       message: 'Remove this destination stop from the trip itinerary?',

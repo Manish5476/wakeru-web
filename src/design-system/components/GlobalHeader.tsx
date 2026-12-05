@@ -142,6 +142,22 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {isAuthenticated && !pathname.startsWith('/vendor') && !pathname.startsWith('/admin') ? (
+            <button
+              type="button"
+              onClick={() => router.push('/expenses/create')}
+              aria-label="Quick add expense"
+              title="Add Expense"
+              className="hidden sm:inline-flex items-center justify-center rounded-xl transition-colors cursor-pointer"
+              style={{
+                minWidth: 'var(--token-semantic-sizes-touch-target-min)',
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                color: 'var(--token-semantic-colors-interaction-primary-default)',
+              }}
+            >
+              <AppIcon name="plus" size={18} />
+            </button>
+          ) : null}
           <PwaInstallButton compact />
           <Link
             href="/notifications"

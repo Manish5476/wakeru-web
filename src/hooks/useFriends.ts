@@ -178,11 +178,19 @@ export function useMuteFriend() {
 
 export function useSendTripInvite() {
   return useMutation({
-    mutationFn: async (data: {
-      friendUserId: string;
-      tripId: string;
-      message?: string;
-    }) => {
+    mutationFn: async (
+      data:
+        | {
+            tripId: string;
+            friendUids: string[];
+            message?: string;
+          }
+        | {
+            friendUserId: string;
+            tripId: string;
+            message?: string;
+          },
+    ) => {
       return friendsApi.sendTripInvite(data);
     },
     onSuccess: () => {
@@ -196,8 +204,9 @@ export function useRespondToTripInvite() {
 
   return useMutation({
     mutationFn: async (data: {
-      inviteId: string;
-      status: 'going' | 'interested' | 'maybe' | 'declined';
+      tripId: string;
+      response: 'going' | 'interested' | 'maybe' | 'declined';
+      inviterUid: string;
     }) => {
       return friendsApi.respondToTripInvite(data);
     },

@@ -4,9 +4,18 @@ import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { subscriptionApi } from '@/api/subscription';
+import { formatDate } from '@/lib/formatters';
 import { showToast } from '@/stores/toast.store';
-import type { ILimitConfig, IPlan, IPlanInput } from '@/types/subscription.types';
+import {
+  ENFORCED_FEATURE_CATALOG,
+  ENFORCED_LIMIT_CATALOG,
+  type ICurrencyTier,
+  type ILimitConfig,
+  type IPlan,
+  type IPlanInput,
+} from '@/types/subscription.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { Skeleton } from '@/design-system/components/Feedback';
@@ -14,21 +23,29 @@ import { Input } from '@/design-system/components/Input';
 import { Typography } from '@/design-system/components/Typography';
 import { ADMIN_PLANS_QUERY_KEY } from '../page';
 
-const LIMIT_CATALOG = [
-  { key: 'trips', label: 'Active Trips Limit', unit: 'trips' },
-  { key: 'peoplePerTrip', label: 'Members Per Trip', unit: 'travelers' },
-  { key: 'stopsPerTrip', label: 'Itinerary Stops Per Trip', unit: 'stops' },
-  { key: 'expensesPerTrip', label: 'Expenses Per Trip', unit: 'expenses' },
-  { key: 'monthlyReceiptOCR', label: 'Monthly Receipt Scans', unit: 'scans' },
-  { key: 'monthlyExports', label: 'Monthly Data Exports', unit: 'exports' },
-];
+const LIMIT_METADATA: Record<
+  (typeof ENFORCED_LIMIT_CATALOG)[number],
+  { label: string; unit: string }
+> = {
+  trips: { label: 'Active Trips Limit', unit: 'trips' },
+  peoplePerTrip: { label: 'Members Per Trip', unit: 'travelers' },
+  stopsPerTrip: { label: 'Itinerary Stops Per Trip', unit: 'stops' },
+  expensesPerTrip: { label: 'Expenses Per Trip', unit: 'expenses' },
+  monthlyReceiptOCR: { label: 'Monthly Receipt Scans', unit: 'scans' },
+  monthlyExports: { label: 'Monthly Data Exports', unit: 'exports' },
+};
 
-const FEATURE_CATALOG = [
-  { key: 'trip_creation', label: 'Allow Trip Creation' },
-  { key: 'advanced_analytics', label: 'Trip & Spend Analytics' },
-  { key: 'receipt_ocr', label: 'Receipt OCR Scanning' },
-  { key: 'expense_export', label: 'CSV / Data Export' },
-];
+const FEATURE_LABELS: Record<(typeof ENFORCED_FEATURE_CATALOG)[number], string> = {
+  trip_creation: 'Allow Trip Creation',
+  advanced_analytics: 'Trip & Spend Analytics',
+  receipt_ocr: 'Receipt OCR Scanning',
+  expense_export: 'CSV / Data Export',
+  recurring_expenses: 'Recurring Expenses',
+  custom_trip_cover: 'Custom Trip Covers',
+  priority_support: 'Priority Concierge Support',
+};
+
+const REGIONAL_CURRENCIES = ['INR', 'USD', 'EUR', 'SGD'] as const;
 
 function PlanEditorInner({
   isNew,
@@ -47,24 +64,51 @@ function PlanEditorInner({
     existingPlan?.status || 'active',
   );
   const [amount, setAmount] = useState(String(existingPlan?.pricing?.amount ?? 0));
+  const [yearlyAmount, setYearlyAmount] = useState(
+    String(existingPlan?.pricing?.yearlyAmount ?? 0),
+  );
   const [currency, setCurrency] = useState(existingPlan?.pricing?.currency || 'INR');
   const [billingInterval, setBillingInterval] = useState<'free' | 'month' | 'year' | 'lifetime'>(
     existingPlan?.pricing?.billingInterval || 'month',
   );
+  const [displayOrder, setDisplayOrder] = useState(
+    String(existingPlan?.displayOrder ?? 0),
+  );
+  const [isDefault, setIsDefault] = useState(Boolean(existingPlan?.isDefault));
+  const [isPublic, setIsPublic] = useState(
+    existingPlan?.isPublic !== undefined ? Boolean(existingPlan.isPublic) : true,
+  );
+  const [auditReason, setAuditReason] = useState('');
+
+  const [tiers, setTiers] = useState<Record<string, ICurrencyTier>>(() => {
+    const initial: Record<string, ICurrencyTier> = {};
+    REGIONAL_CURRENCIES.forEach((code) => {
+      const existing = existingPlan?.pricing?.tiers?.[code];
+      initial[code] = {
+        currency: code,
+        amount: Number(existing?.amount ?? 0),
+        yearlyAmount: Number(existing?.yearlyAmount ?? 0),
+      };
+    });
+    return initial;
+  });
+
   const [features, setFeatures] = useState<Record<string, boolean>>(() => {
     const map: Record<string, boolean> = {};
-    FEATURE_CATALOG.forEach((f) => {
-      map[f.key] = existingPlan?.features?.[f.key] ?? true;
+    ENFORCED_FEATURE_CATALOG.forEach((key) => {
+      map[key] = existingPlan?.features?.[key] ?? true;
     });
     return map;
   });
+
   const [limits, setLimits] = useState<Record<string, ILimitConfig>>(() => {
     const map: Record<string, ILimitConfig> = {};
-    LIMIT_CATALOG.forEach((l) => {
-      map[l.key] = existingPlan?.limits?.[l.key] || {
+    ENFORCED_LIMIT_CATALOG.forEach((key) => {
+      const meta = LIMIT_METADATA[key];
+      map[key] = existingPlan?.limits?.[key] || {
         value: 10,
         unlimited: false,
-        unit: l.unit,
+        unit: meta.unit,
       };
     });
     return map;
@@ -82,6 +126,7 @@ function PlanEditorInner({
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ADMIN_PLANS_QUERY_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['subscription'] });
       showToast.success('Saved', 'Subscription plan configuration saved.');
       router.push('/admin/plans');
     },
@@ -100,6 +145,18 @@ function PlanEditorInner({
       return;
     }
 
+    const cleanTiers: Record<string, ICurrencyTier> = {};
+    REGIONAL_CURRENCIES.forEach((code) => {
+      const t = tiers[code];
+      if (t && (t.amount > 0 || t.yearlyAmount > 0 || code === currency.trim().toUpperCase())) {
+        cleanTiers[code] = {
+          currency: code,
+          amount: Number.isFinite(t.amount) ? Math.max(0, t.amount) : 0,
+          yearlyAmount: Number.isFinite(t.yearlyAmount) ? Math.max(0, t.yearlyAmount) : 0,
+        };
+      }
+    });
+
     saveMutation.mutate({
       key: keyStr.trim().toLowerCase(),
       name: name.trim(),
@@ -107,32 +164,52 @@ function PlanEditorInner({
       status,
       pricing: {
         amount: Number.parseFloat(amount || '0') || 0,
-        currency,
+        yearlyAmount: Number.parseFloat(yearlyAmount || '0') || 0,
+        currency: currency.trim().toUpperCase() || 'INR',
         billingInterval,
+        tiers: cleanTiers,
       },
       features,
       limits,
-      isPublic: true,
+      displayOrder: Number.parseInt(displayOrder || '0', 10) || 0,
+      isDefault,
+      isPublic,
+      auditReason: auditReason.trim() || undefined,
     });
   };
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => router.back()}
-          leftIcon={<AppIcon name="arrow-left" size={18} />}
-        >
-          Plans
-        </Button>
-        <Typography variant="h1" weight="bold" color="textPrimary">
-          {isNew ? 'Create Subscription Plan' : `Edit Plan · ${existingPlan?.name}`}
-        </Typography>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => router.back()}
+            leftIcon={<AppIcon name="arrow-left" size={18} />}
+          >
+            Plans
+          </Button>
+          <div>
+            <Typography variant="h1" weight="bold" color="textPrimary">
+              {isNew ? 'Create Subscription Plan' : `Edit Plan · ${existingPlan?.name}`}
+            </Typography>
+            {existingPlan?.updatedAt && (
+              <Typography variant="caption" color="textSecondary">
+                Last updated {formatDate(existingPlan.updatedAt)}
+              </Typography>
+            )}
+          </div>
+        </div>
+        {!isNew && existingPlan?.isDefault && (
+          <Badge variant="info" size="sm">
+            DEFAULT FALLBACK
+          </Badge>
+        )}
       </div>
 
+      {/* Core Metadata */}
       <Card variant="outlined" padding="lg" className="space-y-4">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
@@ -156,14 +233,36 @@ function PlanEditorInner({
           onChangeText={setDescription}
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Input
-            label="Price"
+            label="Monthly / Base Price"
             type="number"
             min="0"
             value={amount}
             onChangeText={setAmount}
           />
+          <Input
+            label="Yearly Total Price"
+            type="number"
+            min="0"
+            value={yearlyAmount}
+            onChangeText={setYearlyAmount}
+          />
+          <Input
+            label="Currency Code"
+            value={currency}
+            onChangeText={(val) => setCurrency(val.toUpperCase())}
+          />
+          <Input
+            label="Display Order"
+            type="number"
+            min="0"
+            value={displayOrder}
+            onChangeText={setDisplayOrder}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-text-secondary">
               Billing Interval
@@ -207,32 +306,146 @@ function PlanEditorInner({
           </div>
         </div>
 
-        <Input label="Currency Code" value={currency} onChangeText={setCurrency} />
+        <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+          <div
+            className="flex items-center justify-between rounded-xl border p-3"
+            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+          >
+            <div>
+              <Typography variant="body" weight="semibold" color="textPrimary">
+                Default Plan Fallback
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Assigned automatically when a subscription ends or downgrades
+              </Typography>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={isDefault ? 'primary' : 'outline'}
+              onClick={() => setIsDefault((v) => !v)}
+            >
+              {isDefault ? 'Default' : 'Standard'}
+            </Button>
+          </div>
+
+          <div
+            className="flex items-center justify-between rounded-xl border p-3"
+            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+          >
+            <div>
+              <Typography variant="body" weight="semibold" color="textPrimary">
+                Public Storefront Visibility
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Show on traveler /plans pricing page
+              </Typography>
+            </div>
+            <Button
+              type="button"
+              size="sm"
+              variant={isPublic ? 'primary' : 'outline'}
+              onClick={() => setIsPublic((v) => !v)}
+            >
+              {isPublic ? 'Public' : 'Hidden'}
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      {/* Regional Currency Tiers */}
+      <Card variant="outlined" padding="lg" className="space-y-4">
+        <div>
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            Regional Currency Tiers
+          </Typography>
+          <Typography variant="caption" color="textSecondary">
+            Exact monthly and annual prices by currency code (major units).
+          </Typography>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          {REGIONAL_CURRENCIES.map((code) => {
+            const tier = tiers[code] || { currency: code, amount: 0, yearlyAmount: 0 };
+            return (
+              <div
+                key={code}
+                className="space-y-3 rounded-xl border p-3"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <div className="flex items-center justify-between">
+                  <Typography variant="body" weight="bold" color="textPrimary">
+                    {code}
+                  </Typography>
+                  <Badge variant="neutral" size="sm">
+                    {code} Tier
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Input
+                    label="Monthly"
+                    type="number"
+                    min="0"
+                    value={String(tier.amount)}
+                    onChangeText={(val) =>
+                      setTiers((prev) => ({
+                        ...prev,
+                        [code]: {
+                          ...tier,
+                          amount: Number.parseFloat(val || '0') || 0,
+                        },
+                      }))
+                    }
+                  />
+                  <Input
+                    label="Yearly"
+                    type="number"
+                    min="0"
+                    value={String(tier.yearlyAmount)}
+                    onChangeText={(val) =>
+                      setTiers((prev) => ({
+                        ...prev,
+                        [code]: {
+                          ...tier,
+                          yearlyAmount: Number.parseFloat(val || '0') || 0,
+                        },
+                      }))
+                    }
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </Card>
 
       {/* Capabilities */}
       <Card variant="outlined" padding="lg" className="space-y-4">
         <Typography variant="h3" weight="bold" color="textPrimary">
-          Enforced Feature Flags
+          Enforced Feature Flags ({ENFORCED_FEATURE_CATALOG.length})
         </Typography>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {FEATURE_CATALOG.map((feat) => {
-            const enabled = Boolean(features[feat.key]);
+          {ENFORCED_FEATURE_CATALOG.map((key) => {
+            const enabled = Boolean(features[key]);
             return (
               <div
-                key={feat.key}
+                key={key}
                 className="flex items-center justify-between rounded-xl border p-3"
                 style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
               >
-                <Typography variant="body" color="textPrimary">
-                  {feat.label}
-                </Typography>
+                <div>
+                  <Typography variant="body" color="textPrimary">
+                    {FEATURE_LABELS[key]}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    {key}
+                  </Typography>
+                </div>
                 <Button
                   type="button"
                   size="sm"
                   variant={enabled ? 'primary' : 'outline'}
                   onClick={() =>
-                    setFeatures((prev) => ({ ...prev, [feat.key]: !enabled }))
+                    setFeatures((prev) => ({ ...prev, [key]: !enabled }))
                   }
                 >
                   {enabled ? 'Enabled' : 'Disabled'}
@@ -249,17 +462,18 @@ function PlanEditorInner({
           Quota Limits
         </Typography>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {LIMIT_CATALOG.map((lim) => {
-            const cfg = limits[lim.key] || { value: 0, unlimited: false, unit: lim.unit };
+          {ENFORCED_LIMIT_CATALOG.map((limKey) => {
+            const meta = LIMIT_METADATA[limKey];
+            const cfg = limits[limKey] || { value: 0, unlimited: false, unit: meta.unit };
             return (
               <div
-                key={lim.key}
+                key={limKey}
                 className="space-y-2 rounded-xl border p-3"
                 style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
               >
                 <div className="flex items-center justify-between">
                   <Typography variant="body" weight="semibold" color="textPrimary">
-                    {lim.label}
+                    {meta.label}
                   </Typography>
                   <Button
                     type="button"
@@ -268,7 +482,7 @@ function PlanEditorInner({
                     onClick={() =>
                       setLimits((prev) => ({
                         ...prev,
-                        [lim.key]: { ...cfg, unlimited: !cfg.unlimited },
+                        [limKey]: { ...cfg, unlimited: !cfg.unlimited },
                       }))
                     }
                   >
@@ -284,7 +498,7 @@ function PlanEditorInner({
                     onChangeText={(val) =>
                       setLimits((prev) => ({
                         ...prev,
-                        [lim.key]: {
+                        [limKey]: {
                           ...cfg,
                           value: Number.parseInt(val || '0', 10) || 0,
                         },
@@ -297,6 +511,17 @@ function PlanEditorInner({
           })}
         </div>
       </Card>
+
+      {!isNew && (
+        <Card variant="outlined" padding="md">
+          <Input
+            label="Audit Reason (Optional)"
+            placeholder="Describe why this plan configuration is changing..."
+            value={auditReason}
+            onChangeText={setAuditReason}
+          />
+        </Card>
+      )}
 
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" onClick={() => router.back()}>

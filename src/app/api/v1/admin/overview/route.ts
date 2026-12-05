@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
-import { proxyToWakeru } from '@/server/wakeruApiClient';
+import { proxyAdminToWakeru } from '@/server/adminGuard';
 
 export async function GET(req: NextRequest) {
-  return proxyToWakeru(req, '/admin/stats');
+  return proxyAdminToWakeru(req, '/admin/stats');
 }

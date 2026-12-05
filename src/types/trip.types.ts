@@ -7,8 +7,10 @@ export interface IStop {
   _id: string;
   id?: string;
   name: string;
+  city?: string;
   emoji?: string;
   country?: string;
+  countryCode?: string;
   location?: {
     lat: number;
     lng: number;

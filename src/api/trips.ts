@@ -112,9 +112,16 @@ export const tripsApi = {
   updateStopRate: async (
     tripId: string,
     stopId: string,
-    data: Record<string, unknown>,
+    data: { currentExchangeRate?: number; rate?: number; exchangeRate?: number },
   ): Promise<ApiResponse<{ stop: IStop }>> => {
-    return apiClient.patch(`/trips/${tripId}/stops/${stopId}/rate`, data);
+    const numericRate =
+      data.currentExchangeRate ?? data.exchangeRate ?? data.rate;
+    return apiClient.patch(`/trips/${tripId}/stops/${stopId}/rate`, {
+      ...data,
+      ...(typeof numericRate === 'number'
+        ? { currentExchangeRate: numericRate }
+        : {}),
+    });
   },
 
   reorderStops: async (
@@ -168,7 +175,14 @@ export const tripsApi = {
 
   joinTrip: async (
     inviteCode: string,
-  ): Promise<ApiResponse<{ joinRequest?: Record<string, unknown>; trip?: ITrip }>> => {
+  ): Promise<
+    ApiResponse<{
+      joinRequest?: Record<string, unknown>;
+      trip?: ITrip;
+      tripId?: string;
+      status?: string;
+    }>
+  > => {
     return apiClient.post(`/trips/join/${inviteCode}`);
   },
 

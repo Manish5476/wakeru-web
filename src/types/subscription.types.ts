@@ -73,6 +73,28 @@ export interface ILimitStatus {
   percent: number;
 }
 
+export const ENFORCED_LIMIT_CATALOG = [
+  'trips',
+  'peoplePerTrip',
+  'stopsPerTrip',
+  'expensesPerTrip',
+  'monthlyReceiptOCR',
+  'monthlyExports',
+] as const;
+
+export const ENFORCED_FEATURE_CATALOG = [
+  'trip_creation',
+  'advanced_analytics',
+  'receipt_ocr',
+  'expense_export',
+  'recurring_expenses',
+  'custom_trip_cover',
+  'priority_support',
+] as const;
+
+export type EnforcedLimitKey = (typeof ENFORCED_LIMIT_CATALOG)[number];
+export type EnforcedFeatureKey = (typeof ENFORCED_FEATURE_CATALOG)[number];
+
 export interface IPlanInput {
   key: string;
   name: string;

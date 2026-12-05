@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   useAllVendorBookingRequests,
+  useCompleteReservation,
   useUpdateBookingRequestStatus,
 } from '@/hooks/useLocal';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
@@ -12,7 +13,6 @@ import {
   getVendorBookingDisplayStatus,
 } from '@/lib/bookingHelpers';
 import { formatCurrency, formatDate, formatDateRange, getInitials } from '@/lib/formatters';
-import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -20,6 +20,8 @@ import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
+import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Typography } from '@/design-system/components/Typography';
@@ -83,11 +85,14 @@ export default function VendorBookingsPage() {
   const [tab, setTab] = useState<BookingInboxTab>('NEW');
   const [search, setSearch] = useState('');
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [declineRequestId, setDeclineRequestId] = useState<string | null>(null);
+  const [declineReason, setDeclineReason] = useState('');
 
   const { data: allBookings = [], isLoading, refetch } = useAllVendorBookingRequests({
     enabled: true,
   });
   const updateStatus = useUpdateBookingRequestStatus();
+  const completeReservation = useCompleteReservation();
 
   const bookingGroups = useMemo(() => {
     const now = new Date();
@@ -190,24 +195,8 @@ export default function VendorBookingsPage() {
 
   const handleAction = (requestId: string, status: 'ACCEPTED' | 'DECLINED') => {
     if (status === 'DECLINED') {
-      showConfirmDialog({
-        title: 'Decline Booking Request?',
-        message: 'The traveler will be notified that their request was declined.',
-        confirmLabel: 'Decline',
-        destructive: true,
-        onConfirm: () => {
-          updateStatus.mutate(
-            { requestId, status: 'DECLINED' },
-            {
-              onSuccess: () => {
-                showToast.info('Declined', 'Booking request declined.');
-                setSelectedBookingId(null);
-                void refetch();
-              },
-            },
-          );
-        },
-      });
+      setDeclineReason('');
+      setDeclineRequestId(requestId);
       return;
     }
 
@@ -223,9 +212,45 @@ export default function VendorBookingsPage() {
     );
   };
 
+  const handleConfirmDecline = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!declineRequestId) return;
+    updateStatus.mutate(
+      {
+        requestId: declineRequestId,
+        status: 'DECLINED',
+        rejectionReason: declineReason.trim() || 'Dates unavailable for this listing',
+      },
+      {
+        onSuccess: () => {
+          showToast.info('Declined', 'Booking request declined.');
+          setDeclineRequestId(null);
+          setDeclineReason('');
+          setSelectedBookingId(null);
+          void refetch();
+        },
+      },
+    );
+  };
+
+  const handleMarkCompleted = (reservationId: string) => {
+    completeReservation.mutate(reservationId, {
+      onSuccess: () => {
+        showToast.success('Completed', 'Reservation marked as completed.');
+        setSelectedBookingId(null);
+        void refetch();
+      },
+    });
+  };
+
   const renderBookingActions = (booking: BookingRequest) => {
     const status = String(booking.status || 'REQUESTED').toUpperCase();
     const isPending = status === 'REQUESTED' || status === 'PENDING';
+    const reservationId = booking.reservation?.id;
+    const reservationStatus = String(booking.reservation?.status || '').toUpperCase();
+    const canComplete =
+      Boolean(reservationId) &&
+      (status === 'ACCEPTED' || status === 'CONFIRMED' || reservationStatus === 'CONFIRMED');
 
     return (
       <div className="flex flex-wrap gap-2">
@@ -236,6 +261,23 @@ export default function VendorBookingsPage() {
         >
           Manage venue
         </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => router.push('/vendor/inbox')}
+        >
+          Message
+        </Button>
+        {canComplete && reservationId ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            isLoading={completeReservation.isPending}
+            onClick={() => handleMarkCompleted(reservationId)}
+          >
+            Mark Completed
+          </Button>
+        ) : null}
         {isPending ? (
           <>
             <Button
@@ -1027,6 +1069,38 @@ export default function VendorBookingsPage() {
           ) : null}
         </div>
       )}
+
+      <Modal
+        isOpen={Boolean(declineRequestId)}
+        onClose={() => setDeclineRequestId(null)}
+        title="Decline Booking Request"
+        description="Share an optional note explaining why this request cannot be accommodated."
+      >
+        <form onSubmit={handleConfirmDecline} className="space-y-4">
+          <Input
+            label="Reason (Optional)"
+            placeholder="e.g. Room maintenance on requested dates"
+            value={declineReason}
+            onChangeText={setDeclineReason}
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setDeclineRequestId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              isLoading={updateStatus.isPending}
+            >
+              Confirm Decline
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

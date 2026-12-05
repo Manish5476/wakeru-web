@@ -5,9 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useInfiniteMyExpenses } from '@/hooks/useExpenses';
-import { formatCurrency } from '@/lib/formatters';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import type { IExpense } from '@/types/expense.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { ExpenseCard } from '@/design-system/components/ExpenseCard';
@@ -17,6 +18,7 @@ import {
   Skeleton,
 } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -27,7 +29,9 @@ type DatePreset =
   | 'this_week'
   | 'this_month'
   | 'last_month'
-  | 'this_year';
+  | 'this_year'
+  | 'custom';
+type SortOption = 'date_desc' | 'amount_desc' | 'amount_asc';
 
 const FILTER_TABS: Array<{ key: ExpenseFilterType; label: string }> = [
   { key: 'all', label: 'All' },
@@ -44,13 +48,18 @@ const DATE_PRESETS: Array<{ key: DatePreset; label: string }> = [
   { key: 'this_month', label: 'This Month' },
   { key: 'last_month', label: 'Last Month' },
   { key: 'this_year', label: 'This Year' },
+  { key: 'custom', label: 'Custom Range' },
 ];
 
 function toIsoDate(d: Date): string {
   return d.toISOString().split('T')[0];
 }
 
-function getDateRange(preset: DatePreset): { startDate?: string; endDate?: string } {
+function getDateRange(
+  preset: DatePreset,
+  customStart: string,
+  customEnd: string,
+): { startDate?: string; endDate?: string } {
   const now = new Date();
   switch (preset) {
     case 'today':
@@ -76,6 +85,11 @@ function getDateRange(preset: DatePreset): { startDate?: string; endDate?: strin
         startDate: toIsoDate(new Date(now.getFullYear(), 0, 1)),
         endDate: toIsoDate(now),
       };
+    case 'custom':
+      return {
+        startDate: customStart || undefined,
+        endDate: customEnd || undefined,
+      };
     default:
       return {};
   }
@@ -84,6 +98,7 @@ function getDateRange(preset: DatePreset): { startDate?: string; endDate?: strin
 type PopulatedRef = {
   _id?: string;
   id?: string;
+  firebaseUid?: string;
   displayName?: string;
   name?: string;
   title?: string;
@@ -95,7 +110,7 @@ function getPayerId(expense: IExpense): string {
   if (typeof raw === 'string') return raw;
   if (typeof raw === 'object') {
     const obj = raw as PopulatedRef;
-    return obj._id || obj.id || '';
+    return obj._id || obj.id || obj.firebaseUid || '';
   }
   return '';
 }
@@ -126,14 +141,29 @@ function getTripRef(expense: IExpense): { _id: string; title: string } | undefin
 export function ExpensesTabClient() {
   const router = useRouter();
   const { user } = useAuth();
-  const currentUserId = user?._id || user?.id || '';
+  const identityIds = useMemo(
+    () =>
+      new Set(
+        [user?._id, user?.id, user?.firebaseUid].filter((v): v is string =>
+          Boolean(v),
+        ),
+      ),
+    [user?._id, user?.id, user?.firebaseUid],
+  );
 
   const [filterType, setFilterType] = useState<ExpenseFilterType>('all');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
+  const [sortBy, setSortBy] = useState<SortOption>('date_desc');
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedExpense, setSelectedExpense] = useState<IExpense | null>(null);
 
   const { data: dashData } = useDashboard();
-  const dateRange = useMemo(() => getDateRange(datePreset), [datePreset]);
+  const dateRange = useMemo(
+    () => getDateRange(datePreset, customStartDate, customEndDate),
+    [datePreset, customStartDate, customEndDate],
+  );
 
   const {
     data,
@@ -146,6 +176,14 @@ export function ExpensesTabClient() {
     refetch,
   } = useInfiniteMyExpenses({
     search: searchQuery.trim() || undefined,
+    type: filterType === 'all' ? undefined : filterType,
+    isSettled:
+      filterType === 'settled'
+        ? true
+        : filterType === 'unsettled'
+          ? false
+          : undefined,
+    sortBy,
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
   });
@@ -160,9 +198,9 @@ export function ExpensesTabClient() {
   }, [data]);
 
   const filteredExpenses = useMemo(() => {
-    return allExpenses.filter((exp) => {
+    const filtered = allExpenses.filter((exp) => {
       const payerId = getPayerId(exp);
-      const isYouPaid = Boolean(currentUserId && payerId === currentUserId);
+      const isYouPaid = Boolean(payerId && identityIds.has(payerId));
       const isSettled = Boolean(exp.isSettled);
 
       if (filterType === 'you_paid') return isYouPaid;
@@ -171,15 +209,36 @@ export function ExpensesTabClient() {
       if (filterType === 'unsettled') return !isSettled;
       return true;
     });
-  }, [allExpenses, currentUserId, filterType]);
+
+    if (sortBy === 'amount_desc') {
+      return [...filtered].sort(
+        (a, b) => (b.amountBase ?? b.amount) - (a.amountBase ?? a.amount),
+      );
+    }
+    if (sortBy === 'amount_asc') {
+      return [...filtered].sort(
+        (a, b) => (a.amountBase ?? a.amount) - (b.amountBase ?? b.amount),
+      );
+    }
+    return filtered;
+  }, [allExpenses, identityIds, filterType, sortBy]);
 
   const balances = dashData?.balances;
-  const totalSpent = allExpenses.reduce(
-    (sum, item) => sum + (item.amountBase ?? item.amountLocal ?? item.amount ?? 0),
-    0,
-  );
+  const serverTotalAmount = (
+    data?.pages?.[0] as { totalAmount?: number } | undefined
+  )?.totalAmount;
+  const totalSpent =
+    typeof serverTotalAmount === 'number'
+      ? serverTotalAmount
+      : allExpenses.reduce(
+          (sum, item) =>
+            sum + (item.amountBase ?? item.amountLocal ?? item.amount ?? 0),
+          0,
+        );
   const unsettledCount = allExpenses.filter((e) => !e.isSettled).length;
   const baseCurrency = balances?.baseCurrency || 'INR';
+
+  const selectedId = selectedExpense?._id || selectedExpense?.id || '';
 
   return (
     <div className="space-y-6">
@@ -242,7 +301,7 @@ export function ExpensesTabClient() {
           <button
             type="button"
             onClick={() => setFilterType('you_paid')}
-            className="border-x px-2 cursor-pointer space-y-0.5"
+            className="cursor-pointer space-y-0.5 border-x px-2"
             style={{ borderColor: 'var(--token-semantic-colors-border-default)' }}
           >
             <Typography variant="caption" color="textTertiary">
@@ -270,7 +329,7 @@ export function ExpensesTabClient() {
 
       {/* Search + Date & Status Filters */}
       <div className="space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+        <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-12">
           <div className="md:col-span-5">
             <Input
               placeholder="Search expenses by description, trip, or category..."
@@ -279,7 +338,7 @@ export function ExpensesTabClient() {
               leftIcon={<AppIcon name="search" size={16} />}
             />
           </div>
-          <div className="md:col-span-7">
+          <div className="md:col-span-5">
             <ScrollableTabs
               tabs={FILTER_TABS}
               activeKey={filterType}
@@ -288,6 +347,23 @@ export function ExpensesTabClient() {
               size="sm"
               ariaLabel="Filter expenses"
             />
+          </div>
+          <div className="md:col-span-2">
+            <select
+              aria-label="Sort expenses"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortOption)}
+              className="w-full rounded-xl border px-3 py-2 text-xs font-semibold"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border)',
+                backgroundColor: 'var(--token-semantic-colors-surface)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              <option value="date_desc">Newest First</option>
+              <option value="amount_desc">Highest Amount</option>
+              <option value="amount_asc">Lowest Amount</option>
+            </select>
           </div>
         </div>
 
@@ -299,6 +375,25 @@ export function ExpensesTabClient() {
           size="sm"
           ariaLabel="Filter by date preset"
         />
+
+        {datePreset === 'custom' && (
+          <Card variant="outlined" padding="sm">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="Start Date"
+                type="date"
+                value={customStartDate}
+                onChangeText={setCustomStartDate}
+              />
+              <Input
+                label="End Date"
+                type="date"
+                value={customEndDate}
+                onChangeText={setCustomEndDate}
+              />
+            </div>
+          </Card>
+        )}
       </div>
 
       {/* Expense List */}
@@ -362,7 +457,7 @@ export function ExpensesTabClient() {
                   tripId: tripRef,
                   splits: exp.splits,
                 }}
-                onClick={() => id && router.push(`/expenses/${id}`)}
+                onClick={() => setSelectedExpense(exp)}
               />
             );
           })}
@@ -381,6 +476,88 @@ export function ExpensesTabClient() {
           ) : null}
         </div>
       )}
+
+      {/* Quick Expense Inspection Modal (mirrors native ExpenseDetailsModal) */}
+      <Modal
+        isOpen={Boolean(selectedExpense)}
+        onClose={() => setSelectedExpense(null)}
+        title={selectedExpense?.title || selectedExpense?.description || 'Expense Details'}
+        size="md"
+        footer={
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setSelectedExpense(null)}>
+              Close
+            </Button>
+            {selectedId && (
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setSelectedExpense(null);
+                  router.push(`/expenses/${selectedId}`);
+                }}
+              >
+                Open Full Expense
+              </Button>
+            )}
+          </div>
+        }
+      >
+        {selectedExpense && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {formatCurrency(
+                  selectedExpense.amountLocal ?? selectedExpense.amount,
+                  selectedExpense.localCurrency || selectedExpense.currency || baseCurrency,
+                )}
+              </Typography>
+              <Badge
+                variant={selectedExpense.isSettled ? 'success' : 'warning'}
+                size="sm"
+              >
+                {selectedExpense.isSettled ? 'SETTLED' : 'UNSETTLED'}
+              </Badge>
+            </div>
+
+            <div className="space-y-1 text-xs text-text-secondary">
+              <div>
+                Paid by: <strong className="text-text-primary">{getPayerName(selectedExpense) || 'Member'}</strong>
+              </div>
+              {selectedExpense.date && (
+                <div>Date: {formatDate(selectedExpense.date)}</div>
+              )}
+              {selectedExpense.category && (
+                <div>Category: {selectedExpense.category}</div>
+              )}
+              {selectedExpense.notes && (
+                <div>Notes: {selectedExpense.notes}</div>
+              )}
+            </div>
+
+            {Array.isArray(selectedExpense.splits) &&
+              selectedExpense.splits.length > 0 && (
+                <div className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+                  <Typography variant="caption" weight="semibold" color="textSecondary">
+                    SPLIT BREAKDOWN ({selectedExpense.splits.length})
+                  </Typography>
+                  {selectedExpense.splits.map((s, idx) => (
+                    <div key={idx} className="flex justify-between text-xs">
+                      <span className="text-text-primary">
+                        {s.userName || `Participant ${idx + 1}`}
+                      </span>
+                      <span className="font-semibold tabular-nums">
+                        {formatCurrency(
+                          s.amount,
+                          selectedExpense.currency || baseCurrency,
+                        )}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

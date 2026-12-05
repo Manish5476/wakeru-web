@@ -2,14 +2,17 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useFriends } from '@/hooks/useFriends';
 import {
   useCancelReminder,
   useCreateReminder,
   useIncomingReminders,
   usePauseReminder,
+  usePingUser,
   useReminders,
   useResumeReminder,
 } from '@/hooks/useReminders';
+import { useMyTrips } from '@/hooks/useTrips';
 import { formatDate } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
@@ -25,15 +28,35 @@ import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
-type FilterKey = 'all' | 'active' | 'payment' | 'completed' | 'paused';
+type FilterKey =
+  | 'all'
+  | 'active'
+  | 'overdue'
+  | 'payment'
+  | 'completed'
+  | 'paused';
 
 const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: 'all', label: 'All' },
   { key: 'active', label: 'Active' },
+  { key: 'overdue', label: 'Overdue' },
   { key: 'payment', label: 'Payment Pings' },
   { key: 'completed', label: 'Completed' },
   { key: 'paused', label: 'Paused' },
 ];
+
+const FREQUENCY_OPTIONS = [
+  { key: 'once', label: 'Once' },
+  { key: 'daily', label: 'Daily' },
+  { key: 'weekly', label: 'Weekly' },
+  { key: 'monthly', label: 'Monthly' },
+] as const;
+
+function isReminderOverdue(rem: ReminderItem): boolean {
+  if (rem.status !== 'active' || !rem.nextSendAt) return false;
+  const ts = new Date(rem.nextSendAt).getTime();
+  return !Number.isNaN(ts) && ts < Date.now();
+}
 
 export function RemindersClient() {
   const router = useRouter();
@@ -44,14 +67,24 @@ export function RemindersClient() {
   const [newTitle, setNewTitle] = useState('');
   const [newMessage, setNewMessage] = useState('');
   const [newType, setNewType] = useState<'custom' | 'settlement' | 'budget'>('custom');
+  const [newFrequency, setNewFrequency] = useState<string>('once');
+  const [selectedTripId, setSelectedTripId] = useState('');
+  const [selectedFriendId, setSelectedFriendId] = useState('');
 
   const { data: myReminders, isLoading: loadingMine } = useReminders();
   const { data: incomingReminders, isLoading: loadingIncoming } = useIncomingReminders();
+  const { data: friends = [] } = useFriends();
+  const { data: tripsPages } = useMyTrips();
+  const myTrips = useMemo(
+    () => tripsPages?.pages.flatMap((p) => p?.trips ?? []) ?? [],
+    [tripsPages],
+  );
 
   const createMutation = useCreateReminder();
   const pauseMutation = usePauseReminder();
   const resumeMutation = useResumeReminder();
   const cancelMutation = useCancelReminder();
+  const pingMutation = usePingUser();
 
   const allReminders = useMemo<ReminderItem[]>(() => {
     const merged = [...(myReminders || []), ...(incomingReminders || [])];
@@ -59,6 +92,7 @@ export function RemindersClient() {
   }, [myReminders, incomingReminders]);
 
   const activeCount = allReminders.filter((r) => r.status === 'active').length;
+  const overdueCount = allReminders.filter(isReminderOverdue).length;
   const completedCount = allReminders.filter((r) => r.status === 'completed').length;
   const paymentCount = allReminders.filter(
     (r) => r.type === 'payment' || r.type === 'settlement',
@@ -69,9 +103,11 @@ export function RemindersClient() {
   const filteredReminders = useMemo(() => {
     return allReminders.filter((r) => {
       if (filter === 'active' && r.status !== 'active') return false;
+      if (filter === 'overdue' && !isReminderOverdue(r)) return false;
       if (filter === 'completed' && r.status !== 'completed') return false;
       if (filter === 'paused' && r.status !== 'paused') return false;
-      if (filter === 'payment' && r.type !== 'payment' && r.type !== 'settlement') return false;
+      if (filter === 'payment' && r.type !== 'payment' && r.type !== 'settlement')
+        return false;
 
       const q = searchQuery.trim().toLowerCase();
       if (!q) return true;
@@ -81,6 +117,19 @@ export function RemindersClient() {
       );
     });
   }, [allReminders, filter, searchQuery]);
+
+  const groupedSections = useMemo(() => {
+    const overdue = filteredReminders.filter(isReminderOverdue);
+    const activeUpcoming = filteredReminders.filter(
+      (r) => r.status === 'active' && !isReminderOverdue(r),
+    );
+    const inactive = filteredReminders.filter((r) => r.status !== 'active');
+    return [
+      { key: 'overdue', title: 'Overdue & Needs Attention', items: overdue },
+      { key: 'upcoming', title: 'Scheduled & Active', items: activeUpcoming },
+      { key: 'other', title: 'Paused & Completed', items: inactive },
+    ].filter((s) => s.items.length > 0);
+  }, [filteredReminders]);
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,18 +143,51 @@ export function RemindersClient() {
         title: newTitle.trim(),
         message: newMessage.trim(),
         type: newType,
+        frequency: newFrequency,
+        tripId: selectedTripId || undefined,
+        targetUserId: selectedFriendId || undefined,
       },
       {
         onSuccess: () => {
           setCreateOpen(false);
           setNewTitle('');
           setNewMessage('');
+          setSelectedTripId('');
+          setSelectedFriendId('');
           showToast.success('Created', 'Reminder scheduled.');
         },
         onError: (err: unknown) => {
           showToast.error(
             'Create Failed',
             err instanceof Error ? err.message : 'Unable to create reminder.',
+          );
+        },
+      },
+    );
+  };
+
+  const handlePing = (rem: ReminderItem) => {
+    if (!rem.targetUserId) {
+      showToast.info('No Recipient', 'Attach a friend target when creating a settlement nudge to send a direct ping.');
+      return;
+    }
+    const tripTitle =
+      myTrips.find((t) => (t._id || t.id) === rem.tripId)?.title || rem.title;
+    pingMutation.mutate(
+      {
+        targetUserId: rem.targetUserId,
+        amount: 0,
+        tripName: tripTitle,
+        message: rem.message,
+      },
+      {
+        onSuccess: () => {
+          showToast.success('Ping Sent', 'Payment nudge delivered.');
+        },
+        onError: (err: unknown) => {
+          showToast.error(
+            'Ping Failed',
+            err instanceof Error ? err.message : 'Unable to send ping right now.',
           );
         },
       },
@@ -140,7 +222,7 @@ export function RemindersClient() {
           </Button>
           <div>
             <Typography variant="h1" weight="bold" color="textPrimary">
-              Reminders & Payment Pings
+              Reminders &amp; Payment Pings
             </Typography>
             <Typography variant="caption" color="textSecondary">
               Manage settlement nudges, budget alerts, and custom travel reminders.
@@ -167,6 +249,7 @@ export function RemindersClient() {
             </Typography>
             <Typography variant="h2" weight="bold" color="textPrimary">
               {activeCount}
+              {overdueCount > 0 ? ` (${overdueCount} due)` : ''}
             </Typography>
           </div>
           <div>
@@ -226,69 +309,97 @@ export function RemindersClient() {
           />
         </Card>
       ) : (
-        <div className="space-y-3">
-          {filteredReminders.map((rem) => {
-            const isPaused = rem.status === 'paused';
-            return (
-              <Card key={rem._id} variant="outlined" padding="md" className="space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant="default" size="sm">
-                        {(rem.type || 'custom').toUpperCase()}
-                      </Badge>
-                      <Badge
-                        variant={
-                          rem.status === 'completed'
-                            ? 'success'
-                            : isPaused
-                              ? 'warning'
-                              : 'info'
-                        }
-                        size="sm"
-                      >
-                        {(rem.status || 'active').toUpperCase()}
-                      </Badge>
-                    </div>
-                    <Typography variant="body" weight="bold" color="textPrimary" className="mt-1.5">
-                      {rem.title}
-                    </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      {rem.message}
-                    </Typography>
-                    {rem.nextSendAt && (
-                      <Typography variant="caption" color="textSecondary" className="mt-1">
-                        Next trigger: {formatDate(rem.nextSendAt)}
-                      </Typography>
-                    )}
-                  </div>
+        <div className="space-y-6">
+          {groupedSections.map((section) => (
+            <div key={section.key} className="space-y-3">
+              <Typography variant="caption" weight="bold" color="textSecondary">
+                {section.title.toUpperCase()} ({section.items.length})
+              </Typography>
+              {section.items.map((rem) => {
+                const isPaused = rem.status === 'paused';
+                const overdue = isReminderOverdue(rem);
+                const isPaymentType =
+                  rem.type === 'payment' || rem.type === 'settlement';
 
-                  <div className="flex items-center gap-2">
-                    {rem.status !== 'completed' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() =>
-                          isPaused
-                            ? resumeMutation.mutate(rem._id)
-                            : pauseMutation.mutate(rem._id)
-                        }
-                      >
-                        {isPaused ? 'Resume' : 'Pause'}
-                      </Button>
-                    )}
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleCancel(rem._id)}
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
+                return (
+                  <Card key={rem._id} variant="outlined" padding="md" className="space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant="default" size="sm">
+                            {(rem.type || 'custom').toUpperCase()}
+                          </Badge>
+                          <Badge
+                            variant={
+                              overdue
+                                ? 'danger'
+                                : rem.status === 'completed'
+                                  ? 'success'
+                                  : isPaused
+                                    ? 'warning'
+                                    : 'info'
+                            }
+                            size="sm"
+                          >
+                            {overdue ? 'OVERDUE' : (rem.status || 'active').toUpperCase()}
+                          </Badge>
+                          {rem.frequency && rem.frequency !== 'once' && (
+                            <Badge variant="neutral" size="sm">
+                              {rem.frequency.toUpperCase()}
+                            </Badge>
+                          )}
+                        </div>
+                        <Typography variant="body" weight="bold" color="textPrimary" className="mt-1.5">
+                          {rem.title}
+                        </Typography>
+                        <Typography variant="caption" color="textSecondary">
+                          {rem.message}
+                        </Typography>
+                        {rem.nextSendAt && (
+                          <Typography variant="caption" color="textSecondary" className="mt-1">
+                            Next trigger: {formatDate(rem.nextSendAt)}
+                          </Typography>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {isPaymentType && rem.targetUserId && rem.status === 'active' && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            isLoading={pingMutation.isPending}
+                            onClick={() => handlePing(rem)}
+                          >
+                            Ping Now
+                          </Button>
+                        )}
+                        {rem.status !== 'completed' && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              isPaused
+                                ? resumeMutation.mutate(rem._id)
+                                : pauseMutation.mutate(rem._id)
+                            }
+                          >
+                            {isPaused ? 'Resume' : 'Pause'}
+                          </Button>
+                        )}
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleCancel(rem._id)}
+                        >
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          ))}
         </div>
       )}
 
@@ -297,10 +408,10 @@ export function RemindersClient() {
         isOpen={createOpen}
         onClose={() => setCreateOpen(false)}
         title="New Reminder"
-        description="Schedule a personal reminder or payment alert."
+        description="Schedule a personal reminder, budget alert, or settlement nudge."
       >
         <form onSubmit={handleCreate} className="space-y-4">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {(['custom', 'settlement', 'budget'] as const).map((t) => (
               <Button
                 key={t}
@@ -313,18 +424,105 @@ export function RemindersClient() {
               </Button>
             ))}
           </div>
+
           <Input
-            label="Title"
+            label="Title *"
             placeholder="e.g. Collect Goa hotel split"
             value={newTitle}
             onChangeText={setNewTitle}
           />
           <Input
-            label="Message"
+            label="Message *"
             placeholder="Friendly nudge details..."
             value={newMessage}
             onChangeText={setNewMessage}
           />
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-text-secondary">
+                Frequency
+              </label>
+              <select
+                value={newFrequency}
+                onChange={(e) => setNewFrequency(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border)',
+                  backgroundColor: 'var(--token-semantic-colors-surface)',
+                  color: 'var(--token-semantic-colors-text-primary)',
+                }}
+              >
+                {FREQUENCY_OPTIONS.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {myTrips.length > 0 && (
+              <div className="space-y-1.5">
+                <label className="block text-xs font-semibold text-text-secondary">
+                  Trip (Optional)
+                </label>
+                <select
+                  value={selectedTripId}
+                  onChange={(e) => setSelectedTripId(e.target.value)}
+                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                  style={{
+                    borderColor: 'var(--token-semantic-colors-border)',
+                    backgroundColor: 'var(--token-semantic-colors-surface)',
+                    color: 'var(--token-semantic-colors-text-primary)',
+                  }}
+                >
+                  <option value="">None</option>
+                  {myTrips.map((tr) => (
+                    <option key={tr._id || tr.id} value={tr._id || tr.id}>
+                      {tr.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          {newType === 'settlement' && friends.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-text-secondary">
+                Friend to Remind (Optional)
+              </label>
+              <select
+                value={selectedFriendId}
+                onChange={(e) => setSelectedFriendId(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2.5 text-sm"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border)',
+                  backgroundColor: 'var(--token-semantic-colors-surface)',
+                  color: 'var(--token-semantic-colors-text-primary)',
+                }}
+              >
+                <option value="">Select companion...</option>
+                {friends.map((fr) => {
+                  const fObj = fr.friend || fr.user;
+                  const fId = fObj?._id || fObj?.id || fr._id;
+                  const fName =
+                    fObj?.displayName ||
+                    fObj?.name ||
+                    fr.displayName ||
+                    fr.name ||
+                    fr.email ||
+                    'Friend';
+                  return (
+                    <option key={fId} value={fId}>
+                      {fName}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )}
+
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel

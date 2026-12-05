@@ -7,6 +7,9 @@ export interface ExpensesQueryParams {
   category?: string;
   paidBy?: string;
   settled?: boolean;
+  isSettled?: boolean | string;
+  type?: string;
+  sortBy?: string;
   search?: string;
   startDate?: string;
   endDate?: string;

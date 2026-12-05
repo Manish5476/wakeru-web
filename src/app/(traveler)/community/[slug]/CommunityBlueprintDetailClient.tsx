@@ -116,6 +116,19 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
       </div>
 
       {/* Hero */}
+      {blueprint.coverPhotoUrl && (
+        <div
+          className="h-56 w-full overflow-hidden rounded-2xl border"
+          style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={blueprint.coverPhotoUrl}
+            alt={blueprint.title}
+            className="h-full w-full object-cover"
+          />
+        </div>
+      )}
       <GlassCard variant="prominent" padding="lg">
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
@@ -128,6 +141,11 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
             <Badge variant="default" size="sm">
               {blueprint.recommendedGroupSize} travelers
             </Badge>
+            {typeof blueprint.cloneCount === 'number' && (
+              <Badge variant="neutral" size="sm">
+                {blueprint.cloneCount} clones
+              </Badge>
+            )}
           </div>
           <Typography variant="h1" weight="bold" color="textPrimary">
             {blueprint.title}
@@ -198,21 +216,51 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
                 {day.stops.map((stop) => (
                   <div
                     key={stop.stopOrder}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+                    className="space-y-2 rounded-xl border p-3"
                     style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                   >
-                    <div>
-                      <Typography variant="body" weight="semibold" color="textPrimary">
-                        {stop.title}
-                      </Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        {stop.category} · {stop.timeWindow}
-                        {stop.location?.name ? ` · ${stop.location.name}` : ''}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <Typography variant="body" weight="semibold" color="textPrimary">
+                          {stop.title}
+                        </Typography>
+                        <Typography variant="caption" color="textSecondary">
+                          {stop.category} · {stop.timeWindow}
+                          {stop.location?.name ? ` · ${stop.location.name}` : ''}
+                        </Typography>
+                      </div>
+                      <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                        {formatCurrency(stop.estimatedCostMinor / 100, blueprint.currency || 'INR')}
                       </Typography>
                     </div>
-                    <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
-                      {formatCurrency(stop.estimatedCostMinor / 100, blueprint.currency || 'INR')}
-                    </Typography>
+                    {stop.creatorTip && (
+                      <Typography variant="caption" color="textSecondary">
+                        Tip: {stop.creatorTip}
+                      </Typography>
+                    )}
+                    {stop.vendorRef?.isWakeruPartner && stop.vendorRef.businessId && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2" style={{ borderColor: 'var(--token-semantic-colors-border-light)', backgroundColor: 'var(--token-semantic-colors-surface-muted)' }}>
+                        <div>
+                          <Typography variant="caption" weight="bold" color="textPrimary">
+                            Wakeru Partner · {stop.vendorRef.businessNameSnapshot || stop.vendorRef.serviceTitleSnapshot}
+                          </Typography>
+                          {typeof stop.vendorRef.currentPriceMinor === 'number' && (
+                            <Typography variant="caption" color="textSecondary">
+                              {' '}· {formatCurrency(stop.vendorRef.currentPriceMinor / 100, stop.vendorRef.currency || blueprint.currency || 'INR')}
+                            </Typography>
+                          )}
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            router.push(`/discover/business/${stop.vendorRef?.businessId}`)
+                          }
+                        >
+                          View Partner
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

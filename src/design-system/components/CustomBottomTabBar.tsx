@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useVendorDashboard } from '@/hooks/useLocal';
 import { getUserActiveMode } from '@/lib/roleHelpers';
 import { AppIcon, type AppIconName } from './AppIcon';
 
@@ -28,13 +29,26 @@ export function CustomBottomTabBar({
   const { user } = useAuth();
   const activeMode = getUserActiveMode(user);
   const isBusiness = activeMode === 'vendor' || pathname.startsWith('/vendor');
+  const { data: vendorDash } = useVendorDashboard(isBusiness);
 
   const navItems: BottomNavItem[] = isBusiness
     ? [
         { key: 'vendor-home', label: 'Home', icon: 'home', route: '/vendor' },
-        { key: 'vendor-bookings', label: 'Bookings', icon: 'calendar', route: '/vendor/bookings' },
+        {
+          key: 'vendor-bookings',
+          label: 'Bookings',
+          icon: 'calendar',
+          route: '/vendor/bookings',
+          badge: vendorDash?.pendingRequestsTotal || undefined,
+        },
         { key: 'vendor-businesses', label: 'Listings', icon: 'store', route: '/vendor/businesses' },
-        { key: 'vendor-inbox', label: 'Inbox', icon: 'mail', route: '/vendor/inbox' },
+        {
+          key: 'vendor-inbox',
+          label: 'Inbox',
+          icon: 'mail',
+          route: '/vendor/inbox',
+          badge: vendorDash?.unreadMessages || undefined,
+        },
         { key: 'vendor-account', label: 'Account', icon: 'user', route: '/vendor/account' },
       ]
     : [
@@ -112,7 +126,7 @@ export function CustomBottomTabBar({
           >
             <div className="relative flex items-center justify-center">
               <AppIcon name={item.icon} size={18} />
-              {item.badge && item.badge > 0 ? (
+              {typeof item.badge === 'number' && item.badge > 0 ? (
                 <span
                   aria-label={`${item.badge} unread`}
                   className="absolute -top-1.5 -right-2 rounded-full inline-flex items-center justify-center font-bold"

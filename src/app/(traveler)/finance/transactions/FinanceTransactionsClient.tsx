@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useInfiniteTransactions } from '@/hooks/useFinance';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { useRegionStore } from '@/stores/region.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -63,8 +64,12 @@ function computeDateRange(
   }
   if (preset === 'this_week') {
     const day = now.getDay();
-    const diff = now.getDate() - day;
-    const start = new Date(now.getFullYear(), now.getMonth(), diff).toISOString();
+    const diffToMonday = day === 0 ? 6 : day - 1;
+    const start = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - diffToMonday,
+    ).toISOString();
     return { startDate: start, endDate: now.toISOString() };
   }
   if (preset === 'this_month') {
@@ -86,6 +91,7 @@ function computeDateRange(
 
 export function FinanceTransactionsClient() {
   const router = useRouter();
+  const regionCurrency = useRegionStore((s) => s.currency) || 'INR';
   const [typeFilter, setTypeFilter] = useState<TransactionType>('all');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [customStart, setCustomStart] = useState('');
@@ -119,6 +125,51 @@ export function FinanceTransactionsClient() {
         []) as unknown as TransactionRow[],
     [data],
   );
+
+  const totals = useMemo(() => {
+    let inflow = 0;
+    let outflow = 0;
+    transactions.forEach((tx) => {
+      const amt = tx.myShare ?? tx.amount ?? 0;
+      const isCredit =
+        tx.type === 'income' || tx.type === 'repayment' || tx.type === 'lent';
+      if (isCredit) inflow += amt;
+      else outflow += amt;
+    });
+    return { inflow, outflow, net: inflow - outflow };
+  }, [transactions]);
+
+  const groupedTransactions = useMemo(() => {
+    const groups: Array<{ dateLabel: string; items: TransactionRow[] }> = [];
+    const map = new Map<string, TransactionRow[]>();
+    const today = new Date();
+    const todayIso = today.toISOString().split('T')[0];
+    const yesterdayIso = new Date(
+      today.getFullYear(),
+      today.getMonth(),
+      today.getDate() - 1,
+    )
+      .toISOString()
+      .split('T')[0];
+
+    transactions.forEach((tx) => {
+      const iso = String(tx.date || '').split('T')[0] || 'Unknown';
+      const label =
+        iso === todayIso
+          ? 'Today'
+          : iso === yesterdayIso
+            ? 'Yesterday'
+            : tx.date
+              ? formatDate(tx.date)
+              : 'Undated';
+      const existing = map.get(label);
+      if (existing) existing.push(tx);
+      else map.set(label, [tx]);
+    });
+
+    map.forEach((items, dateLabel) => groups.push({ dateLabel, items }));
+    return groups;
+  }, [transactions]);
 
   const hasCached = Boolean(data);
 
@@ -201,6 +252,42 @@ export function FinanceTransactionsClient() {
         )}
       </Card>
 
+      {transactions.length > 0 && (
+        <Card variant="outlined" padding="md">
+          <div className="grid grid-cols-3 gap-3 text-center tabular-nums">
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                INFLOW
+              </Typography>
+              <Typography variant="subtitle" weight="bold" color="success">
+                +{formatCurrency(totals.inflow, regionCurrency)}
+              </Typography>
+            </div>
+            <div className="border-x" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+              <Typography variant="caption" color="textSecondary">
+                OUTFLOW
+              </Typography>
+              <Typography variant="subtitle" weight="bold" color="danger">
+                −{formatCurrency(totals.outflow, regionCurrency)}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                NET CASHFLOW
+              </Typography>
+              <Typography
+                variant="subtitle"
+                weight="bold"
+                color={totals.net >= 0 ? 'success' : 'danger'}
+              >
+                {totals.net >= 0 ? '+' : '−'}
+                {formatCurrency(Math.abs(totals.net), regionCurrency)}
+              </Typography>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {isLoading && !hasCached ? (
         <div className="space-y-3">
           <Skeleton height={88} />
@@ -224,59 +311,68 @@ export function FinanceTransactionsClient() {
           />
         </Card>
       ) : (
-        <div className="space-y-3">
-          {transactions.map((tx) => {
-            const amount = tx.myShare ?? tx.amount ?? 0;
-            const currency = tx.localCurrency || tx.currency || 'INR';
-            const isCredit =
-              tx.type === 'income' || tx.type === 'repayment' || tx.type === 'lent';
+        <div className="space-y-5">
+          {groupedTransactions.map((group) => (
+            <div key={group.dateLabel} className="space-y-2.5">
+              <Typography variant="caption" weight="bold" color="textSecondary">
+                {group.dateLabel.toUpperCase()} ({group.items.length})
+              </Typography>
+              <div className="space-y-2.5">
+                {group.items.map((tx) => {
+                  const amount = tx.myShare ?? tx.amount ?? 0;
+                  const currency = tx.localCurrency || tx.currency || regionCurrency;
+                  const isCredit =
+                    tx.type === 'income' || tx.type === 'repayment' || tx.type === 'lent';
 
-            return (
-              <Card key={tx._id || tx.id} variant="outlined" padding="md">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/finance/transaction/${tx._id || tx.id}`)}
-                  className="flex w-full flex-wrap items-center justify-between gap-3 text-left"
-                >
-                  <div>
-                    <Typography variant="body" weight="semibold" color="textPrimary">
-                      {tx.title || tx.personName || tx.category || 'Transaction'}
-                    </Typography>
-                    <div className="mt-1 flex flex-wrap items-center gap-2">
-                      <Badge variant="default" size="sm">
-                        {(tx.type || 'expense').replace('_', ' ').toUpperCase()}
-                      </Badge>
-                      {tx.category && (
-                        <Badge variant="info" size="sm">
-                          {tx.category}
-                        </Badge>
-                      )}
-                      {tx.tripName && (
-                        <Typography variant="caption" color="textSecondary">
-                          {tx.tripName}
-                        </Typography>
-                      )}
-                      <Typography variant="caption" color="textSecondary">
-                        {formatDate(tx.date)}
-                      </Typography>
-                    </div>
-                  </div>
+                  return (
+                    <Card key={tx._id || tx.id} variant="outlined" padding="md">
+                      <button
+                        type="button"
+                        onClick={() => router.push(`/finance/transaction/${tx._id || tx.id}`)}
+                        className="flex w-full flex-wrap items-center justify-between gap-3 text-left"
+                      >
+                        <div>
+                          <Typography variant="body" weight="semibold" color="textPrimary">
+                            {tx.title || tx.personName || tx.category || 'Transaction'}
+                          </Typography>
+                          <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <Badge variant="default" size="sm">
+                              {(tx.type || 'expense').replace('_', ' ').toUpperCase()}
+                            </Badge>
+                            {tx.category && (
+                              <Badge variant="info" size="sm">
+                                {tx.category}
+                              </Badge>
+                            )}
+                            {tx.tripName && (
+                              <Typography variant="caption" color="textSecondary">
+                                {tx.tripName}
+                              </Typography>
+                            )}
+                            <Typography variant="caption" color="textSecondary">
+                              {formatDate(tx.date)}
+                            </Typography>
+                          </div>
+                        </div>
 
-                  <p
-                    className="text-base font-bold tabular-nums"
-                    style={{
-                      color: isCredit
-                        ? 'var(--token-semantic-colors-positive)'
-                        : 'var(--token-semantic-colors-negative)',
-                    }}
-                  >
-                    {isCredit ? '+' : '−'}
-                    {formatCurrency(amount, currency)}
-                  </p>
-                </button>
-              </Card>
-            );
-          })}
+                        <p
+                          className="text-base font-bold tabular-nums"
+                          style={{
+                            color: isCredit
+                              ? 'var(--token-semantic-colors-positive)'
+                              : 'var(--token-semantic-colors-negative)',
+                          }}
+                        >
+                          {isCredit ? '+' : '−'}
+                          {formatCurrency(amount, currency)}
+                        </p>
+                      </button>
+                    </Card>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
 
           {hasNextPage && (
             <div className="flex justify-center pt-2">

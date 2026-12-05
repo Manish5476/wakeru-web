@@ -4,6 +4,7 @@ import {
   ISettlementSummary,
   ISettlementTransaction,
 } from '@/types/settlement.types';
+import { MySettlementsResponseSchema, validateContract } from './schemas';
 
 export const settlementsApi = {
   getSettlement: async (
@@ -126,9 +127,30 @@ export const settlementsApi = {
   },
 
   getMySettlements: async (): Promise<
-    ApiResponse<{ settlements: ISettlement[]; summary?: Record<string, unknown> }>
+    ApiResponse<{
+      transactions?: ISettlementTransaction[];
+      settlements?: ISettlement[];
+      toReceive?: ISettlementTransaction[];
+      toPay?: ISettlementTransaction[];
+      summary?: Record<string, unknown>;
+    }>
   > => {
-    return apiClient.get('/settlements/mine');
+    const res = await apiClient.get<ApiResponse<Record<string, unknown>>>('/settlements/mine');
+    const validated = validateContract(
+      MySettlementsResponseSchema,
+      res.data ?? {},
+      'GET /settlements/mine',
+    );
+    return {
+      ...res,
+      data: validated as {
+        transactions?: ISettlementTransaction[];
+        settlements?: ISettlement[];
+        toReceive?: ISettlementTransaction[];
+        toPay?: ISettlementTransaction[];
+        summary?: Record<string, unknown>;
+      },
+    };
   },
 
   getSummary: async (

@@ -2,8 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/features/auth/AuthContext';
 import { useMySettlements } from '@/hooks/useSettlements';
 import { formatCurrency, getInitials } from '@/lib/formatters';
+import { useRegionStore } from '@/stores/region.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -49,31 +51,64 @@ const STATUS_BADGE: Record<
 
 export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
   const router = useRouter();
+  const { user } = useAuth();
+  const regionCurrency = useRegionStore((s) => s.currency) || 'INR';
   const [activeTab, setActiveTab] = useState<TabType>(
     initialTab === 'payable' ? 'payable' : 'receivable',
   );
 
   const { data, isLoading, isError, refetch } = useMySettlements();
 
+  const identitySet = useMemo(
+    () =>
+      new Set(
+        [user?._id, user?.id, user?.firebaseUid].filter((v): v is string =>
+          Boolean(v),
+        ),
+      ),
+    [user?._id, user?.id, user?.firebaseUid],
+  );
+
   const receivables = useMemo<SettlementTransaction[]>(() => {
-    const raw = (data as { toReceive?: SettlementTransaction[] } | undefined)?.toReceive;
-    return Array.isArray(raw) ? raw : [];
-  }, [data]);
+    const raw = (data as { toReceive?: SettlementTransaction[]; transactions?: Array<SettlementTransaction & { from?: string; to?: string }> } | undefined);
+    if (Array.isArray(raw?.toReceive) && raw.toReceive.length > 0) return raw.toReceive;
+    if (Array.isArray(raw?.transactions)) {
+      return raw.transactions.filter((tx) => tx.to && identitySet.has(String(tx.to)));
+    }
+    return [];
+  }, [data, identitySet]);
 
   const payables = useMemo<SettlementTransaction[]>(() => {
-    const raw = (data as { toPay?: SettlementTransaction[] } | undefined)?.toPay;
-    return Array.isArray(raw) ? raw : [];
-  }, [data]);
+    const raw = (data as { toPay?: SettlementTransaction[]; transactions?: Array<SettlementTransaction & { from?: string; to?: string }> } | undefined);
+    if (Array.isArray(raw?.toPay) && raw.toPay.length > 0) return raw.toPay;
+    if (Array.isArray(raw?.transactions)) {
+      return raw.transactions.filter((tx) => tx.from && identitySet.has(String(tx.from)));
+    }
+    return [];
+  }, [data, identitySet]);
+
+  const summary = (data as {
+    summary?: { totalToReceive?: number; totalToPay?: number; netPosition?: number };
+  } | undefined)?.summary;
 
   const totalReceivable = useMemo(
-    () => receivables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0),
-    [receivables],
+    () =>
+      typeof summary?.totalToReceive === 'number'
+        ? summary.totalToReceive
+        : receivables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0),
+    [receivables, summary],
   );
   const totalPayable = useMemo(
-    () => payables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0),
-    [payables],
+    () =>
+      typeof summary?.totalToPay === 'number'
+        ? summary.totalToPay
+        : payables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0),
+    [payables, summary],
   );
-  const netBalance = totalReceivable - totalPayable;
+  const netBalance =
+    typeof summary?.netPosition === 'number'
+      ? summary.netPosition
+      : totalReceivable - totalPayable;
   const isPositiveNet = netBalance >= 0;
 
   const pendingCount = useMemo(
@@ -159,7 +194,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
               }}
             >
               {isPositiveNet ? '+' : '−'}
-              {formatCurrency(Math.abs(netBalance), 'INR')}
+              {formatCurrency(Math.abs(netBalance), regionCurrency)}
             </p>
           </div>
 
@@ -175,7 +210,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
                 className="text-lg font-bold"
                 style={{ color: 'var(--token-semantic-colors-positive)' }}
               >
-                {formatCurrency(totalReceivable, 'INR')}
+                {formatCurrency(totalReceivable, regionCurrency)}
               </p>
             </div>
             <div>
@@ -186,7 +221,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
                 className="text-lg font-bold"
                 style={{ color: 'var(--token-semantic-colors-negative)' }}
               >
-                {formatCurrency(totalPayable, 'INR')}
+                {formatCurrency(totalPayable, regionCurrency)}
               </p>
             </div>
           </div>
@@ -241,7 +276,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
               (typeof tx.tripId === 'object' ? tx.tripId?.title : '') ||
               'Trip Ledger';
             const amount = tx.amountBase ?? tx.amount ?? 0;
-            const currency = tx.baseCurrency || tx.currency || 'INR';
+            const currency = tx.baseCurrency || tx.currency || regionCurrency;
             const statusKey = (tx.status || 'pending').toLowerCase();
             const badge = STATUS_BADGE[statusKey] || STATUS_BADGE.pending;
             const key = tx._id || tx.id || `${tripId}_${idx}`;

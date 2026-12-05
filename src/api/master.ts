@@ -1,4 +1,5 @@
 import apiClient, { getApiBaseUrl, getRegionCode } from './client';
+import { MasterCategorySchema, MasterItemSchema, validateContract } from './schemas';
 import type {
   DiscoverFiltersPayload,
   MasterBootstrapPayload,
@@ -64,10 +65,17 @@ export const localMasterApi = {
       },
     ),
 
-  getCategories: () =>
-    apiClient.get<{ success: boolean; data: MasterCategory[] }>(
+  getCategories: async () => {
+    const res = await apiClient.get<{ success: boolean; data: MasterCategory[] }>(
       '/master/categories',
-    ),
+    );
+    const raw = (res.data ?? []) as unknown;
+    const list = Array.isArray(raw) ? raw : [];
+    const validated = list.map((item) =>
+      validateContract(MasterCategorySchema, item, 'GET /master/categories'),
+    );
+    return { ...res, data: validated as unknown as MasterCategory[] };
+  },
 
   getBusinessCategories: () =>
     apiClient.get<{ success: boolean; data: MasterItem[] }>(
@@ -133,6 +141,173 @@ export const localMasterApi = {
             : {}),
         },
       },
+    ),
+
+  getCategoryConfig: (categorySlug: string) =>
+    apiClient.get<Record<string, unknown>>(
+      `/master/business-categories/${encodeURIComponent(categorySlug)}/config`,
+    ),
+
+  getBusinessMasterItems: (businessId: string) =>
+    apiClient.get<MasterItem[]>(
+      `/master/businesses/${encodeURIComponent(businessId)}/items`,
+    ),
+
+  updateBusinessMasterItems: (businessId: string, masterItemIds: string[]) =>
+    apiClient.put<MasterItem[]>(
+      `/master/vendor/businesses/${encodeURIComponent(businessId)}/master-items`,
+      { masterItemIds },
+    ),
+};
+
+export interface MasterAdminCategoryInput {
+  slug: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface MasterAdminItemInput {
+  masterCategoryId: string;
+  slug: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  metadata?: Record<string, unknown>;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface MasterAdminCategoryMappingInput {
+  businessCategoryId: string;
+  masterItemId: string;
+  isRequired?: boolean;
+  isDefault?: boolean;
+  sortOrder?: number;
+  isActive?: boolean;
+}
+
+export interface MasterAdminStats {
+  totalCategories?: number;
+  totalItems?: number;
+  activeItems?: number;
+  totalMappings?: number;
+  totalBlueprints?: number;
+  categoryCount?: number;
+  itemCount?: number;
+  [key: string]: unknown;
+}
+
+export const masterAdminApi = {
+  getStats: () => apiClient.get<MasterAdminStats>('/master/admin/stats'),
+
+  createCategory: (data: MasterAdminCategoryInput) =>
+    apiClient.post<MasterCategory>('/master/admin/categories', data),
+
+  updateCategory: (id: string, data: Partial<MasterAdminCategoryInput>) =>
+    apiClient.put<MasterCategory>(
+      `/master/admin/categories/${encodeURIComponent(id)}`,
+      data,
+    ),
+
+  listItems: async (params?: {
+    categorySlug?: string;
+    masterCategoryId?: string;
+    isActive?: 'true' | 'false';
+    search?: string;
+  }) => {
+    const res = await apiClient.get<{ success: boolean; data: MasterItem[] }>(
+      '/master/admin/items',
+      params ? { params } : undefined,
+    );
+    const list = Array.isArray(res.data) ? res.data : [];
+    return {
+      ...res,
+      data: list.map((item) =>
+        validateContract(MasterItemSchema, item, 'GET /master/admin/items'),
+      ) as unknown as MasterItem[],
+    };
+  },
+
+  createItem: (data: MasterAdminItemInput) =>
+    apiClient.post<MasterItem>('/master/admin/items', data),
+
+  updateItem: (
+    id: string,
+    data: Partial<Omit<MasterAdminItemInput, 'slug' | 'masterCategoryId' | 'isActive'>>,
+  ) =>
+    apiClient.put<MasterItem>(
+      `/master/admin/items/${encodeURIComponent(id)}`,
+      data,
+    ),
+
+  setItemStatus: (id: string, isActive: boolean) =>
+    apiClient.patch<MasterItem>(
+      `/master/admin/items/${encodeURIComponent(id)}/status`,
+      { isActive },
+    ),
+
+  createCategoryMapping: (data: MasterAdminCategoryMappingInput) =>
+    apiClient.post<Record<string, unknown>>(
+      '/master/admin/category-mappings',
+      data,
+    ),
+
+  removeCategoryMapping: (id: string) =>
+    apiClient.delete<{ message?: string }>(
+      `/master/admin/category-mappings/${encodeURIComponent(id)}`,
+    ),
+
+  upsertBlueprint: (
+    slug: string,
+    data: {
+      id?: string;
+      masterItemId?: string;
+      schedulingMode:
+        | 'DATE_RANGE'
+        | 'TIME_SLOT'
+        | 'ROUTE_DISPATCH'
+        | 'QUANTITY_ORDER'
+        | 'QUOTE_MILESTONE';
+      pricingModel:
+        | 'PER_DURATION'
+        | 'PER_PERSON_OR_UNIT'
+        | 'BASE_PLUS_DISTANCE'
+        | 'FLAT_PACKAGE'
+        | 'VENDOR_QUOTE';
+      fulfillmentMode:
+        | 'QR_CHECKIN'
+        | 'OTP_START_END'
+        | 'VAULT_UNLOCK'
+        | 'DELIVERY_PROOF';
+      bookingFlowMode: 'INSTANT_BOOK' | 'REQUEST_TO_BOOK' | 'QUOTE_FIRST';
+      requiredKycDocs?: string[];
+      vendorFormSchema?: { fields: Array<Record<string, unknown>> };
+      travelerFormSchema?: { fields: Array<Record<string, unknown>> };
+      cancellationDefault?: 'flexible_24h' | 'moderate_72h' | 'strict';
+      version?: number;
+      isActive?: boolean;
+    },
+  ) =>
+    apiClient.put<ServiceBlueprint>(
+      `/master/admin/blueprints/${encodeURIComponent(slug)}`,
+      data,
+    ),
+
+  upsertCancellationPolicy: (
+    policyKey: string,
+    data: {
+      displayName: string;
+      tiersJson: Array<{ minHoursBeforeStart: number; refundPct: number }>;
+      hostCancelPenaltyScore?: number;
+      isActive?: boolean;
+    },
+  ) =>
+    apiClient.put<Record<string, unknown>>(
+      `/master/admin/cancellation-policies/${encodeURIComponent(policyKey)}`,
+      data,
     ),
 };
 

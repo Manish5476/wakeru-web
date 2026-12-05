@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { ThemeProvider } from '@/features/appearance/ThemeProvider';
@@ -8,8 +8,13 @@ import { PwaInstallButton, ServiceWorkerRegister } from '@/components/pwa/PwaSup
 import { AppDialogHost } from '@/design-system/components/AppDialogHost';
 import { AppErrorBoundary } from '@/design-system/components/AppErrorBoundary';
 import { ToastHost } from '@/design-system/components/ToastHost';
+import { useRegionStore } from '@/stores/region.store';
 
 export function AppProviders({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    useRegionStore.getState().rehydrate();
+  }, []);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({

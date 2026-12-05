@@ -1,48 +1,133 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { subscriptionApi } from '@/api/subscription';
 import { useEntitlements, usePublicPlans } from '@/hooks/useEntitlements';
 import { formatCurrency } from '@/lib/formatters';
+import { useTranslation } from '@/lib/i18n';
 import { showConfirmDialog } from '@/stores/dialog.store';
+import { getRegionMeta, useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
-import type { IPlan } from '@/types/subscription.types';
+import {
+  ENFORCED_FEATURE_CATALOG,
+  ENFORCED_LIMIT_CATALOG,
+  type IPlan,
+} from '@/types/subscription.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { Skeleton } from '@/design-system/components/Feedback';
+import { ProgressBar, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Modal } from '@/design-system/components/Modal';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/components/Table';
 import { Typography } from '@/design-system/components/Typography';
+
+const PLAN_CURRENCIES = ['INR', 'USD', 'EUR', 'SGD'] as const;
+type PlanCurrency = (typeof PLAN_CURRENCIES)[number];
+
+const FEATURE_LABELS: Record<string, string> = {
+  trip_creation: 'Collaborative Trip Workspaces',
+  advanced_analytics: 'Advanced Trip & Finance Analytics',
+  receipt_ocr: 'AI Receipt Scanner & Line-Item OCR',
+  expense_export: 'CSV, JSON & PDF Settlement Exports',
+  recurring_expenses: 'Automated Recurring Bills & Splits',
+  custom_trip_cover: 'Custom Trip Covers & Galleries',
+  priority_support: 'Priority Concierge Support',
+};
+
+const LIMIT_LABELS: Record<string, string> = {
+  trips: 'Active Trips',
+  peoplePerTrip: 'Members per Trip',
+  stopsPerTrip: 'Stops per Trip',
+  expensesPerTrip: 'Expenses per Trip',
+  monthlyReceiptOCR: 'Monthly Receipt Scans',
+  monthlyExports: 'Monthly Report Exports',
+};
 
 export function PlansClient() {
   const router = useRouter();
-  const { planKey: currentPlanKey, isPaid, refetchEntitlements } = useEntitlements();
+  const { t } = useTranslation();
+  const regionCode = useRegionStore((s) => s.regionCode);
+  const regionCurrency = getRegionMeta(regionCode).currency;
+
+  const {
+    planKey: currentPlanKey,
+    planName: currentPlanName,
+    isPaid,
+    getLimitStatus,
+    refetchEntitlements,
+  } = useEntitlements();
   const { data: plans = [], isLoading } = usePublicPlans();
 
+  const defaultPlanCurr: PlanCurrency = PLAN_CURRENCIES.includes(
+    regionCurrency as PlanCurrency,
+  )
+    ? (regionCurrency as PlanCurrency)
+    : 'INR';
+
   const [billingCycle, setBillingCycle] = useState<'month' | 'year'>('month');
-  const [currency, setCurrency] = useState<'INR' | 'USD'>('INR');
+  const [selectedCurrency, setSelectedCurrency] = useState<PlanCurrency | null>(null);
+  const currency = selectedCurrency ?? defaultPlanCurr;
   const [checkoutPlan, setCheckoutPlan] = useState<IPlan | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isCanceling, setIsCanceling] = useState(false);
 
-  const getPlanPrice = (plan: IPlan): number => {
+  const sortedPlans = useMemo(
+    () =>
+      [...plans].sort(
+        (a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0),
+      ),
+    [plans],
+  );
+
+  const getPlanPrice = (plan: IPlan): { amount: number; currency: string } => {
     const tier = plan.pricing?.tiers?.[currency];
     if (tier) {
-      return billingCycle === 'year'
-        ? (tier.yearlyAmount ?? tier.amount * 12)
-        : tier.amount;
+      return {
+        amount:
+          billingCycle === 'year'
+            ? (tier.yearlyAmount ?? tier.amount * 12)
+            : tier.amount,
+        currency,
+      };
     }
-    if (plan.pricing?.currency === currency || !plan.pricing?.currency) {
-      return billingCycle === 'year'
+    const baseCurrency = (plan.pricing?.currency || 'INR').toUpperCase();
+    const baseAmount =
+      billingCycle === 'year'
         ? (plan.pricing?.yearlyAmount ?? (plan.pricing?.amount ?? 0) * 12)
         : (plan.pricing?.amount ?? 0);
-    }
-    return plan.pricing?.amount ?? 0;
+    return { amount: baseAmount, currency: baseCurrency };
   };
+
+  const getEnabledFeatures = (plan: IPlan): string[] => {
+    if (Array.isArray(plan.features)) {
+      return (plan.features as unknown[]).map((f) => String(f));
+    }
+    const featureMap = plan.features || {};
+    return ENFORCED_FEATURE_CATALOG.filter((key) => Boolean(featureMap[key])).map(
+      (key) => FEATURE_LABELS[key] || key.replace(/_/g, ' '),
+    );
+  };
+
+  const formatLimitValue = (cfg?: { value?: number | null; unlimited?: boolean }) => {
+    if (!cfg) return '—';
+    if (cfg.unlimited || cfg.value === null || cfg.value === undefined || cfg.value < 0) {
+      return 'Unlimited';
+    }
+    return String(cfg.value);
+  };
+
+  const tripsStatus = getLimitStatus('trips');
 
   const handleConfirmCheckout = async () => {
     if (!checkoutPlan) return;
@@ -114,11 +199,11 @@ export function PlansClient() {
             onClick={() => router.back()}
             leftIcon={<AppIcon name="arrow-left" size={18} />}
           >
-            Back
+            {t('common.back')}
           </Button>
           <div>
             <Typography variant="h1" weight="bold" color="textPrimary">
-              Membership Plans
+              {t('plans.title')}
             </Typography>
             <Typography variant="caption" color="textSecondary">
               Upgrade storage limits, AI receipt scanning, multi-currency analytics, and team exports.
@@ -127,20 +212,16 @@ export function PlansClient() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Button
-            size="sm"
-            variant={currency === 'INR' ? 'primary' : 'outline'}
-            onClick={() => setCurrency('INR')}
-          >
-            INR ₹
-          </Button>
-          <Button
-            size="sm"
-            variant={currency === 'USD' ? 'primary' : 'outline'}
-            onClick={() => setCurrency('USD')}
-          >
-            USD $
-          </Button>
+          {PLAN_CURRENCIES.map((curr) => (
+            <Button
+              key={curr}
+              size="sm"
+              variant={currency === curr ? 'primary' : 'outline'}
+              onClick={() => setSelectedCurrency(curr)}
+            >
+              {curr}
+            </Button>
+          ))}
           {isPaid && (
             <Button
               size="sm"
@@ -154,20 +235,51 @@ export function PlansClient() {
         </div>
       </div>
 
+      {/* Current Plan & Usage Summary Banner */}
+      <GlassCard variant="prominent" padding="md">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <Badge variant={isPaid ? 'success' : 'info'} size="sm">
+                CURRENT PLAN
+              </Badge>
+              <Typography variant="body" weight="bold" color="textPrimary">
+                {currentPlanName || currentPlanKey || 'Free'}
+              </Typography>
+            </div>
+            <Typography variant="caption" color="textSecondary">
+              Region currency: {currency} · Trips used: {tripsStatus.used} /{' '}
+              {tripsStatus.total === null || tripsStatus.total < 0
+                ? 'Unlimited'
+                : tripsStatus.total}
+            </Typography>
+          </div>
+          {tripsStatus.total !== null && tripsStatus.total > 0 ? (
+            <div className="w-full max-w-xs space-y-1">
+              <ProgressBar
+                progress={Math.min(1, tripsStatus.used / tripsStatus.total)}
+                variant={tripsStatus.isReached ? 'danger' : 'accent'}
+              />
+            </div>
+          ) : null}
+        </div>
+      </GlassCard>
+
       <SegmentedTabs<'month' | 'year'>
         tabs={[
-          { key: 'month', label: 'Monthly Billing' },
-          { key: 'year', label: 'Annual Billing (Save)' },
+          { key: 'month', label: t('plans.monthly') },
+          { key: 'year', label: t('plans.annual') },
         ]}
         activeKey={billingCycle}
         onChange={setBillingCycle}
       />
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {plans.map((plan) => {
+        {sortedPlans.map((plan) => {
           const isCurrent = plan.key === currentPlanKey;
-          const amount = getPlanPrice(plan);
-          const features = Array.isArray(plan.features) ? plan.features : [];
+          const isPopular = plan.key === 'pro' || plan.key === 'explorer';
+          const priceInfo = getPlanPrice(plan);
+          const features = getEnabledFeatures(plan);
 
           return (
             <GlassCard
@@ -181,16 +293,25 @@ export function PlansClient() {
                     <Typography variant="h2" weight="bold" color="textPrimary">
                       {plan.name}
                     </Typography>
-                    {isCurrent && (
-                      <Badge variant="success" size="sm">
-                        Current Plan
-                      </Badge>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {isPopular && !isCurrent ? (
+                        <Badge variant="info" size="sm">
+                          Popular
+                        </Badge>
+                      ) : null}
+                      {isCurrent && (
+                        <Badge variant="success" size="sm">
+                          Current Plan
+                        </Badge>
+                      )}
+                    </div>
                   </div>
 
                   <p className="text-3xl font-extrabold tabular-nums text-text-primary">
-                    {amount === 0 ? 'Free' : formatCurrency(amount, currency)}
-                    {amount > 0 && (
+                    {priceInfo.amount === 0
+                      ? t('plans.free')
+                      : formatCurrency(priceInfo.amount, priceInfo.currency)}
+                    {priceInfo.amount > 0 && (
                       <span className="text-sm font-normal text-text-secondary">
                         /{billingCycle}
                       </span>
@@ -203,15 +324,42 @@ export function PlansClient() {
                     </Typography>
                   )}
 
+                  {plan.limits && Object.keys(plan.limits).length > 0 ? (
+                    <div
+                      className="grid grid-cols-2 gap-1.5 rounded-xl border p-2.5 text-xs"
+                      style={{
+                        borderColor: 'var(--token-semantic-colors-border-light)',
+                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                      }}
+                    >
+                      {ENFORCED_LIMIT_CATALOG.slice(0, 4).map((limitKey) => {
+                        const rawVal = plan.limits?.[limitKey];
+                        if (!rawVal) return null;
+                        return (
+                          <div key={limitKey} className="truncate">
+                            <span style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+                              {LIMIT_LABELS[limitKey] || limitKey}:{' '}
+                            </span>
+                            <strong style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                              {rawVal.unlimited || rawVal.value === null || rawVal.value < 0
+                                ? '∞'
+                                : rawVal.value}
+                            </strong>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+
                   <ul className="space-y-2 pt-2 text-sm text-text-primary">
                     {features.map((feat, idx) => (
                       <li key={idx} className="flex items-start gap-2">
                         <AppIcon
                           name="check"
                           size={16}
-                          color="var(--token-semantic-colors-positive)"
+                          color="var(--token-semantic-colors-feedback-success-text)"
                         />
-                        <span>{String(feat)}</span>
+                        <span>{feat}</span>
                       </li>
                     ))}
                   </ul>
@@ -230,32 +378,87 @@ export function PlansClient() {
         })}
       </div>
 
+      {/* Detailed Feature & Limit Matrix */}
+      {sortedPlans.length > 0 ? (
+        <Card variant="outlined" padding="lg" className="space-y-4">
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            Plan Limits & Feature Comparison
+          </Typography>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Capability</TableHead>
+                {sortedPlans.map((p) => (
+                  <TableHead key={p.key} className="text-center">
+                    {p.name}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {ENFORCED_LIMIT_CATALOG.map((limitKey) => (
+                <TableRow key={limitKey}>
+                  <TableCell className="font-medium">
+                    {LIMIT_LABELS[limitKey] || limitKey}
+                  </TableCell>
+                  {sortedPlans.map((p) => (
+                    <TableCell key={p.key} className="text-center tabular-nums">
+                      {formatLimitValue(p.limits?.[limitKey])}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+              {ENFORCED_FEATURE_CATALOG.map((featKey) => (
+                <TableRow key={featKey}>
+                  <TableCell className="font-medium">
+                    {FEATURE_LABELS[featKey] || featKey}
+                  </TableCell>
+                  {sortedPlans.map((p) => {
+                    const enabled = Boolean(p.features?.[featKey]);
+                    return (
+                      <TableCell key={p.key} className="text-center">
+                        {enabled ? '✓' : '—'}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </Card>
+      ) : null}
+
       <Modal
         isOpen={Boolean(checkoutPlan)}
         onClose={() => setCheckoutPlan(null)}
         title={`Upgrade to ${checkoutPlan?.name || ''}`}
-        description="Confirm billing cycle before launching secure checkout."
+        size="sm"
       >
         {checkoutPlan && (
           <div className="space-y-4">
             <Card variant="outlined" padding="md">
-              <div className="flex justify-between text-sm tabular-nums">
-                <span className="text-text-secondary">Selected Cycle</span>
-                <span className="font-bold text-text-primary">
-                  {formatCurrency(getPlanPrice(checkoutPlan), currency)} / {billingCycle}
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-text-secondary">
+                  Billing ({billingCycle === 'year' ? 'Annual' : 'Monthly'})
+                </span>
+                <span className="font-bold text-text-primary tabular-nums">
+                  {formatCurrency(
+                    getPlanPrice(checkoutPlan).amount,
+                    getPlanPrice(checkoutPlan).currency,
+                  )}
                 </span>
               </div>
             </Card>
             <div className="flex justify-end gap-2">
               <Button variant="outline" onClick={() => setCheckoutPlan(null)}>
-                Cancel
+                {t('common.cancel')}
               </Button>
               <Button
                 variant="primary"
                 isLoading={isProcessing}
-                onClick={() => void handleConfirmCheckout()}
+                onClick={handleConfirmCheckout}
               >
-                Confirm Checkout
+                Continue to Checkout
               </Button>
             </div>
           </div>

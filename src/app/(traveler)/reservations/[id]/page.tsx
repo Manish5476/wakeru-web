@@ -24,6 +24,7 @@ export default function ReservationDetailPage() {
   const reservationId = typeof params?.id === 'string' ? params.id : '';
 
   const [tripModalOpen, setTripModalOpen] = useState(false);
+  const [pinModalOpen, setPinModalOpen] = useState(false);
 
   const {
     data: reservation,
@@ -80,6 +81,18 @@ export default function ReservationDetailPage() {
       (reservation as { priceSnapshotMinor?: number }).priceSnapshotMinor ??
       0) / 100;
   const currency = reservation.currency || 'INR';
+  const digitalKeyCode =
+    reservation.digitalKey?.code ||
+    reservation.digitalKey?.pin ||
+    reservation.bookingReference ||
+    reservation.id;
+  const inferredCategory = (() => {
+    const raw = String(business?.category || '').toLowerCase();
+    if (raw.includes('restaurant') || raw.includes('cafe') || raw.includes('dining')) return 'food';
+    if (raw.includes('cab') || raw.includes('rental') || raw.includes('transport')) return 'transport';
+    if (raw.includes('tour') || raw.includes('activity')) return 'activity';
+    return 'stay';
+  })();
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -93,14 +106,24 @@ export default function ReservationDetailPage() {
           Back
         </Button>
 
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setTripModalOpen(true)}
-          leftIcon={<AppIcon name="plus" size={16} />}
-        >
-          Log as Trip Expense
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setPinModalOpen(true)}
+            leftIcon={<AppIcon name="map-pin" size={16} />}
+          >
+            Pin to Trip Itinerary
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setTripModalOpen(true)}
+            leftIcon={<AppIcon name="plus" size={16} />}
+          >
+            Split with Group
+          </Button>
+        </div>
       </div>
 
       {/* Voucher Hero */}
@@ -130,6 +153,34 @@ export default function ReservationDetailPage() {
           )}
         </div>
       </GlassCard>
+
+      {/* Check-in Pass & Digital Key */}
+      <Card variant="outlined" padding="md" className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <AppIcon name="qr-code" size={20} color="primary" />
+            <div>
+              <Typography variant="body" weight="bold" color="textPrimary">
+                Check-in Pass &amp; Digital Key
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Present this reference code at venue check-in
+              </Typography>
+            </div>
+          </div>
+          <Badge variant="info" size="md">
+            {digitalKeyCode}
+          </Badge>
+        </div>
+        {reservation.digitalKey?.wifiSsid && (
+          <Typography variant="caption" color="textSecondary">
+            Wi-Fi: {reservation.digitalKey.wifiSsid}
+            {reservation.digitalKey.wifiPassword
+              ? ` · Password: ${reservation.digitalKey.wifiPassword}`
+              : ''}
+          </Typography>
+        )}
+      </Card>
 
       <Card variant="outlined" padding="md">
         <div className="divide-y text-sm" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
@@ -179,8 +230,8 @@ export default function ReservationDetailPage() {
       <Modal
         isOpen={tripModalOpen}
         onClose={() => setTripModalOpen(false)}
-        title="Log Reservation to Trip"
-        description="Select a trip to prefill this reservation into a split expense."
+        title="Split Reservation with Trip"
+        description="Select a trip to prefill this reservation into a shared split expense."
       >
         <div className="space-y-2">
           {trips.length === 0 ? (
@@ -196,7 +247,43 @@ export default function ReservationDetailPage() {
                   const title =
                     reservation.businessName || business?.businessName || 'Booked Stay';
                   router.push(
-                    `/trips/${trip._id}/expenses/add?title=${encodeURIComponent(title)}&amount=${encodeURIComponent(String(totalMajor || 0))}&category=stay`,
+                    `/trips/${trip._id}/expenses/add?title=${encodeURIComponent(title)}&amount=${encodeURIComponent(String(totalMajor || 0))}&category=${inferredCategory}`,
+                  );
+                }}
+                className="flex w-full items-center justify-between rounded-xl border p-3 text-left"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <Typography variant="body" weight="semibold" color="textPrimary">
+                  {trip.title}
+                </Typography>
+                <AppIcon name="chevron-right" size={16} />
+              </button>
+            ))
+          )}
+        </div>
+      </Modal>
+
+      <Modal
+        isOpen={pinModalOpen}
+        onClose={() => setPinModalOpen(false)}
+        title="Pin Reservation to Trip Itinerary"
+        description="Choose a trip to add this venue as an itinerary stop."
+      >
+        <div className="space-y-2">
+          {trips.length === 0 ? (
+            <Button variant="primary" onClick={() => router.push('/trips/create')}>
+              Create a Trip First
+            </Button>
+          ) : (
+            trips.map((trip) => (
+              <button
+                key={trip._id}
+                type="button"
+                onClick={() => {
+                  const stopTitle =
+                    reservation.businessName || business?.businessName || 'Booked Stop';
+                  router.push(
+                    `/trips/${trip._id}/stops/add?name=${encodeURIComponent(stopTitle)}`,
                   );
                 }}
                 className="flex w-full items-center justify-between rounded-xl border p-3 text-left"

@@ -165,4 +165,32 @@ export const queryKeys = {
     mine: ['community', 'mine'] as const,
     detail: (slug: string) => ['community', 'detail', slug] as const,
   },
+  dashboard: {
+    all: ['dashboard'] as const,
+  },
+  insights: {
+    all: ['insights'] as const,
+    trip: (tripId: string) => ['trip-insights', tripId] as const,
+    tripCompare: (tripId: string) => ['insights', 'trip-compare', tripId] as const,
+    groupCompare: (tripId: string) => ['insights', 'group-compare', tripId] as const,
+    trends: ['insights', 'trends'] as const,
+    quickStats: ['insights', 'quick-stats'] as const,
+  },
+  masterAdmin: {
+    all: ['masterAdmin'] as const,
+    stats: ['masterAdmin', 'stats'] as const,
+    items: (filters?: Record<string, unknown>) =>
+      ['masterAdmin', 'items', filters ?? {}] as const,
+    categoryConfig: (slug: string) =>
+      ['masterAdmin', 'categoryConfig', slug] as const,
+  },
+  regions: {
+    all: ['regions'] as const,
+    config: ['regions', 'config'] as const,
+  },
+  devLogs: {
+    all: ['devLogs'] as const,
+    list: (params?: Record<string, unknown>) =>
+      ['devLogs', 'list', params ?? {}] as const,
+  },
 } as const;

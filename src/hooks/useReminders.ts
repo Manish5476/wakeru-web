@@ -86,6 +86,7 @@ export function usePauseReminder() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['reminders'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -97,6 +98,7 @@ export function useResumeReminder() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['reminders'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -114,6 +116,7 @@ export function useCancelReminder() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['reminders'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

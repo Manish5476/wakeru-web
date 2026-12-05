@@ -78,6 +78,8 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
   const canCancel = status === 'REQUESTED' || status === 'PENDING';
   const canCheckout = status === 'ACCEPTED';
   const reservationId = (booking as { reservationId?: string }).reservationId;
+  const statusHistory = booking.statusHistory || [];
+  const TIMELINE_STEPS = ['REQUESTED', 'ACCEPTED', 'CONFIRMED', 'COMPLETED'];
 
   const handleCancel = () => {
     showConfirmDialog({
@@ -101,13 +103,39 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
       { bookingRequestId: booking.id, paymentMode },
       {
         onSuccess: (res) => {
+          const payload = (res as {
+            data?: {
+              requiresGatewayCheckout?: boolean;
+              checkoutUrl?: string;
+              gatewayUrl?: string;
+              reservation?: { id?: string };
+            };
+            requiresGatewayCheckout?: boolean;
+            checkoutUrl?: string;
+            gatewayUrl?: string;
+            reservation?: { id?: string };
+          } | undefined);
+
+          const gatewayFlag =
+            payload?.data?.requiresGatewayCheckout ?? payload?.requiresGatewayCheckout;
+          const gatewayRedirect =
+            payload?.data?.checkoutUrl ??
+            payload?.data?.gatewayUrl ??
+            payload?.checkoutUrl ??
+            payload?.gatewayUrl;
+
           setCheckoutOpen(false);
+
+          if (gatewayFlag && gatewayRedirect && typeof window !== 'undefined') {
+            showToast.info('Redirecting to Gateway', 'Complete online payment in the gateway window.');
+            window.open(gatewayRedirect, '_blank', 'noopener,noreferrer');
+            void refetch();
+            return;
+          }
+
           showToast.success('Booking Confirmed', 'Your reservation pass is active.');
           void refetch();
-          const resvId =
-            (res as { reservation?: { id?: string }; data?: { reservation?: { id?: string } } })
-              ?.reservation?.id ||
-            (res as { data?: { reservation?: { id?: string } } })?.data?.reservation?.id;
+          const resvId = payload?.reservation?.id || payload?.data?.reservation?.id;
           if (resvId) {
             router.push(`/reservations/${resvId}`);
           }
@@ -196,6 +224,53 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
           )}
         </div>
       </GlassCard>
+
+      {/* Booking Status Timeline */}
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <Typography variant="caption" weight="semibold" color="textSecondary">
+          BOOKING PROGRESS TIMELINE
+        </Typography>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {TIMELINE_STEPS.map((step) => {
+            const reached =
+              status === step ||
+              TIMELINE_STEPS.indexOf(status) >= TIMELINE_STEPS.indexOf(step);
+            return (
+              <div
+                key={step}
+                className="rounded-xl border px-3 py-2 text-center"
+                style={{
+                  borderColor: reached
+                    ? 'var(--token-semantic-colors-accent)'
+                    : 'var(--token-semantic-colors-border-light)',
+                  backgroundColor: reached
+                    ? 'var(--token-semantic-colors-surface-muted)'
+                    : 'var(--token-semantic-colors-surface)',
+                }}
+              >
+                <Typography
+                  variant="caption"
+                  weight={reached ? 'bold' : 'normal'}
+                  color={reached ? 'textPrimary' : 'textSecondary'}
+                >
+                  {step}
+                </Typography>
+              </div>
+            );
+          })}
+        </div>
+        {statusHistory.length > 0 && (
+          <div className="space-y-1 border-t pt-2" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+            {statusHistory.map((h, i) => (
+              <Typography key={i} variant="caption" color="textSecondary" className="block">
+                {h.status} · {h.actor}
+                {h.timestamp ? ` (${formatDate(h.timestamp)})` : ''}
+                {h.reason ? ` — ${h.reason}` : ''}
+              </Typography>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {booking.notes && (
         <Card variant="outlined" padding="md">

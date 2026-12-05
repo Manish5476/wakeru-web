@@ -36,7 +36,13 @@ function getStatusVariant(status: string) {
 }
 
 function getTravelerName(booking: BookingRequest) {
-  return booking.travelerName || booking.travelerEmail || `Traveler ${booking.travelerHash.slice(-6)}`;
+  return (
+    booking.travelerName ||
+    booking.travelerEmail ||
+    (booking.travelerHash
+      ? `Traveler ${booking.travelerHash.slice(-6)}`
+      : `Traveler ${String(booking.id || '').slice(-6) || 'Guest'}`)
+  );
 }
 
 function displayValue(value: unknown): string {
@@ -339,7 +345,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
                   <TableCell className="!px-3 !py-2.5">
                     <p className="text-xs font-semibold text-primary">{getTravelerName(booking)}</p>
                     <p className="mt-0.5 text-[10px] text-tertiary">
-                      #{booking.bookingReference || booking.id.slice(-6)}
+                      #{booking.bookingReference || String(booking.id || '').slice(-6)}
                     </p>
                   </TableCell>
                   <TableCell className="!px-3 !py-2.5">
@@ -379,7 +385,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
         <BusinessDetailDrawer
           eyebrow={`Booking request · ${getStatus(selectedBooking)}`}
           title={getTravelerName(selectedBooking)}
-          subtitle={`Ref #${selectedBooking.bookingReference || selectedBooking.id.slice(-6)}`}
+          subtitle={`Ref #${selectedBooking.bookingReference || String(selectedBooking.id || '').slice(-6)}`}
           onClose={() => setSelectedBookingId(null)}
           headerActions={<Badge variant={getStatusVariant(selectedStatus)}>{getStatus(selectedBooking)}</Badge>}
           footer={bookingActions}

@@ -82,13 +82,14 @@ const TRAVELER_SECTIONS: NavSection[] = [
   {
     id: 'analytics',
     title: 'Analytics & Account',
-    count: 4,
+    count: 5,
     defaultOpen: false,
     items: [
       { id: 'analytics', label: 'Analytics', icon: 'bar-chart-2', route: '/analytics' },
       { id: 'insights', label: 'Insights', icon: 'sparkles', route: '/insights', tag: 'pro' },
       { id: 'appearance', label: 'Appearance', icon: 'palette', route: '/appearance' },
       { id: 'plans', label: 'Plans & Billing', icon: 'tag', route: '/plans' },
+      { id: 'privacy', label: 'Privacy & Security', icon: 'lock', route: '/privacy' },
     ],
   },
 ];

@@ -1,73 +1,64 @@
-# Native API contract inventory
+# API Contract Specification (`TripSplitNative` + `wakeru` Backend <-> `wakeru-web` BFF)
 
-This inventory is based on the referenced callers and wrappers in
-`TripSplitNative/apps/mobile/src/services/api`, `src/core/api/services`,
-`src/core/network/HttpClient.ts`, and
-`src/features/authentication/infrastructure/authRepository.ts`. Dynamic path
-segments use `{name}` notation. It documents the mobile client contract, not
-an independently verified backend specification.
+Verified against:
+- `d:\Split\New\wakeru\src\app.ts` and route/controller/validator modules
+- `d:\Split\New\TripSplitNative\apps\mobile\src\services\api\*` & `src\core\api\services\*`
+- `d:\Split\New\wakeru-web\src\app\api\v1\**` & `src\api\*`
 
-## Client-level contract
+---
 
-| Native client | Callers | Authentication and retry | Idempotency | Error and pagination contract |
-|---|---|---|---|---|
-| `src/services/api/client.ts` | Screen-level hooks, screens, stores, sync engine, and local/vendor APIs | Reads tokens from native storage, attaches `Authorization: Bearer`, uses a single-flight refresh on 401, and retries the original request once after refresh. Also retries eligible transient failures. | Adds `Idempotency-Key` to POST, PUT, PATCH, and DELETE unless supplied. Multipart upload adds its own key. | Normalizes errors to `ApiError(message, statusCode, code, details)`. Its `PaginatedResponse<T>` has optional domain arrays (`expenses`, `notifications`, `receipts`, `trips`, `users`), `totalAmount`, and `pagination { total, page, limit, pages, hasMore? }`. |
-| `src/core/api/services/client.ts` | Core feature hooks and remote data sources | Reads tokens from `SecureStorage`, attaches bearer auth, uses single-flight refresh on 401, and retries the original request once. | Adds `Idempotency-Key` to POST, PUT, PATCH, and DELETE; upload adds a key. | Normalizes to the same `ApiError` fields. Its `PaginatedResponse<T>` instead declares `data?: T[]` plus `pagination { total, page, limit, pages, hasMore? }`. |
-| `src/core/network/HttpClient.ts` | `createAuthRepository` through `AppServices` | Uses an injected token provider; refreshes once after 401. Retries eligible GET/HEAD network, server, and rate-limited failures up to two retries. | Does not add an idempotency key. | Normalizes to `ApiError` with `kind`, optional status and request ID. It returns the upstream JSON body directly to the repository. |
+## 1. Transport, BFF & Identity Rules
 
-Both Axios service clients use the native `/api/v1` base URL and expect the
-common envelope `{ success, message?, data?, error?: { code, message, details? }, timestamp }`.
-Many endpoint wrappers use `any`; where no response schema is declared, the
-response below is recorded as `ApiResponse<any>` rather than inferred from the
-endpoint name.
+1. **Client-to-BFF Transport (`src/api/client.ts`)**:
+   - All browser calls hit same-origin `/api/v1/*` with `credentials: 'include'`.
+   - Browser sends `X-Region-Code` (`IN|US|EU|SEA`, synced via cookie `wakeru_region_code`), `X-Request-Id`, and automatic `Idempotency-Key` (`crypto.randomUUID()`) on `POST`, `PUT`, `PATCH`, `DELETE`.
+   - `HttpOnly` cookies (`wakeru_access_token`, `wakeru_refresh_token`, `wakeru_vendor_token`, `wakeru_payout_stepup`) never leak into client JSON or `localStorage`.
+   - Single-flight refresh on `401` (`POST /api/v1/auth/refresh-token`), with max 1 retry after refresh; transient retries (`502/503/504`, network) apply on idempotent reads or requests with explicit idempotency key.
+   - Error normalization: always `{ statusCode, code, message, details?, requestId? }`.
+2. **Identity Separation**:
+   - `user._id` / `user.id`: Wakeru backend user ID used in API params/bodies and React Query keys.
+   - `user.firebaseUid`: Firebase Auth UID only; NEVER mix or substitute into `_id`.
 
-## Referenced endpoint families
+---
 
-| Native client / module | Method and path | Request body or query | Declared response | Auth, idempotency, pagination, errors |
-|---|---|---|---|---|
-| `HttpClient` via `authRepository.ts` | `POST /auth/login`; `POST /auth/refresh-token`; `POST /auth/logout` | Login `{ idToken }`; refresh/logout `{ refreshToken }` | Login accepts `{ data: { user, tokens } }` or root `{ user, tokens }`; refresh accepts `{ data: tokens }` or root `{ tokens }`; logout is void. Login maps backend `id` or `_id` to the domain `UserId`. | Login is unauthenticated; refresh/logout use the refresh token. No idempotency key. `ApiError` kind normalization; no pagination. |
-| `services/api/auth.api.ts` and `core/api/services/auth.api.ts` | `POST /auth/register`; `POST /auth/login`; `POST /auth/send-password-reset` **or** `POST /auth/forgot-password`; `POST /auth/send-verification-email`; `POST /auth/refresh-token`; `POST /auth/logout`; `POST /auth/logout-all`; `GET /auth/sessions`; `GET /auth/me`; `PATCH /auth/me`; `PUT /auth/me/active-mode`; password set/change; 2FA verify/status/setup/confirm/disable/backup-code regeneration; preferences; UPI; FCM token; account deletion | ID token and optional registration metadata; email; refresh token; profile/preference data; password/2FA payloads; active mode; UPI ID; FCM token | `ApiResponse<AuthResult>`, profile/session/preferences/token/2FA result types where declared; otherwise `ApiResponse<void>`. | Login/register/reset/verification/refresh are public operations; profile, preferences, sessions, 2FA settings, UPI, FCM, and account operations require a session. Service clients attach idempotency to writes. No pagination. **Reset path conflicts; see “Unresolved native disagreements.”** |
-| `services/api/trips.api.ts` and `core/api/services/trips.api.ts` | `GET /trips/templates`; `POST /trips/template/{template}`; trip create/list/detail/update/archive/unarchive/permanent delete; summary/insights/story; stops create/update/rate/reorder/delete; members list/add/role/remove; `GET|POST /trips/join/{inviteCode}`; invite generate/delete; join requests list/approve/reject; planning sections, budget, checklist, itinerary, flights, accommodation, transport, packing, documents, contacts, progress, summary, activate, complete | GET filters are `params`; writes pass `data`, IDs, section names, or action-specific objects. Several wrappers declare `data: any`. | `ApiResponse` with trip, member, plan, join-request, or summary data where typed; several responses are `any`. Trip/expense lists use the native pagination envelope where declared. | Session bearer for trip operations; service-client mutation idempotency and normalized `ApiError`. A transport-update operation exists only in the screen-level tree. |
-| `services/api/expenses.api.ts` and `core/api/services/expenses.api.ts` | `POST /expenses`; list by stop/trip/mine; detail/update/archive/unarchive/permanent delete; pay a split; trip analytics; add/delete comments | Create/update use `data`; lists use `params`; split payment `{ paymentId? }`; comment `{ text }`. | `ApiResponse<{ expense }>`; paginated expense responses for lists; analytics/comments are `any`. | Authenticated. Mutations receive service-client idempotency. Pagination uses each client’s distinct `PaginatedResponse<T>` declaration. |
-| `services/api/finance.api.ts` and `core/api/services/finance.api.ts` | Dashboard, analytics, trends, sync trips, transactions, budgets, bills, goals, debts, categories, tags, exports, monthly/yearly reports; screen-level tree additionally exposes lending list/detail/summary/create/repay and `/finance/overview` | GET filters use `params`; writes use `data`, `{ tripId }`, `{ ids }`, and endpoint-specific payloads. Export uses query params and a blob response. | `ApiResponse` with typed transaction/budget/bill/goal/lending results where declared; several `any` results. | Authenticated. Writes get idempotency. List endpoints pass through pagination when declared; response shape is not uniform across all finance wrappers. The core tree does not expose lending or overview wrappers. |
-| `services/api/settlements.api.ts` and `core/api/services/settlements.api.ts` | Get/calculate settlement; payment; body- and URL-based confirmation; dispute; settle/reject/remind; settle all/selected; retry; export; history; mine. Screen-level tree additionally exposes `POST /settlements/trip/{tripId}/transactions/{transactionId}/revert`. | Payment `{ transactionId }`; confirm `{ transactionId }` or `{ notes? }`; reject `{ reason }`; settle selected `{ transactionIds }`; retry `{ transactionId }`; export `{ format }`; revert `{ reason? }`. | `ApiResponse<{ settlement, summary? }>` or transaction/payment results where typed; remaining methods use `any`. | Authenticated. Mutation idempotency applies. No consistent pagination type is declared for settlement history. Revert is called by the screen-level hook but is absent from the core wrapper. |
-| `services/api/friends.api.ts` and `core/api/services/friends.api.ts` | Request/accept/decline/remove; list, pending requests, search, suggestions, check/details; block/mute; trip invites and responses | Request `{ toUserId, message? }`; searches use query params; trip invite methods accept typed payloads. | `ApiResponse` with friend/request/invite results; some `any`. | Authenticated except any public search behavior must be confirmed at the backend. Mutations get idempotency. |
-| `services/api/invitations.api.ts` and `core/api/services/invitations.api.ts` | Pending/send/accept/decline; screen-level tree additionally has sent-list and cancel | Send accepts `{ tripId, toUserId?, email?, message? }` in screen-level tree; core requires `tripId`, `toUserId`, optional message. | `ApiResponse<{ invitations }>` / `{ invitation }>` or void. | Authenticated. Mutations get idempotency. `getSent` and cancel are called by `hooks/useInvitations.ts` but are absent from the core wrapper. |
-| `services/api/notifications.api.ts` and `core/api/services/notifications.api.ts` | List, unread count, stats, read one/by type/all, delete one, clear all, delete old, admin broadcast. Screen-level tree also has admin permission check. | Query `params`; read-by-type `{ type }`; delete-old `{ days }`; screen-level broadcast `{ version?, title?, message?, link, forceUpdate? }`; core broadcast `{ password, link }`. | `ApiResponse` with unread count/stats/broadcast result where declared; otherwise `any` or void. | Authenticated except backend-defined broadcast permission checks. Mutations get idempotency. Notification-list pagination is not strongly typed. Clear-all path and broadcast body disagree. |
-| `services/api/reminders.api.ts` and `core/api/services/reminders.api.ts` | List/incoming/by-trip; create generic, settlement, budget, and ping reminders; pause/resume/cancel | GET filters use `params`; writes use endpoint-specific data; cancel accepts reason query. | `ApiResponse` with reminder data or void; several `any`. | Authenticated; mutation idempotency applies. List pagination is weakly typed. |
-| `services/api/upload.api.ts` and `core/api/services/upload.api.ts` | `POST /receipts/upload`; receipt list/trip/detail/delete/reprocess/convert | Multipart form for upload; list filters; convert `{ tripId }`. | `ApiResponse` with receipt data/list where declared; upload progress is reported by the wrapper. | Authenticated; upload sends bearer and idempotency key. Receipt lists use pagination where declared. |
-| `services/api/users.api.ts` and `core/api/services/users.api.ts` | User search/profile/stats/preferences/role; banking and linked accounts; deactivate/reactivate/delete; profile-picture upload; FCM token | Search uses query params; profile/preferences/role use `data`; deactivate `{ reason }`; token `{ token }`; multipart picture upload. | `ApiResponse` with user/preferences/stats/account data where typed; otherwise `any` or void. | Authenticated except backend-defined search/public profile routes. Mutations and uploads get idempotency. Search is paginated where declared. |
-| `services/api/person.api.ts`, `core/api/services/person.api.ts`, `ledger.api.ts`, `insights.api.ts`, dashboard APIs | Person profile/detail/expenses/trips/activity/settlement; ledger balances/breakdown; dashboard; trip/group comparisons, trends, quick stats | IDs in paths; query params on list/report calls. | `ApiResponse` with named person/ledger/dashboard results where typed; otherwise `any`. | Session bearer is attached when present; server-side public access is not specified in wrappers. Mutations are not present in this family. Pagination is endpoint-specific and often untyped. |
-| `services/api/location.api.ts`, `community.api.ts`, achievements, feedback, config, subscription APIs | Location reverse-geocode/search/nearby-stop/suggestions/countries/currency; community blueprint create/list/mine/detail/clone/visibility/delete; achievements; feedback; flags/regions; subscription/admin-plan routes | GET filters use query params; writes pass typed or `any` payloads; feedback and profile/receipt uploads use multipart. | Typed blueprint, flags, and subscription envelopes where declared; other responses often `any`. | GET access may be public or authenticated depending on backend; wrappers do not encode that policy. Mutations get idempotency. Pagination is not uniform. |
-| `services/api/local/{discover,master,vendor,admin}.api.ts` | `/discover/*`, `/master/*`, `/services/types`, `/vendor/*`, `/admin/*`: discovery, booking/holds, reviews, conversations, master geo/FX data, vendor businesses/services/media/offers/leads/bookings/payouts/organization, admin queues and moderation | GET filters use query params; mutations pass endpoint-specific data; uploads use multipart. | Mostly `ApiResponse<any>`; some typed wrappers. | Vendor/admin routes use role-scoped auth; discovery/master routes may be public. The native wrapper does not consistently declare per-endpoint auth or pagination. Mutation idempotency is client-level. |
+## 2. Backend vs Client Discrepancies Fixed in Step 2
 
-## Native disagreements and web mapping constraints
-
-| Operation | Screen-level `services/api` contract | `core/api/services` contract | Observed caller / status |
+| Endpoint / Group | Discrepancy Observed | Authoritative Backend Contract (`d:\Split\New\wakeru`) | Web Action Required |
 |---|---|---|---|
-| Forgot password | `POST /auth/send-password-reset` with `{ email }` | `POST /auth/forgot-password` with `{ email }` | Both wrapper trees are called from auth flows. The web target uses `/auth/send-password-reset`, matching the screen-level native caller and backend canonical handler; the backend also registers `/forgot-password` as an alias. |
-| Clear all notifications | `DELETE /notifications/clear-all` | `DELETE /notifications` | User selected the screen-level route, matching the native notifications screen. |
-| Admin broadcast | Same `POST /notifications/admin/broadcast-update` path; body `{ version?, title?, message?, link, forceUpdate? }` | Same path; body `{ password, link }` | User selected the screen-level request body. This preserves the native admin modal payload; backend validation/handling must be checked against this selected contract. |
-| Transport update | `PATCH /trips/{tripId}/plan/transport/{transportId}` with `data` | No update wrapper; only add and delete are present | `hooks/useTravelPlan.ts` calls the screen-level update method. Porting the screen-level route preserves the observed caller. |
-| Invite lookup | `GET /trips/join/{inviteCode}` exists only in screen-level wrapper | No lookup wrapper; both trees expose `POST /trips/join/{inviteCode}` | The join mutation is called by `hooks/useTrips.ts`; the GET wrapper has no confirmed caller in the search. |
-| Finance lending/overview | Lending list/detail/summary/create/repay and `GET /finance/overview` | No matching wrappers | `hooks/useFinance.ts` calls the screen-level operations. No same-operation path conflict, but the core tree has a coverage gap. |
-| Invitations | Sent-list and cancel endpoints exist in screen-level wrapper | No matching wrappers | `hooks/useInvitations.ts` calls both screen-level operations. |
-| Settlement revert | `POST /settlements/trip/{tripId}/transactions/{transactionId}/revert` | No matching wrapper | `hooks/useSettlements.ts` calls the screen-level operation. |
+| `GET /trips/[id]/expenses` (BFF) | `src/app/api/v1/trips/[id]/expenses/route.ts` called `/trips/${id}/expenses` (`404`) | Mounted at `GET /api/v1/expenses/trip/${tripId}` (`POST /expenses`) | Fix BFF route to forward to `/expenses/trip/${id}` (or use `/expenses/trip/:id`). |
+| `GET /trips/[id]/settlements` (BFF) | `src/app/api/v1/trips/[id]/settlements/route.ts` called `/trips/${id}/settlements` (`404`) | Mounted at `GET /api/v1/settlements/trip/${tripId}` | Fix BFF route to forward to `/settlements/trip/${id}`. |
+| `POST /friends/trip-invite` | Native & Web sent `{ friendUserId, tripId, message }` (`400`) | `friends.validation.ts:28-32`: `{ tripId: mongoId, friendUids: firebaseUid[], message? }` | Update `friendsApi.inviteToTrip` payload & add backward-compat adapter. |
+| `POST /friends/trip-invite/respond` | Native & Web sent `{ inviteId, status }` (`400`) | `friends.validation.ts:34-38`: `{ tripId: mongoId, response: 'interested'\|'going'\|'maybe'\|'declined', inviterUid: firebaseUid }` | Update `friendsApi.respondToTripInvite` payload. |
+| `POST /discover/businesses/:id/report` | Native & Web sent `{ reason, details }` | `advertisement.validators.ts:358-363`: `{ issueType: 'fake_info'\|'closed'\|'inappropriate'\|'other', details? }` | Update `discoverApi.reportBusiness` payload to send `issueType` (+ `details`). |
+| `GET /location/search` / `nearby` / `reverse` | Native reads `res.data.results`; Web read `Array.isArray(res.data)` | Normalize `{ results: LocationResult[] } \| LocationResult[]` cleanly | Update `locationApi` parser + Zod schema + consumers (`CreateTrip`, `StopForm`). |
+| `PATCH /trips/:id/stops/:stopId/exchange-rate` | Native sends `{ currentExchangeRate }`; Web sent `{ rate, exchangeRate }` | Send `{ currentExchangeRate }` (and preserve compatibility) | Align `StopDetailsClient` + `tripsApi.updateStopExchangeRate`. |
+| `GET /settlements/mine` | Native reads `{ transactions, summary }`; Web read `{ toReceive, toPay }` vs `settlements` | Support normalizing `{ transactions?, settlements?, toReceive?, toPay?, summary? }` safely | Fix `settlementsApi.getMySettlements` + Zod schema + `SettlementsListClient`. |
+| `GET /finance/lending/:id` | Web `useLendingDetails` unwrapped `.record` causing `debt`/`repayments` undefined | Preserve `{ debt, repayments, record }` shape cleanly | Fix `useLendingDetails` + `TransactionDetailsClient`. |
+| `GET /insights/*` | Web expected flat string `topCategory` & `{ userShare, groupAverage, percentile }` | Backend returns `{ predictions?, spendingPatterns?, categoryInsights?, memberInsights?, recommendations?, topCategory?, groupComparison? }` | Align `insightsApi` + Zod parser + `InsightsClient` / `TripInsightsClient` + queryKey `['trip-insights', id]`. |
+| `GET /vendor/businesses/:id/reservations` | Backend returns `{ data: { reservations, pagination } }` | Typed `{ reservations, pagination }` + unwrap helper | Fix `vendorApi.getReservations` Zod parser. |
+| `GET /discover/traveler/bookings` | Backend returns `{ data: { bookings, pagination } }` | Typed `{ bookings, pagination }` + unwrap helper | Fix `discoverApi.getTravelerBookings` Zod parser. |
+| `GET /vendor/ledger` | Backend returns `{ data: { items, total, page, limit } }` | Normalize pagination `{ page, limit, total, totalPages }` | Fix `vendorApi.getWalletLedger` Zod parser. |
+| `GET /admin/reviews/reports` | Backend defaults `status='PENDING'` while DB saves `'pending'` | Pass `status` lowercase (`'pending'`) or `'all'` explicitly | Fix `adminApi.getReportedReviews` & `/admin/reviews/reports` UI. |
+| `GET /admin/plans/audit-logs` | Backend `/plans/:id` shadows `/plans/audit-logs` (`500`) | Handle HTTP error gracefully on client & display clear message instead of crashing | Handle cleanly in `subscriptionApi.adminGetAuditLogs`. |
+| `GET /health` vs `GET /dev/logs` | Render health endpoint lives at root `/health` (`API_BASE_URL` without `/api/v1`) whereas `/api/v1/health` is `404` | Web `/api/health` is Next probe; `DevLogsClient` should call `GET /dev/logs` & `DELETE /dev/logs` | Wire `DevLogsClient` to `/dev/logs` + client `appLogger`. |
+| `PUT /vendor/payouts` | BFF enforces `wakeru_payout_stepup` cookie (`POST /vendor/payouts/step-up`) | Verify step-up before saving payout settings in UI | Call `vendorApi.verifyPayoutStepUp()` cleanly in `VendorPayouts`. |
 
-Login and refresh have the same paths and request inputs across the native
-auth paths, but response normalization differs: the domain repository accepts
-nested or root token/user envelopes, while the older service wrapper assumes
-the common `ApiResponse` envelope. The web BFF should normalize both known
-shapes, not assume a single unverified response layout.
+---
 
-## Identity rules
+## 3. Domain API Groups & Money Units
 
-- `firebaseUid` is the Firebase Authentication UID; it is not the backend user
-  identifier.
-- Backend user identity is the API `id` or MongoDB `_id`; native auth mapping
-  uses `id ?? _id` for its domain `UserId`.
-- Keep both values as separately named fields in web types and session
-  responses. Use the backend ID for Wakeru user/trip/member/expense endpoints
-  and query keys; use `firebaseUid` only for Firebase identity operations.
-- Never populate backend `id`/`_id` from Firebase `uid`, or use Firebase UID
-  as a fallback backend ID.
+| Domain Group | Web Module | Money Units | Pagination Shape |
+|---|---|---|---|
+| `auth` | `src/api/auth.ts` | N/A | N/A |
+| `trips` | `src/api/trips.ts` | Major units (`totalSpent`, `totalBudget`) | `{ trips \| data, pagination: { total, page, limit, pages, hasMore } }` |
+| `expenses` | `src/api/expenses.ts` | Major units (`amountLocal`, `amountBase`, `splits[].amount*`) + integer minor split calc in UI | `{ expenses \| data, totalAmount?, pagination }` |
+| `finance` | `src/api/finance.ts` | Major units (`amount`) | `{ items \| transactions \| bills \| goals, summary?, pagination }` |
+| `settlements` | `src/api/settlements.ts` | Major units (`amount`, `settledAmount`) + integer paise inside `calculateTripSettlement` / UPI | `{ transactions?, settlements?, summary?, pagination? }` |
+| `friends` | `src/api/friends.ts`, `invitations.ts`, `joinRequests.ts`, `person.ts` | Major units (`netBalance`) | `{ friends \| items \| users, pagination }` |
+| `notifications` & `reminders` | `src/api/notifications.ts`, `reminders.ts` | N/A | `{ notifications \| reminders, pagination?, unreadCount? }` |
+| `analytics`, `insights`, `dashboard`, `ledger` | `src/api/{analytics,insights,dashboard,ledger}.ts` | Major units (`totalBase`, `totalPaidBase`) | Single-report objects / `{ items, pagination }` |
+| `community` | `src/api/community.ts` | Minor units (`estimatedTotalMinor`, `estimatedPerPersonMinor`, `currentPriceMinor`) | `{ blueprints, pagination }` |
+| `discover` | `src/api/discover.ts` | Minor units (`basePriceMinor`, `priceSnapshotMinor`, `totalAmountMinor`) | `{ data \| businesses \| bookings, pagination?, meta? }` |
+| `vendor` | `src/api/vendor.ts` | Minor units + BigInt strings (`walletBalanceMinor`, `escrowBalanceMinor`, `grossVolumeMinor`, `basePriceMinor`) | Endpoint-specific `{ items \| requests \| leads \| reservations, pagination \| total }` normalized cleanly |
+| `admin`, `subscription`, `appRelease`, `config` | `src/api/{admin,subscription,appRelease,config}.ts` | Subscriptions in major units (`pricing.amount`, `yearlyAmount`, `tiers`); Marketplace in minor units | `{ data \| plans \| items, pagination? }` |
+| `master` & `region` | `src/api/master.ts`, `location.ts` | Rate floats (`fxRates`), minor prices where applicable | Full arrays (`categories`, `items`, `countries`, `states`, `cities`, `destinations`, `blueprints`) |

@@ -3,6 +3,12 @@ import {
   buildVendorStatusUpdatePayload,
   VendorStatusActionInput,
 } from '@/lib/bookingHelpers';
+import {
+  VendorLedgerEnvelopeSchema,
+  VendorReservationsEnvelopeSchema,
+  normalizePaginationMeta,
+  validateContract,
+} from './schemas';
 import type {
   BookingRequest,
   Business,
@@ -284,10 +290,30 @@ export const localVendorApi = {
     );
   },
 
-  getReservations: (businessId: string) =>
-    apiClient.get<{ success: boolean; data: Reservation[] }>(
-      `/vendor/businesses/${businessId}/reservations`,
-    ),
+  getReservations: async (businessId: string) => {
+    const res = await apiClient.get<{
+      success: boolean;
+      data:
+        | Reservation[]
+        | { reservations: Reservation[]; pagination?: Record<string, unknown> };
+      pagination?: Record<string, unknown>;
+    }>(`/vendor/businesses/${businessId}/reservations`);
+    const validated = validateContract(
+      VendorReservationsEnvelopeSchema,
+      res.data ?? [],
+      `GET /vendor/businesses/${businessId}/reservations`,
+    );
+    const items = Array.isArray(validated)
+      ? (validated as unknown as Reservation[])
+      : ((validated.reservations ?? validated.items ?? []) as unknown as Reservation[]);
+    return {
+      ...res,
+      data: items,
+      pagination: Array.isArray(validated)
+        ? normalizePaginationMeta(res.pagination, items.length)
+        : normalizePaginationMeta(validated.pagination ?? res.pagination, items.length),
+    };
+  },
 
   completeReservation: (reservationId: string) =>
     apiClient.patch<{ success: boolean; data: Reservation }>(
@@ -433,19 +459,44 @@ export const localVendorApi = {
       '/vendor/wallet',
     ),
 
-  getLedger: (page = 1, limit = 25) =>
-    apiClient.get<{
+  getLedger: async (page = 1, limit = 25) => {
+    const res = await apiClient.get<{
       success: boolean;
       data: {
         items: VendorWalletLedgerEntry[];
-        pagination: {
+        total?: number;
+        page?: number;
+        limit?: number;
+        pagination?: {
           page: number;
           limit: number;
           total: number;
           totalPages: number;
         };
       };
-    }>('/vendor/ledger', { params: { page, limit } }),
+    }>('/vendor/ledger', { params: { page, limit } });
+    const validated = validateContract(
+      VendorLedgerEnvelopeSchema,
+      res.data ?? { items: [] },
+      'GET /vendor/ledger',
+    );
+    const items = (validated.items ?? []) as unknown as VendorWalletLedgerEntry[];
+    const pagination = normalizePaginationMeta(
+      validated.pagination ?? {
+        page: validated.page ?? page,
+        limit: validated.limit ?? limit,
+        total: validated.total ?? items.length,
+      },
+      items.length,
+    );
+    return {
+      ...res,
+      data: {
+        items,
+        pagination,
+      },
+    };
+  },
 
   createPayoutBatch: (amountMinor?: string | number) =>
     apiClient.post<{ success: boolean; data: Record<string, unknown> }>(

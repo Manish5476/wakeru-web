@@ -22,6 +22,7 @@ import {
   useSyncTripExpenses,
 } from '@/hooks/useFinance';
 import { formatCurrency, formatDate, formatShortDate } from '@/lib/formatters';
+import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
@@ -97,9 +98,11 @@ const CHART_PALETTE = [
 
 export function FinanceClient() {
   const router = useRouter();
+  const regionCurrency = useRegionStore((s) => s.currency) || 'INR';
   const [activeTab, setActiveTab] = useState<FinanceTabId>('Overview');
   const [includeTripExpenses, setIncludeTripExpenses] = useState(false);
   const [month, setMonth] = useState<string>(currentYM);
+  const [billSearch, setBillSearch] = useState('');
 
   const [budgetModalOpen, setBudgetModalOpen] = useState(false);
   const [budgetInput, setBudgetInput] = useState('50000');
@@ -114,6 +117,13 @@ export function FinanceClient() {
   const [goalModalOpen, setGoalModalOpen] = useState(false);
   const [goalTitle, setGoalTitle] = useState('');
   const [goalTarget, setGoalTarget] = useState('');
+
+  const [contributeTarget, setContributeTarget] = useState<{
+    id: string;
+    title: string;
+    currency: string;
+  } | null>(null);
+  const [contributeAmount, setContributeAmount] = useState('1000');
 
   const [lendingModalOpen, setLendingModalOpen] = useState(false);
   const [lendingType, setLendingType] = useState<'lent' | 'borrowed'>('lent');
@@ -206,7 +216,7 @@ export function FinanceClient() {
       await createBillMutation.mutateAsync({
         title: billTitle.trim(),
         amount: numeric,
-        currency: 'INR',
+        currency: regionCurrency,
         dueDate: billDueDate,
         frequency: 'monthly',
         category: 'bills',
@@ -233,7 +243,7 @@ export function FinanceClient() {
       await createGoalMutation.mutateAsync({
         title: goalTitle.trim(),
         targetAmount: numeric,
-        currency: 'INR',
+        currency: regionCurrency,
         targetDate: new Date(Date.now() + 90 * 86_400_000).toISOString(),
         category: 'travel',
       });
@@ -759,7 +769,7 @@ export function FinanceClient() {
 
       {activeTab === 'Bills' ? (
         <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <Typography variant="subtitle" weight="bold" color="textPrimary">
               Recurring Bills ({bills.length})
             </Typography>
@@ -773,6 +783,15 @@ export function FinanceClient() {
             </Button>
           </div>
 
+          {bills.length > 0 && (
+            <Input
+              placeholder="Search recurring bills..."
+              value={billSearch}
+              onChangeText={setBillSearch}
+              leftIcon={<AppIcon name="search" size={16} />}
+            />
+          )}
+
           {bills.length === 0 ? (
             <EmptyState
               icon="file-text"
@@ -783,7 +802,15 @@ export function FinanceClient() {
             />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {bills.map((bill) => (
+              {bills
+                .filter((bill) =>
+                  !billSearch.trim()
+                    ? true
+                    : (bill.title || '')
+                        .toLowerCase()
+                        .includes(billSearch.trim().toLowerCase()),
+                )
+                .map((bill) => (
                 <Card key={bill._id} variant="outlined" padding="md" className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -885,14 +912,16 @@ export function FinanceClient() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() =>
-                            void contributeGoalMutation.mutateAsync({
+                          onClick={() => {
+                            setContributeAmount('1000');
+                            setContributeTarget({
                               id: goal._id,
-                              data: { amount: 1000 },
-                            })
-                          }
+                              title: goal.title,
+                              currency: goal.currency || regionCurrency,
+                            });
+                          }}
                         >
-                          +₹1,000
+                          Contribute
                         </Button>
                       ) : null}
                     </div>
@@ -1063,13 +1092,86 @@ export function FinanceClient() {
       >
         <form onSubmit={(e) => void handleCreateGoal(e)} className="space-y-4">
           <Input label="Goal Title" value={goalTitle} onChangeText={setGoalTitle} required />
-          <Input label="Target Amount (INR)" type="number" value={goalTarget} onChangeText={setGoalTarget} required />
+          <Input
+            label={`Target Amount (${regionCurrency})`}
+            type="number"
+            value={goalTarget}
+            onChangeText={setGoalTarget}
+            required
+          />
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setGoalModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" loading={createGoalMutation.isPending}>
               Create Goal
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Custom Goal Contribution Modal */}
+      <Modal
+        isOpen={Boolean(contributeTarget)}
+        onClose={() => setContributeTarget(null)}
+        title={`Contribute · ${contributeTarget?.title || 'Savings Goal'}`}
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!contributeTarget) return;
+            const numeric = Number(contributeAmount);
+            if (!Number.isFinite(numeric) || numeric <= 0) {
+              showToast.warning('Invalid Amount', 'Enter a positive contribution amount.');
+              return;
+            }
+            void contributeGoalMutation
+              .mutateAsync({
+                id: contributeTarget.id,
+                data: { amount: numeric },
+              })
+              .then(() => {
+                setContributeTarget(null);
+                showToast.success('Added', 'Goal contribution saved.');
+              })
+              .catch((err) => {
+                showToast.fromError(err, 'Contribution Failed');
+              });
+          }}
+          className="space-y-4"
+        >
+          <Input
+            label={`Amount (${contributeTarget?.currency || regionCurrency})`}
+            type="number"
+            min="1"
+            value={contributeAmount}
+            onChangeText={setContributeAmount}
+            required
+          />
+          <div className="flex flex-wrap gap-2">
+            {[500, 1000, 5000].map((preset) => (
+              <Button
+                key={preset}
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setContributeAmount(String(preset))}
+              >
+                +{formatCurrency(preset, contributeTarget?.currency || regionCurrency)}
+              </Button>
+            ))}
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setContributeTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={contributeGoalMutation.isPending}
+            >
+              Add Contribution
             </Button>
           </div>
         </form>

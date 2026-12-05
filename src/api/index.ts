@@ -26,3 +26,5 @@ export * from './discover';
 export * from './master';
 export * from './vendor';
 export * from './admin';
+export * from './devLogs';
+export * from './schemas';

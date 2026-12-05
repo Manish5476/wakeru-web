@@ -94,7 +94,7 @@ export function useUserProfile() {
   });
 }
 
-export function useUpdateUserProfile() {
+export function useUpdateUserPreferences() {
   const queryClient = useQueryClient();
   const { setUser } = useAuth();
 
@@ -107,7 +107,10 @@ export function useUpdateUserProfile() {
       if (user) {
         setUser(user);
         queryClient.setQueryData(queryKeys.users.profile, user);
+        queryClient.setQueryData(queryKeys.auth.profile, user);
       }
     },
   });
 }
+
+export const useUpdateUserProfile = useUpdateUserPreferences;

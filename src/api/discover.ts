@@ -1,4 +1,11 @@
 import apiClient, { fetchClient } from './client';
+import {
+  BusinessIssueTypeSchema,
+  ReportBusinessPayloadSchema,
+  TravelerBookingsEnvelopeSchema,
+  normalizePaginationMeta,
+  validateContract,
+} from './schemas';
 import type {
   BookingCheckoutResult,
   BookingRequest,
@@ -159,11 +166,38 @@ export const localDiscoverApi = {
       { type, interactionType: type },
     ),
 
-  reportBusiness: (id: string, reason: string, details?: string) =>
-    apiClient.post<{ success: boolean }>(`/discover/businesses/${id}/report`, {
-      reason,
-      details,
-    }),
+  reportBusiness: (
+    id: string,
+    issueTypeOrReason: string,
+    details?: string,
+  ) => {
+    const normalizedLower = String(issueTypeOrReason || '').trim().toLowerCase();
+    const mappedIssueType = BusinessIssueTypeSchema.safeParse(normalizedLower).success
+      ? (normalizedLower as 'fake_info' | 'closed' | 'inappropriate' | 'other')
+      : normalizedLower.includes('fake') || normalizedLower.includes('scam')
+        ? 'fake_info'
+        : normalizedLower.includes('closed')
+          ? 'closed'
+          : normalizedLower.includes('inappropriate') || normalizedLower.includes('spam')
+            ? 'inappropriate'
+            : 'other';
+    const payload = validateContract(
+      ReportBusinessPayloadSchema,
+      {
+        issueType: mappedIssueType,
+        ...(details?.trim()
+          ? { details: details.trim() }
+          : mappedIssueType === 'other' && issueTypeOrReason.trim()
+            ? { details: issueTypeOrReason.trim() }
+            : {}),
+      },
+      `POST /discover/businesses/${id}/report`,
+    );
+    return apiClient.post<{ success: boolean }>(
+      `/discover/businesses/${id}/report`,
+      payload,
+    );
+  },
 
   checkAvailability: (
     businessId: string,
@@ -240,15 +274,34 @@ export const localDiscoverApi = {
       reason ? { reason } : {},
     ),
 
-  getTravelerBookings: (params?: {
+  getTravelerBookings: async (params?: {
     status?: string;
     page?: number;
     limit?: number;
-  }) =>
-    apiClient.get<{ success: boolean; data: BookingRequest[] }>(
-      '/discover/traveler/bookings',
-      params ? { params } : undefined,
-    ),
+  }) => {
+    const res = await apiClient.get<{
+      success: boolean;
+      data:
+        | BookingRequest[]
+        | { bookings: BookingRequest[]; pagination?: Record<string, unknown> };
+      pagination?: Record<string, unknown>;
+    }>('/discover/traveler/bookings', params ? { params } : undefined);
+    const validated = validateContract(
+      TravelerBookingsEnvelopeSchema,
+      res.data ?? [],
+      'GET /discover/traveler/bookings',
+    );
+    const items = Array.isArray(validated)
+      ? (validated as unknown as BookingRequest[])
+      : ((validated.bookings ?? validated.items ?? []) as unknown as BookingRequest[]);
+    return {
+      ...res,
+      data: items,
+      pagination: Array.isArray(validated)
+        ? normalizePaginationMeta(res.pagination, items.length)
+        : normalizePaginationMeta(validated.pagination ?? res.pagination, items.length),
+    };
+  },
 
   getTravelerBookingDetail: (id: string) =>
     apiClient.get<{ success: boolean; data: BookingRequest }>(

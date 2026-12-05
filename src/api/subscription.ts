@@ -4,10 +4,18 @@ import {
   IPlanInput,
   IUserEntitlements,
 } from '@/types/subscription.types';
+import { PlanSchema, validateContract } from './schemas';
 
 export const subscriptionApi = {
   getPublicPlans: async (): Promise<ApiResponse<IPlan[]>> => {
-    return apiClient.get('/subscription/plans');
+    const res = await apiClient.get<ApiResponse<IPlan[]>>('/subscription/plans');
+    const items = Array.isArray(res.data) ? res.data : [];
+    return {
+      ...res,
+      data: items.map((plan) =>
+        validateContract(PlanSchema, plan, 'GET /subscription/plans'),
+      ) as unknown as IPlan[],
+    };
   },
 
   getEntitlements: async (): Promise<ApiResponse<IUserEntitlements>> => {
@@ -50,11 +58,26 @@ export const subscriptionApi = {
   },
 
   adminListPlans: async (): Promise<ApiResponse<IPlan[]>> => {
-    return apiClient.get('/admin/plans');
+    const res = await apiClient.get<ApiResponse<IPlan[]>>('/admin/plans');
+    const items = Array.isArray(res.data) ? res.data : [];
+    return {
+      ...res,
+      data: items.map((plan) =>
+        validateContract(PlanSchema, plan, 'GET /admin/plans'),
+      ) as unknown as IPlan[],
+    };
   },
 
   adminGetPlan: async (id: string): Promise<ApiResponse<IPlan>> => {
-    return apiClient.get(`/admin/plans/${id}`);
+    const res = await apiClient.get<ApiResponse<IPlan>>(`/admin/plans/${id}`);
+    return {
+      ...res,
+      data: validateContract(
+        PlanSchema,
+        res.data,
+        `GET /admin/plans/${id}`,
+      ) as unknown as IPlan,
+    };
   },
 
   adminCreatePlan: async (data: IPlanInput): Promise<ApiResponse<IPlan>> => {

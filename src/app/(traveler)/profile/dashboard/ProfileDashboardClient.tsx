@@ -3,6 +3,8 @@
 import React, { useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDashboard } from '@/hooks/useDashboard';
+import { useSpendingTrends } from '@/hooks/useInsights';
+import { useMyTrips } from '@/hooks/useTrips';
 import { formatCurrency } from '@/lib/formatters';
 import { SimpleBarChart } from '@/components/charts/Charts';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -16,6 +18,25 @@ import { Typography } from '@/design-system/components/Typography';
 export function ProfileDashboardClient() {
   const router = useRouter();
   const { data: dashboard, isLoading, isError, refetch } = useDashboard();
+  const { data: tripsPages } = useMyTrips();
+  const { data: trendsRaw } = useSpendingTrends();
+
+  const activeTrips = useMemo(
+    () =>
+      (tripsPages?.pages.flatMap((p) => p?.trips || []) ?? []).filter(
+        (t) => t.status === 'active' || t.status === 'planning',
+      ),
+    [tripsPages],
+  );
+
+  const monthlyTrendData = useMemo(() => {
+    const raw = (trendsRaw as { data?: { trends?: Array<{ label?: string; month?: string; amount?: number; totalAmount?: number }>; monthly?: Array<{ label?: string; month?: string; amount?: number; totalAmount?: number }> } } | undefined)?.data;
+    const pts = raw?.trends || raw?.monthly || [];
+    return pts.slice(-6).map((p) => ({
+      label: String(p.label || p.month || '').slice(0, 6),
+      value: Number(p.amount ?? p.totalAmount ?? 0),
+    }));
+  }, [trendsRaw]);
 
   const barData = useMemo(
     () =>
@@ -187,6 +208,51 @@ export function ProfileDashboardClient() {
           )}
         </Card>
       </div>
+
+      {/* Active Trips & Monthly Trend */}
+      {(activeTrips.length > 0 || monthlyTrendData.length > 0) && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {monthlyTrendData.length > 0 && (
+            <Card variant="outlined" padding="md" className="space-y-4">
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Monthly Spend Trend
+              </Typography>
+              <SimpleBarChart data={monthlyTrendData} height={190} showValues />
+            </Card>
+          )}
+
+          {activeTrips.length > 0 && (
+            <Card variant="outlined" padding="md" className="space-y-3">
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Active Trips ({activeTrips.length})
+              </Typography>
+              <div className="space-y-2">
+                {activeTrips.slice(0, 4).map((t) => (
+                  <button
+                    key={t._id}
+                    type="button"
+                    onClick={() => router.push(`/trips/${t._id}`)}
+                    className="flex w-full items-center justify-between rounded-xl border p-3 text-left"
+                    style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                  >
+                    <div>
+                      <Typography variant="bodySm" weight="bold" color="textPrimary">
+                        {t.title}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {t.destination} · {t.status}
+                      </Typography>
+                    </div>
+                    <Badge variant="info" size="sm">
+                      Open
+                    </Badge>
+                  </button>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
 
       {/* Recently Completed Trips */}
       {completedTrips.length > 0 && (

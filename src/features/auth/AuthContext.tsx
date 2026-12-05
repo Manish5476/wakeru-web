@@ -38,6 +38,7 @@ import {
   writePersistedActiveMode,
 } from '@/lib/roleHelpers';
 import { useThemeStore, type ThemeMode } from '@/stores/theme.store';
+import { useRegionStore } from '@/stores/region.store';
 
 export interface PendingTwoFactorState {
   token: string;
@@ -210,6 +211,18 @@ function syncPreferencesFromBackend() {
       if (appearance || themeMode) {
         useThemeStore.getState().hydrateFromBackend(appearance, themeMode);
       }
+      useRegionStore.getState().syncFromPreferences({
+        currency:
+          typeof prefs.defaultCurrency === 'string'
+            ? prefs.defaultCurrency
+            : typeof prefs.currency === 'string'
+              ? prefs.currency
+              : undefined,
+        language: typeof prefs.language === 'string' ? prefs.language : undefined,
+        timezone: typeof prefs.timezone === 'string' ? prefs.timezone : undefined,
+        regionCode:
+          typeof prefs.regionCode === 'string' ? prefs.regionCode : undefined,
+      });
     })
     .catch(() => {
       // Keep local preferences when offline or unauthenticated
@@ -247,6 +260,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUserState(resolvedUser);
       setVendor(normalizeVendor(payload.vendor));
       setHasVendorAccount(Boolean(payload.hasVendorAccount || payload.vendor));
+      if (resolvedUser.preferences) {
+        useRegionStore.getState().syncFromPreferences({
+          currency: resolvedUser.preferences.defaultCurrency,
+          language: resolvedUser.preferences.language,
+          timezone: resolvedUser.preferences.timezone,
+          regionCode:
+            typeof payload.regionCode === 'string'
+              ? payload.regionCode
+              : undefined,
+        });
+      }
       if (typeof payload.regionCode === 'string') {
         const code = payload.regionCode.toUpperCase();
         if (code === 'IN' || code === 'US' || code === 'EU' || code === 'SEA') {

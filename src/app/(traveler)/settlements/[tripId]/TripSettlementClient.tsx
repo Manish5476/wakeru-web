@@ -7,6 +7,7 @@ import { useInfiniteTripExpenses } from '@/hooks/useExpenses';
 import {
   useCalculateSettlement,
   useConfirmTransaction,
+  useDisputePayment,
   useInitiatePayment,
   useRejectPayment,
   useRemindPayer,
@@ -17,6 +18,7 @@ import {
   useSettlementHistory,
 } from '@/hooks/useSettlements';
 import { useTrip } from '@/hooks/useTrips';
+import { exportExpensesToCsv } from '@/lib/exportUtils';
 import { formatCurrency, formatDate, getInitials } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
@@ -85,7 +87,7 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
     refetch: refetchSettlement,
   } = useSettlement(tripId);
   const { data: expensesData, refetch: refetchExpenses } = useInfiniteTripExpenses(tripId, {
-    settled: false,
+    isSettled: false,
   });
   const { data: historyRaw, isLoading: historyLoading } = useSettlementHistory(tripId);
 
@@ -94,6 +96,7 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
   const { mutate: settleSingle, isPending: isSettlingSingle } = useSettleSingle();
   const { mutate: confirmTransaction, isPending: isConfirming } = useConfirmTransaction();
   const { mutate: rejectPayment, isPending: isRejecting } = useRejectPayment();
+  const { mutate: disputePayment, isPending: isDisputing } = useDisputePayment();
   const { mutate: revertPayment, isPending: isReverting } = useRevertPayment();
   const { mutate: remindPayer, isPending: isReminding } = useRemindPayer();
   const { mutate: settleAll, isPending: isSettlingAll } = useSettleAll();
@@ -280,6 +283,33 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
     });
   };
 
+  const groupStandings = useMemo(() => {
+    const netByName = new Map<string, number>();
+    transactions.forEach((tx) => {
+      const fromName = tx.fromName || 'Member';
+      const toName = tx.toName || 'Recipient';
+      const amt = Number(tx.amountBase || 0);
+      if (tx.status === 'confirmed') return;
+      netByName.set(fromName, (netByName.get(fromName) ?? 0) - amt);
+      netByName.set(toName, (netByName.get(toName) ?? 0) + amt);
+    });
+    return Array.from(netByName.entries()).map(([name, net]) => ({ name, net }));
+  }, [transactions]);
+
+  const handleDispute = (txnId: string) => {
+    showConfirmDialog({
+      title: 'Flag Transfer Dispute?',
+      message: 'This flags the settlement transfer for trip admin inspection.',
+      confirmLabel: 'Flag Dispute',
+      destructive: true,
+      onConfirm: () => {
+        disputePayment(
+          { tripId, transactionId: txnId },
+          { onSuccess: refreshAll },
+        );
+      },
+    });
+  };
   const getBreakdownExpenses = (tx: TripSettlementTx) => {
     const fromId = getParticipantId(tx.from);
     const toId = getParticipantId(tx.to);
@@ -426,6 +456,18 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
           )}
 
           {(isTripAdmin || role === 'payer' || role === 'receiver') &&
+            status === 'pending' && (
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={isDisputing}
+                onClick={() => handleDispute(tx._id)}
+              >
+                Dispute
+              </Button>
+            )}
+
+          {(isTripAdmin || role === 'payer' || role === 'receiver') &&
             (status === 'initiated' || status === 'confirmed' || status === 'disputed') && (
               <Button
                 variant="ghost"
@@ -490,6 +532,16 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {trip && allExpenses.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => exportExpensesToCsv(trip, allExpenses)}
+              leftIcon={<AppIcon name="download" size={16} />}
+            >
+              Export CSV
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -564,6 +616,28 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
           </div>
         </div>
       </GlassCard>
+
+      {groupStandings.length > 0 && (
+        <Card variant="outlined" padding="md" className="space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Typography variant="caption" weight="semibold" color="textSecondary">
+              GROUP STANDINGS (MIN-CASH-FLOW OPTIMIZED · {transactions.length} TRANSFERS)
+            </Typography>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {groupStandings.map((member) => (
+              <Badge
+                key={member.name}
+                variant={member.net >= 0 ? 'success' : 'danger'}
+                size="sm"
+              >
+                {member.name}: {member.net >= 0 ? '+' : '−'}
+                {formatCurrency(Math.abs(member.net), baseCurrency)}
+              </Badge>
+            ))}
+          </div>
+        </Card>
+      )}
 
       {transactions.length === 0 ? (
         <Card variant="outlined" padding="lg">

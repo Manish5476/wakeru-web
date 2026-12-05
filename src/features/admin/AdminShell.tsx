@@ -7,32 +7,60 @@ import { RoleGuard } from '@/features/auth/RoleGuard';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
-import { AppIcon } from '@/design-system/components/AppIcon';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
+
+type AdminNavItem = { href: string; label: string; icon: AppIconName };
+type AdminNavGroup = { label: string; items: AdminNavItem[] };
+
+const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
+  {
+    label: 'Workspace',
+    items: [{ href: '/admin', label: 'Overview', icon: 'grid' }],
+  },
+  {
+    label: 'Marketplace',
+    items: [
+      { href: '/admin/master', label: 'Master data', icon: 'layers' },
+      { href: '/admin/businesses', label: 'Businesses & KYC', icon: 'building' },
+      { href: '/admin/vendors', label: 'Vendor partners', icon: 'store' },
+      { href: '/admin/campaigns', label: 'Ad campaigns', icon: 'tag' },
+      { href: '/admin/media', label: 'Media moderation', icon: 'image' },
+    ],
+  },
+  {
+    label: 'Operations',
+    items: [
+      { href: '/admin/bookings', label: 'Booking queue', icon: 'calendar' },
+      { href: '/admin/reservations', label: 'Reservations', icon: 'ticket' },
+      { href: '/admin/demand', label: 'Demand insights', icon: 'trending-up' },
+      { href: '/admin/reviews/reports', label: 'Reported reviews', icon: 'alert-circle' },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { href: '/admin/plans', label: 'Plans & entitlements', icon: 'credit-card' },
+      { href: '/admin/audit-logs', label: 'Audit logs', icon: 'file-text' },
+    ],
+  },
+];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, regionCode, setRegionCode, logout } = useAuth();
   const regionSelectId = useId();
-  const mobileSelectId = useId();
   const drawerRef = useRef<HTMLDialogElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const navItems = [
-    { href: '/admin', label: 'Overview & Flags' },
-    { href: '/admin/businesses', label: 'Businesses & KYC' },
-    { href: '/admin/plans', label: 'Plans & Entitlements' },
-    { href: '/admin/bookings', label: 'Booking Queue' },
-    { href: '/admin/reservations', label: 'Reservations' },
-    { href: '/admin/vendors', label: 'Vendor Partners' },
-    { href: '/admin/media', label: 'Media Moderation' },
-    { href: '/admin/reviews/reports', label: 'Reported Reviews' },
-    { href: '/admin/campaigns', label: 'Ad Campaigns' },
-    { href: '/admin/demand', label: 'Demand Velocity' },
-    { href: '/admin/audit-logs', label: 'Audit Logs' },
-  ];
+  const isSuperAdmin = String(user?.role || '').toLowerCase() === 'superadmin';
+  const activePage = ADMIN_NAV_GROUPS.flatMap(group => group.items).find(
+    item =>
+      pathname === item.href ||
+      (item.href !== '/admin' && pathname.startsWith(`${item.href}/`)),
+  );
 
   useEffect(() => {
     const dlg = drawerRef.current;
@@ -45,121 +73,84 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }, [mobileMenuOpen]);
 
   const renderSidebarContent = (isMobile: boolean) => {
-    const selectDomId = isMobile ? mobileSelectId : regionSelectId;
     return (
-      <>
-        <div
-          className="border-b p-5 flex flex-col gap-3"
-          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <Link
-              href="/admin"
-              onClick={() => setMobileMenuOpen(false)}
-              className="flex items-center gap-2 text-lg font-bold"
-              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
-            >
-              <AppIcon name="shield" size={20} />
-              <span>Admin Console</span>
-            </Link>
-            {isMobile ? (
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                aria-label="Close admin menu"
-                className="inline-flex items-center justify-center rounded-lg cursor-pointer"
-                style={{
-                  minWidth: 'var(--token-semantic-sizes-touch-target-min)',
-                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                  color: 'var(--token-semantic-colors-text-secondary)',
-                }}
-              >
-                <AppIcon name="x" size={18} />
-              </button>
-            ) : null}
-          </div>
-          <p
-            className="text-xs"
-            style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
-          >
-            Platform Operations &amp; Moderation
-          </p>
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex items-center justify-between px-5 pb-3 pt-5">
           <div>
-            <label
-              htmlFor={selectDomId}
-              className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-              style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
-            >
-              Region Shard
-            </label>
-            <select
-              id={selectDomId}
-              value={regionCode}
-              onChange={async (e) => {
-                await setRegionCode(e.target.value as RegionCode);
-                router.refresh();
-              }}
-              className="w-full rounded-xl border px-2.5 py-1.5 text-xs font-semibold"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border-default)',
-                backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-                color: 'var(--token-semantic-colors-text-primary)',
-              }}
-            >
-              {REGIONS.map((r) => (
-                <option key={r} value={r}>
-                  {r} Region
-                </option>
-              ))}
-            </select>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">
+              Workspace
+            </p>
+            <p className="mt-1 text-[11px] text-secondary">Wakeru Admin</p>
           </div>
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Close admin menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-default text-secondary"
+            >
+              <AppIcon name="x" size={17} />
+            </button>
+          )}
         </div>
 
-        <nav aria-label="Admin navigation" className="flex-1 space-y-1 p-3 app-scroll-region">
-          {navItems.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={active ? 'page' : undefined}
-                className="block rounded-xl px-3 py-2.5 text-sm font-medium transition-colors"
-                style={{
-                  backgroundColor: active
-                    ? 'var(--token-semantic-colors-interaction-primary-default)'
-                    : 'transparent',
-                  color: active
-                    ? 'var(--token-semantic-colors-interaction-on-primary)'
-                    : 'var(--token-semantic-colors-text-secondary)',
-                }}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+        <nav aria-label="Admin navigation" className="app-scroll-region flex-1 px-3 pb-4">
+          {ADMIN_NAV_GROUPS.map(group => (
+            <div key={group.label} className="mb-5">
+              <h2 className="px-3 pb-1.5 pt-2 font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-tertiary">
+                {group.label}
+              </h2>
+              <div className="space-y-0.5">
+                {group.items.map(item => {
+                  const active =
+                    pathname === item.href ||
+                    (item.href !== '/admin' && pathname.startsWith(`${item.href}/`));
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={active ? 'page' : undefined}
+                      className={`group relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-[var(--token-semantic-colors-interaction-primary-soft)] text-[var(--token-semantic-colors-interaction-primary-default)]'
+                          : 'text-secondary hover:bg-surface-sunken hover:text-primary'
+                      }`}
+                    >
+                      {active && <span className="absolute inset-y-2 left-0 w-[3px] rounded-r bg-primary" />}
+                      <AppIcon name={item.icon} size={16} />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        <div
-          className="space-y-2 border-t p-4 text-xs"
-          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-        >
-          {user?.email ? (
-            <p
-              className="truncate"
-              style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
-            >
-              {user.email}
-            </p>
-          ) : null}
-          <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="border-t border-subtle p-3">
+          <div className="flex items-center gap-2.5 rounded-lg p-2">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-xs font-bold text-primary">
+              {(user?.name || user?.email || 'A').slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold text-primary">
+                {user?.name || 'Administrator'}
+              </p>
+              <p className="truncate text-[10px] text-secondary">{user?.email || 'Platform account'}</p>
+            </div>
+            <AppIcon name="shield-check" size={15} className="shrink-0 text-primary" />
+          </div>
+          <p className="px-2 pb-2 text-[10px] font-medium uppercase tracking-wide text-secondary">
+            RLS protected · {isSuperAdmin ? 'Super admin' : 'Admin'}
+          </p>
+          <div className="flex gap-2 border-t border-subtle pt-2">
             <Link
               href="/vendor"
               onClick={() => setMobileMenuOpen(false)}
-              className="font-semibold hover:underline"
-              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+              className="flex-1 rounded-md px-2 py-2 text-center text-xs font-medium text-secondary hover:bg-surface-sunken hover:text-primary"
             >
-              Vendor Portal
+              Vendor portal
             </Link>
             <button
               type="button"
@@ -168,87 +159,99 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 await logout();
                 router.push('/login');
               }}
-              className="font-semibold hover:underline cursor-pointer"
-              style={{ color: 'var(--token-semantic-colors-feedback-error-text)' }}
+              className="flex-1 rounded-md px-2 py-2 text-xs font-medium text-secondary hover:bg-surface-sunken hover:text-primary"
             >
-              Sign Out
+              Sign out
             </button>
           </div>
         </div>
-      </>
+      </div>
     );
   };
 
   return (
     <RoleGuard allowedRoles={['ADMIN']} portalName="Admin Operations Console">
       <div
-        data-shell="business"
-        className="flex min-h-dvh flex-col md:flex-row"
-        style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
+        data-shell="admin-command-center"
+        className="admin-command-center flex h-dvh flex-col overflow-hidden"
       >
-        <aside
-          className="hidden md:flex w-64 shrink-0 flex-col border-r"
-          style={{
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-          }}
-        >
-          {renderSidebarContent(false)}
-        </aside>
-
         <header
-          className="sticky top-0 flex items-center justify-between border-b px-4 py-3 safe-pt safe-pl safe-pr md:hidden"
-          style={{
-            zIndex: 'var(--token-semantic-z-index-dropdown)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-          }}
+          className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center justify-between gap-3 border-b border-subtle bg-surface-raised px-3 safe-pt safe-pl safe-pr sm:px-5"
         >
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open admin menu"
-              className="inline-flex items-center justify-center rounded-xl cursor-pointer"
-              style={{
-                minWidth: 'var(--token-semantic-sizes-touch-target-min)',
-                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                color: 'var(--token-semantic-colors-text-secondary)',
-              }}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-default text-secondary md:hidden"
             >
               <AppIcon name="menu" size={20} />
             </button>
-            <Link
-              href="/admin"
-              className="flex items-center gap-2 text-base font-bold truncate"
-              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-primary" />
+            <Link href="/admin" className="truncate text-sm font-bold text-primary sm:text-base">
+              {user?.name || 'Wakeru Admin'}
+            </Link>
+            <span className="hidden rounded-md border border-default bg-surface-sunken px-2 py-1 font-mono text-[9px] font-bold uppercase tracking-[0.13em] text-secondary sm:inline-flex">
+              Command center
+            </span>
+            <span aria-hidden="true" className="hidden text-secondary sm:inline">/</span>
+            <span className="hidden truncate text-xs text-secondary sm:inline">
+              {activePage?.label || 'Admin workspace'}
+            </span>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <label htmlFor={regionSelectId} className="sr-only">Admin region</label>
+            <select
+              id={regionSelectId}
+              value={regionCode}
+              onChange={async event => {
+                await setRegionCode(event.target.value as RegionCode);
+                router.refresh();
+              }}
+              className="h-9 rounded-lg border border-default bg-surface-raised px-2 text-xs font-semibold text-primary"
+              aria-label="Admin region"
             >
-              <AppIcon name="shield" size={18} />
-              <span className="truncate">Admin Console</span>
+              {REGIONS.map(region => (
+                <option key={region} value={region}>{region}</option>
+              ))}
+            </select>
+            <PwaInstallButton compact className="h-9 px-2" />
+            <Link
+              href="/"
+              className="hidden h-9 items-center gap-2 rounded-lg border border-default px-3 text-xs font-semibold text-primary transition-colors hover:bg-surface-sunken lg:inline-flex"
+            >
+              View public site <AppIcon name="external-link" size={13} />
             </Link>
           </div>
-          <PwaInstallButton compact />
         </header>
 
-        <dialog
-          ref={drawerRef}
-          closedby="any"
-          aria-label="Admin mobile drawer"
-          onCancel={() => setMobileMenuOpen(false)}
-          onClose={() => setMobileMenuOpen(false)}
-          className="md:hidden m-0 mr-auto h-dvh max-h-dvh w-72 max-w-full p-0 safe-pt safe-pb open:flex open:flex-col"
-          style={{
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            borderRight: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default)',
-            overscrollBehavior: 'contain',
-          }}
-        >
-          {renderSidebarContent(true)}
-        </dialog>
+        <div className="flex min-h-0 flex-1">
+          <aside className="sticky top-[68px] hidden h-[calc(100dvh-68px)] w-64 shrink-0 flex-col border-r border-subtle bg-surface-raised md:flex">
+            {renderSidebarContent(false)}
+          </aside>
 
-        <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 safe-pb">
-          {children}
-        </main>
+          <dialog
+            ref={drawerRef}
+            closedby="any"
+            aria-label="Admin mobile drawer"
+            onCancel={() => setMobileMenuOpen(false)}
+            onClose={() => setMobileMenuOpen(false)}
+            className="admin-mobile-drawer m-0 mr-auto h-dvh max-h-dvh w-72 max-w-[85vw] border-r border-default bg-surface-raised p-0 safe-pt safe-pb open:flex open:flex-col md:hidden"
+          >
+            {renderSidebarContent(true)}
+          </dialog>
+
+          <main
+            className={`min-w-0 flex-1 safe-pb ${
+              pathname === '/admin/bookings' || pathname === '/admin/master'
+                ? 'overflow-hidden'
+                : 'overflow-y-auto'
+            }`}
+          >
+            {children}
+          </main>
+        </div>
       </div>
     </RoleGuard>
   );

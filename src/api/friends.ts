@@ -1,4 +1,9 @@
 import apiClient, { ApiResponse } from './client';
+import {
+  FriendTripInvitePayloadSchema,
+  FriendTripInviteRespondPayloadSchema,
+  validateContract,
+} from './schemas';
 import { IUser } from '@/types/user.types';
 
 export interface FriendItem {
@@ -107,28 +112,77 @@ export const friendsApi = {
     return apiClient.post(`/friends/${friendUserId}/mute`);
   },
 
-  sendTripInvite: (data: {
-    friendUserId: string;
-    tripId: string;
-    message?: string;
-  }): Promise<ApiResponse<Record<string, unknown>>> => {
-    if (!data?.friendUserId || data.friendUserId === 'undefined') {
-      throw new Error('friendUserId is required');
-    }
+  sendTripInvite: (
+    data:
+      | {
+          tripId: string;
+          friendUids: string[];
+          message?: string;
+        }
+      | {
+          friendUserId: string;
+          tripId: string;
+          message?: string;
+        },
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
+    const rawUids =
+      'friendUids' in data
+        ? data.friendUids
+        : data.friendUserId
+          ? [data.friendUserId]
+          : [];
+    const friendUids = rawUids.filter(
+      (uid) => Boolean(uid) && uid !== 'undefined',
+    );
     if (!data?.tripId || data.tripId === 'undefined') {
       throw new Error('tripId is required');
     }
-    return apiClient.post('/friends/trip-invite', data);
+    if (friendUids.length === 0) {
+      throw new Error('At least one friend UID is required');
+    }
+    const payload = validateContract(
+      FriendTripInvitePayloadSchema,
+      {
+        tripId: data.tripId,
+        friendUids,
+        ...(data.message ? { message: data.message } : {}),
+      },
+      'POST /friends/trip-invite',
+    );
+    return apiClient.post('/friends/trip-invite', payload);
   },
 
-  respondToTripInvite: (data: {
-    inviteId: string;
-    status: 'going' | 'interested' | 'maybe' | 'declined';
-  }): Promise<ApiResponse<Record<string, unknown>>> => {
-    if (!data?.inviteId || data.inviteId === 'undefined') {
-      throw new Error('inviteId is required');
+  respondToTripInvite: (
+    data:
+      | {
+          tripId: string;
+          response: 'interested' | 'going' | 'maybe' | 'declined';
+          inviterUid: string;
+        }
+      | {
+          inviteId: string;
+          tripId?: string;
+          inviterUid?: string;
+          status: 'going' | 'interested' | 'maybe' | 'declined';
+        },
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
+    const tripId = 'tripId' in data && data.tripId ? data.tripId : '';
+    const response =
+      'response' in data && data.response
+        ? data.response
+        : 'status' in data
+          ? data.status
+          : 'interested';
+    const inviterUid = 'inviterUid' in data && data.inviterUid ? data.inviterUid : '';
+    if (!tripId || tripId === 'undefined' || !inviterUid) {
+      throw new Error('tripId and inviterUid are required to respond to trip invites');
     }
-    return apiClient.post('/friends/trip-invite/respond', data);
+    const payload = validateContract(
+      FriendTripInviteRespondPayloadSchema,
+      { tripId, response, inviterUid },
+      'POST /friends/trip-invite/respond',
+    );
+    return apiClient.post('/friends/trip-invite/respond', payload);
   },
 
   getMyTripInvites: (): Promise<ApiResponse<Array<Record<string, unknown>>>> =>

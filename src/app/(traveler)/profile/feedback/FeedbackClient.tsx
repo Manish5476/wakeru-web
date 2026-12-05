@@ -178,11 +178,17 @@ export function FeedbackClient() {
         </div>
 
         <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-text-secondary">
-            Detailed Feedback
-          </label>
+          <div className="flex items-center justify-between">
+            <label className="block text-xs font-semibold text-text-secondary">
+              Detailed Feedback
+            </label>
+            <Typography variant="caption" color="textSecondary" className="tabular-nums">
+              {feedback.length}/1000
+            </Typography>
+          </div>
           <textarea
             rows={5}
+            maxLength={1000}
             value={feedback}
             onChange={(e) => setFeedback(e.target.value)}
             placeholder="Tell us what happened or what you'd love to see..."
@@ -209,9 +215,25 @@ export function FeedbackClient() {
           {files.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {files.map((f, idx) => (
-                <Badge key={idx} variant="info" size="sm">
-                  {f.name}
-                </Badge>
+                <div
+                  key={idx}
+                  className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                >
+                  <Badge variant="info" size="sm">
+                    {f.name}
+                  </Badge>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${f.name}`}
+                    onClick={() =>
+                      setFiles((prev) => prev.filter((_, fileIdx) => fileIdx !== idx))
+                    }
+                    className="text-xs font-semibold text-text-secondary cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                </div>
               ))}
             </div>
           )}

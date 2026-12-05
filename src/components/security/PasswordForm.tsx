@@ -304,7 +304,7 @@ export function PasswordForm({
                   />
 
                   {newPassword ? (
-                    <div className="space-y-1.5">
+                    <div className="space-y-2">
                       <div className="flex gap-1.5">
                         {[1, 2, 3, 4].map((idx) => (
                           <div
@@ -323,6 +323,25 @@ export function PasswordForm({
                       <Typography variant="caption" style={{ color: strengthColor }}>
                         Strength: {strength.label}
                       </Typography>
+                      <div className="grid grid-cols-2 gap-1 text-xs">
+                        {[
+                          { ok: newPassword.length >= MIN_PASSWORD_LENGTH, text: `At least ${MIN_PASSWORD_LENGTH} characters` },
+                          { ok: /[A-Z]/.test(newPassword), text: 'One uppercase letter' },
+                          { ok: /[a-z]/.test(newPassword), text: 'One lowercase letter' },
+                          { ok: /\d/.test(newPassword), text: 'One number' },
+                        ].map((rule) => (
+                          <span
+                            key={rule.text}
+                            style={{
+                              color: rule.ok
+                                ? 'var(--token-semantic-colors-positive)'
+                                : 'var(--token-semantic-colors-text-tertiary)',
+                            }}
+                          >
+                            {rule.ok ? '✓' : '○'} {rule.text}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   ) : null}
                 </div>

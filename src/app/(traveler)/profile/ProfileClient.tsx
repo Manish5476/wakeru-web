@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
+import { RegionalSettingsCard } from '@/components/regional/RegionalSettingsCard';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useVerifyUpi } from '@/hooks/useAuth';
 import { useQuickStats } from '@/hooks/useAnalytics';
@@ -12,7 +13,6 @@ import { getUserActiveMode, getUserRoles, isAdminUser } from '@/lib/roleHelpers'
 import { appAlert, showConfirmDialog } from '@/stores/dialog.store';
 import {
   getRegionMeta,
-  MARKETPLACE_REGIONS,
   useRegionStore,
 } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
@@ -106,8 +106,11 @@ export function ProfileClient() {
   const [showAboutModal, setShowAboutModal] = useState(false);
 
   const regionCode = useRegionStore((s) => s.regionCode);
-  const setRegionCode = useRegionStore((s) => s.setRegionCode);
+  const language = useRegionStore((s) => s.language);
+  const currency = useRegionStore((s) => s.currency);
+  const timezone = useRegionStore((s) => s.timezone);
   const activeRegion = getRegionMeta(regionCode);
+  void queryClient;
 
   const userRoles = useMemo(() => getUserRoles(user), [user]);
   const activeMode = useMemo(() => getUserActiveMode(user), [user]);
@@ -411,8 +414,8 @@ export function ProfileClient() {
               />
               <MenuRow
                 icon="globe"
-                title="Marketplace Region & Currency"
-                sub={`${activeRegion.flag} ${activeRegion.label} (${activeRegion.currency})`}
+                title="Region, Language & Currency"
+                sub={`${activeRegion.flag} ${activeRegion.label} · ${currency} · ${language.toUpperCase()} · ${timezone}`}
                 onPress={() => setShowRegionModal(true)}
               />
               <MenuRow
@@ -506,48 +509,16 @@ export function ProfileClient() {
       <Modal
         isOpen={showRegionModal}
         onClose={() => setShowRegionModal(false)}
-        title="Marketplace Region"
-        size="sm"
+        title="Region, Language & Currency"
+        size="md"
       >
-        <div className="space-y-2.5">
-          {MARKETPLACE_REGIONS.map((region) => (
-            <button
-              key={region.code}
-              type="button"
-              onClick={() => {
-                setRegionCode(region.code, queryClient);
-                showToast.success('Region Updated', `${region.label} selected.`);
-                setShowRegionModal(false);
-              }}
-              className="w-full flex items-center justify-between gap-3 rounded-xl border p-3 text-left cursor-pointer"
-              style={{
-                backgroundColor:
-                  region.code === regionCode
-                    ? 'var(--token-semantic-colors-interaction-primary-soft)'
-                    : 'var(--token-semantic-colors-surface-elevated)',
-                borderColor:
-                  region.code === regionCode
-                    ? 'var(--token-semantic-colors-interaction-primary-default)'
-                    : 'var(--token-semantic-colors-border-default)',
-              }}
-            >
-              <div>
-                <Typography variant="bodySm" weight="bold" color="textPrimary">
-                  {region.flag} {region.label}
-                </Typography>
-                <Typography variant="caption" color="textSecondary">
-                  {region.currency} · {region.paymentRail}
-                </Typography>
-              </div>
-              {region.code === regionCode ? (
-                <AppIcon
-                  name="check"
-                  size={18}
-                  color="var(--token-semantic-colors-interaction-primary-default)"
-                />
-              ) : null}
-            </button>
-          ))}
+        <div className="space-y-4">
+          <RegionalSettingsCard compact />
+          <div className="flex justify-end">
+            <Button variant="primary" size="sm" onClick={() => setShowRegionModal(false)}>
+              Done
+            </Button>
+          </div>
         </div>
       </Modal>
 

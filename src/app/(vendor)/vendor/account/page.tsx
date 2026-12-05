@@ -4,6 +4,8 @@ import React from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useVendorOrganization, useVendorSession } from '@/hooks/useLocal';
+import { useRegionStore } from '@/stores/region.store';
+import { RegionalSettingsCard } from '@/components/regional/RegionalSettingsCard';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -13,7 +15,8 @@ import { Typography } from '@/design-system/components/Typography';
 
 export default function VendorAccountPage() {
   const router = useRouter();
-  const { user, logout, regionCode } = useAuth();
+  const { user, logout, switchActiveMode } = useAuth();
+  const regionCode = useRegionStore((s) => s.regionCode);
   const { data: sessionData } = useVendorSession();
   const { data: org } = useVendorOrganization();
 
@@ -42,11 +45,19 @@ export default function VendorAccountPage() {
               {sessionData?.vendor?.status ? ` · ${sessionData.vendor.status}` : ''}
             </Typography>
           </div>
-          <Button variant="outline" onClick={() => router.push('/trips')}>
+          <Button
+            variant="outline"
+            onClick={() => {
+              router.push('/dashboard');
+              void switchActiveMode('customer').catch(() => {});
+            }}
+          >
             Switch to Traveler Mode
           </Button>
         </div>
       </GlassCard>
+
+      <RegionalSettingsCard compact />
 
       <Card variant="outlined" padding="md" className="space-y-3">
         <button
@@ -55,7 +66,7 @@ export default function VendorAccountPage() {
           className="flex w-full items-center justify-between py-2 text-left"
         >
           <Typography variant="body" weight="semibold" color="textPrimary">
-            Organization Portfolio & Legal Profile
+            Organization Portfolio &amp; Legal Profile
           </Typography>
           <AppIcon name="chevron-right" size={16} />
         </button>
@@ -66,7 +77,7 @@ export default function VendorAccountPage() {
           className="flex w-full items-center justify-between py-2 text-left"
         >
           <Typography variant="body" weight="semibold" color="textPrimary">
-            Bank Account, UPI & GST Statements
+            Bank Account, UPI &amp; GST Statements
           </Typography>
           <AppIcon name="chevron-right" size={16} />
         </button>
@@ -77,7 +88,7 @@ export default function VendorAccountPage() {
           className="flex w-full items-center justify-between py-2 text-left"
         >
           <Typography variant="body" weight="semibold" color="textPrimary">
-            Theme & Appearance Studio
+            Theme &amp; Appearance Studio
           </Typography>
           <AppIcon name="chevron-right" size={16} />
         </button>

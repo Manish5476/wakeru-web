@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   useBusinessDetail,
   useBusinessOffers,
@@ -9,14 +10,19 @@ import {
   useBusinessServices,
   useCreateBookingRequest,
   useCreateReview,
+  useCreateServiceHold,
+  useRecordInteraction,
+  useReleaseServiceHold,
   useReportBusiness,
   useReviewsSummary,
+  useServiceBlueprint,
+  useServiceTimeSlots,
   useStartTravelerConversation,
 } from '@/hooks/useLocal';
 import { useMyTrips } from '@/hooks/useTrips';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { showToast } from '@/stores/toast.store';
-import type { BusinessService } from '@/types/local.types';
+import type { BusinessService, InventoryHold } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -31,6 +37,8 @@ import { VenueLocationMapCard } from '@/design-system/components/VenueLocationMa
 export default function BusinessDetailClientPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user } = useAuth();
   const businessId = typeof params.id === 'string' ? params.id : '';
 
   const { data: business, isLoading, isError, refetch } = useBusinessDetail(businessId);
@@ -43,7 +51,10 @@ export default function BusinessDetailClientPage() {
   const createBooking = useCreateBookingRequest();
   const createReview = useCreateReview();
   const reportBusiness = useReportBusiness();
+  const recordInteraction = useRecordInteraction();
   const startConversation = useStartTravelerConversation();
+  const createHold = useCreateServiceHold();
+  const releaseHold = useReleaseServiceHold();
 
   const trips = useMemo(
     () => tripsPages?.pages.flatMap((p) => p?.trips || []) ?? [],
@@ -52,11 +63,19 @@ export default function BusinessDetailClientPage() {
 
   const [selectedService, setSelectedService] = useState<BusinessService | null>(null);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
-  const [checkIn, setCheckIn] = useState(() => new Date().toISOString().slice(0, 10));
-  const [checkOut, setCheckOut] = useState('');
-  const [guests, setGuests] = useState('2');
+  const [checkIn, setCheckIn] = useState(
+    () => searchParams.get('checkIn') || new Date().toISOString().slice(0, 10),
+  );
+  const [checkOut, setCheckOut] = useState(() => searchParams.get('checkOut') || '');
+  const [guests, setGuests] = useState(() => searchParams.get('guests') || '2');
   const [selectedTripId, setSelectedTripId] = useState('');
+  const [selectedSlotId, setSelectedSlotId] = useState('');
+  const [pickupLocation, setPickupLocation] = useState('');
+  const [dropoffLocation, setDropoffLocation] = useState('');
   const [bookingNotes, setBookingNotes] = useState('');
+  const [priceDetailsOpen, setPriceDetailsOpen] = useState(false);
+  const [activeHold, setActiveHold] = useState<InventoryHold | null>(null);
+  const [holdSecondsLeft, setHoldSecondsLeft] = useState<number>(0);
 
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [reviewRating, setReviewRating] = useState('5');
@@ -66,6 +85,29 @@ export default function BusinessDetailClientPage() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Inaccurate listing info');
   const [reportDetails, setReportDetails] = useState('');
+
+  const { data: serviceBlueprint } = useServiceBlueprint(
+    selectedService?.serviceType || undefined,
+  );
+  const { data: timeSlots = [] } = useServiceTimeSlots(
+    selectedService?.id,
+    checkIn ? { from: checkIn, to: checkOut || checkIn } : undefined,
+  );
+
+  useEffect(() => {
+    if (!activeHold?.expiresAt) return undefined;
+    const expiryMs = new Date(activeHold.expiresAt).getTime();
+    const tick = () => {
+      const diff = Math.max(0, Math.floor((expiryMs - Date.now()) / 1000));
+      setHoldSecondsLeft(diff);
+      if (diff <= 0) {
+        setActiveHold(null);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [activeHold]);
 
   const hasCached = Boolean(business);
 
@@ -103,14 +145,108 @@ export default function BusinessDetailClientPage() {
     );
   }
 
+  const isOwnerPreview = Boolean(
+    business.isOwnedByCurrentUser ||
+      (user?._id &&
+        business.ownerMongoUserId &&
+        business.ownerMongoUserId === user._id),
+  );
+
+  const schedulingMode = serviceBlueprint?.schedulingMode || 'DATE_RANGE';
+  const unitPriceMinor =
+    selectedService?.basePriceMinor ?? selectedService?.priceMinor ?? 0;
+  const serviceCurrency =
+    selectedService?.currency || business.currency || 'INR';
+  const durationDays = (() => {
+    if (!checkIn || !checkOut) return 1;
+    const diffMs = new Date(checkOut).getTime() - new Date(checkIn).getTime();
+    return Math.max(1, Math.round(diffMs / 86_400_000));
+  })();
+  const subtotalMajor = (unitPriceMinor / 100) * durationDays;
+  const estimatedTaxMajor = Math.round(subtotalMajor * 0.12 * 100) / 100;
+  const estimatedTotalMajor = subtotalMajor + estimatedTaxMajor;
+
+  const photoUrls = (() => {
+    const urls: string[] = [];
+    if (business.coverImageUrl) urls.push(business.coverImageUrl);
+    (business.media || []).forEach((m) => {
+      if (m.url && !urls.includes(m.url)) urls.push(m.url);
+    });
+    return urls.slice(0, 6);
+  })();
+
+  const whatsappNum = (business.whatsappNumber || business.whatsapp || '').replace(
+    /\D/g,
+    '',
+  );
+
   const handleOpenBooking = (service: BusinessService | null) => {
+    if (isOwnerPreview) {
+      showToast.info(
+        'Owner Preview Mode',
+        'You own this listing. Switch to Vendor Console to edit services or manage bookings.',
+      );
+      return;
+    }
     setSelectedService(service);
+    setSelectedSlotId('');
+    setActiveHold(null);
     setBookingModalOpen(true);
+  };
+
+  const handleLockHold = () => {
+    if (!selectedService?.id) return;
+    createHold.mutate(
+      {
+        serviceId: selectedService.id,
+        payload: {
+          businessId: business.id,
+          schedulingMode,
+          startAt: `${checkIn}T00:00:00.000Z`,
+          endAt: `${checkOut || checkIn}T23:59:59.000Z`,
+          slotId: selectedSlotId || undefined,
+          quantity: 1,
+          ttlMinutes: 10,
+        },
+      },
+      {
+        onSuccess: (res) => {
+          const hold = (
+            res as { data?: InventoryHold } | undefined
+          )?.data;
+          if (hold?.id) {
+            setActiveHold(hold);
+            showToast.success('Inventory Reserved', 'Price & capacity locked for 10 minutes.');
+          }
+        },
+        onError: (err: unknown) => {
+          showToast.error(
+            'Hold Unavailable',
+            err instanceof Error ? err.message : 'Unable to lock inventory slot.',
+          );
+        },
+      },
+    );
+  };
+
+  const handleReleaseHold = () => {
+    if (!activeHold?.id) return;
+    releaseHold.mutate(activeHold.id, {
+      onSuccess: () => {
+        setActiveHold(null);
+        showToast.info('Hold Released', 'Temporary inventory lock cleared.');
+      },
+    });
   };
 
   const handleCreateBooking = (e: React.FormEvent) => {
     e.preventDefault();
     const guestCount = Math.max(1, Number.parseInt(guests || '1', 10) || 1);
+    const customInputs: Record<string, unknown> = {};
+    if (selectedSlotId) customInputs.slotId = selectedSlotId;
+    if (pickupLocation.trim()) customInputs.pickupLocation = pickupLocation.trim();
+    if (dropoffLocation.trim()) customInputs.dropoffLocation = dropoffLocation.trim();
+
     createBooking.mutate(
       {
         businessId: business.id,
@@ -119,9 +255,12 @@ export default function BusinessDetailClientPage() {
           bookingDate: checkIn,
           checkInDate: checkIn,
           checkOutDate: checkOut || undefined,
-          guestCount: guestCount,
+          guestCount,
           tripId: selectedTripId || undefined,
+          holdId: activeHold?.id,
+          blueprintId: selectedService?.blueprintId || undefined,
           notes: bookingNotes.trim() || undefined,
+          ...(Object.keys(customInputs).length > 0 ? { customInputs } : {}),
         },
       },
       {
@@ -130,6 +269,7 @@ export default function BusinessDetailClientPage() {
             (res as { data?: { id?: string; _id?: string } } | undefined)?.data?.id ||
             (res as { data?: { id?: string; _id?: string } } | undefined)?.data?._id;
           setBookingModalOpen(false);
+          setActiveHold(null);
           showToast.success('Request Sent', 'Your booking request has been submitted.');
           if (newId) {
             router.push(`/bookings/${newId}`);
@@ -154,7 +294,9 @@ export default function BusinessDetailClientPage() {
         businessId: business.id,
         payload: {
           rating: Number.parseInt(reviewRating, 10) || 5,
-          comment: [reviewTitle.trim(), reviewComment.trim()].filter(Boolean).join(' — '),
+          comment: [reviewTitle.trim(), reviewComment.trim()]
+            .filter(Boolean)
+            .join(' — '),
           provenance: 'DIRECT',
         },
       },
@@ -188,22 +330,41 @@ export default function BusinessDetailClientPage() {
   };
 
   const handleMessageVendor = () => {
+    if (isOwnerPreview) {
+      router.push('/vendor/inbox');
+      return;
+    }
     startConversation.mutate(
       {
         businessId: business.id,
         message: `Hi ${business.businessName}, I have a question before booking.`,
       },
       {
-        onSuccess: () => {
-          showToast.success('Conversation Started', 'Message sent to host inbox.');
+        onSuccess: (res) => {
+          const convId = res?.data?.conversation?.id;
+          showToast.success('Conversation Started', 'Opening traveler-host chat.');
+          if (convId) {
+            router.push(`/vendor/inbox/${encodeURIComponent(convId)}?asTraveler=1`);
+          } else {
+            router.push('/vendor/inbox?asTraveler=1');
+          }
+        },
+        onError: (err: unknown) => {
+          showToast.error(
+            'Inbox Error',
+            err instanceof Error ? err.message : 'Unable to message host.',
+          );
         },
       },
     );
   };
 
   const avgRating = reviewSummary?.averageRating ?? business.rating ?? 0;
-  const reviewCount = reviewSummary?.totalReviews ?? business.counts?.reviews ?? reviews.length;
-  const orgSummary = (business as { organization?: { slug?: string; displayName?: string } }).organization;
+  const reviewCount =
+    reviewSummary?.totalReviews ?? business.counts?.reviews ?? reviews.length;
+  const orgSummary = (
+    business as { organization?: { slug?: string; displayName?: string } }
+  ).organization;
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -225,13 +386,46 @@ export default function BusinessDetailClientPage() {
           >
             Compare
           </Button>
+          {business.phone && (
+            <a
+              href={`tel:${business.phone}`}
+              onClick={() =>
+                recordInteraction.mutate({ id: business.id, type: 'call' })
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              <AppIcon name="phone" size={14} />
+              Call
+            </a>
+          )}
+          {whatsappNum && (
+            <a
+              href={`https://wa.me/${whatsappNum}`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() =>
+                recordInteraction.mutate({ id: business.id, type: 'whatsapp' })
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              WhatsApp
+            </a>
+          )}
           <Button
             variant="outline"
             size="sm"
             isLoading={startConversation.isPending}
             onClick={handleMessageVendor}
           >
-            Message Host
+            {isOwnerPreview ? 'Open Vendor Inbox' : 'Message Host'}
           </Button>
           <Button
             variant="ghost"
@@ -242,6 +436,43 @@ export default function BusinessDetailClientPage() {
           </Button>
         </div>
       </div>
+
+      {isOwnerPreview && (
+        <Card variant="outlined" padding="md">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Typography variant="bodySm" weight="semibold" color="textPrimary">
+              Host Preview — self-booking is disabled for your own listing.
+            </Typography>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => router.push(`/vendor/businesses/${business.id}`)}
+            >
+              Manage Listing
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Photo Gallery */}
+      {photoUrls.length > 0 && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {photoUrls.map((url, idx) => (
+            <div
+              key={`${url}-${idx}`}
+              className="h-48 overflow-hidden rounded-2xl border"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={url}
+                alt={`${business.businessName} photo ${idx + 1}`}
+                className="h-full w-full object-cover"
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Hero Overview */}
       <GlassCard variant="prominent" padding="lg">
@@ -327,9 +558,11 @@ export default function BusinessDetailClientPage() {
           <Typography variant="h3" weight="bold" color="textPrimary">
             Bookable Services ({services.length})
           </Typography>
-          <Button variant="primary" size="sm" onClick={() => handleOpenBooking(null)}>
-            Request Custom Booking
-          </Button>
+          {!isOwnerPreview && (
+            <Button variant="primary" size="sm" onClick={() => handleOpenBooking(null)}>
+              Request Custom Booking
+            </Button>
+          )}
         </div>
 
         {services.length === 0 ? (
@@ -339,7 +572,8 @@ export default function BusinessDetailClientPage() {
         ) : (
           <div className="space-y-3">
             {services.map((svc) => {
-              const priceMajor = ((svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100);
+              const priceMajor =
+                (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100;
               return (
                 <div
                   key={svc.id}
@@ -363,13 +597,15 @@ export default function BusinessDetailClientPage() {
                         {formatCurrency(priceMajor, svc.currency || 'INR')}
                       </Typography>
                     )}
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleOpenBooking(svc)}
-                    >
-                      Book
-                    </Button>
+                    {!isOwnerPreview && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => handleOpenBooking(svc)}
+                      >
+                        Book
+                      </Button>
+                    )}
                   </div>
                 </div>
               );
@@ -379,20 +615,21 @@ export default function BusinessDetailClientPage() {
       </Card>
 
       {/* Location Map */}
-      {typeof business.latitude === 'number' && typeof business.longitude === 'number' && (
-        <VenueLocationMapCard
-          venueName={business.businessName}
-          category={String(business.category)}
-          address={business.address}
-          city={business.city}
-          country={business.country}
-          latitude={business.latitude}
-          longitude={business.longitude}
-          googleMapsUrl={business.googleMapsUrl}
-          rating={avgRating}
-          reviewCount={reviewCount}
-        />
-      )}
+      {typeof business.latitude === 'number' &&
+        typeof business.longitude === 'number' && (
+          <VenueLocationMapCard
+            venueName={business.businessName}
+            category={String(business.category)}
+            address={business.address}
+            city={business.city}
+            country={business.country}
+            latitude={business.latitude}
+            longitude={business.longitude}
+            googleMapsUrl={business.googleMapsUrl}
+            rating={avgRating}
+            reviewCount={reviewCount}
+          />
+        )}
 
       {/* Reviews */}
       <Card variant="outlined" padding="md" className="space-y-4">
@@ -447,10 +684,137 @@ export default function BusinessDetailClientPage() {
       >
         <form onSubmit={handleCreateBooking} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input label="Check-in Date" type="date" value={checkIn} onChangeText={setCheckIn} />
-            <Input label="Check-out Date" type="date" value={checkOut} onChangeText={setCheckOut} />
+            <Input
+              label="Check-in / Start Date"
+              type="date"
+              value={checkIn}
+              onChangeText={setCheckIn}
+            />
+            <Input
+              label="Check-out / End Date"
+              type="date"
+              value={checkOut}
+              onChangeText={setCheckOut}
+            />
           </div>
+
+          {schedulingMode === 'TIME_SLOT' && timeSlots.length > 0 && (
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-text-secondary">
+                Select Time Slot
+              </label>
+              <select
+                value={selectedSlotId}
+                onChange={(e) => setSelectedSlotId(e.target.value)}
+                className="w-full rounded-xl border px-3 py-2 text-sm"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border)',
+                  backgroundColor: 'var(--token-semantic-colors-surface)',
+                  color: 'var(--token-semantic-colors-text-primary)',
+                }}
+              >
+                <option value="">Choose available window...</option>
+                {timeSlots
+                  .filter((s) => !s.isBlocked && s.availableSeats > 0)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.slotDate} {s.startTime}
+                      {s.endTime ? `–${s.endTime}` : ''} ({s.availableSeats} left)
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
+
+          {schedulingMode === 'ROUTE_DISPATCH' && (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="Pickup Location"
+                placeholder="Airport / Station / Hotel"
+                value={pickupLocation}
+                onChangeText={setPickupLocation}
+              />
+              <Input
+                label="Drop-off Location"
+                placeholder="Destination address"
+                value={dropoffLocation}
+                onChangeText={setDropoffLocation}
+              />
+            </div>
+          )}
+
           <Input label="Guests" type="number" min="1" value={guests} onChangeText={setGuests} />
+
+          {/* Inventory Hold Bar */}
+          {selectedService?.id && (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
+              <div>
+                <Typography variant="caption" weight="semibold" color="textPrimary">
+                  {activeHold
+                    ? `Inventory Hold Active (${Math.floor(holdSecondsLeft / 60)}m ${holdSecondsLeft % 60}s left)`
+                    : 'Optional 10-Min Rate Hold'}
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Locks selected dates & capacity while submitting
+                </Typography>
+              </div>
+              {activeHold ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  isLoading={releaseHold.isPending}
+                  onClick={handleReleaseHold}
+                >
+                  Release Hold
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  isLoading={createHold.isPending}
+                  onClick={handleLockHold}
+                >
+                  Lock Slot
+                </Button>
+              )}
+            </div>
+          )}
+
+          {/* Price Details Accordion */}
+          {unitPriceMinor > 0 && (
+            <div
+              className="rounded-xl border p-3 space-y-2"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
+              <button
+                type="button"
+                onClick={() => setPriceDetailsOpen((v) => !v)}
+                className="flex w-full items-center justify-between text-xs font-semibold text-text-primary"
+              >
+                <span>
+                  Estimated Total: {formatCurrency(estimatedTotalMajor, serviceCurrency)}
+                </span>
+                <span>{priceDetailsOpen ? 'Hide breakdown' : 'Price details'}</span>
+              </button>
+              {priceDetailsOpen && (
+                <div className="space-y-1 border-t pt-2 text-xs text-text-secondary tabular-nums" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+                  <div className="flex justify-between">
+                    <span>Base ({durationDays} unit(s))</span>
+                    <span>{formatCurrency(subtotalMajor, serviceCurrency)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Estimated Taxes & Fees (12%)</span>
+                    <span>{formatCurrency(estimatedTaxMajor, serviceCurrency)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {trips.length > 0 && (
             <div className="space-y-1.5">

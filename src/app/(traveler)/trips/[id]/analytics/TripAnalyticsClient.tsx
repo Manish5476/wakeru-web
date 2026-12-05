@@ -34,9 +34,11 @@ export function TripAnalyticsClient({ tripId }: { tripId: string }) {
   const payload = (data ?? {}) as {
     overall?: { totalSpent?: number; expenseCount?: number };
     byCategory?: Array<{ _id?: string; category?: string; totalAmount?: number; total?: number }>;
+    dailyTrend?: Array<{ _id?: string; date?: string; label?: string; totalAmount?: number; total?: number }>;
   };
 
   const categories = payload.byCategory ?? [];
+  const dailyTrend = payload.dailyTrend ?? [];
   const totalSpent = payload.overall?.totalSpent ?? 0;
 
   return (
@@ -128,6 +130,21 @@ export function TripAnalyticsClient({ tripId }: { tripId: string }) {
                   height={200}
                 />
               </GlassCard>
+
+              {dailyTrend.length > 0 && (
+                <GlassCard padding="lg" className="space-y-4 lg:col-span-2">
+                  <Typography variant="subtitle" weight="bold" color="textPrimary">
+                    Daily Spend Trend
+                  </Typography>
+                  <SimpleBarChart
+                    data={dailyTrend.map((d) => ({
+                      label: String(d.label || d.date || d._id || '').slice(0, 10),
+                      value: d.totalAmount ?? d.total ?? 0,
+                    }))}
+                    height={180}
+                  />
+                </GlassCard>
+              )}
             </div>
           )}
         </div>

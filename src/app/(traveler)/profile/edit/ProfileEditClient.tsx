@@ -6,12 +6,15 @@ import { usersApi } from '@/api/users';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUpdateProfile } from '@/hooks/useAuth';
 import { getInitials } from '@/lib/formatters';
+import { validatePhoneInput, getDefaultCountryIsoForRegion } from '@/lib/phone';
+import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
+import { PhoneInput } from '@/design-system/components/PhoneInput';
 import { Typography } from '@/design-system/components/Typography';
 
 export function ProfileEditClient() {
@@ -20,10 +23,12 @@ export function ProfileEditClient() {
   const { user, setUser } = useAuth();
   const { mutate: updateProfile, isPending } = useUpdateProfile();
 
+  const regionCode = useRegionStore((s) => s.regionCode);
   const [displayName, setDisplayName] = useState<string>(user?.displayName || '');
   const [phoneNumber, setPhoneNumber] = useState<string>(user?.phoneNumber || '');
+  const [phoneError, setPhoneError] = useState<string | undefined>(undefined);
   const [bio, setBio] = useState<string>(user?.bio || '');
-  const [photoUrl, setPhotoUrl] = useState<string>(user?.photoURL || '');
+  const [photoUrl, setPhotoUrl] = useState<string>(user?.avatar || user?.photoURL || '');
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -68,13 +73,19 @@ export function ProfileEditClient() {
       return;
     }
 
-    if (normalizedPhone && !/^\+?[0-9][0-9\s-]{6,19}$/.test(normalizedPhone)) {
+    const phoneCheck = validatePhoneInput(
+      normalizedPhone,
+      getDefaultCountryIsoForRegion(regionCode),
+    );
+    if (!phoneCheck.valid) {
+      setPhoneError(phoneCheck.error);
       showToast.warning(
         'Invalid Phone Number',
-        'Please enter a valid phone number including country code.',
+        phoneCheck.error || 'Please enter a valid phone number including country code.',
       );
       return;
     }
+    setPhoneError(undefined);
 
     if (normalizedBio.length > 500) {
       showToast.warning('Bio Too Long', 'Your bio can contain up to 500 characters.');
@@ -83,8 +94,11 @@ export function ProfileEditClient() {
 
     const updates: Record<string, string> = {};
     if (normalizedName !== (user?.displayName || '')) updates.displayName = normalizedName;
-    if (normalizedPhone !== (user?.phoneNumber || '')) updates.phoneNumber = normalizedPhone;
+    if (phoneCheck.e164 !== (user?.phoneNumber || '')) updates.phoneNumber = phoneCheck.e164;
     if (normalizedBio !== (user?.bio || '')) updates.bio = normalizedBio;
+    if (photoUrl && photoUrl !== (user?.avatar || user?.photoURL || '')) {
+      updates.avatar = photoUrl;
+    }
 
     if (Object.keys(updates).length === 0) {
       router.back();
@@ -181,11 +195,14 @@ export function ProfileEditClient() {
           onChangeText={setDisplayName}
         />
 
-        <Input
+        <PhoneInput
           label="Phone Number (Optional)"
-          placeholder="+91 9876543210"
           value={phoneNumber}
-          onChangeText={setPhoneNumber}
+          error={phoneError}
+          onChange={(nextVal) => {
+            setPhoneNumber(nextVal);
+            if (phoneError) setPhoneError(undefined);
+          }}
         />
 
         <div className="space-y-1.5">

@@ -1,4 +1,9 @@
 import apiClient, { fetchClient } from './client';
+import {
+  PlatformFlagsSchema,
+  RegionLaunchConfigSchema,
+  validateContract,
+} from './schemas';
 import type {
   AuditLog,
   BookingRequest,
@@ -122,9 +127,10 @@ export const localAdminApi = {
     });
   },
 
-  getReviewReports: () =>
+  getReviewReports: (status = 'pending') =>
     apiClient.get<{ success: boolean; data: Array<Record<string, unknown>> }>(
       '/admin/reviews/reports',
+      status && status !== 'ALL' ? { params: { status: status.toLowerCase() } } : undefined,
     ),
 
   dismissReviewReport: (reportId: string) =>
@@ -149,10 +155,14 @@ export const localAdminApi = {
       action: 'suspend',
     }),
 
-  getBookingQueue: (page = 1) =>
-    apiClient.get<{ success: boolean; data: BookingRequest[] }>(
+  getBookingQueue: (page = 1, limit = 100) =>
+    apiClient.get<{
+      success: boolean;
+      data: BookingRequest[];
+      pagination?: AdminPagination;
+    }>(
       '/admin/booking-requests',
-      { params: { page } },
+      { params: { page, limit } },
     ),
 
   getBookingById: (id: string) =>
@@ -223,7 +233,11 @@ export const localAdminApi = {
 
   getFlags: async (): Promise<PlatformFlags> => {
     const res = await fetchClient<{ data: PlatformFlags }>('/admin/flags');
-    return unwrap(res);
+    return validateContract(
+      PlatformFlagsSchema,
+      unwrap(res),
+      'GET /admin/flags',
+    ) as unknown as PlatformFlags;
   },
 
   updateFlags: async (
@@ -233,14 +247,21 @@ export const localAdminApi = {
       method: 'PATCH',
       body: payload,
     });
-    return unwrap(res);
+    return validateContract(
+      PlatformFlagsSchema,
+      unwrap(res),
+      'PATCH /admin/flags',
+    ) as unknown as PlatformFlags;
   },
 
   getRegions: async (): Promise<RegionLaunchConfig[]> => {
     const res = await fetchClient<{ data: RegionLaunchConfig[] }>(
       '/admin/regions',
     );
-    return unwrap(res);
+    const items = unwrap(res);
+    return (Array.isArray(items) ? items : []).map((region) =>
+      validateContract(RegionLaunchConfigSchema, region, 'GET /admin/regions'),
+    ) as unknown as RegionLaunchConfig[];
   },
 
   updateRegionFlags: async (

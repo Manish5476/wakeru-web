@@ -354,6 +354,18 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
               <span className="font-semibold text-text-primary">{tx.paidByName}</span>
             </div>
           )}
+          {Array.isArray(tx.splitWith) && tx.splitWith.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
+              <span className="text-text-secondary">Split With ({tx.splitWith.length})</span>
+              <div className="flex flex-wrap gap-1.5">
+                {tx.splitWith.map((member, idx) => (
+                  <Badge key={`${member}-${idx}`} variant="neutral" size="sm">
+                    {member}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {tx.notes && (
@@ -388,9 +400,27 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
             </div>
 
             {outstandingAmount > 0 && (
-              <Button variant="primary" size="sm" onClick={handleOpenRepay}>
-                Record Repayment
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {isLent && (
+                  <a
+                    href={`https://wa.me/${(debt?.phone || tx.personPhone || '').replace(/\D/g, '')}?text=${encodeURIComponent(
+                      `Hi ${debt?.personName || tx.personName || 'there'}, quick reminder regarding ${formatCurrency(outstandingAmount, currency)} (${tx.title || 'IOU'}) on TripSplit.`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center rounded-xl border px-3 py-1.5 text-xs font-semibold"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-border)',
+                      color: 'var(--token-semantic-colors-text-primary)',
+                    }}
+                  >
+                    WhatsApp Remind
+                  </a>
+                )}
+                <Button variant="primary" size="sm" onClick={handleOpenRepay}>
+                  Record Repayment
+                </Button>
+              </div>
             )}
           </div>
 

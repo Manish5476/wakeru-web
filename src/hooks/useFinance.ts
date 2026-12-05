@@ -540,7 +540,26 @@ export function useLendingDetails(id: string | undefined) {
     queryFn: async () => {
       if (!id) return null;
       const response = await financeApi.getLendingById(id);
-      return response.data?.record ?? null;
+      const raw = (response.data ?? null) as Record<string, unknown> | null;
+      if (!raw) return null;
+      const nested =
+        raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data)
+          ? (raw.data as Record<string, unknown>)
+          : raw;
+      const record = (nested.record ?? nested.debt ?? nested) as Record<
+        string,
+        unknown
+      >;
+      return {
+        ...nested,
+        record,
+        debt: (nested.debt ?? record) as Record<string, unknown>,
+        repayments: Array.isArray(nested.repayments)
+          ? nested.repayments
+          : Array.isArray((record as { repayments?: unknown[] }).repayments)
+            ? ((record as { repayments: unknown[] }).repayments ?? [])
+            : [],
+      };
     },
     enabled: Boolean(id),
   });

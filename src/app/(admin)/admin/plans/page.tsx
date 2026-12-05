@@ -10,7 +10,7 @@ import {
   useAdminUpdateRegionFlags,
   usePlatformFlags,
 } from '@/hooks/usePlatformFlags';
-import { formatCurrency } from '@/lib/formatters';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { IPlan } from '@/types/subscription.types';
@@ -77,6 +77,15 @@ export default function AdminPlansPage() {
       const res = await subscriptionApi.adminListPlans();
       return res.data || [];
     },
+  });
+
+  const auditLogsQuery = useQuery<Array<Record<string, unknown>>>({
+    queryKey: ['admin', 'plans', 'audit-logs'],
+    queryFn: async () => {
+      const res = await subscriptionApi.adminGetAuditLogs(20);
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    retry: false,
   });
 
   const archiveMutation = useMutation({
@@ -243,7 +252,7 @@ export default function AdminPlansPage() {
             return (
               <Card key={pid} variant="outlined" padding="md" className="flex flex-col justify-between gap-4">
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <Badge
                       variant={
                         plan.status === 'active'
@@ -256,22 +265,33 @@ export default function AdminPlansPage() {
                     >
                       {plan.status.toUpperCase()}
                     </Badge>
-                    {plan.isDefault && (
-                      <Badge variant="info" size="sm">
-                        DEFAULT
-                      </Badge>
-                    )}
+                    <div className="flex items-center gap-1.5">
+                      {!plan.isPublic && (
+                        <Badge variant="neutral" size="sm">
+                          HIDDEN
+                        </Badge>
+                      )}
+                      {plan.isDefault && (
+                        <Badge variant="info" size="sm">
+                          DEFAULT
+                        </Badge>
+                      )}
+                    </div>
                   </div>
 
                   <Typography variant="h3" weight="bold" color="textPrimary">
                     {plan.name}
                   </Typography>
                   <Typography variant="caption" color="textSecondary">
-                    Key: {plan.key} · {plan.activeSubscribers ?? 0} subscribers
+                    Key: {plan.key} · Order #{plan.displayOrder ?? 0} ·{' '}
+                    {plan.activeSubscribers ?? 0} subscribers
                   </Typography>
                   <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
                     {formatCurrency(plan.pricing?.amount ?? 0, plan.pricing?.currency || 'INR')} /{' '}
                     {plan.pricing?.billingInterval || 'month'}
+                    {Number(plan.pricing?.yearlyAmount || 0) > 0
+                      ? ` · ${formatCurrency(plan.pricing?.yearlyAmount ?? 0, plan.pricing?.currency || 'INR')}/yr`
+                      : ''}
                   </Typography>
                 </div>
 
@@ -299,6 +319,78 @@ export default function AdminPlansPage() {
           })}
         </div>
       )}
+
+      {/* Plan Audit Trail */}
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Plan Audit Trail
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Subscription tier mutations and pricing change history
+            </Typography>
+          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => void auditLogsQuery.refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Reload
+          </Button>
+        </div>
+
+        {auditLogsQuery.isLoading ? (
+          <Skeleton height={80} />
+        ) : auditLogsQuery.isError ? (
+          <div
+            className="rounded-xl border p-3"
+            style={{
+              borderColor: 'var(--token-semantic-colors-border-light)',
+              backgroundColor: 'var(--token-semantic-colors-surface-muted)',
+            }}
+          >
+            <Typography variant="caption" color="textSecondary">
+              Plan audit feed returned an upstream error (on the current backend build{' '}
+              <code>/admin/plans/audit-logs</code> is shadowed by <code>/admin/plans/:id</code>).
+              Individual plan save timestamps remain visible inside each plan editor.
+            </Typography>
+          </div>
+        ) : !auditLogsQuery.data || auditLogsQuery.data.length === 0 ? (
+          <Typography variant="caption" color="textSecondary">
+            No plan audit records returned yet.
+          </Typography>
+        ) : (
+          <div className="divide-y divide-border-light">
+            {auditLogsQuery.data.map((entry, idx) => {
+              const id = String(entry.id || entry._id || idx);
+              const action = String(entry.action || entry.event || 'PLAN_UPDATE');
+              const reason = String(entry.reason || entry.auditReason || '');
+              const actor = String(entry.actorEmail || entry.adminId || entry.actor || 'Admin');
+              const createdAt = typeof entry.createdAt === 'string' ? entry.createdAt : '';
+              return (
+                <div key={id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                  <div>
+                    <Typography variant="body" weight="semibold" color="textPrimary">
+                      {action}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {actor}
+                      {reason ? ` · ${reason}` : ''}
+                    </Typography>
+                  </div>
+                  {createdAt && (
+                    <Typography variant="caption" color="textSecondary">
+                      {formatDate(createdAt)}
+                    </Typography>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
     </div>
   );
 }

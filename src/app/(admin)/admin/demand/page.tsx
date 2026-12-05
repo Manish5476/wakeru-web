@@ -72,7 +72,7 @@ export default function DemandInsightsPage() {
                 Peak Booking Window
               </p>
               <p className="text-xl font-extrabold text-primary">
-                {insights?.peakBookingWindows || '14 to 28 days prior'}
+                {insights?.peakBookingWindows || '—'}
               </p>
               <p className="text-xs text-muted">
                 Ideal window for host promotional campaigns
@@ -84,7 +84,9 @@ export default function DemandInsightsPage() {
                 Average Group Size
               </p>
               <p className="text-xl font-extrabold text-accent">
-                {insights?.averageGroupSize || 5.2} Travelers
+                {typeof insights?.averageGroupSize === 'number'
+                  ? `${insights.averageGroupSize} Travelers`
+                  : '—'}
               </p>
               <p className="text-xs text-muted">
                 Squad trips driving multi-room and villa demand
@@ -93,13 +95,15 @@ export default function DemandInsightsPage() {
 
             <Card className="p-5 space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-secondary">
-                Highest Growth Hub
+                Top Search Hub
               </p>
               <p className="text-xl font-extrabold text-success">
-                Goa (+28% MoM)
+                {insights?.topSearchedDestinations?.[0]
+                  ? `${insights.topSearchedDestinations[0].city} (${insights.topSearchedDestinations[0].growth})`
+                  : '—'}
               </p>
               <p className="text-xs text-muted">
-                Led by Anjuna, Siolim, and Palolem coastal demand
+                Live regional destination leader
               </p>
             </Card>
           </div>

@@ -102,8 +102,10 @@ function StopFormInner({
   const stopsLimit = getLimitStatus('stopsPerTrip');
 
   const [name, setName] = useState(existingStop?.name || '');
+  const [city, setCity] = useState(existingStop?.city || existingStop?.name || '');
   const [emoji, setEmoji] = useState(existingStop?.emoji || '📍');
   const [country, setCountry] = useState(existingStop?.country || '');
+  const [countryCode, setCountryCode] = useState(existingStop?.countryCode || '');
   const [currency, setCurrency] = useState(
     existingStop?.currency || baseCurrency,
   );
@@ -179,8 +181,10 @@ function StopFormInner({
 
     const payload: Record<string, unknown> = {
       name: name.trim(),
+      city: city.trim() || name.trim(),
       emoji,
       country: country.trim() || undefined,
+      countryCode: countryCode.trim().toUpperCase() || undefined,
       currency,
       currentExchangeRate:
         Number.isFinite(numericRate) && numericRate > 0 ? numericRate : 1,
@@ -270,13 +274,21 @@ function StopFormInner({
             </div>
           </div>
 
-          <Input
-            label="Destination Name"
-            placeholder="e.g., Panaji, North Goa"
-            value={name}
-            onChangeText={setName}
-            required
-          />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <Input
+              label="Destination Name"
+              placeholder="e.g., Panaji, North Goa"
+              value={name}
+              onChangeText={setName}
+              required
+            />
+            <Input
+              label="City"
+              placeholder="e.g., Panaji"
+              value={city}
+              onChangeText={setCity}
+            />
+          </div>
 
           <div className="space-y-2">
             <Typography variant="caption" weight="semibold" color="textSecondary">
@@ -294,6 +306,7 @@ function StopFormInner({
                     size="sm"
                     onClick={() => {
                       setCountry(c.name);
+                      setCountryCode(code);
                       setCurrency(c.currency);
                     }}
                   >

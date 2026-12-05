@@ -257,7 +257,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="app-main-container flex-1 min-w-0 p-4 sm:p-6">
+        <main className="app-main-container w-full max-w-full flex-1 min-w-0 p-4 sm:p-6">
           {children}
         </main>
 

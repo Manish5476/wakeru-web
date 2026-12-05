@@ -2,12 +2,15 @@
 
 import React, { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
+import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 import {
   useCreateVendorOffer,
   useCreateVendorService,
+  useDuplicateVendorService,
   useReplyToReview,
   useRequestBusinessVerification,
   useUpdateBookingRequestStatus,
+  useUpdateVendorBusiness,
   useVendorBookingRequests,
   useVendorBusinessDetail,
   useVendorLeads,
@@ -56,7 +59,9 @@ export default function VendorBusinessManagePage() {
   const { data: leads = [] } = useVendorLeads(businessId);
 
   const requestVerify = useRequestBusinessVerification();
+  const updateBusiness = useUpdateVendorBusiness();
   const createService = useCreateVendorService();
+  const duplicateService = useDuplicateVendorService();
   const createOffer = useCreateVendorOffer();
   const replyReview = useReplyToReview();
   const updateBooking = useUpdateBookingRequestStatus();
@@ -175,6 +180,38 @@ export default function VendorBusinessManagePage() {
           <Button
             variant="outline"
             size="sm"
+            isLoading={updateBusiness.isPending}
+            onClick={() => {
+              const currentlyOpen = business.isOpen !== false && business.status !== 'inactive';
+              updateBusiness.mutate(
+                {
+                  id: business.id,
+                  data: {
+                    isOpen: !currentlyOpen,
+                    status: currentlyOpen ? 'inactive' : 'active',
+                  },
+                },
+                {
+                  onSuccess: () => {
+                    showToast.success(
+                      currentlyOpen ? 'Listing Paused' : 'Listing Live',
+                      currentlyOpen
+                        ? 'Temporarily hidden from traveler search.'
+                        : 'Visible in local discovery again.',
+                    );
+                    void refetch();
+                  },
+                },
+              );
+            }}
+          >
+            {business.isOpen !== false && business.status !== 'inactive'
+              ? 'Pause Listing'
+              : 'Open Listing'}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => router.push(`/discover/business/${business.id}?preview=vendor`)}
           >
             Customer Preview
@@ -201,6 +238,8 @@ export default function VendorBusinessManagePage() {
           )}
         </div>
       </div>
+
+      <BusinessNavTabs businessId={businessId} activeTab="details" />
 
       <ScrollableTabs<PortalTab>
         tabs={[
@@ -290,9 +329,27 @@ export default function VendorBusinessManagePage() {
                       </Typography>
                     )}
                   </div>
-                  <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
-                    {formatCurrency((svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100, 'INR')}
-                  </Typography>
+                  <div className="flex items-center gap-3">
+                    <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                      {formatCurrency((svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100, svc.currency || 'INR')}
+                    </Typography>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      isLoading={duplicateService.isPending}
+                      onClick={() =>
+                        duplicateService.mutate(
+                          { businessId, serviceId: svc.id },
+                          {
+                            onSuccess: () =>
+                              showToast.success('Duplicated', 'Service copy created.'),
+                          },
+                        )
+                      }
+                    >
+                      Duplicate
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>

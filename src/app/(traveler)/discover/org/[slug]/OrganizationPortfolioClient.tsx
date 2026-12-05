@@ -16,9 +16,12 @@ interface PortfolioShape {
   displayName?: string;
   legalName?: string;
   legalStatus?: string;
+  logoUrl?: string | null;
+  bio?: string | null;
   aggregateRating?: number;
   totalVerifiedReviews?: number;
   yearsActive?: number;
+  businessesCount?: number;
   description?: string;
   businesses?: Business[];
 }
@@ -79,15 +82,33 @@ export function OrganizationPortfolioClient({ slug }: { slug: string }) {
 
       <GlassCard variant="prominent" padding="lg">
         <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant={verified ? 'success' : 'default'} size="sm">
-              {verified ? 'Verified Operator' : org.legalStatus || 'Partner'}
-            </Badge>
-            {typeof org.aggregateRating === 'number' && org.aggregateRating > 0 && (
-              <Badge variant="info" size="sm">
-                ★ {org.aggregateRating.toFixed(1)} ({org.totalVerifiedReviews ?? 0} reviews)
-              </Badge>
+          <div className="flex flex-wrap items-center gap-3">
+            {org.logoUrl && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={org.logoUrl}
+                alt={org.displayName || slug}
+                className="h-12 w-12 rounded-xl object-cover"
+              />
             )}
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={verified ? 'success' : 'default'} size="sm">
+                {verified ? 'Verified Operator' : org.legalStatus || 'Partner'}
+              </Badge>
+              {typeof org.aggregateRating === 'number' && org.aggregateRating > 0 && (
+                <Badge variant="info" size="sm">
+                  ★ {org.aggregateRating.toFixed(1)} ({org.totalVerifiedReviews ?? 0} reviews)
+                </Badge>
+              )}
+              {typeof org.yearsActive === 'number' && org.yearsActive > 0 && (
+                <Badge variant="neutral" size="sm">
+                  {org.yearsActive}+ yrs active
+                </Badge>
+              )}
+              <Badge variant="neutral" size="sm">
+                {org.businessesCount ?? businesses.length} Properties
+              </Badge>
+            </div>
           </div>
           <Typography variant="h1" weight="bold" color="textPrimary">
             {org.displayName || slug}
@@ -97,9 +118,9 @@ export function OrganizationPortfolioClient({ slug }: { slug: string }) {
               Registered entity: {org.legalName}
             </Typography>
           )}
-          {org.description && (
+          {(org.bio || org.description) && (
             <Typography variant="body" color="textPrimary">
-              {org.description}
+              {org.bio || org.description}
             </Typography>
           )}
         </div>
