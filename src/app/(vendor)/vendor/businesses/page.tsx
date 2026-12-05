@@ -7,9 +7,12 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import {
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+} from '@/design-system/components/CompactShellPrimitives';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
-import { Input } from '@/design-system/components/Input';
-import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
 type BusinessFilter = 'ALL' | 'VERIFIED' | 'PENDING';
@@ -35,62 +38,67 @@ export default function VendorBusinessesDirectoryPage() {
     });
   }, [businesses, searchQuery, statusFilter]);
 
+  const verifiedCount = useMemo(
+    () =>
+      businesses.filter((b) => String(b.verificationStatus).toUpperCase() === 'VERIFIED')
+        .length,
+    [businesses],
+  );
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            My Businesses
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Manage properties, services, media galleries, and verification status.
-          </Typography>
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Portfolio"
+        title="My Businesses"
+        subtitle="Manage properties, services, media galleries, and verification status."
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => router.push('/vendor/businesses/create')}
+            leftIcon={<AppIcon name="plus" size={14} />}
+          >
+            Add Business
+          </Button>
+        }
+      />
 
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => router.push('/vendor/businesses/create')}
-          leftIcon={<AppIcon name="plus" size={16} />}
+      {businesses.length > 0 ? (
+        <FilterBar
+          searchValue={searchQuery}
+          onSearchChange={setSearchQuery}
+          searchPlaceholder="Search name, city, category..."
+          activeFilterCount={(statusFilter !== 'ALL' ? 1 : 0) + (searchQuery ? 1 : 0)}
+          onResetFilters={() => {
+            setStatusFilter('ALL');
+            setSearchQuery('');
+          }}
+          sheetTitle="Filter Businesses"
         >
-          Add Business
-        </Button>
-      </div>
-
-      {businesses.length > 0 && (
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="sm:w-72">
-            <Input
-              placeholder="Search name, city, category..."
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              leftIcon={<AppIcon name="search" size={16} />}
-            />
-          </div>
-          <SegmentedTabs<BusinessFilter>
-            tabs={[
-              { key: 'ALL', label: `All (${businesses.length})` },
-              {
-                key: 'VERIFIED',
-                label: `Verified (${businesses.filter((b) => String(b.verificationStatus).toUpperCase() === 'VERIFIED').length})`,
-              },
+          <ChipFilterStrip<BusinessFilter>
+            ariaLabel="Verification filter"
+            options={[
+              { key: 'ALL', label: 'All', count: businesses.length },
+              { key: 'VERIFIED', label: 'Verified', count: verifiedCount },
               {
                 key: 'PENDING',
-                label: `Pending (${businesses.filter((b) => String(b.verificationStatus).toUpperCase() !== 'VERIFIED').length})`,
+                label: 'Pending',
+                count: businesses.length - verifiedCount,
               },
             ]}
             activeKey={statusFilter}
             onChange={setStatusFilter}
-            size="sm"
           />
-        </div>
-      )}
+        </FilterBar>
+      ) : null}
 
       {isLoading && businesses.length === 0 ? (
-        <Skeleton height={220} />
+        <Skeleton height={180} />
       ) : filteredBusinesses.length === 0 ? (
-        <Card variant="outlined" padding="lg">
+        <Card variant="outlined" padding="md">
           <EmptyState
+            compact
+            contained={false}
             icon="briefcase"
             title={businesses.length === 0 ? 'No Businesses Listed' : 'No Matching Listings'}
             description={
@@ -110,7 +118,7 @@ export default function VendorBusinessesDirectoryPage() {
           />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredBusinesses.map((biz) => {
             const verified =
               String(biz.verificationStatus || '').toUpperCase() === 'VERIFIED';
@@ -118,10 +126,10 @@ export default function VendorBusinessesDirectoryPage() {
               <Card
                 key={biz.id}
                 variant="outlined"
-                padding="md"
+                padding="sm"
                 className="flex flex-col justify-between gap-3"
               >
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="default" size="sm">
                       {String(biz.category).toUpperCase()}
@@ -138,7 +146,7 @@ export default function VendorBusinessesDirectoryPage() {
                   </Typography>
                 </div>
 
-                <div className="flex gap-2 pt-1">
+                <div className="flex gap-2">
                   <Button
                     variant="outline"
                     size="sm"

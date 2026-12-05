@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { usersApi } from '@/api/users';
 import {
@@ -12,8 +12,8 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Skeleton } from '@/design-system/components/Feedback';
-import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -36,6 +36,7 @@ function OrganizationFormInner({
   saving: boolean;
   onSave: (payload: Record<string, unknown>) => void;
 }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const [displayName, setDisplayName] = useState(org?.displayName || '');
   const [legalName, setLegalName] = useState(org?.legalName || '');
   const [slug, setSlug] = useState(org?.slug || '');
@@ -83,36 +84,51 @@ function OrganizationFormInner({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex flex-wrap items-center gap-3">
         {logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={logoUrl} alt={displayName || 'Brand'} className="h-14 w-14 rounded-xl object-cover" />
+          <img
+            src={logoUrl}
+            alt={displayName || 'Brand'}
+            className="h-12 w-12 rounded-xl object-cover"
+          />
         ) : (
           <span
-            className="flex h-14 w-14 items-center justify-center rounded-xl"
+            className="flex h-12 w-12 items-center justify-center rounded-xl"
             style={{
               backgroundColor: 'var(--token-semantic-colors-accent-soft)',
               color: 'var(--token-semantic-colors-accent)',
             }}
           >
-            <AppIcon name="briefcase" size={22} />
+            <AppIcon name="briefcase" size={20} />
           </span>
         )}
-        <div className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
           <input
+            ref={fileRef}
             type="file"
             accept="image/*"
             onChange={(e) => void handleUploadLogo(e)}
             disabled={uploadingLogo}
-            className="text-xs text-text-secondary"
+            className="hidden"
           />
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            isLoading={uploadingLogo}
+            onClick={() => fileRef.current?.click()}
+            leftIcon={<AppIcon name="upload" size={14} />}
+          >
+            Upload Brand Mark
+          </Button>
           <Typography variant="caption" color="textSecondary">
-            Upload square brand mark shown on portfolio and booking cards.
+            Shown on portfolio and booking cards.
           </Typography>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Input
           label="Brand Display Name"
           placeholder="e.g. Coastal Retreats Hospitality"
@@ -140,7 +156,7 @@ function OrganizationFormInner({
         />
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-1">
         <label className="block text-xs font-semibold text-text-secondary">
           Operator Story / Bio
         </label>
@@ -158,7 +174,7 @@ function OrganizationFormInner({
       </div>
 
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" isLoading={saving}>
+        <Button type="submit" variant="primary" size="sm" isLoading={saving}>
           Save Organization Profile
         </Button>
       </div>
@@ -173,9 +189,9 @@ export default function VendorOrganizationPage() {
 
   if (isLoading && !org) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4">
+      <div className="space-y-4">
         <Skeleton height={48} />
-        <Skeleton height={280} />
+        <Skeleton height={240} />
       </div>
     );
   }
@@ -185,56 +201,50 @@ export default function VendorOrganizationPage() {
     orgModel?.legalStatus === 'VERIFIED' || orgModel?.legalStatus === 'APPROVED';
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Operator Organization
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Manage parent hospitality brand details and public discovery portfolio.
-          </Typography>
-        </div>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <PageHeader
+        eyebrow="Brand Identity"
+        title="Operator Organization"
+        subtitle="Manage parent hospitality brand details and public discovery portfolio."
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge variant={verified ? 'success' : 'warning'} size="sm">
+              {orgModel?.legalStatus || 'PENDING'}
+            </Badge>
+            {orgModel?.slug ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push(`/discover/org/${orgModel.slug}`)}
+              >
+                Public Portfolio
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
 
-        <div className="flex items-center gap-2">
-          <Badge variant={verified ? 'success' : 'warning'} size="sm">
-            {orgModel?.legalStatus || 'PENDING'}
-          </Badge>
-          {orgModel?.slug && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push(`/discover/org/${orgModel.slug}`)}
-            >
-              View Public Portfolio
-            </Button>
-          )}
-        </div>
-      </div>
-
-      <GlassCard variant="prominent" padding="lg">
-        <Card variant="outlined" padding="lg">
-          <OrganizationFormInner
-            key={orgModel?.slug || orgModel?.displayName || 'org'}
-            org={orgModel}
-            saving={updateOrg.isPending}
-            onSave={(payload) =>
-              updateOrg.mutate(payload, {
-                onSuccess: () => {
-                  showToast.success('Saved', 'Organization profile synced.');
-                  void refetch();
-                },
-                onError: (err: unknown) => {
-                  showToast.error(
-                    'Update Failed',
-                    err instanceof Error ? err.message : 'Unable to save organization.',
-                  );
-                },
-              })
-            }
-          />
-        </Card>
-      </GlassCard>
+      <Card variant="outlined" padding="md">
+        <OrganizationFormInner
+          key={orgModel?.slug || orgModel?.displayName || 'org'}
+          org={orgModel}
+          saving={updateOrg.isPending}
+          onSave={(payload) =>
+            updateOrg.mutate(payload, {
+              onSuccess: () => {
+                showToast.success('Saved', 'Organization profile synced.');
+                void refetch();
+              },
+              onError: (err: unknown) => {
+                showToast.error(
+                  'Update Failed',
+                  err instanceof Error ? err.message : 'Unable to save organization.',
+                );
+              },
+            })
+          }
+        />
+      </Card>
     </div>
   );
 }

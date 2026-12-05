@@ -10,7 +10,7 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { GlassCard } from '@/design-system/components/GlassCard';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Typography } from '@/design-system/components/Typography';
 
 export default function VendorAccountPage() {
@@ -21,23 +21,32 @@ export default function VendorAccountPage() {
   const { data: org } = useVendorOrganization();
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <Typography variant="h1" weight="bold" color="textPrimary">
-          Partner Account
-        </Typography>
-        <Typography variant="caption" color="textSecondary">
-          Manage partner portal links, region settings, and switch back to traveler workspace.
-        </Typography>
-      </div>
+    <div className="mx-auto max-w-3xl space-y-4">
+      <PageHeader
+        eyebrow="Settings"
+        title="Partner Account"
+        subtitle="Manage partner portal links, region settings, and workspace mode."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              router.push('/dashboard');
+              void switchActiveMode('customer').catch(() => {});
+            }}
+          >
+            Traveler Mode
+          </Button>
+        }
+      />
 
-      <GlassCard variant="prominent" padding="lg">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <Card variant="outlined" padding="md">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <Badge variant="success" size="sm">
               PARTNER · {regionCode}
             </Badge>
-            <Typography variant="h2" weight="bold" color="textPrimary" className="mt-2">
+            <Typography variant="h2" weight="bold" color="textPrimary" className="mt-1.5">
               {user?.displayName || 'Verified Partner'}
             </Typography>
             <Typography variant="caption" color="textSecondary">
@@ -45,58 +54,48 @@ export default function VendorAccountPage() {
               {sessionData?.vendor?.status ? ` · ${sessionData.vendor.status}` : ''}
             </Typography>
           </div>
-          <Button
-            variant="outline"
-            onClick={() => {
-              router.push('/dashboard');
-              void switchActiveMode('customer').catch(() => {});
-            }}
-          >
-            Switch to Traveler Mode
-          </Button>
         </div>
-      </GlassCard>
+      </Card>
 
       <RegionalSettingsCard compact />
 
-      <Card variant="outlined" padding="md" className="space-y-3">
-        <button
-          type="button"
-          onClick={() => router.push('/vendor/organization')}
-          className="flex w-full items-center justify-between py-2 text-left"
-        >
-          <Typography variant="body" weight="semibold" color="textPrimary">
-            Organization Portfolio &amp; Legal Profile
-          </Typography>
-          <AppIcon name="chevron-right" size={16} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => router.push('/vendor/payouts')}
-          className="flex w-full items-center justify-between py-2 text-left"
-        >
-          <Typography variant="body" weight="semibold" color="textPrimary">
-            Bank Account, UPI &amp; GST Statements
-          </Typography>
-          <AppIcon name="chevron-right" size={16} />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => router.push('/appearance')}
-          className="flex w-full items-center justify-between py-2 text-left"
-        >
-          <Typography variant="body" weight="semibold" color="textPrimary">
-            Theme &amp; Appearance Studio
-          </Typography>
-          <AppIcon name="chevron-right" size={16} />
-        </button>
+      <Card variant="outlined" padding="sm" className="divide-y">
+        {[
+          {
+            label: 'Organization Portfolio & Legal Profile',
+            href: '/vendor/organization',
+          },
+          {
+            label: 'Bank Account, UPI & GST Statements',
+            href: '/vendor/payouts',
+          },
+          {
+            label: 'Theme & Appearance Studio',
+            href: '/appearance',
+          },
+        ].map((item) => (
+          <button
+            key={item.href}
+            type="button"
+            onClick={() => router.push(item.href)}
+            className="flex w-full items-center justify-between px-2 py-2 text-left"
+            style={{
+              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+              borderColor: 'var(--token-semantic-colors-border-light)',
+            }}
+          >
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              {item.label}
+            </Typography>
+            <AppIcon name="chevron-right" size={16} />
+          </button>
+        ))}
       </Card>
 
       <div className="flex justify-end">
         <Button
           variant="danger"
+          size="sm"
           onClick={async () => {
             await logout();
             router.replace('/login');

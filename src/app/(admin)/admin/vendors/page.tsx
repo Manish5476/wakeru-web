@@ -1,135 +1,250 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { adminApi } from '@/api/admin';
-import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/design-system/components/Table';
-import { Button } from '@/design-system/components/Button';
+import React, { useCallback, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { localAdminApi } from '@/api/admin';
+import { queryKeys } from '@/hooks/queryKeys';
+import { useDebouncedValue } from '@/hooks/useDebounce';
+import { useAdminOverview, useSuspendVendor } from '@/hooks/useLocal';
+import { showConfirmDialog } from '@/stores/dialog.store';
+import { showToast } from '@/stores/toast.store';
+import type { VendorProfile } from '@/types/local.types';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
-import { Card } from '@/design-system/components/Card';
-import type { Vendor } from '@/types/api';
+import { Button } from '@/design-system/components/Button';
+import {
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
+import { Typography } from '@/design-system/components/Typography';
+
+type VendorStatusFilter = 'ALL' | 'ACTIVE' | 'SUSPENDED';
 
 export default function VendorsPage() {
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<VendorStatusFilter>('ALL');
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const [page, setPage] = useState(1);
 
-  const reloadVendors = async () => {
-    setLoading(true);
-    try {
-      const res = await adminApi.getVendors();
-      setVendors(res.data || []);
-    } catch (e) {
-      console.error(e);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const overviewQuery = useAdminOverview();
+  const overview = overviewQuery.data?.data;
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const res = await adminApi.getVendors();
-        if (!active) return;
-        setVendors(res.data || []);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const vendorsQuery = useQuery({
+    queryKey: queryKeys.local.adminVendors(page, {
+      limit: 20,
+      status: statusFilter === 'ALL' ? undefined : statusFilter.toLowerCase(),
+      search: debouncedSearch || undefined,
+    }),
+    queryFn: ({ signal }) =>
+      localAdminApi.getVendors({
+        page,
+        limit: 20,
+        status: statusFilter === 'ALL' ? undefined : statusFilter.toLowerCase(),
+        search: debouncedSearch || undefined,
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+  });
 
-  const handleSuspend = async (id: string) => {
-    if (!confirm('Are you sure you want to suspend this vendor account?')) return;
-    try {
-      await adminApi.suspendVendor(id);
-      await reloadVendors();
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  const suspendVendor = useSuspendVendor();
+  const vendors = vendorsQuery.data?.data ?? [];
+  const pagination = vendorsQuery.data?.pagination;
+
+  const handleToggleSuspend = useCallback(
+    (vendor: VendorProfile) => {
+      const isSuspended = String(vendor.status || '').toUpperCase() === 'SUSPENDED';
+      showConfirmDialog({
+        title: isSuspended ? 'Reinstate Vendor?' : 'Suspend Vendor?',
+        message: `Confirm standing update for ${vendor.email || vendor.id}.`,
+        confirmLabel: isSuspended ? 'Reinstate' : 'Suspend',
+        destructive: !isSuspended,
+        onConfirm: () => {
+          suspendVendor.mutate(vendor.id, {
+            onSuccess: () => {
+              showToast.success('Updated', 'Vendor standing updated.');
+              void vendorsQuery.refetch();
+              void overviewQuery.refetch();
+            },
+          });
+        },
+      });
+    },
+    [suspendVendor, vendorsQuery, overviewQuery],
+  );
+
+  const kpis = useMemo<KpiStripItem[]>(
+    () => [
+      {
+        label: 'Vendor Partners',
+        value: overview?.totalVendors ?? (pagination?.total ?? vendors.length),
+        tone: 'accent',
+      },
+      {
+        label: 'Active Listings',
+        value: overview?.activeBusinesses ?? 0,
+        tone: 'success',
+      },
+      {
+        label: 'Pending KYC',
+        value: overview?.pendingBusinesses ?? 0,
+        tone: (overview?.pendingBusinesses ?? 0) > 0 ? 'warning' : 'neutral',
+      },
+    ],
+    [overview, pagination?.total, vendors.length],
+  );
+
+  const columns = useMemo<ResponsiveColumn<VendorProfile>[]>(
+    () => [
+      {
+        key: 'email',
+        header: 'Partner Account',
+        renderCell: (vendor) => (
+          <div className="min-w-0">
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              {vendor.email || 'Unassigned email'}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" className="truncate">
+              {vendor.id}
+            </Typography>
+          </div>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        renderCell: (vendor) => {
+          const suspended = String(vendor.status || '').toUpperCase() === 'SUSPENDED';
+          return (
+            <Badge variant={suspended ? 'danger' : 'success'} size="sm">
+              {(vendor.status || 'ACTIVE').toUpperCase()}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'actions',
+        header: 'Action',
+        align: 'right',
+        renderCell: (vendor) => {
+          const suspended = String(vendor.status || '').toUpperCase() === 'SUSPENDED';
+          return (
+            <Button
+              size="sm"
+              variant={suspended ? 'outline' : 'danger'}
+              disabled={suspended || suspendVendor.isPending}
+              onClick={() => handleToggleSuspend(vendor)}
+            >
+              {suspended ? 'Suspended' : 'Suspend Partner'}
+            </Button>
+          );
+        },
+      },
+    ],
+    [suspendVendor.isPending, handleToggleSuspend],
+  );
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
-          Partner Network
-        </div>
-        <h1 className="text-3xl font-extrabold text-primary">
-          Registered Vendor Partners
-        </h1>
-        <p className="text-sm text-secondary mt-1">
-          Authorized hosts, hotel operators, and experience guides on the Wakeru ecosystem.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Partner Network"
+        title="Vendor Partners"
+        subtitle="Authorized hosts, hotel operators, and experience guides on Wakeru."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void vendorsQuery.refetch();
+              void overviewQuery.refetch();
+            }}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      {loading ? (
-        <Card className="animate-pulse h-64 bg-surface-muted" />
-      ) : (
-        <Card className="overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Vendor ID</TableHead>
-                <TableHead>Host Name</TableHead>
-                <TableHead>Registered Email</TableHead>
-                <TableHead>Account Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {vendors.map(vendor => (
-                <TableRow key={vendor.id}>
-                  <TableCell className="font-mono font-bold text-xs text-primary">
-                    {vendor.id}
-                  </TableCell>
+      <KpiStrip items={kpis} columnsClass="grid-cols-1 sm:grid-cols-3" ariaLabel="Vendor stats" />
 
-                  <TableCell className="font-bold text-sm text-primary">
-                    {vendor.name}
-                  </TableCell>
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search email or vendor ID..."
+        activeFilterCount={(statusFilter !== 'ALL' ? 1 : 0) + (search ? 1 : 0)}
+        onResetFilters={() => {
+          setStatusFilter('ALL');
+          setSearch('');
+          setPage(1);
+        }}
+        sheetTitle="Filter Vendor Partners"
+      >
+        <ChipFilterStrip<VendorStatusFilter>
+          ariaLabel="Vendor standing filter"
+          options={[
+            { key: 'ALL', label: 'All' },
+            { key: 'ACTIVE', label: 'Active' },
+            { key: 'SUSPENDED', label: 'Suspended' },
+          ]}
+          activeKey={statusFilter}
+          onChange={(next) => {
+            setStatusFilter(next);
+            setPage(1);
+          }}
+        />
+      </FilterBar>
 
-                  <TableCell className="text-xs font-mono text-secondary">
-                    {vendor.email}
-                  </TableCell>
-
-                  <TableCell>
-                    <Badge
-                      variant={vendor.status === 'ACTIVE' ? 'success' : 'danger'}
-                      className="text-xs"
-                    >
-                      {vendor.status}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="text-right">
-                    <Button
-                      variant={vendor.status === 'ACTIVE' ? 'danger' : 'outline'}
-                      size="sm"
-                      onClick={() => handleSuspend(vendor.id)}
-                      disabled={vendor.status === 'SUSPENDED'}
-                      className="text-xs"
-                    >
-                      {vendor.status === 'SUSPENDED' ? 'Suspended' : 'Suspend Partner'}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {vendors.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-12 text-xs text-secondary">
-                    No vendor partners found.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+      <ResponsiveDataView<VendorProfile>
+        items={vendors}
+        getRowKey={(v) => v.id}
+        columns={columns}
+        isLoading={vendorsQuery.isLoading}
+        onRetry={() => void vendorsQuery.refetch()}
+        tableAriaLabel="Registered vendor partners"
+        emptyState={{
+          icon: 'users',
+          title: 'No Vendor Partners',
+          description: 'No vendor accounts match the selected filter.',
+        }}
+        pagination={
+          pagination
+            ? {
+                page: pagination.page,
+                totalPages: pagination.totalPages,
+                totalItems: pagination.total,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
+        renderMobileRow={(vendor) => {
+          const suspended = String(vendor.status || '').toUpperCase() === 'SUSPENDED';
+          return {
+            title: vendor.email || vendor.id,
+            subtitle: `ID: ${vendor.id}`,
+            status: (
+              <Badge variant={suspended ? 'danger' : 'success'} size="sm">
+                {(vendor.status || 'ACTIVE').toUpperCase()}
+              </Badge>
+            ),
+            actions: (
+              <Button
+                size="sm"
+                variant={suspended ? 'outline' : 'danger'}
+                disabled={suspended || suspendVendor.isPending}
+                onClick={() => handleToggleSuspend(vendor)}
+              >
+                {suspended ? 'Suspended' : 'Suspend'}
+              </Button>
+            ),
+          };
+        }}
+      />
     </div>
   );
 }

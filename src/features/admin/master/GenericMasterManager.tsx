@@ -2,13 +2,13 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { adminApi } from '@/api/admin';
 import { masterAdminApi, type MasterAdminStats } from '@/api/master';
 import { queryKeys } from '@/hooks/queryKeys';
+import { useDebouncedValue } from '@/hooks/useDebounce';
 import { useMasterBootstrap, useMasterCategories } from '@/hooks/useLocal';
-import { downloadCsvRows, parseCsvText } from '@/lib/exportUtils';
-import { formatDate } from '@/lib/formatters';
+import { downloadCsvRows } from '@/lib/exportUtils';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { AuditLog, MasterCategory, MasterItem } from '@/types/local.types';
@@ -16,18 +16,15 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
-import { GlassCard } from '@/design-system/components/GlassCard';
-import { Input } from '@/design-system/components/Input';
-import { Modal } from '@/design-system/components/Modal';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/components/Table';
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 import { MasterGeoPanel } from './MasterGeoPanel';
 import {
@@ -38,7 +35,12 @@ import {
   MasterRegionsFxPanel,
 } from './MasterConfigPanels';
 import {
-  CATEGORY_METADATA_HINTS,
+  buildCsvPreviewRows,
+  MasterAuditModal,
+  MasterCsvImportModal,
+  MasterItemFormModal,
+} from './MasterModals';
+import {
   extractErrorMessage,
   invalidateAllMasterCaches,
   MASTER_WORKSPACE_TABS,
@@ -52,25 +54,8 @@ type StatusFilter = 'all' | 'true' | 'false';
 interface VisibleColumns {
   category: boolean;
   icon: boolean;
-  metadata: boolean;
   sortOrder: boolean;
   status: boolean;
-}
-
-interface CsvPreviewRow {
-  rowIndex: number;
-  valid: boolean;
-  error?: string;
-  payload?: {
-    masterCategoryId: string;
-    slug: string;
-    name: string;
-    description?: string;
-    icon?: string;
-    sortOrder: number;
-    isActive: boolean;
-    metadata?: Record<string, unknown>;
-  };
 }
 
 export function GenericMasterManager() {
@@ -93,6 +78,7 @@ export function GenericMasterManager() {
   const [selectedCategorySlug, setSelectedCategorySlug] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const debouncedSearch = useDebouncedValue(searchQuery.trim(), 300);
   const [sortField, setSortField] = useState<SortField>('sortOrder');
   const [sortAsc, setSortAsc] = useState(true);
   const [page, setPage] = useState(1);
@@ -101,8 +87,7 @@ export function GenericMasterManager() {
   const [permissionWarning, setPermissionWarning] = useState<string | null>(null);
   const [visibleCols, setVisibleCols] = useState<VisibleColumns>({
     category: true,
-    icon: true,
-    metadata: true,
+    icon: false,
     sortOrder: true,
     status: true,
   });
@@ -111,6 +96,7 @@ export function GenericMasterManager() {
   // Item Modal state
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MasterItem | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
   const [formCategoryId, setFormCategoryId] = useState('');
   const [formSlug, setFormSlug] = useState('');
   const [formName, setFormName] = useState('');
@@ -121,27 +107,25 @@ export function GenericMasterManager() {
   const [formMetadataText, setFormMetadataText] = useState('{}');
   const [formError, setFormError] = useState<string | null>(null);
 
-  // CSV Import Modal state
+  // CSV Import & Audit Modal state
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvRawText, setCsvRawText] = useState('');
   const [csvDefaultCategoryId, setCsvDefaultCategoryId] = useState('');
   const [csvImporting, setCsvImporting] = useState(false);
-
-  // Audit Log Drawer / Modal
   const [auditModalOpen, setAuditModalOpen] = useState(false);
 
   const statsQuery = useQuery<MasterAdminStats>({
     queryKey: queryKeys.masterAdmin.stats,
     queryFn: async () => {
       try {
-        const res = await masterAdminApi.getStats();
-        return res;
+        return await masterAdminApi.getStats();
       } catch (err: unknown) {
         const parsed = extractErrorMessage(err, '');
         if (parsed.isForbidden) setPermissionWarning(parsed.message);
         return {};
       }
     },
+    staleTime: 20 * 1000,
     retry: false,
   });
 
@@ -149,22 +133,33 @@ export function GenericMasterManager() {
     () => ({
       categorySlug: selectedCategorySlug === 'all' ? undefined : selectedCategorySlug,
       isActive: statusFilter === 'all' ? undefined : statusFilter,
+      search: debouncedSearch || undefined,
+      page,
+      limit: pageSize,
+      sort: sortField,
+      order: sortAsc ? ('asc' as const) : ('desc' as const),
     }),
-    [selectedCategorySlug, statusFilter],
+    [selectedCategorySlug, statusFilter, debouncedSearch, page, pageSize, sortField, sortAsc],
   );
 
   const itemsQueryKey = queryKeys.masterAdmin.items(itemQueryFilters);
 
-  const itemsQuery = useQuery<MasterItem[]>({
+  const itemsQuery = useQuery<{
+    items: MasterItem[];
+    pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
+  }>({
     queryKey: itemsQueryKey,
-    queryFn: async () => {
+    enabled: activeTab === 'items' || activeTab === 'mappings',
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
       try {
-        const res = await masterAdminApi.listItems({
-          categorySlug: itemQueryFilters.categorySlug,
-          isActive: itemQueryFilters.isActive,
+        const res = await masterAdminApi.listItemsPaged({
+          ...itemQueryFilters,
+          view: 'summary',
+          signal,
         });
         setPermissionWarning(null);
-        return res.data || [];
+        return res;
       } catch (err: unknown) {
         const parsed = extractErrorMessage(err, 'Unable to load master items.');
         if (parsed.isForbidden) setPermissionWarning(parsed.message);
@@ -176,17 +171,15 @@ export function GenericMasterManager() {
 
   const auditLogsQuery = useQuery<AuditLog[]>({
     queryKey: queryKeys.local.adminAuditLogs(1),
-    queryFn: async () => {
-      const res = await adminApi.getAuditLogs(1);
+    queryFn: async ({ signal }) => {
+      const res = await adminApi.getAuditLogs({ page: 1, limit: 20, signal });
       return res.data || [];
     },
     enabled: auditModalOpen,
   });
 
-  const allItems: MasterItem[] = useMemo(
-    () => itemsQuery.data || [],
-    [itemsQuery.data],
-  );
+  const pagedItems: MasterItem[] = useMemo(() => itemsQuery.data?.items ?? [], [itemsQuery.data]);
+  const pagination = itemsQuery.data?.pagination;
 
   const categoryNameById = useMemo(() => {
     const map: Record<string, string> = {};
@@ -204,45 +197,6 @@ export function GenericMasterManager() {
     return map;
   }, [categories]);
 
-  const filteredAndSortedItems = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const list = allItems.filter((item) => {
-      if (!q) return true;
-      return (
-        item.name.toLowerCase().includes(q) ||
-        item.slug.toLowerCase().includes(q) ||
-        String(item.description || '')
-          .toLowerCase()
-          .includes(q) ||
-        String(item.categorySlug || '')
-          .toLowerCase()
-          .includes(q)
-      );
-    });
-
-    list.sort((a, b) => {
-      let cmp = 0;
-      if (sortField === 'sortOrder') {
-        cmp = (a.sortOrder ?? 0) - (b.sortOrder ?? 0);
-      } else if (sortField === 'name') {
-        cmp = a.name.localeCompare(b.name);
-      } else if (sortField === 'slug') {
-        cmp = a.slug.localeCompare(b.slug);
-      } else {
-        cmp = Number(a.isActive !== false) - Number(b.isActive !== false);
-      }
-      return sortAsc ? cmp : -cmp;
-    });
-    return list;
-  }, [allItems, searchQuery, sortField, sortAsc]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredAndSortedItems.length / pageSize));
-  const safePage = Math.min(page, totalPages);
-  const pagedItems = useMemo(() => {
-    const start = (safePage - 1) * pageSize;
-    return filteredAndSortedItems.slice(start, start + pageSize);
-  }, [filteredAndSortedItems, safePage, pageSize]);
-
   const checkedIds = Object.entries(selectedIds)
     .filter(([, checked]) => checked)
     .map(([id]) => id);
@@ -254,23 +208,35 @@ export function GenericMasterManager() {
     router.refresh();
   };
 
+  const syncDefaultsMutation = useMutation({
+    mutationFn: () => masterAdminApi.syncDefaults(),
+    onSuccess: () => {
+      syncAfterMutation();
+      showToast.success('Defaults Synced', 'Master catalog defaults are now stored in the database.');
+    },
+    onError: (err: unknown) => {
+      const parsed = extractErrorMessage(err, 'Failed to sync default master data.');
+      if (parsed.isForbidden) setPermissionWarning(parsed.message);
+      showToast.error('Sync Failed', parsed.message);
+    },
+  });
+
   const openCreateModal = () => {
     setFormError(null);
     setEditingItem(null);
-    const defaultCat =
-      categories.find((c) => c.slug === selectedCategorySlug) || categories[0];
+    const defaultCat = categories.find((c) => c.slug === selectedCategorySlug) || categories[0];
     setFormCategoryId(defaultCat?.id || '');
     setFormSlug('');
     setFormName('');
     setFormDesc('');
     setFormIcon('');
-    setFormSortOrder(String(allItems.length * 10));
+    setFormSortOrder(String(pagedItems.length * 10));
     setFormActive(true);
     setFormMetadataText('{}');
     setItemModalOpen(true);
   };
 
-  const openEditModal = (item: MasterItem) => {
+  const openEditModal = async (item: MasterItem) => {
     setFormError(null);
     setEditingItem(item);
     setFormCategoryId(item.masterCategoryId || item.categoryId || '');
@@ -280,27 +246,39 @@ export function GenericMasterManager() {
     setFormIcon(item.icon || '');
     setFormSortOrder(String(item.sortOrder ?? 0));
     setFormActive(item.isActive !== false);
-    setFormMetadataText(
-      item.metadata ? JSON.stringify(item.metadata, null, 2) : '{}',
-    );
+    setFormMetadataText(item.metadata ? JSON.stringify(item.metadata, null, 2) : '{}');
     setItemModalOpen(true);
+
+    if (item.metadata === undefined && item.id) {
+      setDetailLoading(true);
+      try {
+        const detail = await masterAdminApi.getItemById(item.id);
+        setFormMetadataText(detail.metadata ? JSON.stringify(detail.metadata, null, 2) : '{}');
+      } catch {
+        // fallback cleanly to summary draft
+      } finally {
+        setDetailLoading(false);
+      }
+    }
+  };
+
+  const prefetchItemDetail = (id: string) => {
+    void queryClient.prefetchQuery({
+      queryKey: queryKeys.masterAdmin.itemDetail(id),
+      queryFn: () => masterAdminApi.getItemById(id),
+      staleTime: 60 * 1000,
+    });
   };
 
   const saveItemMutation = useMutation({
     mutationFn: async () => {
       let metadata: Record<string, unknown> | undefined;
       if (formMetadataText.trim() && formMetadataText.trim() !== '{}') {
-        try {
-          const raw = JSON.parse(formMetadataText) as unknown;
-          if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-            throw new Error('Metadata must be a JSON object.');
-          }
-          metadata = raw as Record<string, unknown>;
-        } catch (parseErr) {
-          throw new Error(
-            parseErr instanceof Error ? parseErr.message : 'Invalid JSON metadata.',
-          );
+        const raw = JSON.parse(formMetadataText) as unknown;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          throw new Error('Metadata must be a JSON object.');
         }
+        metadata = raw as Record<string, unknown>;
       }
 
       const parsed = masterItemFormSchema.safeParse({
@@ -360,24 +338,18 @@ export function GenericMasterManager() {
     onSuccess: (_res, vars) => {
       syncAfterMutation();
       if (!vars.nextActive) {
-        showToast.info(
-          'Deactivated',
-          `"${vars.item.name}" is now inactive.`,
-          {
-            visibilityTime: 8000,
-            action: {
-              label: 'Undo',
-              onPress: () => {
-                void masterAdminApi
-                  .setItemStatus(vars.item.id, true)
-                  .then(() => {
-                    syncAfterMutation();
-                    showToast.success('Restored', `"${vars.item.name}" is active again.`);
-                  });
-              },
+        showToast.info('Deactivated', `"${vars.item.name}" is now inactive.`, {
+          visibilityTime: 8000,
+          action: {
+            label: 'Undo',
+            onPress: () => {
+              void masterAdminApi.setItemStatus(vars.item.id, true).then(() => {
+                syncAfterMutation();
+                showToast.success('Restored', `"${vars.item.name}" is active again.`);
+              });
             },
           },
-        );
+        });
       } else {
         showToast.success('Activated', `"${vars.item.name}" is active.`);
       }
@@ -389,56 +361,9 @@ export function GenericMasterManager() {
     },
   });
 
-  const reorderMutation = useMutation({
-    mutationFn: async (input: {
-      current: MasterItem;
-      neighbor: MasterItem;
-      nextCurrentOrder: number;
-      nextNeighborOrder: number;
-    }) => {
-      await Promise.all([
-        masterAdminApi.updateItem(input.current.id, {
-          sortOrder: input.nextCurrentOrder,
-        }),
-        masterAdminApi.updateItem(input.neighbor.id, {
-          sortOrder: input.nextNeighborOrder,
-        }),
-      ]);
-    },
-    onMutate: async (input) => {
-      await queryClient.cancelQueries({ queryKey: itemsQueryKey });
-      const previous = queryClient.getQueryData<MasterItem[]>(itemsQueryKey);
-      queryClient.setQueryData<MasterItem[]>(itemsQueryKey, (old) =>
-        (old || []).map((row) => {
-          if (row.id === input.current.id) {
-            return { ...row, sortOrder: input.nextCurrentOrder };
-          }
-          if (row.id === input.neighbor.id) {
-            return { ...row, sortOrder: input.nextNeighborOrder };
-          }
-          return row;
-        }),
-      );
-      return { previous };
-    },
-    onError: (err: unknown, _vars, ctx) => {
-      if (ctx?.previous) {
-        queryClient.setQueryData(itemsQueryKey, ctx.previous);
-      }
-      const parsed = extractErrorMessage(err, 'Failed to reorder items.');
-      if (parsed.isForbidden) setPermissionWarning(parsed.message);
-      showToast.error('Reorder Failed', parsed.message);
-    },
-    onSuccess: () => {
-      syncAfterMutation();
-    },
-  });
-
   const bulkStatusMutation = useMutation({
     mutationFn: async (nextActive: boolean) => {
-      await Promise.all(
-        checkedIds.map((id) => masterAdminApi.setItemStatus(id, nextActive)),
-      );
+      await Promise.all(checkedIds.map((id) => masterAdminApi.setItemStatus(id, nextActive)));
       return { count: checkedIds.length, nextActive };
     },
     onSuccess: (res) => {
@@ -456,15 +381,6 @@ export function GenericMasterManager() {
     },
   });
 
-  const handleSort = (field: SortField) => {
-    if (sortField === field) {
-      setSortAsc((v) => !v);
-    } else {
-      setSortField(field);
-      setSortAsc(true);
-    }
-  };
-
   const handleExportCsv = () => {
     const headers = [
       'id',
@@ -476,9 +392,8 @@ export function GenericMasterManager() {
       'icon',
       'sortOrder',
       'isActive',
-      'metadata',
     ];
-    const rows = filteredAndSortedItems.map((it) => [
+    const rows = pagedItems.map((it) => [
       it.id,
       it.categorySlug || categorySlugById[it.masterCategoryId || ''] || '',
       it.masterCategoryId || it.categoryId || '',
@@ -488,7 +403,6 @@ export function GenericMasterManager() {
       it.icon || '',
       it.sortOrder ?? 0,
       it.isActive !== false ? 'true' : 'false',
-      it.metadata ? JSON.stringify(it.metadata) : '',
     ]);
     downloadCsvRows(
       `master_${selectedCategorySlug}_${new Date().toISOString().split('T')[0]}.csv`,
@@ -498,65 +412,14 @@ export function GenericMasterManager() {
     showToast.success('Export Ready', `Downloaded ${rows.length} rows as CSV.`);
   };
 
-  const csvPreviewRows: CsvPreviewRow[] = useMemo(() => {
-    if (!csvRawText.trim()) return [];
-    const { rows } = parseCsvText(csvRawText);
-    const catBySlug: Record<string, string> = {};
-    categories.forEach((c) => {
-      if (c.slug && c.id) catBySlug[c.slug.toLowerCase()] = c.id;
-    });
-
-    return rows.map((row, idx) => {
-      const catSlug = (row.categorySlug || row.category || '').trim().toLowerCase();
-      const masterCategoryId =
-        row.masterCategoryId?.trim() ||
-        (catSlug ? catBySlug[catSlug] : '') ||
-        csvDefaultCategoryId;
-      let metadata: Record<string, unknown> | undefined;
-      if (row.metadata && row.metadata.trim()) {
-        try {
-          const parsedMeta = JSON.parse(row.metadata) as unknown;
-          if (parsedMeta && typeof parsedMeta === 'object' && !Array.isArray(parsedMeta)) {
-            metadata = parsedMeta as Record<string, unknown>;
-          }
-        } catch {
-          return {
-            rowIndex: idx + 1,
-            valid: false,
-            error: 'Invalid JSON in metadata column',
-          };
-        }
-      }
-
-      const candidate = {
-        masterCategoryId,
-        slug: (row.slug || '').trim().toLowerCase(),
-        name: (row.name || '').trim(),
-        description: row.description?.trim() || undefined,
-        icon: row.icon?.trim() || undefined,
-        sortOrder: Number.parseInt(row.sortOrder || '0', 10) || 0,
-        isActive: row.isActive?.toLowerCase() !== 'false',
-      };
-
-      const res = masterItemFormSchema.safeParse(candidate);
-      if (!res.success) {
-        return {
-          rowIndex: idx + 1,
-          valid: false,
-          error: res.error.issues[0]?.message || 'Invalid row',
-        };
-      }
-      return {
-        rowIndex: idx + 1,
-        valid: true,
-        payload: { ...res.data, metadata },
-      };
-    });
-  }, [csvRawText, categories, csvDefaultCategoryId]);
+  const csvPreviewRows = useMemo(
+    () => buildCsvPreviewRows(csvRawText, categories, csvDefaultCategoryId),
+    [csvRawText, categories, csvDefaultCategoryId],
+  );
 
   const handleRunCsvImport = async () => {
     const validRows = csvPreviewRows.filter(
-      (r): r is CsvPreviewRow & { payload: NonNullable<CsvPreviewRow['payload']> } =>
+      (r): r is (typeof csvPreviewRows)[number] & { payload: NonNullable<(typeof csvPreviewRows)[number]['payload']> } =>
         r.valid && Boolean(r.payload),
     );
     if (validRows.length === 0) {
@@ -589,977 +452,582 @@ export function GenericMasterManager() {
     );
   };
 
-  const handleCsvFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    setCsvRawText(text);
-  };
-
-  const applyMetadataHint = (key: string, value: string) => {
-    let base: Record<string, unknown> = {};
-    try {
-      const parsed = JSON.parse(formMetadataText) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        base = parsed as Record<string, unknown>;
-      }
-    } catch {
-      base = {};
-    }
-    const next = { ...base, [key]: value };
-    setFormMetadataText(JSON.stringify(next, null, 2));
-  };
-
-  const activeMetadataHints = useMemo(() => {
-    const catSlug =
-      categorySlugById[formCategoryId] ||
-      (selectedCategorySlug !== 'all' ? selectedCategorySlug : '');
-    return CATEGORY_METADATA_HINTS[catSlug] || [];
-  }, [categorySlugById, formCategoryId, selectedCategorySlug]);
-
-  const parsedMetadataPreview = useMemo(() => {
-    try {
-      const parsed = JSON.parse(formMetadataText) as unknown;
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>;
-      }
-    } catch {
-      // ignore invalid live draft
-    }
-    return {};
-  }, [formMetadataText]);
-
   const activeStats = statsQuery.data || {};
+  const totalDbItems = Number(activeStats.totalItems ?? activeStats.itemCount ?? pagination?.total ?? 0);
+  const kpiItems: KpiStripItem[] = [
+    {
+      label: 'Categories',
+      value: String(activeStats.totalCategories ?? activeStats.categoryCount ?? categories.length),
+    },
+    {
+      label: 'Master items',
+      value: String(totalDbItems),
+    },
+    {
+      label: 'Active items',
+      value: String(activeStats.activeItems ?? pagedItems.filter((it) => it.isActive !== false).length),
+    },
+    {
+      label: 'Blueprints',
+      value: String(activeStats.totalBlueprints ?? bootstrap.blueprints?.length ?? 0),
+    },
+    {
+      label: 'Policies',
+      value: String(bootstrap.cancellationPolicies?.length ?? 0),
+    },
+  ];
+
   const businessCategoryItems = useMemo(
     () =>
       bootstrap.businessCategories?.length
         ? bootstrap.businessCategories
-        : allItems.filter((i) => i.categorySlug === 'business_categories'),
-    [bootstrap.businessCategories, allItems],
+        : pagedItems.filter((i) => i.categorySlug === 'business_categories'),
+    [bootstrap.businessCategories, pagedItems],
   );
 
-  return (
-    <div className="mx-auto flex h-full min-h-0 max-w-6xl flex-col gap-3 overflow-hidden">
-      {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Master Data & Lists
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Central governance for categories, geo hierarchy, blueprints, cancellation policies & regional configs.
-          </Typography>
-        </div>
+  const activeFilterCount =
+    (statusFilter !== 'all' ? 1 : 0) +
+    (sortField !== 'sortOrder' ? 1 : 0) +
+    (pageSize !== 20 ? 1 : 0);
 
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setAuditModalOpen(true)}
-            leftIcon={<AppIcon name="clock" size={14} />}
+  const itemColumns: ResponsiveColumn<MasterItem>[] = [
+    {
+      key: 'select',
+      header: 'Sel',
+      renderCell: (item) => {
+        const isChecked = Boolean(selectedIds[item.id]);
+        return (
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={isChecked}
+            aria-label={`Select ${item.name}`}
+            onClick={() =>
+              setSelectedIds((prev) => ({ ...prev, [item.id]: !isChecked }))
+            }
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md cursor-pointer"
           >
-            Audit Trail
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={syncAfterMutation}
-            leftIcon={<AppIcon name="refresh-cw" size={14} />}
-          >
-            Sync Caches
-          </Button>
+            <span
+              className="flex h-4 w-4 items-center justify-center rounded border"
+              style={{
+                borderColor: isChecked
+                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  : 'var(--token-semantic-colors-border-default)',
+                backgroundColor: isChecked
+                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  : 'var(--token-semantic-colors-surface)',
+                color: 'var(--token-semantic-colors-interaction-on-primary)',
+              }}
+            >
+              {isChecked ? <AppIcon name="check" size={12} /> : null}
+            </span>
+          </button>
+        );
+      },
+    },
+    {
+      key: 'name',
+      header: 'Item',
+      renderCell: (item) => (
+        <div
+          className="min-w-0 max-w-64"
+          onMouseEnter={() => prefetchItemDetail(item.id)}
+        >
+          <p className="truncate font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+            {visibleCols.icon && item.icon ? `${item.icon} ` : ''}
+            {item.name}
+          </p>
+          <p className="truncate font-mono" style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+            {item.slug}
+          </p>
         </div>
-      </div>
-
-      {/* Backend Permission Banner when Superadmin encounters admin-only route */}
-      {permissionWarning && (
-        <Card variant="outlined" padding="md" className="shrink-0">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
-              <AppIcon name="alert-triangle" size={18} color="warning" />
-              <div>
-                <Typography variant="body" weight="bold" color="textPrimary">
-                  Backend Role Notice (403)
-                </Typography>
-                <Typography variant="caption" color="textSecondary">
-                  {permissionWarning} The upstream Wakeru master-admin endpoints authorize
-                  <code> admin </code> role tokens explicitly.
-                </Typography>
-              </div>
-            </div>
+      ),
+    },
+    ...(visibleCols.category
+      ? [
+          {
+            key: 'category',
+            header: 'Category',
+            hideBelowLg: true,
+            renderCell: (item: MasterItem) => (
+              <span style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+                {categoryNameById[item.masterCategoryId || ''] || item.categorySlug || '—'}
+              </span>
+            ),
+          } satisfies ResponsiveColumn<MasterItem>,
+        ]
+      : []),
+    ...(visibleCols.sortOrder
+      ? [
+          {
+            key: 'sortOrder',
+            header: 'Order',
+            hideBelowLg: true,
+            renderCell: (item: MasterItem) => (
+              <span style={{ fontVariantNumeric: 'var(--token-domain-typography-currency-variant)' }}>
+                {item.sortOrder ?? 0}
+              </span>
+            ),
+          } satisfies ResponsiveColumn<MasterItem>,
+        ]
+      : []),
+    ...(visibleCols.status
+      ? [
+          {
+            key: 'status',
+            header: 'Status',
+            renderCell: (item: MasterItem) => (
+              <Badge variant={item.isActive !== false ? 'success' : 'neutral'} size="sm">
+                {item.isActive !== false ? 'Active' : 'Inactive'}
+              </Badge>
+            ),
+          } satisfies ResponsiveColumn<MasterItem>,
+        ]
+      : []),
+    {
+      key: 'actions',
+      header: 'Actions',
+      align: 'right',
+      renderCell: (item) => {
+        const isActiveItem = item.isActive !== false;
+        return (
+          <div className="flex justify-end gap-1.5">
+            <Button size="sm" variant="outline" onClick={() => void openEditModal(item)}>
+              Edit
+            </Button>
             <Button
               size="sm"
-              variant="ghost"
-              onClick={() => setPermissionWarning(null)}
+              variant={isActiveItem ? 'danger' : 'primary'}
+              onClick={() => toggleStatusMutation.mutate({ item, nextActive: !isActiveItem })}
             >
+              {isActiveItem ? 'Deactivate' : 'Activate'}
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
+
+  return (
+    <div
+      className="mx-auto max-w-6xl flex flex-col"
+      style={{ gap: 'var(--token-semantic-spacing-list-gap)' }}
+    >
+      <PageHeader
+        title="Master Data & Lists"
+        subtitle="Governance for taxonomy lists, geography, blueprints & regional policies."
+        actions={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setAuditModalOpen(true)}
+              leftIcon={<AppIcon name="clock" size={14} />}
+            >
+              Audit
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={syncAfterMutation}
+              leftIcon={<AppIcon name="refresh-cw" size={14} />}
+            >
+              Sync
+            </Button>
+          </>
+        }
+      />
+
+      {permissionWarning ? (
+        <Card variant="outlined" padding="sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AppIcon name="alert-triangle" size={16} color="warning" />
+              <Typography variant="caption" color="textSecondary" truncate>
+                {permissionWarning}
+              </Typography>
+            </div>
+            <Button size="sm" variant="ghost" onClick={() => setPermissionWarning(null)}>
               Dismiss
             </Button>
           </div>
         </Card>
-      )}
+      ) : null}
 
-      {/* Live Master Telemetry */}
-      <GlassCard variant="prominent" padding="md" className="shrink-0">
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-5 tabular-nums">
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              CATEGORIES
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {activeStats.totalCategories ?? activeStats.categoryCount ?? categories.length}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              MASTER ITEMS
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {activeStats.totalItems ?? activeStats.itemCount ?? allItems.length}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              ACTIVE ITEMS
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {activeStats.activeItems ??
-                allItems.filter((it) => it.isActive !== false).length}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              BLUEPRINTS
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {activeStats.totalBlueprints ?? bootstrap.blueprints?.length ?? 0}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              POLICIES
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {bootstrap.cancellationPolicies?.length ?? 0}
-            </Typography>
-          </div>
-        </div>
-      </GlassCard>
+      <KpiStrip
+        items={kpiItems}
+        columnsClass="grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
+        ariaLabel="Master catalog metrics"
+      />
 
-      {/* Workspace Tabs */}
-      <div
-        role="tablist"
-        aria-label="Master data sections"
-        className="flex shrink-0 flex-nowrap gap-2 overflow-x-auto pb-1"
-      >
-        {MASTER_WORKSPACE_TABS.map((tab) => {
-          const isCurrent = tab.id === activeTab;
-          return (
-            <Button
-              key={tab.id}
-              id={`master-tab-${tab.id}`}
-              role="tab"
-              aria-selected={isCurrent}
-              aria-controls="master-content-panel"
-              size="sm"
-              className="shrink-0"
-              variant={isCurrent ? 'primary' : 'outline'}
-              onClick={() => setActiveTab(tab.id)}
+      <ScrollableTabs<MasterWorkspaceTab>
+        ariaLabel="Master workspace sections"
+        variant="pill"
+        size="sm"
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        tabs={MASTER_WORKSPACE_TABS.map((t) => ({ key: t.id, label: t.label }))}
+      />
+
+      {activeTab === 'items' ? (
+        <div className="flex flex-col" style={{ gap: 'var(--token-semantic-spacing-list-gap)' }}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="font-semibold uppercase"
+              style={{
+                fontSize: 'var(--token-semantic-typography-overline-size)',
+                color: 'var(--token-semantic-colors-text-tertiary)',
+              }}
             >
-              {tab.label}
-            </Button>
-          );
-        })}
-      </div>
-
-      {/* Tab Contents */}
-      <div
-        id="master-content-panel"
-        role="tabpanel"
-        aria-labelledby={`master-tab-${activeTab}`}
-        className={`min-h-0 flex-1 ${
-          activeTab === 'items' ? 'flex flex-col overflow-hidden' : 'overflow-y-auto'
-        }`}
-      >
-      {activeTab === 'items' && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
-          {/* Category Filter Chips */}
-          <Card variant="outlined" padding="md" className="shrink-0 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Typography variant="caption" weight="semibold" color="textSecondary">
-                MASTER CATEGORY LIST ({categories.length})
-              </Typography>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleExportCsv}
-                  leftIcon={<AppIcon name="download" size={14} />}
-                >
-                  Export CSV
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    const fallbackCat =
-                      categories.find((c) => c.slug === selectedCategorySlug) ||
-                      categories[0];
-                    setCsvDefaultCategoryId(fallbackCat?.id || '');
-                    setCsvModalOpen(true);
-                  }}
-                >
-                  Import CSV
-                </Button>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  onClick={openCreateModal}
-                  leftIcon={<AppIcon name="plus" size={14} />}
-                >
-                  Add Item
-                </Button>
-              </div>
-            </div>
-
-            <div
-              role="group"
-              aria-label="Filter by master category"
-              className="flex flex-nowrap gap-1.5 overflow-x-auto pb-1"
-            >
+              Master Category List ({categories.length})
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
               <Button
                 size="sm"
-                className="shrink-0 whitespace-nowrap"
-                variant={selectedCategorySlug === 'all' ? 'primary' : 'outline'}
-                onClick={() => {
-                  setSelectedCategorySlug('all');
-                  setPage(1);
-                }}
+                variant="outline"
+                onClick={handleExportCsv}
+                leftIcon={<AppIcon name="download" size={14} />}
               >
-                All Lists
+                Export
               </Button>
-              {categories.map((cat) => (
-                <Button
-                  key={cat.id || cat.slug}
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  variant={selectedCategorySlug === cat.slug ? 'primary' : 'outline'}
-                  onClick={() => {
-                    setSelectedCategorySlug(cat.slug);
-                    setPage(1);
-                  }}
-                >
-                  {cat.name}
-                </Button>
-              ))}
-            </div>
-
-            {/* Search, Filter & Column Controls */}
-            <div className="grid grid-cols-1 gap-3 pt-1 md:grid-cols-4">
-              <div className="md:col-span-2">
-                <Input
-                  placeholder="Search by name, slug, description..."
-                  value={searchQuery}
-                  onChangeText={(val) => {
-                    setSearchQuery(val);
-                    setPage(1);
-                  }}
-                />
-              </div>
-
-              <select
-                value={statusFilter}
-                onChange={(e) => {
-                  setStatusFilter(e.target.value as StatusFilter);
-                  setPage(1);
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setCsvDefaultCategoryId(categories[0]?.id || '');
+                  setCsvModalOpen(true);
                 }}
-                className="w-full rounded-xl border px-3 py-2.5 text-sm"
-                style={{
-                  borderColor: 'var(--token-semantic-colors-border-default)',
-                  backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                  color: 'var(--token-semantic-colors-text-primary)',
-                }}
+                leftIcon={<AppIcon name="upload" size={14} />}
               >
-                <option value="all">Status: All</option>
-                <option value="true">Status: Active Only</option>
-                <option value="false">Status: Inactive Only</option>
-              </select>
+                Import
+              </Button>
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={openCreateModal}
+                leftIcon={<AppIcon name="plus" size={14} />}
+              >
+                Add Item
+              </Button>
+            </div>
+          </div>
 
-              <div className="relative flex gap-2">
+          <ChipFilterStrip
+            ariaLabel="Filter by master category"
+            activeKey={selectedCategorySlug}
+            onChange={(slug) => {
+              setSelectedCategorySlug(slug);
+              setPage(1);
+              setSelectedIds({});
+            }}
+            options={[
+              { key: 'all', label: 'All Lists' },
+              ...categories.map((cat) => ({ key: cat.slug, label: cat.name })),
+            ]}
+          />
+
+          <FilterBar
+            searchValue={searchQuery}
+            onSearchChange={(val) => {
+              setSearchQuery(val);
+              setPage(1);
+            }}
+            searchPlaceholder="Search by name or slug…"
+            activeFilterCount={activeFilterCount}
+            onResetFilters={() => {
+              setStatusFilter('all');
+              setSortField('sortOrder');
+              setSortAsc(true);
+              setPageSize(20);
+              setPage(1);
+            }}
+            sheetTitle="Filter items"
+            trailing={
+              <div className="relative hidden md:block">
                 <Button
+                  type="button"
                   size="sm"
                   variant="outline"
-                  className="flex-1"
                   onClick={() => setShowColumnMenu((v) => !v)}
                   leftIcon={<AppIcon name="sliders" size={14} />}
                 >
                   Columns
                 </Button>
-                <select
-                  value={String(pageSize)}
-                  onChange={(e) => {
-                    setPageSize(Number.parseInt(e.target.value, 10) || 20);
-                    setPage(1);
-                  }}
-                  className="rounded-xl border px-3 py-2 text-sm"
-                  style={{
-                    borderColor: 'var(--token-semantic-colors-border-default)',
-                    backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-                    color: 'var(--token-semantic-colors-text-primary)',
-                  }}
-                >
-                  <option value="15">15 / page</option>
-                  <option value="30">30 / page</option>
-                  <option value="60">60 / page</option>
-                </select>
-
-                {showColumnMenu && (
-                  <GlassCard
-                    variant="prominent"
-                    padding="sm"
-                    className="absolute right-0 top-12 z-20 w-52 space-y-2"
+                {showColumnMenu ? (
+                  <div
+                    className="absolute right-0 mt-1 w-44 rounded-lg border p-2 shadow-lg"
+                    style={{
+                      zIndex: 'var(--token-semantic-z-index-dropdown)',
+                      backgroundColor: 'var(--token-component-colors-dropdown-background)',
+                      borderColor: 'var(--token-component-colors-dropdown-border)',
+                    }}
                   >
-                    {(Object.keys(visibleCols) as Array<keyof VisibleColumns>).map(
-                      (colKey) => (
-                        <label
-                          key={colKey}
-                          className="flex items-center justify-between text-xs text-text-primary"
-                        >
-                          <span className="capitalize">{colKey}</span>
-                          <input
-                            type="checkbox"
-                            checked={visibleCols[colKey]}
-                            onChange={(e) =>
-                              setVisibleCols((prev) => ({
-                                ...prev,
-                                [colKey]: e.target.checked,
-                              }))
-                            }
-                          />
-                        </label>
-                      ),
-                    )}
-                  </GlassCard>
-                )}
+                    {(['category', 'icon', 'sortOrder', 'status'] as const).map((colKey) => (
+                      <label key={colKey} className="flex items-center gap-2 py-1 text-xs cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={visibleCols[colKey]}
+                          onChange={(e) =>
+                            setVisibleCols((prev) => ({ ...prev, [colKey]: e.target.checked }))
+                          }
+                        />
+                        <span className="capitalize">{colKey}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            }
+          >
+            <select
+              aria-label="Status filter"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value as StatusFilter);
+                setPage(1);
+              }}
+              className="rounded-lg border px-2.5"
+              style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                fontSize: 'var(--token-semantic-typography-caption-size)',
+                borderColor: 'var(--token-component-colors-input-border)',
+                backgroundColor: 'var(--token-component-colors-input-background)',
+                color: 'var(--token-component-colors-input-text)',
+              }}
+            >
+              <option value="all">Status: All</option>
+              <option value="true">Active Only</option>
+              <option value="false">Inactive Only</option>
+            </select>
+
+            <select
+              aria-label="Sort field"
+              value={`${sortField}:${sortAsc ? 'asc' : 'desc'}`}
+              onChange={(e) => {
+                const [f, d] = e.target.value.split(':');
+                setSortField(f as SortField);
+                setSortAsc(d !== 'desc');
+                setPage(1);
+              }}
+              className="rounded-lg border px-2.5"
+              style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                fontSize: 'var(--token-semantic-typography-caption-size)',
+                borderColor: 'var(--token-component-colors-input-border)',
+                backgroundColor: 'var(--token-component-colors-input-background)',
+                color: 'var(--token-component-colors-input-text)',
+              }}
+            >
+              <option value="sortOrder:asc">Order ↑</option>
+              <option value="name:asc">Name A–Z</option>
+              <option value="name:desc">Name Z–A</option>
+              <option value="slug:asc">Slug A–Z</option>
+              <option value="isActive:desc">Active First</option>
+            </select>
+
+            <select
+              aria-label="Page size"
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className="rounded-lg border px-2.5"
+              style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                fontSize: 'var(--token-semantic-typography-caption-size)',
+                borderColor: 'var(--token-component-colors-input-border)',
+                backgroundColor: 'var(--token-component-colors-input-background)',
+                color: 'var(--token-component-colors-input-text)',
+              }}
+            >
+              <option value={20}>20 / page</option>
+              <option value={50}>50 / page</option>
+            </select>
+          </FilterBar>
+
+          {checkedIds.length > 0 ? (
+            <div
+              className="flex flex-wrap items-center justify-between rounded-lg border px-3 py-2"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+              }}
+            >
+              <span style={{ fontSize: 'var(--token-semantic-typography-caption-size)' }}>
+                {checkedIds.length} selected
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  isLoading={bulkStatusMutation.isPending}
+                  onClick={() => bulkStatusMutation.mutate(true)}
+                >
+                  Activate Selected
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  isLoading={bulkStatusMutation.isPending}
+                  onClick={() =>
+                    showConfirmDialog({
+                      title: 'Deactivate selected items?',
+                      message: `Disable ${checkedIds.length} selected master items?`,
+                      confirmLabel: 'Deactivate',
+                      destructive: true,
+                      onConfirm: () => bulkStatusMutation.mutate(false),
+                    })
+                  }
+                >
+                  Deactivate
+                </Button>
               </div>
             </div>
-          </Card>
+          ) : null}
 
-          {/* Bulk Action Bar */}
-          {checkedIds.length > 0 && (
-            <Card variant="outlined" padding="sm" className="shrink-0">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Typography variant="body" weight="semibold" color="textPrimary">
-                  {checkedIds.length} item(s) selected
-                </Typography>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    isLoading={bulkStatusMutation.isPending}
-                    onClick={() => bulkStatusMutation.mutate(true)}
-                  >
-                    Bulk Activate
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    isLoading={bulkStatusMutation.isPending}
-                    onClick={() =>
-                      showConfirmDialog({
-                        title: 'Bulk Deactivate Items',
-                        message: `Deactivate ${checkedIds.length} selected master item(s)? User forms will stop offering inactive options.`,
-                        confirmLabel: 'Deactivate',
-                        destructive: true,
-                        onConfirm: () => bulkStatusMutation.mutate(false),
-                      })
-                    }
-                  >
-                    Bulk Deactivate
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setSelectedIds({})}
-                  >
-                    Clear
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Items Table */}
-          {itemsQuery.isLoading ? (
-            <Skeleton height="100%" className="min-h-0 flex-1" />
-          ) : pagedItems.length === 0 ? (
-            <Card variant="outlined" padding="lg" className="flex min-h-0 flex-1 items-center justify-center">
-              <EmptyState
-                icon="layers"
-                title="No Master Items"
-                description="Try clearing search filters or add a new item to this list."
-                actionLabel="Add Item"
-                onAction={openCreateModal}
-              />
-            </Card>
-          ) : (
-            <Card variant="outlined" padding="sm" className="flex min-h-0 flex-1 flex-col space-y-3 overflow-hidden">
-              <Table containerClassName="min-h-0 flex-1 overflow-y-auto">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>
-                      <input
-                        type="checkbox"
-                        aria-label="Select all visible rows"
-                        checked={
-                          pagedItems.length > 0 &&
-                          pagedItems.every((r) => Boolean(selectedIds[r.id]))
-                        }
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          const next = { ...selectedIds };
-                          pagedItems.forEach((r) => {
-                            next[r.id] = checked;
-                          });
-                          setSelectedIds(next);
-                        }}
-                      />
-                    </TableHead>
-                    <TableHead>
-                      <button
-                        type="button"
-                        onClick={() => handleSort('name')}
-                        className="font-semibold"
-                      >
-                        Name {sortField === 'name' ? (sortAsc ? '↑' : '↓') : ''}
-                      </button>
-                    </TableHead>
-                    <TableHead>
-                      <button
-                        type="button"
-                        onClick={() => handleSort('slug')}
-                        className="font-semibold"
-                      >
-                        Slug {sortField === 'slug' ? (sortAsc ? '↑' : '↓') : ''}
-                      </button>
-                    </TableHead>
-                    {visibleCols.category && <TableHead>Category</TableHead>}
-                    {visibleCols.icon && <TableHead>Icon</TableHead>}
-                    {visibleCols.metadata && <TableHead>Metadata</TableHead>}
-                    {visibleCols.sortOrder && (
-                      <TableHead>
-                        <button
-                          type="button"
-                          onClick={() => handleSort('sortOrder')}
-                          className="font-semibold"
-                        >
-                          Order {sortField === 'sortOrder' ? (sortAsc ? '↑' : '↓') : ''}
-                        </button>
-                      </TableHead>
-                    )}
-                    {visibleCols.status && (
-                      <TableHead>
-                        <button
-                          type="button"
-                          onClick={() => handleSort('isActive')}
-                          className="font-semibold"
-                        >
-                          Status {sortField === 'isActive' ? (sortAsc ? '↑' : '↓') : ''}
-                        </button>
-                      </TableHead>
-                    )}
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-
-                <TableBody>
-                  {pagedItems.map((item, idx) => {
-                    const isActiveItem = item.isActive !== false;
-                    const catLabel =
-                      categoryNameById[item.masterCategoryId || item.categoryId || ''] ||
-                      item.categorySlug ||
-                      '—';
-                    const metaCount = item.metadata
-                      ? Object.keys(item.metadata).length
-                      : 0;
-                    const prevRow = idx > 0 ? pagedItems[idx - 1] : null;
-                    const nextRow =
-                      idx < pagedItems.length - 1 ? pagedItems[idx + 1] : null;
-
-                    return (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <input
-                            type="checkbox"
-                            aria-label={`Select ${item.name}`}
-                            checked={Boolean(selectedIds[item.id])}
-                            onChange={(e) =>
-                              setSelectedIds((prev) => ({
-                                ...prev,
-                                [item.id]: e.target.checked,
-                              }))
-                            }
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body" weight="semibold" color="textPrimary">
-                            {item.name}
-                          </Typography>
-                          {item.description && (
-                            <Typography variant="caption" color="textSecondary">
-                              {item.description}
-                            </Typography>
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="caption" color="textSecondary">
-                            {item.slug}
-                          </Typography>
-                        </TableCell>
-                        {visibleCols.category && (
-                          <TableCell>
-                            <Badge variant="neutral" size="sm">
-                              {catLabel}
-                            </Badge>
-                          </TableCell>
-                        )}
-                        {visibleCols.icon && (
-                          <TableCell>
-                            <Typography variant="caption" color="textSecondary">
-                              {item.icon || '—'}
-                            </Typography>
-                          </TableCell>
-                        )}
-                        {visibleCols.metadata && (
-                          <TableCell>
-                            <Typography variant="caption" color="textSecondary">
-                              {metaCount > 0 ? `${metaCount} key(s)` : '—'}
-                            </Typography>
-                          </TableCell>
-                        )}
-                        {visibleCols.sortOrder && (
-                          <TableCell className="tabular-nums">
-                            <div className="flex items-center gap-1">
-                              <span>{item.sortOrder ?? 0}</span>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={!prevRow || reorderMutation.isPending}
-                                onClick={() => {
-                                  if (!prevRow) return;
-                                  reorderMutation.mutate({
-                                    current: item,
-                                    neighbor: prevRow,
-                                    nextCurrentOrder: prevRow.sortOrder ?? 0,
-                                    nextNeighborOrder: item.sortOrder ?? 0,
-                                  });
-                                }}
-                                aria-label="Move item up"
-                              >
-                                <AppIcon name="chevron-up" size={14} />
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={!nextRow || reorderMutation.isPending}
-                                onClick={() => {
-                                  if (!nextRow) return;
-                                  reorderMutation.mutate({
-                                    current: item,
-                                    neighbor: nextRow,
-                                    nextCurrentOrder: nextRow.sortOrder ?? 0,
-                                    nextNeighborOrder: item.sortOrder ?? 0,
-                                  });
-                                }}
-                                aria-label="Move item down"
-                              >
-                                <AppIcon name="chevron-down" size={14} />
-                              </Button>
-                            </div>
-                          </TableCell>
-                        )}
-                        {visibleCols.status && (
-                          <TableCell>
-                            <Badge
-                              variant={isActiveItem ? 'success' : 'neutral'}
-                              size="sm"
-                            >
-                              {isActiveItem ? 'ACTIVE' : 'INACTIVE'}
-                            </Badge>
-                          </TableCell>
-                        )}
-                        <TableCell className="text-right">
-                          <div className="flex justify-end gap-1.5">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => openEditModal(item)}
-                            >
-                              Edit
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant={isActiveItem ? 'danger' : 'primary'}
-                              onClick={() =>
-                                toggleStatusMutation.mutate({
-                                  item,
-                                  nextActive: !isActiveItem,
-                                })
-                              }
-                            >
-                              {isActiveItem ? 'Deactivate' : 'Activate'}
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-
-              {/* Pagination Footer */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-2 py-1">
-                <Typography variant="caption" color="textSecondary" className="tabular-nums">
-                  Showing {(safePage - 1) * pageSize + 1}–
-                  {Math.min(safePage * pageSize, filteredAndSortedItems.length)} of{' '}
-                  {filteredAndSortedItems.length}
-                </Typography>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={safePage <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  >
-                    Previous
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={safePage >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
+          <ResponsiveDataView
+            items={pagedItems}
+            getRowKey={(it) => it.id}
+            columns={itemColumns}
+            tableAriaLabel="Master items table"
+            isLoading={itemsQuery.isLoading}
+            error={itemsQuery.error ? extractErrorMessage(itemsQuery.error, 'Could not load master items.').message : null}
+            onRetry={() => void itemsQuery.refetch()}
+            pagination={
+              pagination
+                ? {
+                    page: pagination.page,
+                    totalPages: Math.max(1, pagination.totalPages),
+                    totalItems: pagination.total,
+                    onPageChange: setPage,
+                  }
+                : undefined
+            }
+            emptyState={{
+              icon: 'layers',
+              title: totalDbItems === 0 ? 'Master Database Empty' : 'No Matching Master Items',
+              description:
+                totalDbItems === 0
+                  ? 'Seed the default taxonomy into the active region database or create an item manually.'
+                  : 'Try clearing search filters or add a new item to this list.',
+              actionLabel: totalDbItems === 0 ? 'Sync Built-in Defaults' : 'Add Item',
+              onAction:
+                totalDbItems === 0 ? () => syncDefaultsMutation.mutate() : openCreateModal,
+            }}
+            renderMobileRow={(item) => {
+              const isActiveItem = item.isActive !== false;
+              return {
+                title: item.name,
+                subtitle: item.slug,
+                meta: `${categoryNameById[item.masterCategoryId || ''] || item.categorySlug || 'List'} · Order ${item.sortOrder ?? 0}`,
+                status: (
+                  <Badge variant={isActiveItem ? 'success' : 'neutral'} size="sm">
+                    {isActiveItem ? 'Active' : 'Inactive'}
+                  </Badge>
+                ),
+                actions: (
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => void openEditModal(item)}>
+                      Edit
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant={isActiveItem ? 'danger' : 'primary'}
+                      onClick={() =>
+                        toggleStatusMutation.mutate({ item, nextActive: !isActiveItem })
+                      }
+                    >
+                      {isActiveItem ? 'Disable' : 'Enable'}
+                    </Button>
+                  </>
+                ),
+              };
+            }}
+          />
         </div>
-      )}
+      ) : null}
 
-      {activeTab === 'geo' && (
-        <MasterGeoPanel
-          categories={categories}
-          onPermissionError={setPermissionWarning}
-        />
-      )}
+      {activeTab === 'geo' ? (
+        <MasterGeoPanel categories={categories} onPermissionError={setPermissionWarning} />
+      ) : null}
 
-      {activeTab === 'categories' && (
-        <MasterCategoriesPanel
-          categories={categories}
-          onPermissionError={setPermissionWarning}
-        />
-      )}
+      {activeTab === 'categories' ? (
+        <MasterCategoriesPanel categories={categories} onPermissionError={setPermissionWarning} />
+      ) : null}
 
-      {activeTab === 'mappings' && (
+      {activeTab === 'mappings' ? (
         <MasterMappingsPanel
           businessCategories={businessCategoryItems}
-          allItems={allItems}
+          allItems={pagedItems}
           onPermissionError={setPermissionWarning}
         />
-      )}
+      ) : null}
 
-      {activeTab === 'blueprints' && (
+      {activeTab === 'blueprints' ? (
         <MasterBlueprintsPanel
           blueprints={bootstrap.blueprints || []}
           onPermissionError={setPermissionWarning}
         />
-      )}
+      ) : null}
 
-      {activeTab === 'policies' && (
+      {activeTab === 'policies' ? (
         <MasterPoliciesPanel
           policies={bootstrap.cancellationPolicies || []}
           onPermissionError={setPermissionWarning}
         />
-      )}
+      ) : null}
 
-      {activeTab === 'regions' && <MasterRegionsFxPanel />}
-      </div>
+      {activeTab === 'regions' ? <MasterRegionsFxPanel /> : null}
 
-      {/* Create / Edit Master Item Modal */}
-      <Modal
+      <MasterItemFormModal
         isOpen={itemModalOpen}
         onClose={() => setItemModalOpen(false)}
-        title={
-          editingItem
-            ? `Edit Master Item · ${editingItem.slug}`
-            : 'Add Master Item'
-        }
-        size="lg"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setItemModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              isLoading={saveItemMutation.isPending}
-              onClick={() => saveItemMutation.mutate()}
-            >
-              {editingItem ? 'Save Changes' : 'Create Item'}
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          {formError && (
-            <Typography variant="caption" color="danger">
-              {formError}
-            </Typography>
-          )}
+        editingItem={editingItem}
+        categories={categories}
+        categorySlugById={categorySlugById}
+        selectedCategorySlug={selectedCategorySlug}
+        formCategoryId={formCategoryId}
+        setFormCategoryId={setFormCategoryId}
+        formSlug={formSlug}
+        setFormSlug={setFormSlug}
+        formName={formName}
+        setFormName={setFormName}
+        formDesc={formDesc}
+        setFormDesc={setFormDesc}
+        formIcon={formIcon}
+        setFormIcon={setFormIcon}
+        formSortOrder={formSortOrder}
+        setFormSortOrder={setFormSortOrder}
+        formActive={formActive}
+        setFormActive={setFormActive}
+        formMetadataText={formMetadataText}
+        setFormMetadataText={setFormMetadataText}
+        formError={formError}
+        detailLoading={detailLoading}
+        isSaving={saveItemMutation.isPending}
+        onSave={() => saveItemMutation.mutate()}
+      />
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-text-secondary">
-              Master Category *
-            </label>
-            <select
-              disabled={Boolean(editingItem)}
-              value={formCategoryId}
-              onChange={(e) => setFormCategoryId(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2.5 text-sm"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border)',
-                backgroundColor: 'var(--token-semantic-colors-surface)',
-                color: 'var(--token-semantic-colors-text-primary)',
-              }}
-            >
-              <option value="">Select category...</option>
-              {categories.map((c) => (
-                <option key={c.id || c.slug} value={c.id || ''}>
-                  {c.name} ({c.slug})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="Slug *"
-              disabled={Boolean(editingItem)}
-              placeholder="wifi_high_speed"
-              value={formSlug}
-              onChangeText={(v) => setFormSlug(v.toLowerCase())}
-            />
-            <Input
-              label="Display Name *"
-              placeholder="High-Speed Wi-Fi"
-              value={formName}
-              onChangeText={setFormName}
-            />
-          </div>
-
-          <Input
-            label="Description"
-            value={formDesc}
-            onChangeText={setFormDesc}
-          />
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <Input
-              label="Icon Name"
-              placeholder="wifi"
-              value={formIcon}
-              onChangeText={setFormIcon}
-            />
-            <Input
-              label="Sort Order"
-              type="number"
-              min="0"
-              value={formSortOrder}
-              onChangeText={setFormSortOrder}
-            />
-            {!editingItem && (
-              <div className="flex items-end pb-1">
-                <Button
-                  type="button"
-                  variant={formActive ? 'primary' : 'outline'}
-                  onClick={() => setFormActive((v) => !v)}
-                >
-                  {formActive ? 'Active on Create' : 'Inactive on Create'}
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {activeMetadataHints.length > 0 && (
-            <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
-              <Typography variant="caption" weight="semibold" color="textSecondary">
-                Structured Metadata Helper
-              </Typography>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {activeMetadataHints.map((hint) => (
-                  <Input
-                    key={hint.key}
-                    label={hint.label}
-                    placeholder={hint.placeholder}
-                    value={String(parsedMetadataPreview[hint.key] ?? '')}
-                    onChangeText={(v) => applyMetadataHint(hint.key, v)}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-text-secondary">
-              Metadata JSON
-            </label>
-            <textarea
-              rows={4}
-              value={formMetadataText}
-              onChange={(e) => setFormMetadataText(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2 text-xs font-mono"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border)',
-                backgroundColor: 'var(--token-semantic-colors-surface)',
-                color: 'var(--token-semantic-colors-text-primary)',
-              }}
-            />
-          </div>
-        </div>
-      </Modal>
-
-      {/* CSV Import Modal */}
-      <Modal
+      <MasterCsvImportModal
         isOpen={csvModalOpen}
         onClose={() => setCsvModalOpen(false)}
-        title="Bulk Import Master Items (CSV)"
-        size="xl"
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button variant="outline" onClick={() => setCsvModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              isLoading={csvImporting}
-              disabled={csvPreviewRows.filter((r) => r.valid).length === 0}
-              onClick={() => void handleRunCsvImport()}
-            >
-              Import {csvPreviewRows.filter((r) => r.valid).length} Valid Row(s)
-            </Button>
-          </div>
-        }
-      >
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-text-secondary">
-                Default Target Category (when CSV omits categorySlug)
-              </label>
-              <select
-                value={csvDefaultCategoryId}
-                onChange={(e) => setCsvDefaultCategoryId(e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm"
-                style={{
-                  borderColor: 'var(--token-semantic-colors-border)',
-                  backgroundColor: 'var(--token-semantic-colors-surface)',
-                  color: 'var(--token-semantic-colors-text-primary)',
-                }}
-              >
-                {categories.map((c) => (
-                  <option key={c.id || c.slug} value={c.id || ''}>
-                    {c.name} ({c.slug})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="block text-xs font-semibold text-text-secondary">
-                Upload .csv File
-              </label>
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(e) => void handleCsvFileUpload(e)}
-                className="block w-full text-xs text-text-secondary"
-              />
-            </div>
-          </div>
+        categories={categories}
+        csvDefaultCategoryId={csvDefaultCategoryId}
+        setCsvDefaultCategoryId={setCsvDefaultCategoryId}
+        csvRawText={csvRawText}
+        setCsvRawText={setCsvRawText}
+        csvPreviewRows={csvPreviewRows}
+        csvImporting={csvImporting}
+        onRunImport={() => void handleRunCsvImport()}
+      />
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-text-secondary">
-              CSV Content (columns: slug, name, categorySlug, description, icon, sortOrder, isActive, metadata)
-            </label>
-            <textarea
-              rows={6}
-              placeholder="slug,name,description,sortOrder,isActive"
-              value={csvRawText}
-              onChange={(e) => setCsvRawText(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2 text-xs font-mono"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border)',
-                backgroundColor: 'var(--token-semantic-colors-surface)',
-                color: 'var(--token-semantic-colors-text-primary)',
-              }}
-            />
-          </div>
-
-          {csvPreviewRows.length > 0 && (
-            <div className="max-h-56 space-y-1.5 overflow-y-auto rounded-xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
-              {csvPreviewRows.map((row) => (
-                <div key={row.rowIndex} className="flex items-center justify-between gap-2 text-xs">
-                  <span>
-                    Row {row.rowIndex}:{' '}
-                    {row.valid
-                      ? `${row.payload?.name} (${row.payload?.slug})`
-                      : row.error}
-                  </span>
-                  <Badge variant={row.valid ? 'success' : 'danger'} size="sm">
-                    {row.valid ? 'VALID' : 'ERROR'}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </Modal>
-
-      {/* Audit Trail Modal */}
-      <Modal
+      <MasterAuditModal
         isOpen={auditModalOpen}
         onClose={() => setAuditModalOpen(false)}
-        title="Admin Audit Log"
-        size="lg"
-      >
-        {auditLogsQuery.isLoading ? (
-          <Skeleton height={160} />
-        ) : !auditLogsQuery.data || auditLogsQuery.data.length === 0 ? (
-          <EmptyState
-            icon="clock"
-            title="No Audit Records"
-            description="Administrative audit log events will appear here."
-          />
-        ) : (
-          <div className="max-h-96 divide-y divide-border-light overflow-y-auto">
-            {auditLogsQuery.data.map((log) => (
-              <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <div>
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {log.action} · {log.entityType}
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    {log.adminEmail || log.adminId} · Target {log.entityId}
-                  </Typography>
-                </div>
-                <Typography variant="caption" color="textSecondary">
-                  {formatDate(log.createdAt)}
-                </Typography>
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
+        logs={auditLogsQuery.data}
+        isLoading={auditLogsQuery.isLoading}
+      />
     </div>
   );
 }

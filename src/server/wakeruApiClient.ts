@@ -197,6 +197,8 @@ export interface UpstreamCallResult<T = UpstreamApiEnvelope> {
   rawBody?: ArrayBuffer;
   contentType?: string;
   contentDisposition?: string;
+  etag?: string;
+  cacheControl?: string;
   setCookieHeaders: string[];
   accessToken?: string | null;
   refreshToken?: string | null;
@@ -362,8 +364,10 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
   let rawBody: ArrayBuffer | undefined;
   const upstreamContentType = upstreamRes.headers.get('content-type') || '';
   const contentDisposition = upstreamRes.headers.get('content-disposition') || undefined;
+  const etag = upstreamRes.headers.get('etag') || undefined;
+  const cacheControl = upstreamRes.headers.get('cache-control') || undefined;
 
-  if (upstreamRes.status !== 204) {
+  if (upstreamRes.status !== 204 && upstreamRes.status !== 304) {
     if (
       upstreamRes.ok &&
       upstreamContentType &&
@@ -393,6 +397,8 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
     rawBody,
     contentType: upstreamContentType || undefined,
     contentDisposition,
+    etag,
+    cacheControl,
     setCookieHeaders,
     accessToken: activeAccessToken,
     refreshToken: activeRefreshToken,
@@ -432,6 +438,10 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
     if (acceptHeader) {
       forwardHeaders['Accept'] = acceptHeader;
     }
+    const ifNoneMatch = request.headers.get('if-none-match');
+    if (ifNoneMatch) {
+      forwardHeaders['If-None-Match'] = ifNoneMatch;
+    }
 
     if (!['GET', 'HEAD'].includes(request.method.toUpperCase())) {
       if (contentType.includes('multipart/form-data')) {
@@ -461,12 +471,18 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
       'Content-Type': 'application/json',
       'X-Region-Code': regionCode,
     });
+    if (upstream.etag) {
+      resHeaders.set('ETag', upstream.etag);
+    }
+    if (upstream.cacheControl) {
+      resHeaders.set('Cache-Control', upstream.cacheControl);
+    }
     for (const cookieHdr of upstream.setCookieHeaders) {
       resHeaders.append('Set-Cookie', cookieHdr);
     }
 
-    if (upstream.status === 204) {
-      return new Response(null, { status: 204, headers: resHeaders });
+    if (upstream.status === 204 || upstream.status === 304) {
+      return new Response(null, { status: upstream.status, headers: resHeaders });
     }
 
     if (upstream.rawBody) {

@@ -1,0 +1,2891 @@
+[
+  {
+    "route": "/vendor",
+    "width": 360,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 765,
+    "horizontalOverflow": true,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 360,
+    "statSectionHeight": 233,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search listings",
+        "w": 279,
+        "h": 20
+      }
+    ]
+  },
+  {
+    "route": "/vendor",
+    "width": 390,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet"
+    ],
+    "innerWidth": 390,
+    "scrollWidth": 765,
+    "horizontalOverflow": true,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 390,
+    "statSectionHeight": 233,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search listings",
+        "w": 309,
+        "h": 20
+      }
+    ]
+  },
+  {
+    "route": "/vendor",
+    "width": 412,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30"
+    ],
+    "innerWidth": 412,
+    "scrollWidth": 765,
+    "horizontalOverflow": true,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 412,
+    "statSectionHeight": 233,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search listings",
+        "w": 331,
+        "h": 20
+      }
+    ]
+  },
+  {
+    "route": "/vendor",
+    "width": 600,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30"
+    ],
+    "innerWidth": 600,
+    "scrollWidth": 765,
+    "horizontalOverflow": true,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 600,
+    "statSectionHeight": 233,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search listings",
+        "w": 519,
+        "h": 20
+      }
+    ]
+  },
+  {
+    "route": "/vendor",
+    "width": 768,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 1029,
+    "horizontalOverflow": true,
+    "headerHeight": 147,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 233,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 11,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor",
+    "width": 1024,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30"
+    ],
+    "innerWidth": 1024,
+    "scrollWidth": 1029,
+    "horizontalOverflow": true,
+    "headerHeight": 70,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 768,
+    "statSectionHeight": 233,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 11,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor",
+    "width": 1440,
+    "apiCallCount": 7,
+    "totalRawBytes": 2572,
+    "totalGzipBytes": 1596,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/businesses",
+      "/api/v1/vendor/dashboard",
+      "/api/v1/vendor/organization",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/booking-requests?statusGroup=new&page=1&limit=30"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 70,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 111,
+    "h1Text": "Vendor hub",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 11,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 360,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 5,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 298,
+        "h": 40
+      },
+      {
+        "tag": "SELECT",
+        "text": "Status: AllStatus: Active OnlySt",
+        "w": 324,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 390,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 390,
+    "scrollWidth": 390,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 390,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 5,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 328,
+        "h": 40
+      },
+      {
+        "tag": "SELECT",
+        "text": "Status: AllStatus: Active OnlySt",
+        "w": 354,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 412,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 412,
+    "scrollWidth": 412,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 412,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 5,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 350,
+        "h": 40
+      },
+      {
+        "tag": "SELECT",
+        "text": "Status: AllStatus: Active OnlySt",
+        "w": 376,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 600,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 600,
+    "scrollWidth": 600,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 600,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 5,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 538,
+        "h": 40
+      },
+      {
+        "tag": "SELECT",
+        "text": "Status: AllStatus: Active OnlySt",
+        "w": 564,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 768,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 17,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Media moderation",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 1024,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 1024,
+    "scrollWidth": 1024,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 768,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 18,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "View public site",
+        "w": 138,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/master",
+    "width": 1440,
+    "apiCallCount": 6,
+    "totalRawBytes": 5700,
+    "totalGzipBytes": 1576,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/categories",
+      "/api/v1/master/admin/stats",
+      "/api/v1/master/admin/items"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Master Data & Lists",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 48,
+    "smallTargetCount": 18,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "View public site",
+        "w": 138,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/businesses",
+    "width": 360,
+    "apiCallCount": 5,
+    "totalRawBytes": 2186,
+    "totalGzipBytes": 1199,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Businesses & Trust Operations",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 334,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/admin/businesses",
+    "width": 412,
+    "apiCallCount": 5,
+    "totalRawBytes": 2186,
+    "totalGzipBytes": 1199,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 412,
+    "scrollWidth": 412,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 412,
+    "statSectionHeight": 0,
+    "h1Text": "Businesses & Trust Operations",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 386,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/admin/businesses",
+    "width": 768,
+    "apiCallCount": 5,
+    "totalRawBytes": 2186,
+    "totalGzipBytes": 1199,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Businesses & Trust Operations",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 17,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Media moderation",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/businesses",
+    "width": 1440,
+    "apiCallCount": 5,
+    "totalRawBytes": 2186,
+    "totalGzipBytes": 1199,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Businesses & Trust Operations",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 18,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "View public site",
+        "w": 138,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin",
+    "width": 360,
+    "apiCallCount": 12,
+    "totalRawBytes": 3532,
+    "totalGzipBytes": 2256,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/flags",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/local/audit-logs?page=1",
+      "/api/v1/admin/demand-insights",
+      "/api/v1/admin/vendors?page=1",
+      "/api/v1/admin/regions",
+      "/api/v1/admin/campaigns?page=1",
+      "/api/v1/master/admin/stats",
+      "/api/v1/admin/stats"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Admin Dashboard",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 42,
+    "smallTargetCount": 15,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Overview",
+        "w": 79,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Marketplace",
+        "w": 96,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Insights & audit",
+        "w": 113,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Controls",
+        "w": 73,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Review listings",
+        "w": 124,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/admin",
+    "width": 412,
+    "apiCallCount": 12,
+    "totalRawBytes": 3532,
+    "totalGzipBytes": 2256,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/local/audit-logs?page=1",
+      "/api/v1/admin/demand-insights",
+      "/api/v1/admin/vendors?page=1",
+      "/api/v1/admin/flags",
+      "/api/v1/admin/regions",
+      "/api/v1/admin/campaigns?page=1",
+      "/api/v1/master/admin/stats",
+      "/api/v1/admin/stats"
+    ],
+    "innerWidth": 412,
+    "scrollWidth": 412,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 412,
+    "statSectionHeight": 0,
+    "h1Text": "Admin Dashboard",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 42,
+    "smallTargetCount": 15,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Overview",
+        "w": 79,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Marketplace",
+        "w": 96,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Insights & audit",
+        "w": 113,
+        "h": 32
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Controls",
+        "w": 73,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Review listings",
+        "w": 150,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/admin",
+    "width": 768,
+    "apiCallCount": 12,
+    "totalRawBytes": 3532,
+    "totalGzipBytes": 2256,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/local/audit-logs?page=1",
+      "/api/v1/admin/demand-insights",
+      "/api/v1/admin/vendors?page=1",
+      "/api/v1/admin/flags",
+      "/api/v1/admin/regions",
+      "/api/v1/admin/campaigns?page=1",
+      "/api/v1/master/admin/stats",
+      "/api/v1/admin/stats"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Admin Dashboard",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 42,
+    "smallTargetCount": 28,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Media moderation",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin",
+    "width": 1440,
+    "apiCallCount": 12,
+    "totalRawBytes": 3532,
+    "totalGzipBytes": 2256,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/businesses?page=1",
+      "/api/v1/admin/media",
+      "/api/v1/admin/local/audit-logs?page=1",
+      "/api/v1/admin/demand-insights",
+      "/api/v1/admin/vendors?page=1",
+      "/api/v1/admin/flags",
+      "/api/v1/admin/regions",
+      "/api/v1/admin/campaigns?page=1",
+      "/api/v1/master/admin/stats",
+      "/api/v1/admin/stats"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Admin Dashboard",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 42,
+    "smallTargetCount": 29,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "View public site",
+        "w": 138,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/vendors",
+    "width": 360,
+    "apiCallCount": 3,
+    "totalRawBytes": 949,
+    "totalGzipBytes": 590,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Registered Vendor Partners",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 3,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      }
+    ]
+  },
+  {
+    "route": "/admin/vendors",
+    "width": 768,
+    "apiCallCount": 3,
+    "totalRawBytes": 949,
+    "totalGzipBytes": 590,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Registered Vendor Partners",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 16,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Media moderation",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/vendors",
+    "width": 1440,
+    "apiCallCount": 3,
+    "totalRawBytes": 949,
+    "totalGzipBytes": 590,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/vendors?page=1"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Registered Vendor Partners",
+    "h1FontSize": "24px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 17,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "View public site",
+        "w": 138,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/bookings",
+    "width": 360,
+    "apiCallCount": 3,
+    "totalRawBytes": 1364,
+    "totalGzipBytes": 760,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/booking-requests?page=1&limit=100"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 0,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inquiries",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 10,
+    "sampleSmallTargets": [
+      {
+        "tag": "BUTTON",
+        "text": "Open admin menu",
+        "w": 40,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 50,
+        "h": 20
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search bookings",
+        "w": 252,
+        "h": 19
+      },
+      {
+        "tag": "BUTTON",
+        "text": "All2",
+        "w": 53,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Confirmed1",
+        "w": 97,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Pending1",
+        "w": 83,
+        "h": 28
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Declined0",
+        "w": 89,
+        "h": 28
+      }
+    ]
+  },
+  {
+    "route": "/admin/bookings",
+    "width": 768,
+    "apiCallCount": 3,
+    "totalRawBytes": 1364,
+    "totalGzipBytes": 760,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/booking-requests?page=1&limit=100"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inquiries",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 23,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Media moderation",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/admin/bookings",
+    "width": 1440,
+    "apiCallCount": 3,
+    "totalRawBytes": 1364,
+    "totalGzipBytes": 760,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/admin/booking-requests?page=1&limit=100"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 68,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inquiries",
+    "h1FontSize": "20px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 24,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Manish",
+        "w": 57,
+        "h": 24
+      },
+      {
+        "tag": "SELECT",
+        "text": "INUSEUSEA",
+        "w": 62,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "View public site",
+        "w": 138,
+        "h": 36
+      },
+      {
+        "tag": "A",
+        "text": "Overview",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Master data",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Businesses & KYC",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Vendor partners",
+        "w": 221,
+        "h": 32
+      },
+      {
+        "tag": "A",
+        "text": "Ad campaigns",
+        "w": 221,
+        "h": 32
+      }
+    ]
+  },
+  {
+    "route": "/vendor/bookings",
+    "width": 360,
+    "apiCallCount": 3,
+    "totalRawBytes": 1363,
+    "totalGzipBytes": 759,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/booking-requests?statusGroup=all&page=1&limit=30"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 694,
+    "horizontalOverflow": true,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inbox",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search bookings",
+        "w": 278,
+        "h": 20
+      }
+    ]
+  },
+  {
+    "route": "/vendor/bookings",
+    "width": 412,
+    "apiCallCount": 3,
+    "totalRawBytes": 1363,
+    "totalGzipBytes": 759,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/booking-requests?statusGroup=all&page=1&limit=30"
+    ],
+    "innerWidth": 412,
+    "scrollWidth": 694,
+    "horizontalOverflow": true,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 412,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inbox",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 4,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "Search bookings",
+        "w": 330,
+        "h": 20
+      }
+    ]
+  },
+  {
+    "route": "/vendor/bookings",
+    "width": 768,
+    "apiCallCount": 3,
+    "totalRawBytes": 1363,
+    "totalGzipBytes": 759,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/booking-requests?statusGroup=all&page=1&limit=30"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 958,
+    "horizontalOverflow": true,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inbox",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 11,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/bookings",
+    "width": 1440,
+    "apiCallCount": 3,
+    "totalRawBytes": 1363,
+    "totalGzipBytes": 759,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/booking-requests?statusGroup=all&page=1&limit=30"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Booking inbox",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 54,
+    "smallTargetCount": 11,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/payouts",
+    "width": 360,
+    "apiCallCount": 6,
+    "totalRawBytes": 956,
+    "totalGzipBytes": 800,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/payouts",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/ledger?page=1&limit=15",
+      "/api/v1/vendor/gst-statements"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Payouts, Escrow & Tax",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 9,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 250,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 250,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 250,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 250,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 250,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/vendor/payouts",
+    "width": 768,
+    "apiCallCount": 6,
+    "totalRawBytes": 956,
+    "totalGzipBytes": 800,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/payouts",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/ledger?page=1&limit=15",
+      "/api/v1/vendor/gst-statements"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Payouts, Escrow & Tax",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 16,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/payouts",
+    "width": 1440,
+    "apiCallCount": 6,
+    "totalRawBytes": 956,
+    "totalGzipBytes": 800,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/payouts",
+      "/api/v1/vendor/wallet",
+      "/api/v1/vendor/gst-statements",
+      "/api/v1/vendor/ledger?page=1&limit=15"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Payouts, Escrow & Tax",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 16,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/organization",
+    "width": 360,
+    "apiCallCount": 3,
+    "totalRawBytes": 642,
+    "totalGzipBytes": 465,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/organization"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Operator Organization",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 8,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 258,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 200,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 200,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 200,
+        "h": 40
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 200,
+        "h": 40
+      }
+    ]
+  },
+  {
+    "route": "/vendor/organization",
+    "width": 768,
+    "apiCallCount": 3,
+    "totalRawBytes": 642,
+    "totalGzipBytes": 465,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/organization"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Operator Organization",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 15,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/organization",
+    "width": 1440,
+    "apiCallCount": 3,
+    "totalRawBytes": 642,
+    "totalGzipBytes": 465,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/vendor/organization"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Operator Organization",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 15,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/businesses/create",
+    "width": 360,
+    "apiCallCount": 5,
+    "totalRawBytes": 3928,
+    "totalGzipBytes": 1061,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/geo/countries",
+      "/api/v1/master/geo/countries/IN/states"
+    ],
+    "innerWidth": 360,
+    "scrollWidth": 360,
+    "horizontalOverflow": false,
+    "headerHeight": 49,
+    "sidebarWidth": 0,
+    "bottomNavHeight": 64,
+    "mainWidth": 360,
+    "statSectionHeight": 0,
+    "h1Text": "Register New Business",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 13,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 134,
+        "h": 24
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Switch to dark theme",
+        "w": 36,
+        "h": 36
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 252,
+        "h": 40
+      },
+      {
+        "tag": "SELECT",
+        "text": "HotelResortHomestayHostelRestaur",
+        "w": 278,
+        "h": 41
+      },
+      {
+        "tag": "INPUT",
+        "text": "",
+        "w": 250,
+        "h": 40
+      },
+      {
+        "tag": "SELECT",
+        "text": "🇮🇳 India🇺🇸 United States🇫🇷",
+        "w": 276,
+        "h": 41
+      },
+      {
+        "tag": "SELECT",
+        "text": "Select state...GoaHimachal Prade",
+        "w": 276,
+        "h": 41
+      }
+    ]
+  },
+  {
+    "route": "/vendor/businesses/create",
+    "width": 768,
+    "apiCallCount": 5,
+    "totalRawBytes": 3928,
+    "totalGzipBytes": 1061,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/geo/countries",
+      "/api/v1/master/geo/countries/IN/states"
+    ],
+    "innerWidth": 768,
+    "scrollWidth": 768,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 512,
+    "statSectionHeight": 0,
+    "h1Text": "Register New Business",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 20,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  },
+  {
+    "route": "/vendor/businesses/create",
+    "width": 1440,
+    "apiCallCount": 5,
+    "totalRawBytes": 3928,
+    "totalGzipBytes": 1061,
+    "apiUrls": [
+      "/api/v1/auth/me",
+      "/api/v1/users/preferences",
+      "/api/v1/master/bootstrap?region=IN",
+      "/api/v1/master/geo/countries",
+      "/api/v1/master/geo/countries/IN/states"
+    ],
+    "innerWidth": 1440,
+    "scrollWidth": 1440,
+    "horizontalOverflow": false,
+    "headerHeight": 0,
+    "sidebarWidth": 256,
+    "bottomNavHeight": 0,
+    "mainWidth": 1184,
+    "statSectionHeight": 0,
+    "h1Text": "Register New Business",
+    "h1FontSize": "30px",
+    "bodyFontSize": "16px",
+    "tablistHeight": 0,
+    "smallTargetCount": 20,
+    "sampleSmallTargets": [
+      {
+        "tag": "A",
+        "text": "Partner Portal",
+        "w": 215,
+        "h": 28
+      },
+      {
+        "tag": "SELECT",
+        "text": "IN RegionUS RegionEU RegionSEA R",
+        "w": 215,
+        "h": 31
+      },
+      {
+        "tag": "A",
+        "text": "Vendor Hub",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Bookings",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Payouts & Tax",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "Organization",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "A",
+        "text": "New Listing",
+        "w": 216,
+        "h": 40
+      },
+      {
+        "tag": "BUTTON",
+        "text": "Traveler Mode",
+        "w": 84,
+        "h": 16
+      }
+    ]
+  }
+]

@@ -13,10 +13,9 @@ import { useTranslation } from '@/lib/i18n';
 import { getDefaultCountryIsoForRegion } from '@/lib/phone';
 import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
-import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { GlassCard } from '@/design-system/components/GlassCard';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Input } from '@/design-system/components/Input';
 import { PhoneInput } from '@/design-system/components/PhoneInput';
 import { Typography } from '@/design-system/components/Typography';
@@ -52,6 +51,13 @@ function extractCoordsFromGoogleMapsUrl(url: string): { lat?: number; lng?: numb
   }
   return {};
 }
+
+const selectStyle: React.CSSProperties = {
+  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+  borderColor: 'var(--token-semantic-colors-border)',
+  backgroundColor: 'var(--token-semantic-colors-surface)',
+  color: 'var(--token-semantic-colors-text-primary)',
+};
 
 export default function VendorBusinessCreatePage() {
   const router = useRouter();
@@ -164,81 +170,67 @@ export default function VendorBusinessCreatePage() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
-      <div className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => router.back()}
-          leftIcon={<AppIcon name="arrow-left" size={18} />}
-        >
-          Back
-        </Button>
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Register New Business
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Create your venue listing to publish services, offers, and receive group bookings.
-          </Typography>
-        </div>
-      </div>
+    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-4 pb-6">
+      <PageHeader
+        eyebrow="New Listing"
+        title="Register Business"
+        subtitle="Create a venue listing to publish services, offers, and receive bookings."
+        backLabel="Vendor Hub"
+        onBack={() => router.back()}
+      />
 
-      <GlassCard variant="prominent" padding="lg">
-        <div className="space-y-4">
-          <Input
-            label="Business / Property Name *"
-            placeholder="e.g. Palms Heritage Villa"
-            value={businessName}
-            onChangeText={setBusinessName}
-          />
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-text-secondary">
-              Category
-            </label>
-            <select
-              value={effectiveCategory}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-xl border px-3 py-2.5 text-sm"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border)',
-                backgroundColor: 'var(--token-semantic-colors-surface)',
-                color: 'var(--token-semantic-colors-text-primary)',
-              }}
-            >
-              {categoryOptions.map((c) => (
-                <option key={c.key} value={c.key}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-text-secondary">
-              Description
-            </label>
-            <textarea
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Highlight atmosphere, amenities, group capacity..."
-              className="w-full rounded-xl border p-3 text-sm"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border)',
-                backgroundColor: 'var(--token-semantic-colors-surface)',
-                color: 'var(--token-semantic-colors-text-primary)',
-              }}
-            />
-          </div>
-        </div>
-      </GlassCard>
-
-      <Card variant="outlined" padding="lg" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-3">
         <Typography variant="h3" weight="bold" color="textPrimary">
-          Location & Contact
+          1. Identity &amp; Category
+        </Typography>
+
+        <Input
+          label="Business / Property Name *"
+          placeholder="e.g. Palms Heritage Villa"
+          value={businessName}
+          onChangeText={setBusinessName}
+        />
+
+        <div className="space-y-1">
+          <label className="block text-xs font-semibold text-text-secondary">
+            Category
+          </label>
+          <select
+            value={effectiveCategory}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full rounded-xl border px-3 py-2 text-sm"
+            style={selectStyle}
+          >
+            {categoryOptions.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-1">
+          <label className="block text-xs font-semibold text-text-secondary">
+            Description
+          </label>
+          <textarea
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Highlight atmosphere, amenities, group capacity..."
+            className="w-full rounded-xl border p-3 text-sm"
+            style={{
+              borderColor: 'var(--token-semantic-colors-border)',
+              backgroundColor: 'var(--token-semantic-colors-surface)',
+              color: 'var(--token-semantic-colors-text-primary)',
+            }}
+          />
+        </div>
+      </Card>
+
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <Typography variant="h3" weight="bold" color="textPrimary">
+          2. Location &amp; Contact
         </Typography>
 
         <Input
@@ -248,9 +240,8 @@ export default function VendorBusinessCreatePage() {
           onChangeText={setAddress}
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          {/* Country Master Select */}
-          <div className="space-y-1.5">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="space-y-1">
             <label className="block text-xs font-semibold text-text-secondary">
               Country *
             </label>
@@ -266,12 +257,8 @@ export default function VendorBusinessCreatePage() {
                   const matched = countries.find((c) => c.iso2 === nextIso);
                   if (matched) setCustomCountryName(matched.name);
                 }}
-                className="w-full rounded-xl border px-3 py-2.5 text-sm"
-                style={{
-                  borderColor: 'var(--token-semantic-colors-border)',
-                  backgroundColor: 'var(--token-semantic-colors-surface)',
-                  color: 'var(--token-semantic-colors-text-primary)',
-                }}
+                className="w-full rounded-xl border px-3 py-2 text-sm"
+                style={selectStyle}
               >
                 {countries.map((c) => (
                   <option key={c.iso2} value={c.iso2}>
@@ -281,15 +268,11 @@ export default function VendorBusinessCreatePage() {
                 ))}
               </select>
             ) : (
-              <Input
-                value={effectiveCountryName}
-                onChangeText={setCustomCountryName}
-              />
+              <Input value={effectiveCountryName} onChangeText={setCustomCountryName} />
             )}
           </div>
 
-          {/* State Master Select or Free Input */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <label className="block text-xs font-semibold text-text-secondary">
               State / Region
             </label>
@@ -303,12 +286,8 @@ export default function VendorBusinessCreatePage() {
                   setStateName(matched?.name || code);
                   setCity('');
                 }}
-                className="w-full rounded-xl border px-3 py-2.5 text-sm"
-                style={{
-                  borderColor: 'var(--token-semantic-colors-border)',
-                  backgroundColor: 'var(--token-semantic-colors-surface)',
-                  color: 'var(--token-semantic-colors-text-primary)',
-                }}
+                className="w-full rounded-xl border px-3 py-2 text-sm"
+                style={selectStyle}
               >
                 <option value="">Select state...</option>
                 {states.map((st) => (
@@ -318,16 +297,11 @@ export default function VendorBusinessCreatePage() {
                 ))}
               </select>
             ) : (
-              <Input
-                placeholder="State / Province"
-                value={stateName}
-                onChangeText={setStateName}
-              />
+              <Input placeholder="State / Province" value={stateName} onChangeText={setStateName} />
             )}
           </div>
 
-          {/* City Master Select or Custom Input */}
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             {cities.length > 0 ? (
               <>
                 <label className="block text-xs font-semibold text-text-secondary">
@@ -339,12 +313,8 @@ export default function VendorBusinessCreatePage() {
                     const v = e.target.value;
                     setCity(v === '__custom__' ? '' : v);
                   }}
-                  className="w-full rounded-xl border px-3 py-2.5 text-sm"
-                  style={{
-                    borderColor: 'var(--token-semantic-colors-border)',
-                    backgroundColor: 'var(--token-semantic-colors-surface)',
-                    color: 'var(--token-semantic-colors-text-primary)',
-                  }}
+                  className="w-full rounded-xl border px-3 py-2 text-sm"
+                  style={selectStyle}
                 >
                   <option value="">Select city...</option>
                   {cities.map((c) => (
@@ -354,21 +324,12 @@ export default function VendorBusinessCreatePage() {
                   ))}
                   <option value="__custom__">Other city...</option>
                 </select>
-                {!cities.some((c) => c.name === city) && (
-                  <Input
-                    placeholder="Enter city name"
-                    value={city}
-                    onChangeText={setCity}
-                  />
-                )}
+                {!cities.some((c) => c.name === city) ? (
+                  <Input placeholder="Enter city name" value={city} onChangeText={setCity} />
+                ) : null}
               </>
             ) : (
-              <Input
-                label="City *"
-                placeholder="City"
-                value={city}
-                onChangeText={setCity}
-              />
+              <Input label="City *" placeholder="City" value={city} onChangeText={setCity} />
             )}
           </div>
         </div>
@@ -380,7 +341,7 @@ export default function VendorBusinessCreatePage() {
           onChangeText={setGoogleMapsUrl}
         />
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <PhoneInput
             label="Phone (Optional)"
             value={phone}
@@ -391,11 +352,11 @@ export default function VendorBusinessCreatePage() {
         </div>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => router.back()}>
           Cancel
         </Button>
-        <Button type="submit" variant="primary" isLoading={createBusiness.isPending}>
+        <Button type="submit" variant="primary" size="sm" isLoading={createBusiness.isPending}>
           Create Business
         </Button>
       </div>

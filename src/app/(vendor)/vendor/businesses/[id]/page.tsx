@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 import {
@@ -20,15 +20,15 @@ import {
 } from '@/hooks/useLocal';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { showToast } from '@/stores/toast.store';
-import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
-import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 
 type PortalTab = 'overview' | 'services' | 'offers' | 'bookings' | 'reviews' | 'leads';
@@ -52,11 +52,26 @@ export default function VendorBusinessManagePage() {
   const [replyText, setReplyText] = useState('');
 
   const { data: business, isLoading, refetch } = useVendorBusinessDetail(businessId);
-  const { data: services = [] } = useVendorServices(businessId);
-  const { data: offers = [] } = useVendorOffers(businessId);
-  const { data: bookings = [] } = useVendorBookingRequests(businessId);
-  const { data: reviews = [] } = useVendorReviews(businessId);
-  const { data: leads = [] } = useVendorLeads(businessId);
+  const { data: services = [], isLoading: loadingServices } = useVendorServices(
+    businessId,
+    tab === 'services' || tab === 'overview',
+  );
+  const { data: offers = [], isLoading: loadingOffers } = useVendorOffers(
+    businessId,
+    tab === 'offers',
+  );
+  const { data: bookings = [], isLoading: loadingBookings } = useVendorBookingRequests(
+    businessId,
+    tab === 'bookings',
+  );
+  const { data: reviews = [], isLoading: loadingReviews } = useVendorReviews(
+    businessId,
+    tab === 'reviews',
+  );
+  const { data: leads = [], isLoading: loadingLeads } = useVendorLeads(
+    businessId,
+    tab === 'leads',
+  );
 
   const requestVerify = useRequestBusinessVerification();
   const updateBusiness = useUpdateVendorBusiness();
@@ -66,19 +81,47 @@ export default function VendorBusinessManagePage() {
   const replyReview = useReplyToReview();
   const updateBooking = useUpdateBookingRequestStatus();
 
+  const kpis = useMemo<KpiStripItem[]>(() => {
+    const verified = String(business?.verificationStatus || '').toUpperCase() === 'VERIFIED';
+    return [
+      {
+        label: 'Verification',
+        value: verified ? 'Verified' : String(business?.verificationStatus || 'Pending'),
+        tone: verified ? 'success' : 'warning',
+      },
+      {
+        label: 'Completeness',
+        value: `${business?.completenessScore ?? 0}%`,
+        tone: 'accent',
+      },
+      {
+        label: 'Services',
+        value: services.length,
+        tone: 'neutral',
+      },
+      {
+        label: 'Rating',
+        value: business?.rating ? `${business.rating.toFixed(1)} ★` : '—',
+        tone: 'neutral',
+      },
+    ];
+  }, [business, services.length]);
+
   if (isLoading && !business) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="space-y-4">
         <Skeleton height={48} />
-        <Skeleton height={200} />
+        <Skeleton height={180} />
       </div>
     );
   }
 
   if (!business) {
     return (
-      <Card variant="outlined" padding="lg">
+      <Card variant="outlined" padding="md">
         <EmptyState
+          compact
+          contained={false}
           icon="briefcase"
           title="Business Not Found"
           description="Could not load this business portal."
@@ -153,158 +196,127 @@ export default function VendorBusinessManagePage() {
   };
 
   const verified = String(business.verificationStatus || '').toUpperCase() === 'VERIFIED';
+  const currentlyOpen = business.isOpen !== false && business.status !== 'inactive';
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push('/vendor')}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
-          >
-            Vendor Hub
-          </Button>
-          <div>
-            <Typography variant="h1" weight="bold" color="textPrimary">
-              {business.businessName}
-            </Typography>
-            <Typography variant="caption" color="textSecondary">
-              {business.city}, {business.country} · {String(business.category).toUpperCase()}
-            </Typography>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            isLoading={updateBusiness.isPending}
-            onClick={() => {
-              const currentlyOpen = business.isOpen !== false && business.status !== 'inactive';
-              updateBusiness.mutate(
-                {
-                  id: business.id,
-                  data: {
-                    isOpen: !currentlyOpen,
-                    status: currentlyOpen ? 'inactive' : 'active',
-                  },
-                },
-                {
-                  onSuccess: () => {
-                    showToast.success(
-                      currentlyOpen ? 'Listing Paused' : 'Listing Live',
-                      currentlyOpen
-                        ? 'Temporarily hidden from traveler search.'
-                        : 'Visible in local discovery again.',
-                    );
-                    void refetch();
-                  },
-                },
-              );
-            }}
-          >
-            {business.isOpen !== false && business.status !== 'inactive'
-              ? 'Pause Listing'
-              : 'Open Listing'}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push(`/discover/business/${business.id}?preview=vendor`)}
-          >
-            Customer Preview
-          </Button>
-          {!verified && (
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow={`${business.city}${business.country ? `, ${business.country}` : ''} · ${String(business.category).toUpperCase()}`}
+        title={business.businessName}
+        backLabel="Vendor Hub"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <div className="flex flex-wrap gap-2">
             <Button
-              variant="primary"
+              variant="outline"
               size="sm"
-              isLoading={requestVerify.isPending}
+              isLoading={updateBusiness.isPending}
               onClick={() =>
-                requestVerify.mutate(
-                  { businessId: business.id },
+                updateBusiness.mutate(
+                  {
+                    id: business.id,
+                    data: {
+                      isOpen: !currentlyOpen,
+                      status: currentlyOpen ? 'inactive' : 'active',
+                    },
+                  },
                   {
                     onSuccess: () => {
-                      showToast.success('Verification Submitted', 'KYC review requested.');
+                      showToast.success(
+                        currentlyOpen ? 'Listing Paused' : 'Listing Live',
+                        currentlyOpen
+                          ? 'Temporarily hidden from traveler search.'
+                          : 'Visible in local discovery again.',
+                      );
                       void refetch();
                     },
                   },
                 )
               }
             >
-              Submit for Verification
+              {currentlyOpen ? 'Pause Listing' : 'Open Listing'}
             </Button>
-          )}
-        </div>
-      </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/discover/business/${business.id}?preview=vendor`)}
+            >
+              Preview
+            </Button>
+            {!verified ? (
+              <Button
+                variant="primary"
+                size="sm"
+                isLoading={requestVerify.isPending}
+                onClick={() =>
+                  requestVerify.mutate(
+                    { businessId: business.id },
+                    {
+                      onSuccess: () => {
+                        showToast.success('Verification Submitted', 'KYC review requested.');
+                        void refetch();
+                      },
+                    },
+                  )
+                }
+              >
+                Verify KYC
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
 
       <BusinessNavTabs businessId={businessId} activeTab="details" />
 
       <ScrollableTabs<PortalTab>
         tabs={[
           { key: 'overview', label: 'Overview' },
-          { key: 'services', label: `Services (${services.length})` },
-          { key: 'offers', label: `Offers (${offers.length})` },
-          { key: 'bookings', label: `Bookings (${bookings.length})` },
-          { key: 'reviews', label: `Reviews (${reviews.length})` },
-          { key: 'leads', label: `Leads (${leads.length})` },
+          { key: 'services', label: 'Services' },
+          { key: 'offers', label: 'Offers' },
+          { key: 'bookings', label: 'Bookings' },
+          { key: 'reviews', label: 'Reviews' },
+          { key: 'leads', label: 'Leads' },
         ]}
         activeKey={tab}
         onChange={setTab}
       />
 
-      {tab === 'overview' && (
-        <GlassCard variant="prominent" padding="lg">
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 tabular-nums">
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                VERIFICATION
-              </Typography>
-              <Badge variant={verified ? 'success' : 'warning'} size="sm" className="mt-1">
-                {business.verificationStatus || 'PENDING'}
-              </Badge>
-            </div>
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                SERVICES
-              </Typography>
-              <Typography variant="h2" weight="bold" color="textPrimary">
-                {services.length}
-              </Typography>
-            </div>
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                PENDING REQUESTS
-              </Typography>
-              <Typography variant="h2" weight="bold" color="textPrimary">
-                {bookings.filter((b) => b.status === 'REQUESTED' || b.status === 'PENDING').length}
-              </Typography>
-            </div>
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                RATING
-              </Typography>
-              <Typography variant="h2" weight="bold" color="textPrimary">
-                {business.rating ? `★ ${business.rating.toFixed(1)}` : '—'}
-              </Typography>
-            </div>
-          </div>
-        </GlassCard>
-      )}
-
-      {tab === 'services' && (
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <div className="flex items-center justify-between">
+      {tab === 'overview' ? (
+        <div className="space-y-3">
+          <KpiStrip items={kpis} ariaLabel="Listing summary metrics" />
+          <Card variant="outlined" padding="md" className="space-y-2">
             <Typography variant="h3" weight="bold" color="textPrimary">
-              Bookable Services & Packages
+              Listing Details
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Address: {business.address || '—'}, {business.city}, {business.country}
+            </Typography>
+            {business.description ? (
+              <Typography variant="body" color="textPrimary">
+                {business.description}
+              </Typography>
+            ) : null}
+          </Card>
+        </div>
+      ) : null}
+
+      {tab === 'services' ? (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Bookable Services ({services.length})
             </Typography>
             <Button variant="primary" size="sm" onClick={() => setServiceModalOpen(true)}>
               + Add Service
             </Button>
           </div>
-          {services.length === 0 ? (
+          {loadingServices ? (
+            <Skeleton height={120} />
+          ) : services.length === 0 ? (
             <EmptyState
+              compact
+              contained={false}
               icon="tag"
               title="No Services Published"
               description="Add rooms, menus, rentals, or tour packages for travelers to book."
@@ -312,26 +324,29 @@ export default function VendorBusinessManagePage() {
               onAction={() => setServiceModalOpen(true)}
             />
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {services.map((svc) => (
                 <div
                   key={svc.id}
-                  className="flex items-center justify-between rounded-xl border p-3"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
                   style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                 >
-                  <div>
+                  <div className="min-w-0">
                     <Typography variant="body" weight="bold" color="textPrimary">
                       {svc.name || svc.serviceName}
                     </Typography>
-                    {svc.description && (
+                    {svc.description ? (
                       <Typography variant="caption" color="textSecondary">
                         {svc.description}
                       </Typography>
-                    )}
+                    ) : null}
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2">
                     <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
-                      {formatCurrency((svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100, svc.currency || 'INR')}
+                      {formatCurrency(
+                        (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100,
+                        svc.currency || 'INR',
+                      )}
                     </Typography>
                     <Button
                       size="sm"
@@ -355,28 +370,36 @@ export default function VendorBusinessManagePage() {
             </div>
           )}
         </Card>
-      )}
+      ) : null}
 
-      {tab === 'offers' && (
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <div className="flex items-center justify-between">
+      {tab === 'offers' ? (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <Typography variant="h3" weight="bold" color="textPrimary">
-              Promotional Offers
+              Promotional Offers ({offers.length})
             </Typography>
             <Button variant="primary" size="sm" onClick={() => setOfferModalOpen(true)}>
               + New Offer
             </Button>
           </div>
-          {offers.length === 0 ? (
-            <Typography variant="caption" color="textSecondary">
-              No active deals configured yet.
-            </Typography>
+          {loadingOffers ? (
+            <Skeleton height={120} />
+          ) : offers.length === 0 ? (
+            <EmptyState
+              compact
+              contained={false}
+              icon="tag"
+              title="No Active Offers"
+              description="Create seasonal discounts or promotional packages."
+              actionLabel="New Offer"
+              onAction={() => setOfferModalOpen(true)}
+            />
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {offers.map((off) => (
                 <div
                   key={off.id}
-                  className="flex items-center justify-between rounded-xl border p-3"
+                  className="flex items-center justify-between rounded-lg border p-3"
                   style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                 >
                   <Typography variant="body" weight="semibold" color="textPrimary">
@@ -390,22 +413,26 @@ export default function VendorBusinessManagePage() {
             </div>
           )}
         </Card>
-      )}
+      ) : null}
 
-      {tab === 'bookings' && (
-        <div className="space-y-3">
-          {bookings.length === 0 ? (
-            <Card variant="outlined" padding="lg">
-              <EmptyState
-                icon="calendar"
-                title="No Booking Requests"
-                description="Incoming booking inquiries for this listing appear here."
-              />
-            </Card>
-          ) : (
-            bookings.map((bk) => (
-              <Card key={bk.id} variant="outlined" padding="md">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+      {tab === 'bookings' ? (
+        loadingBookings ? (
+          <Skeleton height={140} />
+        ) : bookings.length === 0 ? (
+          <Card variant="outlined" padding="md">
+            <EmptyState
+              compact
+              contained={false}
+              icon="calendar"
+              title="No Booking Requests"
+              description="Incoming booking inquiries for this listing appear here."
+            />
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {bookings.map((bk) => (
+              <Card key={bk.id} variant="outlined" padding="sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <Typography variant="body" weight="bold" color="textPrimary">
                       Ref #{bk.bookingReference || bk.id.slice(-6)} · {bk.guestCount ?? 1} guests
@@ -414,7 +441,7 @@ export default function VendorBusinessManagePage() {
                       {bk.bookingDate ? formatDate(bk.bookingDate) : ''} · Status: {bk.status}
                     </Typography>
                   </div>
-                  {(bk.status === 'REQUESTED' || bk.status === 'PENDING') && (
+                  {bk.status === 'REQUESTED' || bk.status === 'PENDING' ? (
                     <div className="flex gap-2">
                       <Button
                         size="sm"
@@ -431,75 +458,78 @@ export default function VendorBusinessManagePage() {
                         Accept
                       </Button>
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </Card>
-            ))
-          )}
-        </div>
-      )}
+            ))}
+          </div>
+        )
+      ) : null}
 
-      {tab === 'reviews' && (
-        <div className="space-y-3">
-          {reviews.length === 0 ? (
-            <Card variant="outlined" padding="lg">
-              <EmptyState
-                icon="message-circle"
-                title="No Reviews Yet"
-                description="Traveler feedback after stays appears here."
-              />
-            </Card>
-          ) : (
-            reviews.map((rev) => (
-              <Card key={rev.id} variant="outlined" padding="md" className="space-y-2">
+      {tab === 'reviews' ? (
+        loadingReviews ? (
+          <Skeleton height={140} />
+        ) : reviews.length === 0 ? (
+          <Card variant="outlined" padding="md">
+            <EmptyState
+              compact
+              contained={false}
+              icon="message-circle"
+              title="No Reviews Yet"
+              description="Traveler feedback after stays appears here."
+            />
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {reviews.map((rev) => (
+              <Card key={rev.id} variant="outlined" padding="sm" className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <Badge variant="success" size="sm">
                     {rev.rating} / 5 ★
                   </Badge>
-                  {!rev.vendorReply && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setReplyReviewId(rev.id)}
-                    >
+                  {!rev.vendorReply ? (
+                    <Button size="sm" variant="outline" onClick={() => setReplyReviewId(rev.id)}>
                       Reply
                     </Button>
-                  )}
+                  ) : null}
                 </div>
-                {rev.comment && (
+                {rev.comment ? (
                   <Typography variant="body" color="textPrimary">
                     {rev.comment}
                   </Typography>
-                )}
+                ) : null}
               </Card>
-            ))
-          )}
-        </div>
-      )}
+            ))}
+          </div>
+        )
+      ) : null}
 
-      {tab === 'leads' && (
-        <div className="space-y-3">
-          {leads.length === 0 ? (
-            <Card variant="outlined" padding="lg">
-              <EmptyState
-                icon="users"
-                title="No Leads Yet"
-                description="Traveler inquiries and callback requests appear here."
-              />
-            </Card>
-          ) : (
-            leads.map((lead, idx) => (
-              <Card key={lead.id || idx} variant="outlined" padding="md">
+      {tab === 'leads' ? (
+        loadingLeads ? (
+          <Skeleton height={140} />
+        ) : leads.length === 0 ? (
+          <Card variant="outlined" padding="md">
+            <EmptyState
+              compact
+              contained={false}
+              icon="users"
+              title="No Leads Yet"
+              description="Traveler inquiries and callback requests appear here."
+            />
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {leads.map((lead, idx) => (
+              <Card key={lead.id || idx} variant="outlined" padding="sm">
                 <Typography variant="body" weight="semibold" color="textPrimary">
                   Traveler Inquiry · {lead.status}
                 </Typography>
               </Card>
-            ))
-          )}
-        </div>
-      )}
+            ))}
+          </div>
+        )
+      ) : null}
 
-      {/* Service Modal */}
       <Modal
         isOpen={serviceModalOpen}
         onClose={() => setServiceModalOpen(false)}
@@ -520,7 +550,6 @@ export default function VendorBusinessManagePage() {
         </form>
       </Modal>
 
-      {/* Offer Modal */}
       <Modal
         isOpen={offerModalOpen}
         onClose={() => setOfferModalOpen(false)}
@@ -547,7 +576,6 @@ export default function VendorBusinessManagePage() {
         </form>
       </Modal>
 
-      {/* Reply Review Modal */}
       <Modal
         isOpen={Boolean(replyReviewId)}
         onClose={() => setReplyReviewId(null)}

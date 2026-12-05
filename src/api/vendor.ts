@@ -4,9 +4,12 @@ import {
   VendorStatusActionInput,
 } from '@/lib/bookingHelpers';
 import {
+  BusinessSummarySchema,
+  VendorDashboardSummarySchema,
   VendorLedgerEnvelopeSchema,
   VendorReservationsEnvelopeSchema,
   normalizePaginationMeta,
+  type NormalizedPagination,
   validateContract,
 } from './schemas';
 import type {
@@ -61,6 +64,18 @@ export const localVendorApi = {
       '/vendor/dashboard',
     ),
 
+  getDashboardSummary: async (signal?: AbortSignal) => {
+    const res = await apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
+      '/vendor/dashboard/summary',
+      signal ? { signal } : undefined,
+    );
+    return validateContract(
+      VendorDashboardSummarySchema,
+      res.data ?? {},
+      'GET /vendor/dashboard/summary',
+    );
+  },
+
   getSession: () =>
     apiClient.get<{
       success: boolean;
@@ -89,15 +104,51 @@ export const localVendorApi = {
   getBusinesses: () =>
     apiClient.get<{ success: boolean; data: Business[] }>('/vendor/businesses'),
 
+  getBusinessesSummary: async (params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    verified?: boolean;
+    signal?: AbortSignal;
+  }) => {
+    const res = await apiClient.get<{
+      success: boolean;
+      data: Business[];
+      pagination?: NormalizedPagination;
+    }>('/vendor/businesses', {
+      params: {
+        view: 'summary',
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        ...(params?.search ? { search: params.search } : {}),
+        ...(params?.status && params.status !== 'ALL' ? { status: params.status } : {}),
+        ...(params?.verified !== undefined ? { verified: String(params.verified) } : {}),
+      },
+      ...(params?.signal ? { signal: params.signal } : {}),
+    });
+    const list = Array.isArray(res.data) ? res.data : [];
+    return {
+      items: list.map((b) =>
+        validateContract(BusinessSummarySchema, b, 'GET /vendor/businesses?view=summary'),
+      ) as unknown as Business[],
+      pagination: normalizePaginationMeta(res.pagination, list.length),
+    };
+  },
+
   createBusiness: (data: Partial<Business> & Record<string, unknown>) =>
     apiClient.post<{ success: boolean; data: Business }>(
       '/vendor/businesses',
       data,
     ),
 
-  getBusinessById: (id: string) =>
+  getBusinessById: (id: string, options?: { view?: 'summary' | 'full'; signal?: AbortSignal }) =>
     apiClient.get<{ success: boolean; data: Business }>(
       `/vendor/businesses/${id}`,
+      {
+        ...(options?.view ? { params: { view: options.view } } : {}),
+        ...(options?.signal ? { signal: options.signal } : {}),
+      },
     ),
 
   updateBusiness: (id: string, data: Partial<Business> & Record<string, unknown>) =>

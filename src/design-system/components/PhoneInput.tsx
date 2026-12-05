@@ -87,8 +87,9 @@ export function PhoneInput({
           value={activeOption.iso2}
           disabled={disabled}
           onChange={(e) => handleCountryChange(e.target.value)}
-          className="shrink-0 border-r bg-transparent px-2.5 py-2.5 text-sm font-medium outline-none"
+          className="shrink-0 border-r bg-transparent px-2.5 py-2 text-sm font-medium outline-none"
           style={{
+            minHeight: 'var(--token-semantic-sizes-touch-target-min)',
             borderColor: 'var(--token-semantic-colors-border-default)',
             color: 'var(--token-semantic-colors-text-primary)',
           }}
@@ -113,8 +114,11 @@ export function PhoneInput({
             placeholder ||
             (activeOption.iso2 === 'IN' ? '9876543210' : 'Enter phone number')
           }
-          className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none tabular-nums"
-          style={{ color: 'var(--token-component-colors-input-text)' }}
+          className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none tabular-nums"
+          style={{
+            minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+            color: 'var(--token-component-colors-input-text)',
+          }}
         />
       </div>
 

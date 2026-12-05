@@ -1,10 +1,15 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { localAdminApi } from '@/api/admin';
+import { queryKeys } from '@/hooks/queryKeys';
+import { useDebouncedValue } from '@/hooks/useDebounce';
 import {
-  useAdminBusinesses,
-  useAdminMediaQueue,
-  useAdminVendors,
+  useAdminBusinessDetail,
+  useAdminBusinessesPaged,
+  useAdminBusinessSection,
+  useAdminOverview,
   useReviewMedia,
   useSuspendVendor,
   useVerifyBusiness,
@@ -16,15 +21,23 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import {
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
-import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
-import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 
 type AdminTab = 'VERIFY' | 'MEDIA' | 'VENDORS';
 type BizFilter = 'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+type InspectSection = 'overview' | 'services' | 'media' | 'verifications';
 
 function normalizeStatus(status?: string): 'VERIFIED' | 'REJECTED' | 'PENDING' {
   const s = String(status || '').toUpperCase();
@@ -33,49 +46,134 @@ function normalizeStatus(status?: string): 'VERIFIED' | 'REJECTED' | 'PENDING' {
   return 'PENDING';
 }
 
+function statusBadgeVariant(status: 'VERIFIED' | 'REJECTED' | 'PENDING') {
+  if (status === 'VERIFIED') return 'success' as const;
+  if (status === 'REJECTED') return 'danger' as const;
+  return 'warning' as const;
+}
+
 export default function AdminBusinessesPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('VERIFY');
+
   const [bizFilter, setBizFilter] = useState<BizFilter>('ALL');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [inspectBiz, setInspectBiz] = useState<Business | null>(null);
+  const [bizSearch, setBizSearch] = useState('');
+  const debouncedBizSearch = useDebouncedValue(bizSearch.trim(), 250);
+  const [bizPage, setBizPage] = useState(1);
+
+  const [mediaPage, setMediaPage] = useState(1);
+  const [vendorSearch, setVendorSearch] = useState('');
+  const debouncedVendorSearch = useDebouncedValue(vendorSearch.trim(), 250);
+  const [vendorPage, setVendorPage] = useState(1);
+
+  const [inspectId, setInspectId] = useState<string | null>(null);
+  const [inspectSection, setInspectSection] = useState<InspectSection>('overview');
   const [rejectBizId, setRejectBizId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
 
-  const { data: businesses = [], isLoading: loadingBiz, refetch: refetchBiz } =
-    useAdminBusinesses(1);
-  const { data: mediaQueue = [], isLoading: loadingMedia, refetch: refetchMedia } =
-    useAdminMediaQueue();
-  const { data: vendors = [], isLoading: loadingVendors, refetch: refetchVendors } =
-    useAdminVendors(1);
+  const overviewQuery = useAdminOverview();
+  const overview = overviewQuery.data?.data;
+
+  const businessesQuery = useAdminBusinessesPaged({
+    page: bizPage,
+    limit: 20,
+    status: bizFilter === 'ALL' ? undefined : bizFilter.toLowerCase(),
+    search: debouncedBizSearch || undefined,
+    enabled: activeTab === 'VERIFY',
+  });
+
+  const mediaQuery = useQuery({
+    queryKey: queryKeys.local.adminMediaQueue({ page: mediaPage, limit: 20 }),
+    queryFn: ({ signal }) =>
+      localAdminApi.getMediaQueue({ page: mediaPage, limit: 20, view: 'summary', signal }),
+    enabled: activeTab === 'MEDIA',
+    placeholderData: keepPreviousData,
+  });
+
+  const vendorsQuery = useQuery({
+    queryKey: queryKeys.local.adminVendors(vendorPage, {
+      limit: 20,
+      search: debouncedVendorSearch || undefined,
+    }),
+    queryFn: ({ signal }) =>
+      localAdminApi.getVendors({
+        page: vendorPage,
+        limit: 20,
+        search: debouncedVendorSearch || undefined,
+        signal,
+      }),
+    enabled: activeTab === 'VENDORS',
+    placeholderData: keepPreviousData,
+  });
+
+  const detailQuery = useAdminBusinessDetail(inspectId || undefined, 'summary');
+  const sectionQuery = useAdminBusinessSection(
+    inspectId || undefined,
+    inspectSection === 'overview' ? undefined : inspectSection,
+    1,
+    Boolean(inspectId && inspectSection !== 'overview'),
+  );
 
   const verifyBusiness = useVerifyBusiness();
   const reviewMedia = useReviewMedia();
   const suspendVendor = useSuspendVendor();
 
-  const filteredBusinesses = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return businesses.filter((b) => {
-      const st = normalizeStatus(b.verificationStatus);
-      if (bizFilter !== 'ALL' && st !== bizFilter) return false;
-      if (!q) return true;
-      return (
-        b.businessName.toLowerCase().includes(q) ||
-        b.city.toLowerCase().includes(q)
-      );
-    });
-  }, [businesses, bizFilter, searchQuery]);
+  const businesses = businessesQuery.data?.data ?? [];
+  const bizPagination = businessesQuery.data?.pagination;
+  const mediaQueue = mediaQuery.data?.data ?? [];
+  const mediaPagination = mediaQuery.data?.pagination;
+  const vendors = vendorsQuery.data?.data ?? [];
+  const vendorPagination = vendorsQuery.data?.pagination;
 
-  const handleApproveBiz = (businessId: string) => {
-    verifyBusiness.mutate(
-      { id: businessId, status: 'VERIFIED' },
+  const kpiItems = useMemo<KpiStripItem[]>(
+    () => [
       {
-        onSuccess: () => {
-          showToast.success('Approved', 'Business verified and live in Explore.');
-          void refetchBiz();
-        },
+        label: 'Businesses',
+        value: overview?.totalBusinesses ?? (bizPagination?.total ?? businesses.length),
+        hint: `${overview?.verifiedBusinesses ?? 0} verified`,
+        tone: 'neutral',
       },
-    );
+      {
+        label: 'Pending KYC',
+        value: overview?.pendingBusinesses ?? 0,
+        tone: (overview?.pendingBusinesses ?? 0) > 0 ? 'warning' : 'success',
+      },
+      {
+        label: 'Media Queue',
+        value: overview?.pendingMedia ?? mediaQueue.length,
+        tone: (overview?.pendingMedia ?? 0) > 0 ? 'warning' : 'neutral',
+      },
+      {
+        label: 'Vendors',
+        value: overview?.totalVendors ?? (vendorPagination?.total ?? vendors.length),
+        tone: 'accent',
+      },
+    ],
+    [overview, bizPagination?.total, businesses.length, mediaQueue.length, vendorPagination?.total, vendors.length],
+  );
+
+  const handleRefresh = () => {
+    void overviewQuery.refetch();
+    if (activeTab === 'VERIFY') void businessesQuery.refetch();
+    if (activeTab === 'MEDIA') void mediaQuery.refetch();
+    if (activeTab === 'VENDORS') void vendorsQuery.refetch();
   };
+
+  const handleApproveBiz = useCallback(
+    (businessId: string) => {
+      verifyBusiness.mutate(
+        { id: businessId, status: 'VERIFIED' },
+        {
+          onSuccess: () => {
+            showToast.success('Approved', 'Business verified and live in Explore.');
+            void businessesQuery.refetch();
+            void overviewQuery.refetch();
+            if (inspectId === businessId) void detailQuery.refetch();
+          },
+        },
+      );
+    },
+    [verifyBusiness, businessesQuery, overviewQuery, inspectId, detailQuery],
+  );
 
   const handleRejectBiz = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,7 +189,8 @@ export default function AdminBusinessesPage() {
           setRejectBizId(null);
           setRejectReason('');
           showToast.info('Rejected', 'Listing marked as rejected.');
-          void refetchBiz();
+          void businessesQuery.refetch();
+          void overviewQuery.refetch();
         },
       },
     );
@@ -106,292 +205,519 @@ export default function AdminBusinessesPage() {
       {
         onSuccess: () => {
           showToast.success('Moderated', `Media status set to ${status}.`);
-          void refetchMedia();
+          void mediaQuery.refetch();
+          void overviewQuery.refetch();
         },
       },
     );
   };
 
-  const handleToggleVendor = (v: VendorProfile) => {
-    const currentlySuspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
-    showConfirmDialog({
-      title: currentlySuspended ? 'Reinstate Vendor?' : 'Suspend Vendor?',
-      message: `Confirm suspending or reviewing standing for ${v.email || v.id}.`,
-      confirmLabel: currentlySuspended ? 'Done' : 'Suspend',
-      destructive: !currentlySuspended,
-      onConfirm: () => {
-        suspendVendor.mutate(v.id, {
-          onSuccess: () => {
-            showToast.info('Updated', 'Vendor status updated.');
-            void refetchVendors();
-          },
-        });
+  const handleToggleVendor = useCallback(
+    (v: VendorProfile) => {
+      const currentlySuspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
+      showConfirmDialog({
+        title: currentlySuspended ? 'Reinstate Vendor?' : 'Suspend Vendor?',
+        message: `Confirm updating standing for ${v.email || v.id}.`,
+        confirmLabel: currentlySuspended ? 'Reinstate' : 'Suspend',
+        destructive: !currentlySuspended,
+        onConfirm: () => {
+          suspendVendor.mutate(v.id, {
+            onSuccess: () => {
+              showToast.info('Updated', 'Vendor status updated.');
+              void vendorsQuery.refetch();
+            },
+          });
+        },
+      });
+    },
+    [suspendVendor, vendorsQuery],
+  );
+
+  const bizColumns = useMemo<ResponsiveColumn<Business>[]>(
+    () => [
+      {
+        key: 'business',
+        header: 'Business',
+        renderCell: (biz) => (
+          <div className="min-w-0">
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              {biz.businessName}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {biz.city}, {biz.country} · {String(biz.category || '').toUpperCase()}
+            </Typography>
+          </div>
+        ),
       },
-    });
-  };
+      {
+        key: 'kyc',
+        header: 'KYC',
+        hideBelowLg: true,
+        renderCell: (biz) => (
+          <Typography variant="caption" color="textSecondary">
+            {biz.kycState || 'Not submitted'}
+          </Typography>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Verification',
+        renderCell: (biz) => {
+          const st = normalizeStatus(biz.verificationStatus);
+          return (
+            <Badge variant={statusBadgeVariant(st)} size="sm">
+              {st}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        renderCell: (biz) => {
+          const st = normalizeStatus(biz.verificationStatus);
+          return (
+            <div className="flex flex-wrap justify-end gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setInspectId(biz.id);
+                  setInspectSection('overview');
+                }}
+              >
+                Inspect
+              </Button>
+              {st !== 'VERIFIED' ? (
+                <Button
+                  size="sm"
+                  variant="primary"
+                  isLoading={verifyBusiness.isPending}
+                  onClick={() => handleApproveBiz(biz.id)}
+                >
+                  Approve
+                </Button>
+              ) : null}
+              {st !== 'REJECTED' ? (
+                <Button
+                  size="sm"
+                  variant="danger"
+                  onClick={() => setRejectBizId(biz.id)}
+                >
+                  Reject
+                </Button>
+              ) : null}
+            </div>
+          );
+        },
+      },
+    ],
+    [verifyBusiness.isPending, handleApproveBiz],
+  );
+
+  const vendorColumns = useMemo<ResponsiveColumn<VendorProfile>[]>(
+    () => [
+      {
+        key: 'vendor',
+        header: 'Partner',
+        renderCell: (v) => (
+          <div className="min-w-0">
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              {v.email || v.id}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              ID: {v.id}
+            </Typography>
+          </div>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Standing',
+        renderCell: (v) => {
+          const suspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
+          return (
+            <Badge variant={suspended ? 'danger' : 'success'} size="sm">
+              {(v.status || 'ACTIVE').toUpperCase()}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        align: 'right',
+        renderCell: (v) => {
+          const suspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
+          return (
+            <Button
+              size="sm"
+              variant={suspended ? 'primary' : 'danger'}
+              onClick={() => handleToggleVendor(v)}
+            >
+              {suspended ? 'Reinstate' : 'Suspend'}
+            </Button>
+          );
+        },
+      },
+    ],
+    [handleToggleVendor],
+  );
+
+  const bizFilterCount = (bizFilter !== 'ALL' ? 1 : 0) + (bizSearch ? 1 : 0);
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Businesses & Trust Operations
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Verify marketplace partners, moderate media uploads, and manage vendor standing.
-          </Typography>
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Trust & Safety"
+        title="Businesses & KYC"
+        subtitle="Verify partner listings, moderate uploaded media, and manage vendor standing."
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            void refetchBiz();
-            void refetchMedia();
-            void refetchVendors();
-          }}
-          leftIcon={<AppIcon name="refresh-cw" size={14} />}
-        >
-          Refresh Queues
-        </Button>
-      </div>
+      <KpiStrip items={kpiItems} ariaLabel="Trust operations metrics" />
 
-      {/* KPI Strip */}
-      <GlassCard variant="prominent" padding="md">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 tabular-nums">
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              TOTAL BUSINESSES
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {businesses.length}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              MEDIA MODERATION QUEUE
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {mediaQueue.length}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              REGISTERED VENDORS
-            </Typography>
-            <Typography variant="h2" weight="bold" color="textPrimary">
-              {vendors.length}
-            </Typography>
-          </div>
-        </div>
-      </GlassCard>
-
-      <SegmentedTabs<AdminTab>
+      <ScrollableTabs<AdminTab>
         tabs={[
-          { key: 'VERIFY', label: `Businesses (${businesses.length})` },
-          { key: 'MEDIA', label: `Media Queue (${mediaQueue.length})` },
-          { key: 'VENDORS', label: `Vendors (${vendors.length})` },
+          { key: 'VERIFY', label: `Businesses (${overview?.totalBusinesses ?? businesses.length})` },
+          { key: 'MEDIA', label: `Media (${overview?.pendingMedia ?? mediaQueue.length})` },
+          { key: 'VENDORS', label: `Vendors (${overview?.totalVendors ?? vendors.length})` },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
       />
 
-      {activeTab === 'VERIFY' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-            <div className="sm:col-span-6">
-              <Input
-                placeholder="Search businesses or cities..."
-                value={searchQuery}
-                onChangeText={setSearchQuery}
-              />
-            </div>
-            <div className="sm:col-span-6 flex flex-wrap gap-2">
-              {(['ALL', 'PENDING', 'VERIFIED', 'REJECTED'] as BizFilter[]).map((f) => (
-                <Button
-                  key={f}
-                  size="sm"
-                  variant={bizFilter === f ? 'primary' : 'outline'}
-                  onClick={() => setBizFilter(f)}
-                >
-                  {f}
-                </Button>
-              ))}
-            </div>
-          </div>
+      {activeTab === 'VERIFY' ? (
+        <div className="space-y-3">
+          <FilterBar
+            searchValue={bizSearch}
+            onSearchChange={(val) => {
+              setBizSearch(val);
+              setBizPage(1);
+            }}
+            searchPlaceholder="Search business or city..."
+            activeFilterCount={bizFilterCount}
+            onResetFilters={() => {
+              setBizFilter('ALL');
+              setBizSearch('');
+              setBizPage(1);
+            }}
+            sheetTitle="Filter Businesses"
+          >
+            <ChipFilterStrip<BizFilter>
+              ariaLabel="Business verification status"
+              options={[
+                { key: 'ALL', label: 'All' },
+                { key: 'PENDING', label: 'Pending' },
+                { key: 'VERIFIED', label: 'Verified' },
+                { key: 'REJECTED', label: 'Rejected' },
+              ]}
+              activeKey={bizFilter}
+              onChange={(next) => {
+                setBizFilter(next);
+                setBizPage(1);
+              }}
+            />
+          </FilterBar>
 
-          {loadingBiz && businesses.length === 0 ? (
-            <Skeleton height={220} />
-          ) : filteredBusinesses.length === 0 ? (
-            <Card variant="outlined" padding="lg">
-              <EmptyState
-                icon="briefcase"
-                title="No Businesses Match"
-                description="Try switching status filter or search query."
-              />
-            </Card>
-          ) : (
-            <div className="space-y-3">
-              {filteredBusinesses.map((biz) => {
-                const st = normalizeStatus(biz.verificationStatus);
-                return (
-                  <Card key={biz.id} variant="outlined" padding="md">
-                    <div className="flex flex-wrap items-center justify-between gap-4">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <Typography variant="body" weight="bold" color="textPrimary">
-                            {biz.businessName}
-                          </Typography>
-                          <Badge
-                            variant={
-                              st === 'VERIFIED'
-                                ? 'success'
-                                : st === 'REJECTED'
-                                  ? 'danger'
-                                  : 'warning'
-                            }
-                            size="sm"
-                          >
-                            {st}
-                          </Badge>
-                        </div>
-                        <Typography variant="caption" color="textSecondary">
-                          {biz.city}, {biz.country} · {String(biz.category).toUpperCase()}
-                        </Typography>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => setInspectBiz(biz)}
-                        >
-                          Inspect
-                        </Button>
-                        {st !== 'VERIFIED' && (
-                          <Button
-                            size="sm"
-                            variant="primary"
-                            isLoading={verifyBusiness.isPending}
-                            onClick={() => handleApproveBiz(biz.id)}
-                          >
-                            Approve
-                          </Button>
-                        )}
-                        {st !== 'REJECTED' && (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            onClick={() => setRejectBizId(biz.id)}
-                          >
-                            Reject
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
+          <ResponsiveDataView<Business>
+            items={businesses}
+            getRowKey={(b) => b.id}
+            columns={bizColumns}
+            isLoading={businessesQuery.isLoading}
+            onRetry={() => void businessesQuery.refetch()}
+            tableAriaLabel="Businesses verification queue"
+            emptyState={{
+              icon: 'briefcase',
+              title: 'No Businesses Match',
+              description: 'Try clearing search filters or changing status.',
+            }}
+            pagination={
+              bizPagination
+                ? {
+                    page: bizPagination.page,
+                    totalPages: bizPagination.totalPages,
+                    totalItems: bizPagination.total,
+                    onPageChange: setBizPage,
+                  }
+                : undefined
+            }
+            renderMobileRow={(biz) => {
+              const st = normalizeStatus(biz.verificationStatus);
+              return {
+                title: biz.businessName,
+                subtitle: `${biz.city}${biz.country ? `, ${biz.country}` : ''} · ${String(biz.category || '').toUpperCase()}`,
+                meta: `KYC: ${biz.kycState || 'Not submitted'}`,
+                status: (
+                  <Badge variant={statusBadgeVariant(st)} size="sm">
+                    {st}
+                  </Badge>
+                ),
+                actions: (
+                  <div className="flex flex-wrap gap-1.5">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setInspectId(biz.id);
+                        setInspectSection('overview');
+                      }}
+                    >
+                      Inspect
+                    </Button>
+                    {st !== 'VERIFIED' ? (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => handleApproveBiz(biz.id)}
+                      >
+                        Approve
+                      </Button>
+                    ) : null}
+                    {st !== 'REJECTED' ? (
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => setRejectBizId(biz.id)}
+                      >
+                        Reject
+                      </Button>
+                    ) : null}
+                  </div>
+                ),
+              };
+            }}
+          />
         </div>
-      )}
+      ) : null}
 
-      {activeTab === 'MEDIA' && (
-        loadingMedia && mediaQueue.length === 0 ? (
-          <Skeleton height={200} />
+      {activeTab === 'MEDIA' ? (
+        mediaQuery.isLoading && mediaQueue.length === 0 ? (
+          <Skeleton height={180} />
         ) : mediaQueue.length === 0 ? (
-          <Card variant="outlined" padding="lg">
+          <Card variant="outlined" padding="md">
             <EmptyState
+              compact
+              contained={false}
               icon="image"
               title="Media Queue Clear"
               description="All partner images and videos have been reviewed."
             />
           </Card>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {mediaQueue.map((item: BusinessMedia) => (
-              <Card key={item.id} variant="outlined" padding="md" className="space-y-3">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.url}
-                  alt={item.altText || 'Moderation target'}
-                  className="h-44 w-full rounded-xl object-cover"
-                />
-                <div className="flex justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() => handleMediaAction(item.id, 'REJECTED')}
-                  >
-                    Reject
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => handleMediaAction(item.id, 'APPROVED')}
-                  >
-                    Approve
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
-        )
-      )}
-
-      {activeTab === 'VENDORS' && (
-        loadingVendors && vendors.length === 0 ? (
-          <Skeleton height={200} />
-        ) : (
           <div className="space-y-3">
-            {vendors.map((v) => {
-              const suspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
-              return (
-                <Card key={v.id} variant="outlined" padding="md">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <Typography variant="body" weight="bold" color="textPrimary">
-                        {v.email || v.id}
-                      </Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        Status: {(v.status || 'ACTIVE').toUpperCase()}
-                      </Typography>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {mediaQueue.map((item: BusinessMedia) => (
+                <Card key={item.id} variant="outlined" padding="sm" className="space-y-2.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={item.url}
+                    alt={item.altText || 'Moderation target'}
+                    className="h-40 w-full rounded-lg object-cover"
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <Typography variant="caption" color="textSecondary" className="truncate">
+                      {item.mediaType || 'photo'}
+                    </Typography>
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => handleMediaAction(item.id, 'REJECTED')}
+                      >
+                        Reject
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => handleMediaAction(item.id, 'APPROVED')}
+                      >
+                        Approve
+                      </Button>
                     </div>
-                    <Button
-                      size="sm"
-                      variant={suspended ? 'primary' : 'danger'}
-                      onClick={() => handleToggleVendor(v)}
-                    >
-                      {suspended ? 'Reinstate' : 'Suspend'}
-                    </Button>
                   </div>
                 </Card>
-              );
-            })}
+              ))}
+            </div>
+            {mediaPagination && mediaPagination.totalPages > 1 ? (
+              <div className="flex items-center justify-between pt-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={mediaPage <= 1}
+                  onClick={() => setMediaPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Typography variant="caption" color="textSecondary">
+                  Page {mediaPagination.page} of {mediaPagination.totalPages}
+                </Typography>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={mediaPage >= mediaPagination.totalPages}
+                  onClick={() => setMediaPage((p) => p + 1)}
+                >
+                  Next
+                </Button>
+              </div>
+            ) : null}
           </div>
         )
-      )}
+      ) : null}
 
-      {/* Inspect Modal */}
+      {activeTab === 'VENDORS' ? (
+        <div className="space-y-3">
+          <FilterBar
+            searchValue={vendorSearch}
+            onSearchChange={(val) => {
+              setVendorSearch(val);
+              setVendorPage(1);
+            }}
+            searchPlaceholder="Search vendor email or ID..."
+          />
+
+          <ResponsiveDataView<VendorProfile>
+            items={vendors}
+            getRowKey={(v) => v.id}
+            columns={vendorColumns}
+            isLoading={vendorsQuery.isLoading}
+            onRetry={() => void vendorsQuery.refetch()}
+            tableAriaLabel="Vendor accounts table"
+            emptyState={{
+              icon: 'users',
+              title: 'No Vendors Found',
+              description: 'Try adjusting your search query.',
+            }}
+            pagination={
+              vendorPagination
+                ? {
+                    page: vendorPagination.page,
+                    totalPages: vendorPagination.totalPages,
+                    totalItems: vendorPagination.total,
+                    onPageChange: setVendorPage,
+                  }
+                : undefined
+            }
+            renderMobileRow={(v) => {
+              const suspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
+              return {
+                title: v.email || v.id,
+                subtitle: `ID: ${v.id}`,
+                status: (
+                  <Badge variant={suspended ? 'danger' : 'success'} size="sm">
+                    {(v.status || 'ACTIVE').toUpperCase()}
+                  </Badge>
+                ),
+                actions: (
+                  <Button
+                    size="sm"
+                    variant={suspended ? 'primary' : 'danger'}
+                    onClick={() => handleToggleVendor(v)}
+                  >
+                    {suspended ? 'Reinstate' : 'Suspend'}
+                  </Button>
+                ),
+              };
+            }}
+          />
+        </div>
+      ) : null}
+
+      {/* Lazy Business Inspection Modal */}
       <Modal
-        isOpen={Boolean(inspectBiz)}
-        onClose={() => setInspectBiz(null)}
-        title={inspectBiz?.businessName || 'Business Inspection'}
+        isOpen={Boolean(inspectId)}
+        onClose={() => setInspectId(null)}
+        title={detailQuery.data?.businessName || 'Business Inspection'}
+        size="lg"
       >
-        {inspectBiz && (
-          <div className="space-y-3 text-sm">
-            <p className="text-text-secondary">
-              <strong>Address:</strong> {inspectBiz.address}, {inspectBiz.city}, {inspectBiz.country}
-            </p>
-            {inspectBiz.description && (
-              <p className="text-text-primary">{inspectBiz.description}</p>
-            )}
-            <p className="text-text-secondary">
-              <strong>KYC State:</strong> {inspectBiz.kycState || 'Not submitted'}
-            </p>
-          </div>
-        )}
+        <div className="space-y-3">
+          <ScrollableTabs<InspectSection>
+            tabs={[
+              { key: 'overview', label: 'Overview' },
+              { key: 'services', label: 'Services' },
+              { key: 'media', label: 'Media' },
+              { key: 'verifications', label: 'KYC Logs' },
+            ]}
+            activeKey={inspectSection}
+            onChange={setInspectSection}
+          />
+
+          {inspectSection === 'overview' ? (
+            detailQuery.isLoading ? (
+              <Skeleton height={120} />
+            ) : detailQuery.data ? (
+              <div className="space-y-2 text-sm">
+                <p className="text-text-secondary">
+                  <strong>Location:</strong> {detailQuery.data.address || '—'},{' '}
+                  {detailQuery.data.city}, {detailQuery.data.country}
+                </p>
+                <p className="text-text-secondary">
+                  <strong>Category:</strong> {detailQuery.data.category} ·{' '}
+                  <strong>KYC:</strong> {detailQuery.data.kycState || 'Not submitted'}
+                </p>
+                <p className="text-text-secondary">
+                  <strong>Completeness:</strong> {detailQuery.data.completenessScore ?? 0}%
+                </p>
+                {detailQuery.data.description ? (
+                  <p className="text-text-primary">{detailQuery.data.description}</p>
+                ) : null}
+              </div>
+            ) : (
+              <EmptyState
+                compact
+                contained={false}
+                icon="alert-circle"
+                title="Details Unavailable"
+                description="Could not load business profile."
+              />
+            )
+          ) : sectionQuery.isLoading ? (
+            <Skeleton height={120} />
+          ) : (sectionQuery.data?.data ?? []).length === 0 ? (
+            <EmptyState
+              compact
+              contained={false}
+              icon="layers"
+              title={`No ${inspectSection}`}
+              description="Nothing recorded for this section yet."
+            />
+          ) : (
+            <div className="space-y-2">
+              {(sectionQuery.data?.data ?? []).map((entry, idx) => (
+                <div
+                  key={String(entry.id || idx)}
+                  className="rounded-lg border p-2.5 text-xs"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                >
+                  <Typography variant="body" weight="semibold" color="textPrimary">
+                    {String(
+                      entry.title ||
+                        entry.name ||
+                        entry.mediaType ||
+                        entry.verificationType ||
+                        entry.status ||
+                        `Entry ${idx + 1}`,
+                    )}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    {String(entry.status || entry.moderationStatus || entry.url || 'Recorded')}
+                  </Typography>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Modal>
 
       {/* Reject Reason Modal */}

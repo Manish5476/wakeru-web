@@ -20,17 +20,13 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import {
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/components/Table';
 import { Typography } from '@/design-system/components/Typography';
 import {
   BOOKING_FLOW_MODES,
@@ -144,51 +140,88 @@ export function MasterCategoriesPanel({
         </Button>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Slug</TableHead>
-            <TableHead>Order</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {categories.map((cat) => (
-            <TableRow key={cat.id || cat.slug}>
-              <TableCell>
-                <Typography variant="body" weight="semibold" color="textPrimary">
-                  {cat.name}
-                </Typography>
-                {cat.description && (
-                  <Typography variant="caption" color="textSecondary">
-                    {cat.description}
+      <ResponsiveDataView<MasterCategory>
+        items={categories}
+        getRowKey={(cat) => cat.id || cat.slug}
+        tableAriaLabel="Master categories table"
+        emptyState={{
+          icon: 'layers',
+          title: 'No Categories',
+          description: 'Create a master category to begin organizing marketplace lists.',
+          actionLabel: 'New Category',
+          onAction: () => openModal(),
+        }}
+        columns={
+          [
+            {
+              key: 'name',
+              header: 'Name',
+              renderCell: (cat) => (
+                <div className="min-w-0">
+                  <Typography variant="body" weight="semibold" color="textPrimary">
+                    {cat.name}
                   </Typography>
-                )}
-              </TableCell>
-              <TableCell>
+                  {cat.description ? (
+                    <Typography variant="caption" color="textSecondary">
+                      {cat.description}
+                    </Typography>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              key: 'slug',
+              header: 'Slug',
+              renderCell: (cat) => (
                 <Typography variant="caption" color="textSecondary">
                   {cat.slug}
                 </Typography>
-              </TableCell>
-              <TableCell className="tabular-nums">
-                {cat.sortOrder ?? cat.order ?? 0}
-              </TableCell>
-              <TableCell>
+              ),
+            },
+            {
+              key: 'order',
+              header: 'Order',
+              renderCell: (cat) => (
+                <span className="tabular-nums">{cat.sortOrder ?? cat.order ?? 0}</span>
+              ),
+            },
+            {
+              key: 'status',
+              header: 'Status',
+              renderCell: (cat) => (
                 <Badge variant={cat.isActive !== false ? 'success' : 'neutral'} size="sm">
                   {cat.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
                 </Badge>
-              </TableCell>
-              <TableCell className="text-right">
+              ),
+            },
+            {
+              key: 'action',
+              header: 'Action',
+              align: 'right',
+              renderCell: (cat) => (
                 <Button size="sm" variant="outline" onClick={() => openModal(cat)}>
                   Edit
                 </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+              ),
+            },
+          ] satisfies ResponsiveColumn<MasterCategory>[]
+        }
+        renderMobileRow={(cat) => ({
+          title: cat.name,
+          subtitle: cat.slug,
+          meta: `Order ${cat.sortOrder ?? cat.order ?? 0}${cat.description ? ` · ${cat.description}` : ''}`,
+          status: (
+            <Badge variant={cat.isActive !== false ? 'success' : 'neutral'} size="sm">
+              {cat.isActive !== false ? 'ACTIVE' : 'INACTIVE'}
+            </Badge>
+          ),
+          actions: (
+            <Button size="sm" variant="outline" onClick={() => openModal(cat)}>
+              Edit
+            </Button>
+          ),
+        })}
+      />
 
       <Modal
         isOpen={isOpen}
@@ -445,81 +478,140 @@ export function MasterMappingsPanel({
 
       {configQuery.isLoading ? (
         <Skeleton height={160} />
-      ) : mappingsList.length === 0 ? (
-        <EmptyState
-          icon="layers"
-          title="No Mappings Found"
-          description="Attach service types, amenities, or price units to this business category."
-        />
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Mapped Item</TableHead>
-              <TableHead>Category / Slug</TableHead>
-              <TableHead>Flags</TableHead>
-              <TableHead className="text-right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {mappingsList.map((row, idx) => {
-              const masterItem =
-                row.masterItem && typeof row.masterItem === 'object'
-                  ? (row.masterItem as Record<string, unknown>)
-                  : row;
-              const mappingId = String(row.mappingId || row.id || '');
-              const label = String(masterItem.name || row.name || row.slug || `Item ${idx + 1}`);
-              const slugVal = String(masterItem.slug || row.slug || '');
-              const catSlug = String(
-                masterItem.categorySlug || row.categorySlug || '',
-              );
-              return (
-                <TableRow key={mappingId || `${slugVal}-${idx}`}>
-                  <TableCell>
-                    <Typography variant="body" weight="semibold" color="textPrimary">
-                      {label}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <Typography variant="caption" color="textSecondary">
-                      {catSlug ? `${catSlug} · ` : ''}
-                      {slugVal}
-                    </Typography>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex gap-1.5">
-                      {Boolean(row.isRequired) && (
-                        <Badge variant="warning" size="sm">
-                          REQUIRED
-                        </Badge>
-                      )}
-                      {Boolean(row.isDefault) && (
-                        <Badge variant="info" size="sm">
-                          DEFAULT
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {mappingId ? (
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => confirmRemove(mappingId, label)}
-                      >
-                        Unlink
-                      </Button>
-                    ) : (
-                      <Typography variant="caption" color="textSecondary">
-                        Inherited
-                      </Typography>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
+        <ResponsiveDataView<Record<string, unknown>>
+          items={mappingsList}
+          getRowKey={(row) => {
+            const masterItem =
+              row.masterItem && typeof row.masterItem === 'object'
+                ? (row.masterItem as Record<string, unknown>)
+                : row;
+            return String(row.mappingId || row.id || masterItem.slug || row.slug || row.name || '');
+          }}
+          tableAriaLabel="Category mappings table"
+          emptyState={{
+            icon: 'layers',
+            title: 'No Mappings Found',
+            description: 'Attach service types, amenities, or price units to this business category.',
+          }}
+          columns={[
+            {
+              key: 'item',
+              header: 'Mapped Item',
+              renderCell: (row) => {
+                const masterItem =
+                  row.masterItem && typeof row.masterItem === 'object'
+                    ? (row.masterItem as Record<string, unknown>)
+                    : row;
+                const label = String(masterItem.name || row.name || row.slug || 'Item');
+                return (
+                  <Typography variant="body" weight="semibold" color="textPrimary">
+                    {label}
+                  </Typography>
+                );
+              },
+            },
+            {
+              key: 'slug',
+              header: 'Category / Slug',
+              renderCell: (row) => {
+                const masterItem =
+                  row.masterItem && typeof row.masterItem === 'object'
+                    ? (row.masterItem as Record<string, unknown>)
+                    : row;
+                const slugVal = String(masterItem.slug || row.slug || '');
+                const catSlug = String(masterItem.categorySlug || row.categorySlug || '');
+                return (
+                  <Typography variant="caption" color="textSecondary">
+                    {catSlug ? `${catSlug} · ` : ''}
+                    {slugVal}
+                  </Typography>
+                );
+              },
+            },
+            {
+              key: 'flags',
+              header: 'Flags',
+              renderCell: (row) => (
+                <div className="flex flex-wrap gap-1.5">
+                  {Boolean(row.isRequired) && (
+                    <Badge variant="warning" size="sm">
+                      REQUIRED
+                    </Badge>
+                  )}
+                  {Boolean(row.isDefault) && (
+                    <Badge variant="info" size="sm">
+                      DEFAULT
+                    </Badge>
+                  )}
+                </div>
+              ),
+            },
+            {
+              key: 'action',
+              header: 'Action',
+              align: 'right',
+              renderCell: (row) => {
+                const masterItem =
+                  row.masterItem && typeof row.masterItem === 'object'
+                    ? (row.masterItem as Record<string, unknown>)
+                    : row;
+                const mappingId = String(row.mappingId || row.id || '');
+                const label = String(masterItem.name || row.name || row.slug || 'Item');
+                return mappingId ? (
+                  <Button
+                    size="sm"
+                    variant="danger"
+                    onClick={() => confirmRemove(mappingId, label)}
+                  >
+                    Unlink
+                  </Button>
+                ) : (
+                  <Typography variant="caption" color="textSecondary">
+                    Inherited
+                  </Typography>
+                );
+              },
+            },
+          ]}
+          renderMobileRow={(row) => {
+            const masterItem =
+              row.masterItem && typeof row.masterItem === 'object'
+                ? (row.masterItem as Record<string, unknown>)
+                : row;
+            const mappingId = String(row.mappingId || row.id || '');
+            const label = String(masterItem.name || row.name || row.slug || 'Item');
+            const slugVal = String(masterItem.slug || row.slug || '');
+            const catSlug = String(masterItem.categorySlug || row.categorySlug || '');
+            return {
+              title: label,
+              subtitle: `${catSlug ? `${catSlug} · ` : ''}${slugVal}`,
+              status: (
+                <div className="flex flex-wrap gap-1">
+                  {Boolean(row.isRequired) && (
+                    <Badge variant="warning" size="sm">
+                      REQUIRED
+                    </Badge>
+                  )}
+                  {Boolean(row.isDefault) && (
+                    <Badge variant="info" size="sm">
+                      DEFAULT
+                    </Badge>
+                  )}
+                </div>
+              ),
+              actions: mappingId ? (
+                <Button size="sm" variant="danger" onClick={() => confirmRemove(mappingId, label)}>
+                  Unlink
+                </Button>
+              ) : (
+                <Badge variant="neutral" size="sm">
+                  Inherited
+                </Badge>
+              ),
+            };
+          }}
+        />
       )}
     </Card>
   );
@@ -668,57 +760,96 @@ export function MasterBlueprintsPanel({
         </Button>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Service Slug</TableHead>
-            <TableHead>Scheduling</TableHead>
-            <TableHead>Pricing</TableHead>
-            <TableHead>Fulfillment</TableHead>
-            <TableHead>Booking Flow</TableHead>
-            <TableHead className="text-right">Action</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {blueprints.map((bp) => (
-            <TableRow key={bp.id || bp.masterItemSlug}>
-              <TableCell>
+      <ResponsiveDataView<ServiceBlueprint>
+        items={blueprints}
+        getRowKey={(bp) => bp.id || bp.masterItemSlug}
+        tableAriaLabel="Service blueprints table"
+        emptyState={{
+          icon: 'wrench',
+          title: 'No Service Blueprints',
+          description: 'Configure scheduling, pricing, and fulfillment rules per service type.',
+          actionLabel: 'Upsert Blueprint',
+          onAction: () => openModal(),
+        }}
+        columns={[
+          {
+            key: 'slug',
+            header: 'Service Slug',
+            renderCell: (bp) => (
+              <div className="min-w-0">
                 <Typography variant="body" weight="semibold" color="textPrimary">
                   {bp.masterItemSlug}
                 </Typography>
                 <Typography variant="caption" color="textSecondary">
                   v{bp.version} · {bp.cancellationDefault}
                 </Typography>
-              </TableCell>
-              <TableCell>
-                <Badge variant="info" size="sm">
-                  {bp.schedulingMode}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <Typography variant="caption" color="textPrimary">
-                  {bp.pricingModel}
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Typography variant="caption" color="textPrimary">
-                  {bp.fulfillmentMode}
-                </Typography>
-              </TableCell>
-              <TableCell>
-                <Badge variant="neutral" size="sm">
-                  {bp.bookingFlowMode}
-                </Badge>
-              </TableCell>
-              <TableCell className="text-right">
-                <Button size="sm" variant="outline" onClick={() => openModal(bp)}>
-                  Configure
-                </Button>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+              </div>
+            ),
+          },
+          {
+            key: 'scheduling',
+            header: 'Scheduling',
+            renderCell: (bp) => (
+              <Badge variant="info" size="sm">
+                {bp.schedulingMode}
+              </Badge>
+            ),
+          },
+          {
+            key: 'pricing',
+            header: 'Pricing',
+            renderCell: (bp) => (
+              <Typography variant="caption" color="textPrimary">
+                {bp.pricingModel}
+              </Typography>
+            ),
+          },
+          {
+            key: 'fulfillment',
+            header: 'Fulfillment',
+            hideBelowLg: true,
+            renderCell: (bp) => (
+              <Typography variant="caption" color="textPrimary">
+                {bp.fulfillmentMode}
+              </Typography>
+            ),
+          },
+          {
+            key: 'bookingFlow',
+            header: 'Booking Flow',
+            renderCell: (bp) => (
+              <Badge variant="neutral" size="sm">
+                {bp.bookingFlowMode}
+              </Badge>
+            ),
+          },
+          {
+            key: 'action',
+            header: 'Action',
+            align: 'right',
+            renderCell: (bp) => (
+              <Button size="sm" variant="outline" onClick={() => openModal(bp)}>
+                Configure
+              </Button>
+            ),
+          },
+        ]}
+        renderMobileRow={(bp) => ({
+          title: bp.masterItemSlug,
+          subtitle: `${bp.pricingModel} · ${bp.fulfillmentMode}`,
+          meta: `v${bp.version} · ${bp.cancellationDefault}`,
+          status: (
+            <Badge variant="info" size="sm">
+              {bp.schedulingMode}
+            </Badge>
+          ),
+          actions: (
+            <Button size="sm" variant="outline" onClick={() => openModal(bp)}>
+              Configure
+            </Button>
+          ),
+        })}
+      />
 
       <Modal
         isOpen={isOpen}
@@ -1251,6 +1382,8 @@ export function MasterRegionsFxPanel() {
           <Skeleton height={140} />
         ) : regions.length === 0 ? (
           <EmptyState
+            compact
+            contained={false}
             icon="globe"
             title="No Regions Found"
             description="No regional shards returned from /admin/regions."
@@ -1320,6 +1453,7 @@ export function MasterRegionsFxPanel() {
             onChange={(e) => setBaseCurrency(e.target.value)}
             className="rounded-xl border px-3 py-2 text-sm"
             style={{
+              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
               borderColor: 'var(--token-semantic-colors-border)',
               backgroundColor: 'var(--token-semantic-colors-surface)',
               color: 'var(--token-semantic-colors-text-primary)',
@@ -1337,6 +1471,8 @@ export function MasterRegionsFxPanel() {
           <Skeleton height={140} />
         ) : fxEntries.length === 0 ? (
           <EmptyState
+            compact
+            contained={false}
             icon="dollar-sign"
             title="No FX Rates"
             description="Unable to load exchange rates right now."

@@ -328,3 +328,72 @@ export const PlanSchema = z
     features: z.record(z.string(), z.boolean()).default({}),
   })
   .passthrough();
+
+export const BusinessSummarySchema = z
+  .object({
+    id: z.string(),
+    businessName: z.string(),
+    category: z.string().default('stay'),
+    city: z.string().default(''),
+    country: z.string().optional(),
+    verificationStatus: z.string().default('pending'),
+    kycState: z.string().optional(),
+    status: z.string().default('draft'),
+    isVerified: z.boolean().optional(),
+    isOpen: z.boolean().optional(),
+    reviewCount: z.coerce.number().int().min(0).optional(),
+    completenessScore: z.coerce.number().min(0).max(100).optional(),
+    coverImage: z.string().nullable().optional(),
+    updatedAt: z.string().optional(),
+    createdAt: z.string().optional(),
+  })
+  .passthrough();
+
+export const MasterItemSummarySchema = z
+  .object({
+    id: z.string(),
+    masterCategoryId: z.string().optional(),
+    masterCategorySlug: z.string().optional(),
+    slug: z.string(),
+    name: z.string(),
+    description: z.string().nullable().optional(),
+    icon: z.string().nullable().optional(),
+    sortOrder: z.coerce.number().int().default(0),
+    isActive: z.boolean().default(true),
+  })
+  .passthrough();
+
+export const AdminOverviewSchema = z
+  .object({
+    totalBusinesses: z.coerce.number().int().min(0).default(0),
+    verifiedBusinesses: z.coerce.number().int().min(0).default(0),
+    pendingBusinesses: z.coerce.number().int().min(0).default(0),
+    activeBusinesses: z.coerce.number().int().min(0).default(0),
+    totalVendors: z.coerce.number().int().min(0).default(0),
+    pendingCampaigns: z.coerce.number().int().min(0).default(0),
+    activeCampaigns: z.coerce.number().int().min(0).default(0),
+    pendingMedia: z.coerce.number().int().min(0).default(0),
+    openReviewReports: z.coerce.number().int().min(0).default(0),
+    pendingBookings: z.coerce.number().int().min(0).default(0),
+    recentAudits: z.coerce.number().int().min(0).default(0),
+    masterCategories: z.coerce.number().int().min(0).default(0),
+    masterItems: z.coerce.number().int().min(0).default(0),
+    activeMasterItems: z.coerce.number().int().min(0).default(0),
+  })
+  .passthrough();
+
+export const VendorDashboardSummarySchema = z
+  .object({
+    todayNewRequests: z.coerce.number().int().min(0).default(0),
+    pendingRequestsTotal: z.coerce.number().int().min(0).default(0),
+    upcomingBookings: z.coerce.number().int().min(0).default(0),
+    monthEarningsMinor: z.coerce.number().min(0).default(0),
+    currency: z.string().default('INR'),
+    averageRating: z.number().nullable().optional(),
+    totalReviews: z.coerce.number().int().min(0).default(0),
+    unreadMessages: z.coerce.number().int().min(0).default(0),
+    businessesCount: z.coerce.number().int().min(0).default(0),
+    verifiedCount: z.coerce.number().int().min(0).default(0),
+    underReviewCount: z.coerce.number().int().min(0).default(0),
+  })
+  .passthrough();

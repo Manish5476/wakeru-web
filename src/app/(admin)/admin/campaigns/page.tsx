@@ -1,153 +1,253 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { adminApi } from '@/api/admin';
-import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/design-system/components/Table';
-import { Button } from '@/design-system/components/Button';
+import React, { useCallback, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { localAdminApi } from '@/api/admin';
+import { useDebouncedValue } from '@/hooks/useDebounce';
+import { formatCurrency } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
+import type { Campaign } from '@/types/local.types';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
-import { Card } from '@/design-system/components/Card';
+import { Button } from '@/design-system/components/Button';
+import {
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
+import { Typography } from '@/design-system/components/Typography';
 
-interface AdminCampaign {
-  id: string;
-  title?: string;
-  name?: string;
-  businessId?: string;
-  dailyBudgetMinor?: number;
-  moderationStatus?: string;
-  status?: string;
+type CampaignFilter = 'ALL' | 'PENDING' | 'ACTIVE' | 'REJECTED';
+
+function getCampaignStatusBadge(campaign: Campaign) {
+  const st = String(campaign.moderationStatus || campaign.status || 'PENDING').toUpperCase();
+  if (st === 'APPROVED' || st === 'ACTIVE') return { label: st, variant: 'success' as const };
+  if (st === 'REJECTED') return { label: st, variant: 'danger' as const };
+  return { label: st, variant: 'warning' as const };
 }
 
 export default function AdminCampaignsPage() {
-  const [campaigns, setCampaigns] = useState<AdminCampaign[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<CampaignFilter>('ALL');
+  const [search, setSearch] = useState('');
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const [page, setPage] = useState(1);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
+  const campaignsQuery = useQuery({
+    queryKey: ['admin', 'campaigns', { statusFilter, page, debouncedSearch }],
+    queryFn: ({ signal }) =>
+      localAdminApi.getCampaigns({
+        page,
+        limit: 20,
+        view: 'summary',
+        status: statusFilter === 'ALL' ? undefined : statusFilter.toLowerCase(),
+        search: debouncedSearch || undefined,
+        signal,
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+  const campaigns = campaignsQuery.data?.data ?? [];
+  const pagination = campaignsQuery.data?.pagination;
+
+  const handleReview = useCallback(
+    async (id: string, status: 'APPROVED' | 'REJECTED') => {
+      setBusyId(id);
       try {
-        const res = await adminApi.getCampaigns();
-        if (!active) return;
-        setCampaigns(Array.isArray(res?.data) ? (res.data as AdminCampaign[]) : []);
-      } catch (e) {
-        console.error(e);
+        await localAdminApi.reviewCampaign(id, status);
+        showToast.success('Updated', `Campaign ${status.toLowerCase()}.`);
+        void campaignsQuery.refetch();
+      } catch (err: unknown) {
+        showToast.error(
+          'Action Failed',
+          err instanceof Error ? err.message : 'Unable to review campaign.',
+        );
       } finally {
-        if (active) setLoading(false);
+        setBusyId(null);
       }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, []);
+    },
+    [campaignsQuery],
+  );
 
-  const handleReview = async (id: string, status: string) => {
-    try {
-      await adminApi.reviewCampaign(id, status);
-      setCampaigns(prev =>
-        prev.map(c => (c.id === id ? { ...c, moderationStatus: status, status: status === 'APPROVED' ? 'ACTIVE' : 'REJECTED' } : c))
-      );
-    } catch (e) {
-      console.error(e);
-    }
-  };
+  const columns = useMemo<ResponsiveColumn<Campaign>[]>(
+    () => [
+      {
+        key: 'name',
+        header: 'Campaign',
+        renderCell: (campaign) => (
+          <div className="min-w-0">
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              {campaign.name || campaign.title || 'Sponsored Campaign'}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" className="truncate block">
+              {campaign.businessId ? `Venue ${campaign.businessId.slice(-8)}` : campaign.id.slice(-8)}
+            </Typography>
+          </div>
+        ),
+      },
+      {
+        key: 'budget',
+        header: 'Daily Budget',
+        align: 'right',
+        renderCell: (campaign) => (
+          <span className="font-semibold tabular-nums text-xs">
+            {typeof campaign.dailyBudgetMinor === 'number'
+              ? `${formatCurrency(campaign.dailyBudgetMinor / 100, 'INR')} / day`
+              : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        renderCell: (campaign) => {
+          const b = getCampaignStatusBadge(campaign);
+          return (
+            <Badge variant={b.variant} size="sm">
+              {b.label}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        renderCell: (campaign) => (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={busyId === campaign.id}
+              onClick={() => void handleReview(campaign.id, 'APPROVED')}
+            >
+              Approve
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={busyId === campaign.id}
+              onClick={() => void handleReview(campaign.id, 'REJECTED')}
+            >
+              Reject
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [busyId, handleReview],
+  );
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
-          Promotional Placements
-        </div>
-        <h1 className="text-3xl font-extrabold text-primary">
-          Ad Campaign Moderation
-        </h1>
-        <p className="text-sm text-secondary mt-1">
-          Review and approve sponsored vendor visibility across Discover search feeds and travel blueprints.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Promotional Placements"
+        title="Ad Campaigns"
+        subtitle="Review and approve sponsored vendor visibility across Discover search feeds."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void campaignsQuery.refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      {loading ? (
-        <Card className="animate-pulse h-64 bg-surface-muted" />
-      ) : (
-        <Card className="overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Campaign ID</TableHead>
-                <TableHead>Campaign Title</TableHead>
-                <TableHead>Daily Budget</TableHead>
-                <TableHead>Moderation Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {campaigns.map(campaign => (
-                <TableRow key={campaign.id}>
-                  <TableCell className="font-mono font-bold text-xs text-primary">
-                    {campaign.id}
-                  </TableCell>
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search campaign name or ID..."
+        activeFilterCount={(statusFilter !== 'ALL' ? 1 : 0) + (search ? 1 : 0)}
+        onResetFilters={() => {
+          setStatusFilter('ALL');
+          setSearch('');
+          setPage(1);
+        }}
+        sheetTitle="Filter Ad Campaigns"
+      >
+        <ChipFilterStrip<CampaignFilter>
+          ariaLabel="Campaign moderation filter"
+          options={[
+            { key: 'ALL', label: 'All' },
+            { key: 'PENDING', label: 'Pending' },
+            { key: 'ACTIVE', label: 'Active' },
+            { key: 'REJECTED', label: 'Rejected' },
+          ]}
+          activeKey={statusFilter}
+          onChange={(next) => {
+            setStatusFilter(next);
+            setPage(1);
+          }}
+        />
+      </FilterBar>
 
-                  <TableCell>
-                    <div className="font-bold text-sm text-primary">
-                      {campaign.title || campaign.name || 'Targeted Promo'}
-                    </div>
-                    {campaign.businessId && (
-                      <div className="text-xs text-muted font-mono">
-                        Venue: {campaign.businessId}
-                      </div>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="font-bold text-xs text-primary">
-                    ₹{campaign.dailyBudgetMinor ? (campaign.dailyBudgetMinor / 100).toLocaleString('en-IN') : '500'} / day
-                  </TableCell>
-
-                  <TableCell>
-                    <Badge
-                      variant={
-                        campaign.moderationStatus === 'APPROVED' || campaign.status === 'ACTIVE'
-                          ? 'success'
-                          : campaign.moderationStatus === 'REJECTED'
-                          ? 'danger'
-                          : 'warning'
-                      }
-                      className="text-xs"
-                    >
-                      {campaign.moderationStatus || campaign.status || 'PENDING'}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="text-right space-x-2">
-                    <Button
-                      variant="primary"
-                      size="sm"
-                      onClick={() => handleReview(campaign.id, 'APPROVED')}
-                      className="text-xs"
-                    >
-                      Approve
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleReview(campaign.id, 'REJECTED')}
-                      className="text-xs"
-                    >
-                      Reject
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {campaigns.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center py-12 text-xs text-secondary">
-                    No active advertising campaigns pending review.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+      <ResponsiveDataView<Campaign>
+        items={campaigns}
+        getRowKey={(c) => c.id}
+        columns={columns}
+        isLoading={campaignsQuery.isLoading}
+        onRetry={() => void campaignsQuery.refetch()}
+        tableAriaLabel="Ad campaigns queue"
+        emptyState={{
+          icon: 'megaphone',
+          title: 'No Ad Campaigns',
+          description: 'No campaigns match the active search or status filter.',
+        }}
+        pagination={
+          pagination
+            ? {
+                page: pagination.page,
+                totalPages: pagination.totalPages,
+                totalItems: pagination.total,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
+        renderMobileRow={(campaign) => {
+          const b = getCampaignStatusBadge(campaign);
+          return {
+            title: campaign.name || campaign.title || 'Sponsored Campaign',
+            subtitle: campaign.businessId ? `Venue ${campaign.businessId.slice(-8)}` : campaign.id,
+            meta:
+              typeof campaign.dailyBudgetMinor === 'number'
+                ? `${formatCurrency(campaign.dailyBudgetMinor / 100, 'INR')} / day`
+                : undefined,
+            status: (
+              <Badge variant={b.variant} size="sm">
+                {b.label}
+              </Badge>
+            ),
+            actions: (
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant="primary"
+                  disabled={busyId === campaign.id}
+                  onClick={() => void handleReview(campaign.id, 'APPROVED')}
+                >
+                  Approve
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={busyId === campaign.id}
+                  onClick={() => void handleReview(campaign.id, 'REJECTED')}
+                >
+                  Reject
+                </Button>
+              </div>
+            ),
+          };
+        }}
+      />
     </div>
   );
 }

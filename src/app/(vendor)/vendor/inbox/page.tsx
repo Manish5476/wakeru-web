@@ -12,8 +12,12 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import {
+  ChipFilterStrip,
+  PageHeader,
+} from '@/design-system/components/CompactShellPrimitives';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
-import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
 type InboxViewTab = 'messages' | 'leads';
@@ -26,11 +30,14 @@ export default function VendorInboxPage() {
   const { data: businesses = [] } = useVendorBusinesses(true);
   const { data: conversations = [], isLoading } = useVendorInboxConversations(
     selectedBusinessId === 'ALL' ? undefined : selectedBusinessId,
-    true,
+    viewTab === 'messages',
   );
   const activeLeadBizId =
     selectedBusinessId !== 'ALL' ? selectedBusinessId : businesses[0]?.id;
-  const { data: leads = [], isLoading: leadsLoading } = useVendorLeads(activeLeadBizId);
+  const { data: leads = [], isLoading: leadsLoading } = useVendorLeads(
+    activeLeadBizId,
+    viewTab === 'leads',
+  );
 
   const unreadTotal = useMemo(
     () => conversations.reduce((sum, c) => sum + (c.unreadByVendor || 0), 0),
@@ -38,75 +45,61 @@ export default function VendorInboxPage() {
   );
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Vendor Message Inbox
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Respond directly to traveler inquiries and contact leads across your listings.
-          </Typography>
-        </div>
+    <div className="mx-auto max-w-4xl space-y-4">
+      <PageHeader
+        eyebrow="Communications"
+        title="Message Inbox"
+        subtitle="Respond directly to traveler inquiries and contact leads across your listings."
+      />
 
-        <SegmentedTabs<InboxViewTab>
-          tabs={[
-            {
-              key: 'messages',
-              label: `Messages${unreadTotal > 0 ? ` (${unreadTotal})` : ''}`,
-            },
-            { key: 'leads', label: `Lead Activity (${leads.length})` },
+      <ScrollableTabs<InboxViewTab>
+        tabs={[
+          {
+            key: 'messages',
+            label: `Messages${unreadTotal > 0 ? ` (${unreadTotal})` : ''}`,
+          },
+          { key: 'leads', label: 'Lead Activity' },
+        ]}
+        activeKey={viewTab}
+        onChange={setViewTab}
+      />
+
+      {businesses.length > 1 ? (
+        <ChipFilterStrip<string>
+          ariaLabel="Filter inbox by listing"
+          options={[
+            { key: 'ALL', label: 'All Listings' },
+            ...businesses.map((biz) => ({ key: biz.id, label: biz.businessName })),
           ]}
-          activeKey={viewTab}
-          onChange={setViewTab}
-          size="sm"
+          activeKey={selectedBusinessId}
+          onChange={setSelectedBusinessId}
         />
-      </div>
-
-      {/* Multi-Business Filter Chips */}
-      {businesses.length > 1 && (
-        <div className="flex flex-wrap gap-1.5">
-          <Button
-            size="sm"
-            variant={selectedBusinessId === 'ALL' ? 'primary' : 'outline'}
-            onClick={() => setSelectedBusinessId('ALL')}
-          >
-            All Listings
-          </Button>
-          {businesses.map((biz) => (
-            <Button
-              key={biz.id}
-              size="sm"
-              variant={selectedBusinessId === biz.id ? 'primary' : 'outline'}
-              onClick={() => setSelectedBusinessId(biz.id)}
-            >
-              {biz.businessName}
-            </Button>
-          ))}
-        </div>
-      )}
+      ) : null}
 
       {viewTab === 'messages' ? (
         isLoading && conversations.length === 0 ? (
-          <Skeleton height={220} />
+          <Skeleton height={180} />
         ) : conversations.length === 0 ? (
-          <Card variant="outlined" padding="lg">
+          <Card variant="outlined" padding="md">
             <EmptyState
+              compact
+              contained={false}
               icon="message-circle"
               title="No Messages Yet"
               description="When guests inquire about availability or bookings, threads appear here."
             />
           </Card>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {conversations.map((conv) => (
-              <Card key={conv.id} variant="outlined" padding="md">
+              <Card key={conv.id} variant="outlined" padding="sm">
                 <button
                   type="button"
                   onClick={() => router.push(`/vendor/inbox/${conv.id}`)}
-                  className="flex w-full items-center justify-between gap-4 text-left"
+                  className="flex w-full items-center justify-between gap-3 text-left"
+                  style={{ minHeight: 'var(--token-semantic-sizes-touch-target-min)' }}
                 >
-                  <div className="space-y-1">
+                  <div className="min-w-0 space-y-0.5">
                     <div className="flex items-center gap-2">
                       <Typography variant="body" weight="bold" color="textPrimary">
                         {conv.travelerName || 'Traveler Inquiry'}
@@ -121,11 +114,11 @@ export default function VendorInboxPage() {
                       {conv.business?.businessName || 'Listing'}
                       {conv.lastMessageAt ? ` · ${formatDate(conv.lastMessageAt)}` : ''}
                     </Typography>
-                    {conv.lastMessagePreview && (
+                    {conv.lastMessagePreview ? (
                       <Typography variant="body" color="textSecondary" className="line-clamp-1">
                         {conv.lastMessagePreview}
                       </Typography>
-                    )}
+                    ) : null}
                   </div>
                   <AppIcon name="chevron-right" size={18} />
                 </button>
@@ -134,19 +127,21 @@ export default function VendorInboxPage() {
           </div>
         )
       ) : leadsLoading && leads.length === 0 ? (
-        <Skeleton height={220} />
+        <Skeleton height={180} />
       ) : leads.length === 0 ? (
-        <Card variant="outlined" padding="lg">
+        <Card variant="outlined" padding="md">
           <EmptyState
+            compact
+            contained={false}
             icon="phone"
             title="No Lead Interactions Yet"
             description="Calls, WhatsApp taps, and directions clicks on your listing appear here."
           />
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           {leads.map((lead) => (
-            <Card key={lead.id} variant="outlined" padding="md">
+            <Card key={lead.id} variant="outlined" padding="sm">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
@@ -161,11 +156,11 @@ export default function VendorInboxPage() {
                     Status: {lead.status}
                     {lead.createdAt ? ` · ${formatDate(lead.createdAt)}` : ''}
                   </Typography>
-                  {lead.notes && (
+                  {lead.notes ? (
                     <Typography variant="body" color="textSecondary" className="mt-1">
                       {lead.notes}
                     </Typography>
-                  )}
+                  ) : null}
                 </div>
                 <Button
                   size="sm"

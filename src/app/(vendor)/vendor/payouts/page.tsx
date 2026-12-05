@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { vendorApi } from '@/api/vendor';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
@@ -19,10 +19,15 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import {
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
 import { Skeleton } from '@/design-system/components/Feedback';
-import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 
 type ScheduleType = 'daily' | 'weekly' | 'monthly';
@@ -41,6 +46,14 @@ interface PayoutAccountShape {
   swiftCode?: string;
   bankCountry?: string;
   payoutCurrency?: string;
+}
+
+interface LedgerRowShape {
+  id?: string;
+  entryType?: string;
+  amountMinor?: string | number | bigint | null;
+  currency?: string;
+  createdAt?: string;
 }
 
 type PayoutAccountUpdatePayload = Parameters<typeof vendorApi.updatePayoutSettings>[0];
@@ -73,32 +86,22 @@ function PayoutSettingsForm({
   saving: boolean;
 }) {
   const isIndia = regionCode === 'IN';
-  const [accountHolderName, setAccountHolderName] = useState(
-    existing?.accountHolderName || '',
-  );
+  const [accountHolderName, setAccountHolderName] = useState(existing?.accountHolderName || '');
   const [upiId, setUpiId] = useState(existing?.upiId || '');
   const [bankName, setBankName] = useState(existing?.bankName || '');
-  const [accountNumber, setAccountNumber] = useState(
-    existing?.bankAccountNumber || '',
-  );
+  const [accountNumber, setAccountNumber] = useState(existing?.bankAccountNumber || '');
   const [ifscCode, setIfscCode] = useState(existing?.ifscCode || '');
   const [razorpayLinkedAccountId, setRazorpayLinkedAccountId] = useState(
     existing?.razorpayLinkedAccountId || '',
   );
   const [iban, setIban] = useState(existing?.iban || '');
   const [swiftCode, setSwiftCode] = useState(existing?.swiftCode || '');
-  const [bankCountry, setBankCountry] = useState(
-    existing?.bankCountry || defaultCountry,
-  );
-  const [payoutCurrency, setPayoutCurrency] = useState(
-    existing?.payoutCurrency || defaultCurrency,
-  );
+  const [bankCountry, setBankCountry] = useState(existing?.bankCountry || defaultCountry);
+  const [payoutCurrency, setPayoutCurrency] = useState(existing?.payoutCurrency || defaultCurrency);
   const [stripeConnectedAccountId, setStripeConnectedAccountId] = useState(
     existing?.stripeConnectedAccountId || '',
   );
-  const [schedule, setSchedule] = useState<ScheduleType>(
-    existing?.payoutSchedule || 'weekly',
-  );
+  const [schedule, setSchedule] = useState<ScheduleType>(existing?.payoutSchedule || 'weekly');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,8 +149,8 @@ function PayoutSettingsForm({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="space-y-2">
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div className="space-y-1.5">
         <Typography variant="caption" weight="semibold" color="textSecondary">
           Settlement Frequency ({regionCode} · {payoutCurrency})
         </Typography>
@@ -174,17 +177,9 @@ function PayoutSettingsForm({
             value={upiId}
             onChangeText={setUpiId}
           />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Input
-              label="Account Holder"
-              value={accountHolderName}
-              onChangeText={setAccountHolderName}
-            />
-            <Input
-              label="Bank Name"
-              value={bankName}
-              onChangeText={setBankName}
-            />
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input label="Account Holder" value={accountHolderName} onChangeText={setAccountHolderName} />
+            <Input label="Bank Name" value={bankName} onChangeText={setBankName} />
             <Input
               label="Account Number"
               placeholder={
@@ -195,11 +190,7 @@ function PayoutSettingsForm({
               value={accountNumber}
               onChangeText={setAccountNumber}
             />
-            <Input
-              label="IFSC Code"
-              value={ifscCode}
-              onChangeText={setIfscCode}
-            />
+            <Input label="IFSC Code" value={ifscCode} onChangeText={setIfscCode} />
             <Input
               label="Razorpay Linked Account ID (Optional)"
               placeholder="acc_..."
@@ -209,29 +200,16 @@ function PayoutSettingsForm({
           </div>
         </>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Input
-            label="Account Holder"
-            value={accountHolderName}
-            onChangeText={setAccountHolderName}
-          />
-          <Input
-            label="Bank Name"
-            value={bankName}
-            onChangeText={setBankName}
-          />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Input label="Account Holder" value={accountHolderName} onChangeText={setAccountHolderName} />
+          <Input label="Bank Name" value={bankName} onChangeText={setBankName} />
           <Input
             label="IBAN / Routing Account"
             placeholder="DE89 3704 ..."
             value={iban}
             onChangeText={setIban}
           />
-          <Input
-            label="SWIFT / BIC Code"
-            placeholder="COBADEFFXXX"
-            value={swiftCode}
-            onChangeText={setSwiftCode}
-          />
+          <Input label="SWIFT / BIC Code" placeholder="COBADEFFXXX" value={swiftCode} onChangeText={setSwiftCode} />
           <Input
             label="Bank Country (ISO-2)"
             placeholder={defaultCountry}
@@ -254,7 +232,7 @@ function PayoutSettingsForm({
       )}
 
       <div className="flex justify-end">
-        <Button type="submit" variant="primary" isLoading={saving}>
+        <Button type="submit" variant="primary" size="sm" isLoading={saving}>
           Save Payout Account
         </Button>
       </div>
@@ -267,29 +245,26 @@ export default function VendorPayoutsPage() {
   const regionCode = useRegionStore((s) => s.regionCode);
   const regionMeta = getRegionMeta(regionCode);
 
+  const [ledgerPage, setLedgerPage] = useState(1);
+
   const { data: payoutsData, isLoading, refetch } = useVendorPayouts();
   const { data: walletData } = useVendorWallet();
-  const { data: ledgerData } = useVendorLedger(1, 15);
+  const { data: ledgerData } = useVendorLedger(ledgerPage, 20);
   const { data: gstData } = useVendorGstStatements();
 
   const updatePayouts = useUpdateVendorPayouts();
   const createPayoutBatch = useCreateVendorPayoutBatch();
 
-  const [pendingPayload, setPendingPayload] =
-    useState<PayoutAccountUpdatePayload | null>(null);
+  const [pendingPayload, setPendingPayload] = useState<PayoutAccountUpdatePayload | null>(null);
   const [stepUpOpen, setStepUpOpen] = useState(false);
   const [stepUpPassword, setStepUpPassword] = useState('');
-  const [stepUpConfirmEmail, setStepUpConfirmEmail] = useState(
-    user?.email || '',
-  );
+  const [stepUpConfirmEmail, setStepUpConfirmEmail] = useState(user?.email || '');
   const [stepUpPhrase, setStepUpPhrase] = useState('');
   const [verifyingStepUp, setVerifyingStepUp] = useState(false);
 
-  const existing = (
-    payoutsData as { payoutAccount?: PayoutAccountShape } | undefined
-  )?.payoutAccount;
-  const displayCurrency =
-    walletData?.currency || existing?.payoutCurrency || regionMeta.currency;
+  const existing = (payoutsData as { payoutAccount?: PayoutAccountShape } | undefined)
+    ?.payoutAccount;
+  const displayCurrency = walletData?.currency || existing?.payoutCurrency || regionMeta.currency;
   const walletAvailable = minorToMajorSafe(walletData?.walletBalanceMinor);
   const escrowPending = minorToMajorSafe(walletData?.pendingEscrowMinor);
   const completedPayoutsTotal =
@@ -297,11 +272,67 @@ export default function VendorPayoutsPage() {
       (payoutsData as { summary?: { completedEarningsMinor?: number } } | undefined)
         ?.summary?.completedEarningsMinor ?? 0,
     ) / 100;
-  const ledgerItems = ledgerData?.items || [];
+
+  const ledgerItems = (ledgerData?.items || []) as LedgerRowShape[];
+  const ledgerTotal = ledgerData?.pagination?.total ?? ledgerItems.length;
+  const ledgerTotalPages = Math.max(1, ledgerData?.pagination?.totalPages ?? Math.ceil(ledgerTotal / 20));
   const gstReport =
-    gstData && !Array.isArray(gstData)
-      ? (gstData as VendorGstStatement)
-      : undefined;
+    gstData && !Array.isArray(gstData) ? (gstData as VendorGstStatement) : undefined;
+
+  const kpis = useMemo<KpiStripItem[]>(
+    () => [
+      {
+        label: 'Available Payout',
+        value: formatCurrency(walletAvailable, displayCurrency),
+        tone: 'success',
+      },
+      {
+        label: 'Held in Escrow',
+        value: formatCurrency(escrowPending, displayCurrency),
+        tone: escrowPending > 0 ? 'warning' : 'neutral',
+      },
+      {
+        label: 'Completed',
+        value: formatCurrency(completedPayoutsTotal, displayCurrency),
+        tone: 'accent',
+      },
+    ],
+    [walletAvailable, escrowPending, completedPayoutsTotal, displayCurrency],
+  );
+
+  const ledgerColumns = useMemo<ResponsiveColumn<LedgerRowShape>[]>(
+    () => [
+      {
+        key: 'type',
+        header: 'Entry',
+        renderCell: (entry) => (
+          <Typography variant="body" weight="semibold" color="textPrimary">
+            {entry.entryType || 'Ledger Entry'}
+          </Typography>
+        ),
+      },
+      {
+        key: 'date',
+        header: 'Date',
+        renderCell: (entry) => (
+          <Typography variant="caption" color="textSecondary">
+            {entry.createdAt ? formatDate(entry.createdAt) : '—'}
+          </Typography>
+        ),
+      },
+      {
+        key: 'amount',
+        header: 'Amount',
+        align: 'right',
+        renderCell: (entry) => (
+          <span className="font-semibold tabular-nums">
+            {formatCurrency(minorToMajorSafe(entry.amountMinor), entry.currency || displayCurrency)}
+          </span>
+        ),
+      },
+    ],
+    [displayCurrency],
+  );
 
   const submitPayoutUpdate = async (payload: PayoutAccountUpdatePayload) => {
     try {
@@ -312,23 +343,15 @@ export default function VendorPayoutsPage() {
       void refetch();
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : '';
-      const code =
-        (err as { code?: string; statusCode?: number })?.code || '';
+      const code = (err as { code?: string; statusCode?: number })?.code || '';
       const status = (err as { statusCode?: number })?.statusCode;
-      if (
-        status === 403 ||
-        code === 'STEP_UP_REQUIRED' ||
-        msg.toLowerCase().includes('step-up')
-      ) {
+      if (status === 403 || code === 'STEP_UP_REQUIRED' || msg.toLowerCase().includes('step-up')) {
         setPendingPayload(payload);
         setStepUpConfirmEmail(user?.email || '');
         setStepUpOpen(true);
         return;
       }
-      showToast.error(
-        'Save Failed',
-        msg || 'Unable to save payout details.',
-      );
+      showToast.error('Save Failed', msg || 'Unable to save payout details.');
     }
   };
 
@@ -351,9 +374,7 @@ export default function VendorPayoutsPage() {
     } catch (err: unknown) {
       showToast.error(
         'Step-Up Verification Failed',
-        err instanceof Error
-          ? err.message
-          : 'Check your password or email confirmation phrase.',
+        err instanceof Error ? err.message : 'Check your password or email confirmation phrase.',
       );
     } finally {
       setVerifyingStepUp(false);
@@ -362,86 +383,50 @@ export default function VendorPayoutsPage() {
 
   if (isLoading && !payoutsData) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="space-y-4">
         <Skeleton height={48} />
-        <Skeleton height={160} />
-        <Skeleton height={240} />
+        <Skeleton height={120} />
+        <Skeleton height={220} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Payouts, Escrow &amp; Tax
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            {regionMeta.flag} {regionMeta.label} ({regionMeta.paymentRail}) · Manage payout destinations, withdrawals, and GST/SAC statements.
-          </Typography>
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow={`${regionMeta.flag} ${regionMeta.label}`}
+        title="Payouts, Escrow & Tax"
+        subtitle={`${regionMeta.paymentRail} · Manage payout destinations, withdrawals, and GST/SAC statements.`}
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={walletAvailable <= 0}
+            isLoading={createPayoutBatch.isPending}
+            onClick={() =>
+              createPayoutBatch.mutate(undefined, {
+                onSuccess: () => {
+                  showToast.success('Payout Triggered', 'Batch payout request submitted.');
+                  void refetch();
+                },
+                onError: (err: unknown) => {
+                  showToast.error(
+                    'Payout Failed',
+                    err instanceof Error ? err.message : 'Unable to trigger payout.',
+                  );
+                },
+              })
+            }
+            leftIcon={<AppIcon name="send" size={14} />}
+          >
+            Withdraw Balance
+          </Button>
+        }
+      />
 
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={walletAvailable <= 0}
-          isLoading={createPayoutBatch.isPending}
-          onClick={() =>
-            createPayoutBatch.mutate(undefined, {
-              onSuccess: () => {
-                showToast.success(
-                  'Payout Triggered',
-                  'Batch payout request submitted.',
-                );
-                void refetch();
-              },
-              onError: (err: unknown) => {
-                showToast.error(
-                  'Payout Failed',
-                  err instanceof Error ? err.message : 'Unable to trigger payout.',
-                );
-              },
-            })
-          }
-          leftIcon={<AppIcon name="send" size={16} />}
-        >
-          Withdraw Available Balance
-        </Button>
-      </div>
+      <KpiStrip items={kpis} columnsClass="grid-cols-1 sm:grid-cols-3" ariaLabel="Wallet balances" />
 
-      {/* Wallet KPIs */}
-      <GlassCard variant="prominent" padding="lg">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 tabular-nums">
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              AVAILABLE FOR PAYOUT
-            </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(walletAvailable, displayCurrency)}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              HELD IN ESCROW
-            </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(escrowPending, displayCurrency)}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              COMPLETED PAYOUTS
-            </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(completedPayoutsTotal, displayCurrency)}
-            </Typography>
-          </div>
-        </div>
-      </GlassCard>
-
-      {/* Payout Account Settings */}
-      <Card variant="outlined" padding="lg" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-3">
         <Typography variant="h3" weight="bold" color="textPrimary">
           {regionCode === 'IN'
             ? 'Bank, UPI & Razorpay Destination'
@@ -458,8 +443,7 @@ export default function VendorPayoutsPage() {
         />
       </Card>
 
-      {/* GST / Tax & SAC Breakdown */}
-      <Card variant="outlined" padding="lg" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <Typography variant="h3" weight="bold" color="textPrimary">
             GST &amp; SAC Tax Statement
@@ -468,9 +452,9 @@ export default function VendorPayoutsPage() {
             SAC {gstReport?.sacSummary?.[0]?.sacHsnCode || '998552'}
           </Badge>
         </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 tabular-nums">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3 tabular-nums">
           <div
-            className="rounded-xl border p-3"
+            className="rounded-lg border p-3"
             style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
           >
             <Typography variant="caption" color="textSecondary">
@@ -484,7 +468,7 @@ export default function VendorPayoutsPage() {
             </Typography>
           </div>
           <div
-            className="rounded-xl border p-3"
+            className="rounded-lg border p-3"
             style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
           >
             <Typography variant="caption" color="textSecondary">
@@ -498,7 +482,7 @@ export default function VendorPayoutsPage() {
             </Typography>
           </div>
           <div
-            className="rounded-xl border p-3"
+            className="rounded-lg border p-3"
             style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
           >
             <Typography variant="caption" color="textSecondary">
@@ -506,60 +490,52 @@ export default function VendorPayoutsPage() {
             </Typography>
             <Typography variant="caption" color="textPrimary" className="mt-1 block">
               {(gstReport?.sacSummary || []).length > 0
-                ? gstReport!.sacSummary
-                    .map((s) => `${s.sacHsnCode}: ${s.count} tx`)
-                    .join(' · ')
+                ? gstReport!.sacSummary.map((s) => `${s.sacHsnCode}: ${s.count} tx`).join(' · ')
                 : 'No tax filings for active period yet'}
             </Typography>
           </div>
         </div>
       </Card>
 
-      {/* Ledger History */}
-      <Card variant="outlined" padding="md" className="space-y-3">
+      <div className="space-y-2">
         <Typography variant="h3" weight="bold" color="textPrimary">
-          Recent Wallet Ledger
+          Wallet Ledger
         </Typography>
-        {ledgerItems.length === 0 ? (
-          <Typography variant="caption" color="textSecondary">
-            Escrow credits and payout transfers appear here.
-          </Typography>
-        ) : (
-          <div className="space-y-2">
-            {ledgerItems.map((entry, idx) => (
-              <div
-                key={entry.id || idx}
-                className="flex items-center justify-between rounded-xl border p-3 text-sm"
-                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
-              >
-                <div>
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {entry.entryType || 'Ledger Entry'}
-                  </Typography>
-                  {entry.createdAt && (
-                    <Typography variant="caption" color="textSecondary">
-                      {formatDate(entry.createdAt)}
-                    </Typography>
-                  )}
-                </div>
-                <div className="text-right tabular-nums">
-                  <Typography variant="body" weight="bold" color="textPrimary">
-                    {formatCurrency(
-                      minorToMajorSafe(entry.amountMinor),
-                      entry.currency || displayCurrency,
-                    )}
-                  </Typography>
-                  <Badge variant="info" size="sm">
-                    {entry.entryType || 'ENTRY'}
-                  </Badge>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </Card>
+        <ResponsiveDataView<LedgerRowShape>
+          items={ledgerItems}
+          getRowKey={(entry) => entry.id || `${entry.entryType}-${entry.createdAt}`}
+          columns={ledgerColumns}
+          tableAriaLabel="Wallet ledger history"
+          emptyState={{
+            icon: 'credit-card',
+            title: 'No Ledger Activity Yet',
+            description: 'Escrow credits and payout transfers appear here automatically.',
+          }}
+          pagination={
+            ledgerTotalPages > 1
+              ? {
+                  page: ledgerPage,
+                  totalPages: ledgerTotalPages,
+                  totalItems: ledgerTotal,
+                  onPageChange: setLedgerPage,
+                }
+              : undefined
+          }
+          renderMobileRow={(entry) => ({
+            title: entry.entryType || 'Ledger Entry',
+            subtitle: entry.createdAt ? formatDate(entry.createdAt) : 'Recorded',
+            status: (
+              <span className="text-xs font-bold tabular-nums text-primary">
+                {formatCurrency(
+                  minorToMajorSafe(entry.amountMinor),
+                  entry.currency || displayCurrency,
+                )}
+              </span>
+            ),
+          })}
+        />
+      </div>
 
-      {/* Step-Up Verification Modal */}
       <Modal
         isOpen={stepUpOpen}
         onClose={() => setStepUpOpen(false)}
@@ -568,7 +544,8 @@ export default function VendorPayoutsPage() {
       >
         <form onSubmit={(e) => void handleConfirmStepUp(e)} className="space-y-4">
           <Typography variant="caption" color="textSecondary">
-            Payout changes require step-up verification. Enter your account password or confirm using your registered partner email.
+            Payout changes require step-up verification. Enter your account password or confirm using
+            your registered partner email.
           </Typography>
 
           <Input
@@ -579,7 +556,10 @@ export default function VendorPayoutsPage() {
             onChangeText={setStepUpPassword}
           />
 
-          <div className="space-y-3 rounded-xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+          <div
+            className="space-y-3 rounded-xl border p-3"
+            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+          >
             <Typography variant="caption" weight="semibold" color="textSecondary">
               Or confirm SSO identity:
             </Typography>
@@ -598,11 +578,7 @@ export default function VendorPayoutsPage() {
           </div>
 
           <div className="flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setStepUpOpen(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => setStepUpOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" variant="primary" isLoading={verifyingStepUp}>

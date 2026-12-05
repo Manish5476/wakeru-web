@@ -1,5 +1,12 @@
 import apiClient, { getApiBaseUrl, getRegionCode } from './client';
-import { MasterCategorySchema, MasterItemSchema, validateContract } from './schemas';
+import {
+  MasterCategorySchema,
+  MasterItemSchema,
+  MasterItemSummarySchema,
+  normalizePaginationMeta,
+  type NormalizedPagination,
+  validateContract,
+} from './schemas';
 import type {
   DiscoverFiltersPayload,
   MasterBootstrapPayload,
@@ -217,19 +224,78 @@ export const masterAdminApi = {
     masterCategoryId?: string;
     isActive?: 'true' | 'false';
     search?: string;
+    page?: number;
+    limit?: number;
+    sort?: string;
+    order?: 'asc' | 'desc';
+    view?: 'summary' | 'full';
+    fields?: string;
+    signal?: AbortSignal;
   }) => {
-    const res = await apiClient.get<{ success: boolean; data: MasterItem[] }>(
+    const { signal, ...query } = params || {};
+    const res = await apiClient.get<{
+      success: boolean;
+      data: MasterItem[];
+      pagination?: NormalizedPagination;
+    }>(
       '/master/admin/items',
-      params ? { params } : undefined,
+      {
+        params: query,
+        ...(signal ? { signal } : {}),
+      },
     );
     const list = Array.isArray(res.data) ? res.data : [];
+    const schema = query.view === 'summary' ? MasterItemSummarySchema : MasterItemSchema;
     return {
       ...res,
       data: list.map((item) =>
-        validateContract(MasterItemSchema, item, 'GET /master/admin/items'),
+        validateContract(schema, item, 'GET /master/admin/items'),
       ) as unknown as MasterItem[],
+      pagination: res.pagination ? normalizePaginationMeta(res.pagination, list.length) : undefined,
     };
   },
+
+  listItemsPaged: async (params?: {
+    categorySlug?: string;
+    masterCategoryId?: string;
+    isActive?: 'true' | 'false';
+    search?: string;
+    page?: number;
+    limit?: number;
+    sort?: 'sortOrder' | 'name' | 'slug' | 'isActive' | 'updatedAt';
+    order?: 'asc' | 'desc';
+    view?: 'summary' | 'full';
+    signal?: AbortSignal;
+  }) => {
+    const res = await masterAdminApi.listItems({
+      page: 1,
+      limit: 20,
+      view: 'summary',
+      ...params,
+    });
+    return {
+      items: res.data || [],
+      pagination: normalizePaginationMeta(res.pagination, (res.data || []).length),
+    };
+  },
+
+  getItemById: async (id: string, signal?: AbortSignal) => {
+    const res = await apiClient.get<{ success: boolean; data: MasterItem }>(
+      `/master/admin/items/${encodeURIComponent(id)}`,
+      signal ? { signal } : undefined,
+    );
+    return validateContract(
+      MasterItemSchema,
+      res.data,
+      'GET /master/admin/items/:id',
+    ) as unknown as MasterItem;
+  },
+
+  syncDefaults: () =>
+    apiClient.post<{ success: boolean; data: MasterAdminStats }>(
+      '/master/admin/sync-defaults',
+      {},
+    ),
 
   createItem: (data: MasterAdminItemInput) =>
     apiClient.post<MasterItem>('/master/admin/items', data),

@@ -1,5 +1,6 @@
 import apiClient, { fetchClient } from './client';
 import {
+  AdminOverviewSchema,
   PlatformFlagsSchema,
   RegionLaunchConfigSchema,
   validateContract,
@@ -29,21 +30,76 @@ export interface AdminPagination {
   limit: number;
   total: number;
   totalPages: number;
+  hasMore?: boolean;
+}
+
+export interface AdminListParams {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  view?: 'summary' | 'full';
+  fields?: string;
+  signal?: AbortSignal;
 }
 
 export const localAdminApi = {
-  getBusinesses: (page = 1, status?: string) =>
-    apiClient.get<{
+  getOverview: async (signal?: AbortSignal) => {
+    const res = await apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
+      '/admin/overview',
+      signal ? { signal } : undefined,
+    );
+    return {
+      ...res,
+      data: validateContract(AdminOverviewSchema, res.data ?? {}, 'GET /admin/overview'),
+    };
+  },
+
+  getBusinesses: (
+    pageOrParams: number | AdminListParams = 1,
+    status?: string,
+  ) => {
+    const opts: AdminListParams =
+      typeof pageOrParams === 'number'
+        ? { page: pageOrParams, status, limit: 20, view: 'summary' }
+        : { page: 1, limit: 20, view: 'summary', ...pageOrParams };
+    return apiClient.get<{
       success: boolean;
       data: Business[];
       pagination?: AdminPagination;
     }>('/admin/businesses', {
-      params: { page, ...(status && status !== 'ALL' ? { status } : {}) },
-    }),
+      params: {
+        page: opts.page,
+        limit: opts.limit,
+        view: opts.view,
+        ...(opts.status && opts.status !== 'ALL' ? { status: opts.status } : {}),
+        ...(opts.search ? { search: opts.search } : {}),
+        ...(opts.fields ? { fields: opts.fields } : {}),
+      },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  },
 
-  getBusinessById: (id: string) =>
+  getBusinessById: (id: string, options?: { view?: 'summary' | 'full'; signal?: AbortSignal }) =>
     apiClient.get<{ success: boolean; data: Business }>(
       `/admin/businesses/${id}`,
+      {
+        ...(options?.view ? { params: { view: options.view } } : {}),
+        ...(options?.signal ? { signal: options.signal } : {}),
+      },
+    ),
+
+  getBusinessSection: <T = Record<string, unknown>>(
+    id: string,
+    section: 'media' | 'services' | 'offers' | 'verifications' | 'campaigns',
+    params?: { page?: number; limit?: number; signal?: AbortSignal },
+  ) =>
+    apiClient.get<{ success: boolean; data: T[]; pagination?: AdminPagination }>(
+      `/admin/businesses/${id}/${section}`,
+      {
+        params: { page: params?.page ?? 1, limit: params?.limit ?? 20 },
+        ...(params?.signal ? { signal: params.signal } : {}),
+      },
     ),
 
   verifyBusiness: (
@@ -93,8 +149,16 @@ export const localAdminApi = {
       },
     ),
 
-  getMediaQueue: () =>
-    apiClient.get<{ success: boolean; data: BusinessMedia[] }>('/admin/media'),
+  getMediaQueue: (params?: { page?: number; limit?: number; status?: string; view?: 'summary' | 'full'; signal?: AbortSignal }) =>
+    apiClient.get<{ success: boolean; data: BusinessMedia[]; pagination?: AdminPagination }>('/admin/media', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        view: params?.view ?? 'summary',
+        ...(params?.status ? { status: params.status } : {}),
+      },
+      ...(params?.signal ? { signal: params.signal } : {}),
+    }),
 
   reviewMedia: (
     id: string,
@@ -127,11 +191,23 @@ export const localAdminApi = {
     });
   },
 
-  getReviewReports: (status = 'pending') =>
-    apiClient.get<{ success: boolean; data: Array<Record<string, unknown>> }>(
+  getReviewReports: (
+    statusOrParams: string | { status?: string; page?: number; limit?: number; signal?: AbortSignal } = 'pending',
+  ) => {
+    const isObject = typeof statusOrParams === 'object' && statusOrParams !== null;
+    const rawStatus = isObject ? statusOrParams.status ?? 'pending' : statusOrParams;
+    return apiClient.get<{ success: boolean; data: Array<Record<string, unknown>>; pagination?: AdminPagination }>(
       '/admin/reviews/reports',
-      status && status !== 'ALL' ? { params: { status: status.toLowerCase() } } : undefined,
-    ),
+      {
+        params: {
+          ...(rawStatus && rawStatus !== 'ALL' ? { status: rawStatus.toLowerCase() } : rawStatus === 'ALL' ? { status: 'ALL' } : {}),
+          ...(isObject && statusOrParams.page !== undefined ? { page: statusOrParams.page } : {}),
+          ...(isObject && statusOrParams.limit !== undefined ? { limit: statusOrParams.limit } : {}),
+        },
+        ...(isObject && statusOrParams.signal ? { signal: statusOrParams.signal } : {}),
+      },
+    );
+  },
 
   dismissReviewReport: (reportId: string) =>
     apiClient.patch<{ success: boolean }>(
@@ -141,51 +217,106 @@ export const localAdminApi = {
   deleteReview: (reviewId: string) =>
     apiClient.delete<{ success: boolean }>(`/admin/reviews/${reviewId}`),
 
-  getVendors: (page = 1) =>
-    apiClient.get<{
+  getVendors: (pageOrParams: number | AdminListParams = 1) => {
+    const opts: AdminListParams =
+      typeof pageOrParams === 'number'
+        ? { page: pageOrParams, limit: 20 }
+        : { page: 1, limit: 20, ...pageOrParams };
+    return apiClient.get<{
       success: boolean;
       data: VendorProfile[];
       pagination?: AdminPagination;
     }>('/admin/vendors', {
-      params: { page },
-    }),
+      params: {
+        page: opts.page,
+        limit: opts.limit,
+        ...(opts.status && opts.status !== 'ALL' ? { status: opts.status } : {}),
+        ...(opts.search ? { search: opts.search } : {}),
+      },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  },
 
   suspendVendor: (id: string) =>
     apiClient.patch<{ success: boolean }>(`/admin/vendors/${id}/suspend`, {
       action: 'suspend',
     }),
 
-  getBookingQueue: (page = 1, limit = 100) =>
-    apiClient.get<{
+  getBookingQueue: (pageOrParams: number | AdminListParams = 1, limit = 20) => {
+    const opts: AdminListParams =
+      typeof pageOrParams === 'number'
+        ? { page: pageOrParams, limit: Math.min(50, limit), view: 'summary' }
+        : { page: 1, limit: 20, view: 'summary', ...pageOrParams };
+    return apiClient.get<{
       success: boolean;
       data: BookingRequest[];
       pagination?: AdminPagination;
     }>(
       '/admin/booking-requests',
-      { params: { page, limit } },
-    ),
+      {
+        params: {
+          page: opts.page,
+          limit: opts.limit,
+          view: opts.view,
+          ...(opts.status && opts.status !== 'ALL' ? { status: opts.status } : {}),
+          ...(opts.search ? { search: opts.search } : {}),
+        },
+        ...(opts.signal ? { signal: opts.signal } : {}),
+      },
+    );
+  },
 
-  getBookingById: (id: string) =>
+  getBookingById: (id: string, signal?: AbortSignal) =>
     apiClient.get<{ success: boolean; data: BookingRequest }>(
       `/admin/booking-requests/${id}`,
+      signal ? { signal } : undefined,
     ),
 
-  getReservations: (page = 1) =>
-    apiClient.get<{ success: boolean; data: Reservation[] }>(
+  getReservations: (pageOrParams: number | AdminListParams = 1) => {
+    const opts: AdminListParams =
+      typeof pageOrParams === 'number'
+        ? { page: pageOrParams, limit: 20, view: 'summary' }
+        : { page: 1, limit: 20, view: 'summary', ...pageOrParams };
+    return apiClient.get<{ success: boolean; data: Reservation[]; pagination?: AdminPagination }>(
       '/admin/reservations',
-      { params: { page } },
-    ),
+      {
+        params: {
+          page: opts.page,
+          limit: opts.limit,
+          view: opts.view,
+          ...(opts.status && opts.status !== 'ALL' ? { status: opts.status } : {}),
+          ...(opts.search ? { search: opts.search } : {}),
+        },
+        ...(opts.signal ? { signal: opts.signal } : {}),
+      },
+    );
+  },
 
-  getReservationById: (id: string) =>
+  getReservationById: (id: string, signal?: AbortSignal) =>
     apiClient.get<{ success: boolean; data: Reservation }>(
       `/admin/reservations/${id}`,
+      signal ? { signal } : undefined,
     ),
 
-  getCampaigns: (page = 1) =>
-    apiClient.get<{ success: boolean; data: Campaign[] }>(
+  getCampaigns: (pageOrParams: number | AdminListParams = 1) => {
+    const opts: AdminListParams =
+      typeof pageOrParams === 'number'
+        ? { page: pageOrParams, limit: 20, view: 'summary' }
+        : { page: 1, limit: 20, view: 'summary', ...pageOrParams };
+    return apiClient.get<{ success: boolean; data: Campaign[]; pagination?: AdminPagination }>(
       '/admin/campaigns',
-      { params: { page } },
-    ),
+      {
+        params: {
+          page: opts.page,
+          limit: opts.limit,
+          view: opts.view,
+          ...(opts.status && opts.status !== 'ALL' ? { status: opts.status } : {}),
+          ...(opts.search ? { search: opts.search } : {}),
+        },
+        ...(opts.signal ? { signal: opts.signal } : {}),
+      },
+    );
+  },
 
   reviewCampaign: (
     id: string,
@@ -211,14 +342,25 @@ export const localAdminApi = {
     );
   },
 
-  getAuditLogs: (page = 1) =>
-    apiClient.get<{
+  getAuditLogs: (pageOrParams: number | { page?: number; limit?: number; action?: string; search?: string; signal?: AbortSignal } = 1) => {
+    const opts =
+      typeof pageOrParams === 'number'
+        ? { page: pageOrParams, limit: 20 }
+        : { page: 1, limit: 20, ...pageOrParams };
+    return apiClient.get<{
       success: boolean;
       data: AuditLog[];
       pagination?: AdminPagination;
     }>('/admin/local/audit-logs', {
-      params: { page },
-    }),
+      params: {
+        page: opts.page,
+        limit: opts.limit,
+        ...(opts.action && opts.action !== 'ALL' ? { action: opts.action } : {}),
+        ...(opts.search ? { search: opts.search } : {}),
+      },
+      ...(opts.signal ? { signal: opts.signal } : {}),
+    });
+  },
 
   getDemandInsights: (city?: string) =>
     apiClient.get<{ success: boolean; data: DemandInsight[] }>(

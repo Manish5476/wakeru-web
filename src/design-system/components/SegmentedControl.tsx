@@ -188,7 +188,9 @@ export function SegmentedTabs<K extends string = string>(props: SegmentedTabsPro
               minHeight:
                 size === 'lg'
                   ? 'var(--token-semantic-sizes-control-lg)'
-                  : 'var(--token-semantic-sizes-touch-target-min)',
+                  : size === 'sm'
+                    ? 'var(--token-semantic-sizes-control-md)'
+                    : 'var(--token-semantic-sizes-touch-target-min)',
               paddingInline: 'var(--token-primitive-spacing-3)',
               gap: 'var(--token-primitive-spacing-1-5)',
               fontSize:

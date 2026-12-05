@@ -62,3 +62,19 @@ Verified against:
 | `vendor` | `src/api/vendor.ts` | Minor units + BigInt strings (`walletBalanceMinor`, `escrowBalanceMinor`, `grossVolumeMinor`, `basePriceMinor`) | Endpoint-specific `{ items \| requests \| leads \| reservations, pagination \| total }` normalized cleanly |
 | `admin`, `subscription`, `appRelease`, `config` | `src/api/{admin,subscription,appRelease,config}.ts` | Subscriptions in major units (`pricing.amount`, `yearlyAmount`, `tiers`); Marketplace in minor units | `{ data \| plans \| items, pagination? }` |
 | `master` & `region` | `src/api/master.ts`, `location.ts` | Rate floats (`fxRates`), minor prices where applicable | Full arrays (`categories`, `items`, `countries`, `states`, `cities`, `destinations`, `blueprints`) |
+
+---
+
+## Admin & Vendor Summary vs. Detail Endpoints (Additive v2 Projections)
+
+All legacy un-projected responses remain intact when `?view=summary` or `/summary` is omitted so **TripSplitNative (`apps/mobile`) is 100% unaffected**. Web Admin & Vendor surfaces consume the compact LIST / SUMMARY / SECTION projections below:
+
+| Domain | New Lightweight Endpoint / Query | Deprecated Full-Load Pattern (Native-Preserved) | Payload Reduction & Caching |
+|---|---|---|---|
+| Admin Overview | `GET /api/v1/admin/overview` | 10-request waterfall (`getBusinesses`, `getMediaQueue`, `getAuditLogs`, `getVendors`, `getCampaigns`, etc.) | Single parallel DB `count()` aggregate + `ETag` + `private, max-age=15` |
+| Admin Businesses List | `GET /api/v1/admin/businesses?view=summary&page=1&limit=20&search=` | Unprojected full `Business` + media rows | Column `select` + `limit<=50` + `hasMore` + validated `fields` allow-list + `ETag/304` |
+| Admin Business Detail & Sections | `GET /admin/businesses/:id?view=summary` + `GET /admin/businesses/:id/:section` (`media \| services \| offers \| verifications \| campaigns`) | Monolithic `GET /admin/businesses/:id` with 7 unbounded `include` arrays | Scalar detail summary + lazy per-tab paginated section endpoints (legacy `?view=full` bounded `take: 50`) |
+| Admin Queues | `GET /admin/vendors`, `/admin/media`, `/admin/campaigns`, `/admin/reviews/reports`, `/admin/booking-requests`, `/admin/reservations`, `/admin/audit-logs` with `view=summary&limit<=50` | `limit=100`, heavyweight JSON blobs (`blueprintSnapshot`, `statusHistory`, `priceBreakdown`, `customInputs`), PII (`travelerHash`, `travelerUserId`, `ownerMongoUserId`) | Server `limit` capped at `50` (`hasMore`), scalar projections, stripped PII, `vendor/suspend` strips `passwordHash`, `/admin/plans/audit-logs` route ordering fixed |
+| Master Items Admin | `GET /api/v1/master/admin/items?view=summary&page=1&limit=20&sort=sortOrder`, `GET /api/v1/master/admin/items/:id`, `POST /api/v1/master/admin/sync-defaults` | Unpaginated `GET /master/admin/items` returning all items + full `metadata` JSON & buggy `activeOnly !== false` filter | `activeOnly` bug fixed (`isActive` omitted now returns both active & inactive), region-scoped cache key, `metadata` excluded from list summary |
+| Vendor Dashboard | `GET /api/v1/vendor/dashboard/summary` (and `?view=summary`) | `GET /vendor/dashboard` invoking `getVendorBusinesses()` (`buildVendorBusinessInclude()` with all `media`, `services`, `offers`, `masterItems`) | Pure `count` / `aggregate` query + `ETag/304`; legacy `/vendor/dashboard` kept for mobile callers (marked deprecated for web) |
+| Vendor Businesses | `GET /api/v1/vendor/businesses?view=summary&page=1&limit=20&search=&verified=` & `GET /vendor/businesses/:id?view=summary` | Unpaginated `GET /vendor/businesses` with nested `media`, `services`, `offers`, `masterItems` | Scalar + cover thumb + `_count` (`< 2 KB/row gzipped`), `hasMore` |

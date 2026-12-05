@@ -113,7 +113,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className={`w-full bg-transparent text-sm focus:outline-none disabled:cursor-not-allowed ${className}`}
             style={{
               color: 'var(--token-component-colors-input-text)',
-              minHeight: 'var(--token-semantic-sizes-control-md)',
+              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
               ...style,
             }}
             {...props}

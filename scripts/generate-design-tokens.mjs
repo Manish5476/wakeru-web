@@ -62,6 +62,15 @@ function resolveReference(reference) {
   return `var(${tokenVariable(tier, group, token.name)})`;
 }
 
+const densityPresets = source.densityPresets || {};
+const shellThemes = source.shellThemes || {};
+
+function resolveVarTarget(target) {
+  const [tierName, group, ...path] = target.split('.');
+  const tier = tierName === 'primitives' ? 'primitive' : tierName;
+  return tokenVariable(tier, group, path.join('.'));
+}
+
 function validateReferences() {
   for (const token of semanticTokens) {
     const values = token.group === 'colors'
@@ -87,6 +96,22 @@ function validateReferences() {
     }
   }
   for (const reference of Object.values(source.legacy)) resolveReference(reference);
+  for (const [densityName, overrides] of Object.entries(densityPresets)) {
+    for (const [target, reference] of Object.entries(overrides)) {
+      if (typeof reference !== 'string' || !reference.startsWith('$primitives.')) {
+        throw new Error(`Density preset "${densityName}" target "${target}" must reference a $primitives.* token`);
+      }
+      resolveReference(reference);
+    }
+  }
+  for (const [shellName, shellConfig] of Object.entries(shellThemes)) {
+    for (const [target, reference] of Object.entries(shellConfig.tokens || {})) {
+      if (typeof reference !== 'string' || !reference.startsWith('$primitives.')) {
+        throw new Error(`Shell theme "${shellName}" target "${target}" must reference a $primitives.* token`);
+      }
+      resolveReference(reference);
+    }
+  }
 }
 
 validateReferences();
@@ -251,6 +276,27 @@ function addCustomUtilities(tokens, tier) {
 addCustomUtilities(semanticTokens, 'semantic');
 addCustomUtilities(componentTokens, 'component');
 addCustomUtilities(domainTokens, 'domain');
+const densityProperties = Object.entries(densityPresets).flatMap(([densityName, overrides]) => [
+  `[data-density="${densityName}"] {`,
+  ...Object.entries(overrides).map(
+    ([target, reference]) => `  ${resolveVarTarget(target)}: ${resolveReference(reference)};`,
+  ),
+  '}',
+  '',
+]);
+
+const shellProperties = Object.entries(shellThemes).flatMap(([, shellConfig]) => {
+  const lines = [`${shellConfig.selector} {`];
+  if (shellConfig.colorScheme) {
+    lines.push(`  color-scheme: ${shellConfig.colorScheme};`);
+  }
+  for (const [target, reference] of Object.entries(shellConfig.tokens || {})) {
+    lines.push(`  ${resolveVarTarget(target)}: ${resolveReference(reference)};`);
+  }
+  lines.push('}', '');
+  return lines;
+});
+
 const reducedMotionProperties = semanticTokens
   .filter((token) => token.group === 'motion' && token.name.startsWith('duration.'))
   .map((token) => `    ${tokenVariable('semantic', token.group, token.name)}: 0ms;`);
@@ -270,6 +316,8 @@ const css = [
   '}',
   '',
   ...presetProperties,
+  ...densityProperties,
+  ...shellProperties,
   '@theme {',
   ...breakpointTheme,
   '}',

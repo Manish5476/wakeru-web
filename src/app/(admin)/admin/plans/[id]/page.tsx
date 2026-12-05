@@ -14,10 +14,10 @@ import {
   type IPlan,
   type IPlanInput,
 } from '@/types/subscription.types';
-import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Skeleton } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
 import { Typography } from '@/design-system/components/Typography';
@@ -179,38 +179,26 @@ function PlanEditorInner({
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
-          >
-            Plans
-          </Button>
-          <div>
-            <Typography variant="h1" weight="bold" color="textPrimary">
-              {isNew ? 'Create Subscription Plan' : `Edit Plan · ${existingPlan?.name}`}
-            </Typography>
-            {existingPlan?.updatedAt && (
-              <Typography variant="caption" color="textSecondary">
-                Last updated {formatDate(existingPlan.updatedAt)}
-              </Typography>
-            )}
-          </div>
-        </div>
-        {!isNew && existingPlan?.isDefault && (
-          <Badge variant="info" size="sm">
-            DEFAULT FALLBACK
-          </Badge>
-        )}
-      </div>
+    <form onSubmit={handleSubmit} className="mx-auto max-w-4xl space-y-4">
+      <PageHeader
+        eyebrow="Subscription Plan"
+        title={isNew ? 'Create Subscription Plan' : `Edit Plan · ${existingPlan?.name || ''}`}
+        subtitle={
+          existingPlan?.updatedAt ? `Last updated ${formatDate(existingPlan.updatedAt)}` : undefined
+        }
+        backLabel="Plans"
+        onBack={() => router.back()}
+        actions={
+          !isNew && existingPlan?.isDefault ? (
+            <Badge variant="info" size="sm">
+              DEFAULT FALLBACK
+            </Badge>
+          ) : undefined
+        }
+      />
 
       {/* Core Metadata */}
-      <Card variant="outlined" padding="lg" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-3">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Input
             label="Plan Key *"
@@ -272,8 +260,9 @@ function PlanEditorInner({
               onChange={(e) =>
                 setBillingInterval(e.target.value as 'free' | 'month' | 'year' | 'lifetime')
               }
-              className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border px-3 py-2 text-sm"
               style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                 borderColor: 'var(--token-semantic-colors-border)',
                 backgroundColor: 'var(--token-semantic-colors-surface)',
                 color: 'var(--token-semantic-colors-text-primary)',
@@ -292,8 +281,9 @@ function PlanEditorInner({
             <select
               value={status}
               onChange={(e) => setStatus(e.target.value as 'active' | 'draft' | 'archived')}
-              className="w-full rounded-xl border px-3 py-2.5 text-sm"
+              className="w-full rounded-xl border px-3 py-2 text-sm"
               style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                 borderColor: 'var(--token-semantic-colors-border)',
                 backgroundColor: 'var(--token-semantic-colors-surface)',
                 color: 'var(--token-semantic-colors-text-primary)',

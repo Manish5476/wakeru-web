@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from './queryKeys';
 import { localDiscoverApi } from '@/api/discover';
 import { localMasterApi, localServicesApi } from '@/api/master';
@@ -850,6 +850,15 @@ export function useVendorDashboard(enabled = true) {
   });
 }
 
+export function useVendorDashboardSummary(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorDashboardSummary,
+    queryFn: async ({ signal }) => localVendorApi.getDashboardSummary(signal),
+    enabled,
+    staleTime: 20 * 1000,
+  });
+}
+
 export function useActivateBusinessMode() {
   const queryClient = useQueryClient();
   const { refreshUser } = useAuth();
@@ -897,12 +906,37 @@ export function useVendorBusinesses(enabled = true) {
   });
 }
 
-export function useVendorBusinessDetail(id?: string, enabled = true) {
+export function useVendorBusinessesSummary(
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    status?: string;
+    verified?: boolean;
+  },
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.local.vendorBusiness(id || ''),
-    queryFn: async () => {
+    queryKey: queryKeys.local.vendorBusinessesSummary(params),
+    queryFn: async ({ signal }) =>
+      localVendorApi.getBusinessesSummary({ ...params, signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+    staleTime: 15 * 1000,
+    retry: 1,
+  });
+}
+
+export function useVendorBusinessDetail(
+  id?: string,
+  enabled = true,
+  view: 'summary' | 'full' = 'full',
+) {
+  return useQuery({
+    queryKey: [...queryKeys.local.vendorBusiness(id || ''), view] as const,
+    queryFn: async ({ signal }) => {
       if (!id) return null;
-      const res = await localVendorApi.getBusinessById(id);
+      const res = await localVendorApi.getBusinessById(id, { view, signal });
       return res.data ?? null;
     },
     enabled: Boolean(id) && enabled,
@@ -946,7 +980,7 @@ export function useVendorMedia(businessId?: string) {
   });
 }
 
-export function useVendorOffers(businessId?: string) {
+export function useVendorOffers(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorOffers(businessId || ''),
     queryFn: async () => {
@@ -954,7 +988,7 @@ export function useVendorOffers(businessId?: string) {
       const res = await localVendorApi.getOffers(businessId);
       return extractArray<BusinessOffer>(res, ['offers']);
     },
-    enabled: Boolean(businessId),
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -970,7 +1004,7 @@ export function useVendorServices(businessId?: string, enabled = true) {
   });
 }
 
-export function useVendorLeads(businessId?: string) {
+export function useVendorLeads(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorLeads(businessId || ''),
     queryFn: async () => {
@@ -978,7 +1012,7 @@ export function useVendorLeads(businessId?: string) {
       const res = await localVendorApi.getLeads(businessId);
       return extractArray<BusinessLead>(res, ['leads']);
     },
-    enabled: Boolean(businessId),
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -994,7 +1028,7 @@ export function useVendorBookingDetail(requestId?: string, enabled = true) {
   });
 }
 
-export function useVendorBookingRequests(businessId?: string) {
+export function useVendorBookingRequests(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorBookings(businessId || ''),
     queryFn: async () => {
@@ -1002,7 +1036,7 @@ export function useVendorBookingRequests(businessId?: string) {
       const res = await localVendorApi.getBookingRequests(businessId);
       return extractArray<BookingRequest>(res, ['requests', 'bookings']);
     },
-    enabled: Boolean(businessId),
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -1018,7 +1052,7 @@ export function useVendorReservations(businessId?: string) {
   });
 }
 
-export function useVendorReviews(businessId?: string) {
+export function useVendorReviews(businessId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.vendorReviews(businessId || ''),
     queryFn: async () => {
@@ -1030,7 +1064,7 @@ export function useVendorReviews(businessId?: string) {
         return [];
       }
     },
-    enabled: Boolean(businessId),
+    enabled: Boolean(businessId) && enabled,
   });
 }
 
@@ -1507,73 +1541,125 @@ export function useDeleteVendorOffer() {
 // Admin Operations Hooks
 // ============================================================
 
-export function useAdminBusinesses(page = 1, status?: string) {
+export function useAdminOverview(enabled = true) {
   return useQuery({
-    queryKey: [...queryKeys.local.adminBusinesses(page), status || 'ALL'],
-    queryFn: async () => {
-      const res = await localAdminApi.getBusinesses(page, status);
-      return res.data || [];
-    },
+    queryKey: queryKeys.local.adminOverview,
+    queryFn: async ({ signal }) => localAdminApi.getOverview(signal),
+    enabled,
+    staleTime: 15 * 1000,
   });
 }
 
-export function useAdminBusinessDetail(id?: string) {
+export function useAdminBusinesses(page = 1, status?: string) {
   return useQuery({
-    queryKey: queryKeys.local.adminBusiness(id || ''),
-    queryFn: async () => {
+    queryKey: queryKeys.local.adminBusinesses(page, { status: status || 'ALL' }),
+    queryFn: async ({ signal }) => {
+      const res = await localAdminApi.getBusinesses({ page, limit: 20, status, view: 'summary', signal });
+      return res.data || [];
+    },
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAdminBusinessesPaged(params: {
+  page?: number;
+  limit?: number;
+  status?: string;
+  search?: string;
+  enabled?: boolean;
+}) {
+  const { enabled = true, ...filters } = params;
+  return useQuery({
+    queryKey: queryKeys.local.adminBusinesses(filters.page ?? 1, filters),
+    queryFn: async ({ signal }) =>
+      localAdminApi.getBusinesses({ ...filters, view: 'summary', signal }),
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useAdminBusinessDetail(id?: string, view: 'summary' | 'full' = 'summary') {
+  return useQuery({
+    queryKey: [...queryKeys.local.adminBusiness(id || ''), view] as const,
+    queryFn: async ({ signal }) => {
       if (!id) return null;
-      const res = await localAdminApi.getBusinessById(id);
+      const res = await localAdminApi.getBusinessById(id, { view, signal });
       return res.data ?? null;
     },
     enabled: Boolean(id),
   });
 }
 
-export function useAdminMediaQueue() {
+export function useAdminBusinessSection<T = Record<string, unknown>>(
+  id?: string,
+  section?: 'media' | 'services' | 'offers' | 'verifications' | 'campaigns',
+  page = 1,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: queryKeys.local.adminMediaQueue,
-    queryFn: async () => {
-      const res = await localAdminApi.getMediaQueue();
-      return res.data || [];
+    queryKey: queryKeys.local.adminBusinessSection(id || '', section || 'media', page),
+    queryFn: async ({ signal }) => {
+      if (!id || !section) return { data: [] as T[], pagination: undefined };
+      return localAdminApi.getBusinessSection<T>(id, section, { page, limit: 20, signal });
     },
+    enabled: Boolean(id && section && enabled),
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useAdminVendors(page = 1) {
+export function useAdminMediaQueue(filters?: { page?: number; limit?: number; status?: string }, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.local.adminVendors(page),
-    queryFn: async () => {
-      const res = await localAdminApi.getVendors(page);
+    queryKey: queryKeys.local.adminMediaQueue(filters),
+    queryFn: async ({ signal }) => {
+      const res = await localAdminApi.getMediaQueue({ ...filters, view: 'summary', signal });
       return res.data || [];
     },
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
-export function useAdminReviewReports() {
+export function useAdminVendors(page = 1, filters?: { limit?: number; search?: string; status?: string }, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.local.adminReviewReports,
-    queryFn: async () => {
-      const res = await localAdminApi.getReviewReports();
+    queryKey: queryKeys.local.adminVendors(page, filters),
+    queryFn: async ({ signal }) => {
+      const res = await localAdminApi.getVendors({ page, limit: 20, ...filters, signal });
       return res.data || [];
     },
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
-export function useAdminCampaigns() {
+export function useAdminReviewReports(status = 'pending', enabled = true) {
   return useQuery({
-    queryKey: queryKeys.local.adminCampaigns,
-    queryFn: async () => {
-      const res = await localAdminApi.getCampaigns();
+    queryKey: queryKeys.local.adminReviewReports({ status }),
+    queryFn: async ({ signal }) => {
+      const res = await localAdminApi.getReviewReports({ status, page: 1, limit: 20, signal });
       return res.data || [];
     },
+    placeholderData: keepPreviousData,
+    enabled,
   });
 }
 
-export function useAdminDemandInsights() {
+export function useAdminCampaigns(filters?: { page?: number; limit?: number; status?: string; search?: string }, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.local.adminDemandInsights,
+    queryKey: queryKeys.local.adminCampaigns(filters),
+    queryFn: async ({ signal }) => {
+      const res = await localAdminApi.getCampaigns({ page: 1, limit: 20, view: 'summary', ...filters, signal });
+      return res.data || [];
+    },
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useAdminDemandInsights(city?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.adminDemandInsights(city),
     queryFn: async () => {
-      const res = await localAdminApi.getDemandInsights();
+      const res = await localAdminApi.getDemandInsights(city);
       return res.data || [];
     },
   });

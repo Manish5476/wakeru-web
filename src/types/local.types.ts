@@ -923,9 +923,14 @@ export interface Campaign {
   businessId: string;
   businessName?: string;
   title: string;
+  name?: string;
   status: 'active' | 'paused' | 'completed' | 'pending_approval' | 'rejected';
+  moderationStatus?: string;
   budgetMinor: number;
+  dailyBudgetMinor?: number;
+  totalBudgetMinor?: number;
   spentMinor?: number;
+  spentTotalMinor?: number;
   currency: string;
   startDate: string;
   endDate?: string;

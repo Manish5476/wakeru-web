@@ -7,11 +7,36 @@ import { RoleGuard } from '@/features/auth/RoleGuard';
 import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
-import { AppIcon } from '@/design-system/components/AppIcon';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { Modal } from '@/design-system/components/Modal';
 import { showToast } from '@/stores/toast.store';
 import { useTheme } from '@/features/appearance/ThemeProvider';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
+
+interface VendorNavLink {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: AppIconName;
+}
+
+const VENDOR_NAV_LINKS: VendorNavLink[] = [
+  { href: '/vendor', label: 'Vendor Hub', shortLabel: 'Hub', icon: 'briefcase' },
+  { href: '/vendor/bookings', label: 'Bookings', shortLabel: 'Bookings', icon: 'calendar' },
+  { href: '/vendor/businesses/create', label: 'New Listing', shortLabel: 'Add', icon: 'plus' },
+  { href: '/vendor/inbox', label: 'Inbox & Leads', shortLabel: 'Inbox', icon: 'mail' },
+  { href: '/vendor/payouts', label: 'Payouts & Tax', shortLabel: 'Payouts', icon: 'credit-card' },
+  { href: '/vendor/organization', label: 'Organization', shortLabel: 'Org', icon: 'award' },
+  { href: '/vendor/account', label: 'Account', shortLabel: 'Account', icon: 'user' },
+];
+
+const MOBILE_PRIMARY_LINKS = VENDOR_NAV_LINKS.slice(0, 4);
+
+function isLinkActive(pathname: string, href: string): boolean {
+  if (href === '/vendor') return pathname === '/vendor';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
 export function VendorShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -19,7 +44,10 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
   const { user, vendor, regionCode, setRegionCode, logout, switchActiveMode } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const regionSelectId = useId();
+  const mobileRegionSelectId = useId();
   const [switchingToTraveler, setSwitchingToTraveler] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
 
   const openTravelerMode = async () => {
     if (switchingToTraveler) return;
@@ -37,14 +65,6 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const navLinks = [
-    { href: '/vendor', label: 'Vendor Hub', icon: 'briefcase' as const },
-    { href: '/vendor/bookings', label: 'Bookings', icon: 'calendar' as const },
-    { href: '/vendor/payouts', label: 'Payouts & Tax', icon: 'credit-card' as const },
-    { href: '/vendor/organization', label: 'Organization', icon: 'award' as const },
-    { href: '/vendor/businesses/create', label: 'New Listing', icon: 'plus' as const },
-  ];
-
   const displayName = String(user?.displayName || user?.email || 'Partner');
   const initials =
     displayName
@@ -57,53 +77,394 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
     <RoleGuard allowedRoles={['VENDOR', 'ADMIN']} portalName="Vendor Partner Portal">
       <div
         data-shell="business"
+        data-density="compact"
         data-vendor-theme={isDark ? 'dark' : 'light'}
         className="vendor-portal-theme flex min-h-dvh flex-col md:flex-row"
         style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
       >
         <aside
-          className="hidden w-64 shrink-0 flex-col border-r md:flex"
+          className="hidden shrink-0 flex-col border-r md:flex"
           style={{
+            width: sidebarCollapsed
+              ? 'var(--token-semantic-sizes-sidebar-collapsed)'
+              : 'var(--token-semantic-sizes-sidebar-expanded)',
+            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            borderColor: 'var(--token-semantic-colors-border-subtle)',
+            transitionProperty: 'width',
+            transitionDuration: 'var(--token-semantic-motion-duration-normal)',
+          }}
+        >
+          <div
+            className="border-b"
+            style={{
+              padding: 'var(--token-primitive-spacing-3)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+            }}
+          >
+            <div className="flex items-center justify-between" style={{ gap: 'var(--token-primitive-spacing-1-5)' }}>
+              {!sidebarCollapsed ? (
+                <Link
+                  href="/vendor"
+                  className="inline-flex min-w-0 flex-1 items-center font-bold"
+                  style={{
+                    minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                    gap: 'var(--token-primitive-spacing-2)',
+                    fontSize: 'var(--token-semantic-typography-label-size)',
+                    color: 'var(--token-semantic-colors-interaction-primary-default)',
+                  }}
+                >
+                  <AppIcon name="briefcase" size={18} />
+                  <span className="truncate">Partner Portal</span>
+                </Link>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed((c) => !c)}
+                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="mx-auto inline-flex shrink-0 items-center justify-center rounded-lg border cursor-pointer"
+                style={{
+                  width: 'var(--token-semantic-sizes-touch-target-min)',
+                  height: 'var(--token-semantic-sizes-touch-target-min)',
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name={sidebarCollapsed ? 'chevron-right' : 'chevron-left'} size={16} />
+              </button>
+            </div>
+
+            {!sidebarCollapsed ? (
+              <div className="mt-2">
+                <label htmlFor={regionSelectId} className="sr-only">
+                  Operating Region
+                </label>
+                <select
+                  id={regionSelectId}
+                  value={regionCode}
+                  onChange={async (e) => {
+                    await setRegionCode(e.target.value as RegionCode);
+                    router.refresh();
+                  }}
+                  className="w-full rounded-lg border px-2.5 font-semibold"
+                  style={{
+                    minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                    fontSize: 'var(--token-semantic-typography-caption-size)',
+                    borderColor: 'var(--token-semantic-colors-border-default)',
+                    backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                    color: 'var(--token-semantic-colors-text-primary)',
+                  }}
+                >
+                  {REGIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r} Region
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+          </div>
+
+          <nav
+            aria-label="Vendor portal navigation"
+            className="flex-1 space-y-1 app-scroll-region"
+            style={{ padding: 'var(--token-primitive-spacing-2)' }}
+          >
+            {VENDOR_NAV_LINKS.map((link) => {
+              const active = isLinkActive(pathname, link.href);
+              return (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  aria-current={active ? 'page' : undefined}
+                  title={sidebarCollapsed ? link.label : undefined}
+                  className={`flex items-center rounded-lg font-semibold transition-colors ${
+                    sidebarCollapsed ? 'justify-center' : ''
+                  }`}
+                  style={{
+                    minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                    paddingInline: sidebarCollapsed
+                      ? 'var(--token-primitive-spacing-2)'
+                      : 'var(--token-primitive-spacing-3)',
+                    gap: 'var(--token-primitive-spacing-2)',
+                    fontSize: 'var(--token-semantic-typography-caption-size)',
+                    backgroundColor: active
+                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      : 'transparent',
+                    color: active
+                      ? 'var(--token-semantic-colors-interaction-on-primary)'
+                      : 'var(--token-semantic-colors-text-secondary)',
+                  }}
+                >
+                  <AppIcon name={link.icon} size={17} />
+                  {!sidebarCollapsed ? <span className="truncate">{link.label}</span> : null}
+                </Link>
+              );
+            })}
+          </nav>
+
+          <div
+            className="border-t"
+            style={{
+              padding: 'var(--token-primitive-spacing-2-5)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+            }}
+          >
+            {!sidebarCollapsed ? (
+              <>
+                <div className="flex items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
+                  <div
+                    className="flex shrink-0 items-center justify-center rounded-full font-bold"
+                    style={{
+                      width: 'var(--token-semantic-sizes-avatar-sm)',
+                      height: 'var(--token-semantic-sizes-avatar-sm)',
+                      fontSize: 'var(--token-semantic-typography-caption-size)',
+                      backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                      color: 'var(--token-semantic-colors-interaction-on-primary)',
+                    }}
+                  >
+                    {initials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="truncate font-semibold"
+                      style={{
+                        fontSize: 'var(--token-semantic-typography-caption-size)',
+                        color: 'var(--token-semantic-colors-text-primary)',
+                      }}
+                    >
+                      {displayName}
+                    </p>
+                    <p
+                      className="truncate"
+                      style={{
+                        fontSize: 'var(--token-semantic-typography-overline-size)',
+                        color: 'var(--token-semantic-colors-text-secondary)',
+                      }}
+                    >
+                      {vendor?.status || 'Partner'}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleTheme}
+                    aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                    title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                    className="inline-flex shrink-0 items-center justify-center rounded-full border cursor-pointer"
+                    style={{
+                      width: 'var(--token-semantic-sizes-touch-target-min)',
+                      height: 'var(--token-semantic-sizes-touch-target-min)',
+                      borderColor: 'var(--token-semantic-colors-border-default)',
+                      color: 'var(--token-semantic-colors-text-secondary)',
+                    }}
+                  >
+                    <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
+                  </button>
+                </div>
+
+                <div
+                  className="mt-2 flex items-center justify-between border-t pt-1"
+                  style={{
+                    gap: 'var(--token-primitive-spacing-1-5)',
+                    borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => void openTravelerMode()}
+                    disabled={switchingToTraveler}
+                    className="inline-flex items-center px-1.5 font-semibold hover:underline cursor-pointer disabled:opacity-60"
+                    style={{
+                      minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                      fontSize: 'var(--token-semantic-typography-caption-size)',
+                      color: 'var(--token-semantic-colors-text-link)',
+                    }}
+                  >
+                    {switchingToTraveler ? 'Switching…' : 'Traveler Mode'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await logout();
+                      router.push('/login');
+                    }}
+                    className="inline-flex items-center px-1.5 font-semibold hover:underline cursor-pointer"
+                    style={{
+                      minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                      fontSize: 'var(--token-semantic-typography-caption-size)',
+                      color: 'var(--token-semantic-colors-feedback-error-text)',
+                    }}
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-col items-center gap-1">
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                  className="inline-flex items-center justify-center rounded-full border cursor-pointer"
+                  style={{
+                    width: 'var(--token-semantic-sizes-touch-target-min)',
+                    height: 'var(--token-semantic-sizes-touch-target-min)',
+                    borderColor: 'var(--token-semantic-colors-border-default)',
+                    color: 'var(--token-semantic-colors-text-secondary)',
+                  }}
+                >
+                  <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        <header
+          className="sticky top-0 flex items-center justify-between border-b safe-pt safe-pl safe-pr md:hidden"
+          style={{
+            zIndex: 'var(--token-semantic-z-index-dropdown)',
+            height: 'var(--token-semantic-sizes-header-height)',
+            paddingInline: 'var(--token-semantic-spacing-layout-page-gutter)',
             backgroundColor: 'var(--token-semantic-colors-surface-raised)',
             borderColor: 'var(--token-semantic-colors-border-subtle)',
           }}
         >
-          <div
-            className="border-b p-5"
-            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+          <Link
+            href="/vendor"
+            className="inline-flex min-w-0 items-center font-bold"
+            style={{
+              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+              gap: 'var(--token-primitive-spacing-2)',
+              fontSize: 'var(--token-semantic-typography-label-size)',
+              color: 'var(--token-semantic-colors-interaction-primary-default)',
+            }}
           >
-            <Link
-              href="/vendor"
-              className="flex items-center gap-2 text-lg font-bold"
-              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            <AppIcon name="briefcase" size={18} />
+            <span className="truncate">Partner Portal</span>
+          </Link>
+          <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-1-5)' }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+              className="inline-flex items-center justify-center rounded-full border cursor-pointer"
+              style={{
+                width: 'var(--token-semantic-sizes-touch-target-min)',
+                height: 'var(--token-semantic-sizes-touch-target-min)',
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                color: 'var(--token-semantic-colors-text-secondary)',
+              }}
             >
-              <AppIcon name="briefcase" size={20} />
-              <span>Partner Portal</span>
-            </Link>
-            <p
-              className="mt-1 text-xs"
-              style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+              <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
+            </button>
+            <PwaInstallButton compact />
+            <button
+              type="button"
+              onClick={() => void openTravelerMode()}
+              disabled={switchingToTraveler}
+              className="inline-flex items-center px-2 font-semibold cursor-pointer disabled:opacity-60"
+              style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                fontSize: 'var(--token-semantic-typography-caption-size)',
+                color: 'var(--token-semantic-colors-text-link)',
+              }}
             >
-              Listings, Bookings &amp; Settlements
-            </p>
+              {switchingToTraveler ? 'Switching…' : 'Traveler'}
+            </button>
+          </div>
+        </header>
 
-            <div className="mt-3">
+        <main
+          className="app-main-container w-full max-w-full flex-1 min-w-0"
+          style={{
+            padding: 'var(--token-semantic-spacing-layout-page-gutter)',
+          }}
+        >
+          {children}
+        </main>
+
+        <nav
+          aria-label="Business navigation"
+          className="fixed inset-x-0 bottom-0 flex items-center justify-around border-t safe-pb safe-pl safe-pr md:hidden"
+          style={{
+            zIndex: 'var(--token-semantic-z-index-overlay)',
+            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            borderColor: 'var(--token-semantic-colors-border-subtle)',
+            minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',
+          }}
+        >
+          {MOBILE_PRIMARY_LINKS.map((link) => {
+            const active = isLinkActive(pathname, link.href);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                aria-current={active ? 'page' : undefined}
+                className="flex min-w-0 flex-1 flex-col items-center justify-center px-1 font-medium"
+                style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  gap: 'var(--token-primitive-spacing-0-5)',
+                  fontSize: 'var(--token-semantic-typography-overline-size)',
+                  color: active
+                    ? 'var(--token-semantic-colors-interaction-primary-default)'
+                    : 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name={link.icon} size={17} />
+                <span className="max-w-full truncate">{link.shortLabel}</span>
+              </Link>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setMoreSheetOpen(true)}
+            aria-label="More partner options"
+            className="flex min-w-0 flex-1 flex-col items-center justify-center px-1 font-medium cursor-pointer"
+            style={{
+              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+              gap: 'var(--token-primitive-spacing-0-5)',
+              fontSize: 'var(--token-semantic-typography-overline-size)',
+              color: 'var(--token-semantic-colors-text-secondary)',
+            }}
+          >
+            <AppIcon name="more-horizontal" size={17} />
+            <span className="max-w-full truncate">More</span>
+          </button>
+        </nav>
+
+        <Modal
+          isOpen={moreSheetOpen}
+          onClose={() => setMoreSheetOpen(false)}
+          variant="sheet"
+          size="md"
+          title="Partner Workspace"
+          description={displayName}
+        >
+          <div className="flex flex-col" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
+            <div>
               <label
-                htmlFor={regionSelectId}
-                className="mb-1 block text-xs font-semibold uppercase tracking-wider"
-                style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+                htmlFor={mobileRegionSelectId}
+                className="mb-1 block font-semibold uppercase"
+                style={{
+                  fontSize: 'var(--token-semantic-typography-overline-size)',
+                  color: 'var(--token-semantic-colors-text-tertiary)',
+                }}
               >
                 Operating Region
               </label>
               <select
-                id={regionSelectId}
+                id={mobileRegionSelectId}
                 value={regionCode}
                 onChange={async (e) => {
                   await setRegionCode(e.target.value as RegionCode);
+                  setMoreSheetOpen(false);
                   router.refresh();
                 }}
-                className="w-full rounded-xl border px-2.5 py-1.5 text-xs font-semibold"
+                className="w-full rounded-lg border px-3 font-semibold"
                 style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  fontSize: 'var(--token-semantic-typography-body-size)',
                   borderColor: 'var(--token-semantic-colors-border-default)',
                   backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
                   color: 'var(--token-semantic-colors-text-primary)',
@@ -116,181 +477,45 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                 ))}
               </select>
             </div>
-          </div>
 
-          <nav aria-label="Vendor portal navigation" className="flex-1 space-y-1 p-3 app-scroll-region">
-            {navLinks.map((link) => {
-              const active = pathname === link.href;
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  aria-current={active ? 'page' : undefined}
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors"
-                  style={{
-                    backgroundColor: active
-                      ? 'var(--token-semantic-colors-interaction-primary-default)'
-                      : 'transparent',
-                    color: active
-                      ? 'var(--token-semantic-colors-interaction-on-primary)'
-                      : 'var(--token-semantic-colors-text-secondary)',
-                  }}
-                >
-                  <AppIcon name={link.icon} size={16} />
-                  <span>{link.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div
-            className="space-y-3 border-t p-4 text-xs"
-            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-          >
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
-                style={{
-                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
-                  color: 'var(--token-semantic-colors-interaction-on-primary)',
-                }}
-              >
-                {initials}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p
-                  className="truncate font-semibold"
-                  style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-                >
-                  {displayName}
-                </p>
-                <p
-                  className="truncate text-xs"
-                  style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
-                >
-                  {vendor?.status || 'Authenticated Partner'}
-                </p>
-              </div>
-            </div>
-
-            <div
-              className="flex items-center justify-between gap-2 border-t pt-2.5"
-              style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-            >
-              <button
-                type="button"
-                onClick={() => void openTravelerMode()}
-                disabled={switchingToTraveler}
-                className="font-semibold hover:underline cursor-pointer disabled:opacity-60"
-                style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
-              >
-                {switchingToTraveler ? 'Switching…' : 'Traveler Mode'}
-              </button>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-                title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border cursor-pointer"
-                style={{
-                  borderColor: 'var(--token-semantic-colors-border-default)',
-                  color: 'var(--token-semantic-colors-text-secondary)',
-                }}
-              >
-                <AppIcon name={isDark ? 'sun' : 'moon'} size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={async () => {
-                  await logout();
-                  router.push('/login');
-                }}
-                className="font-semibold hover:underline cursor-pointer"
-                style={{ color: 'var(--token-semantic-colors-feedback-error-text)' }}
-              >
-                Sign Out
-              </button>
-            </div>
-          </div>
-        </aside>
-
-        <header
-          className="sticky top-0 flex items-center justify-between border-b px-4 py-3 safe-pt safe-pl safe-pr md:hidden"
-          style={{
-            zIndex: 'var(--token-semantic-z-index-dropdown)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-          }}
-        >
-          <Link
-            href="/vendor"
-            className="flex items-center gap-2 text-base font-bold min-w-0"
-            style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
-          >
-            <AppIcon name="briefcase" size={18} />
-            <span className="truncate">Partner Portal</span>
-          </Link>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-              title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border cursor-pointer"
-              style={{
-                borderColor: 'var(--token-semantic-colors-border-default)',
-                color: 'var(--token-semantic-colors-text-secondary)',
-              }}
-            >
-              <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
-            </button>
-            <PwaInstallButton compact />
-            <button
-              type="button"
-              onClick={() => void openTravelerMode()}
-              disabled={switchingToTraveler}
-              className="text-xs font-semibold cursor-pointer disabled:opacity-60"
-              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
-            >
-              {switchingToTraveler ? 'Switching…' : 'Traveler Mode'}
-            </button>
-          </div>
-        </header>
-
-        <main className="app-main-container w-full max-w-full flex-1 min-w-0 p-4 sm:p-6">
-          {children}
-        </main>
-
-        <nav
-          aria-label="Business navigation"
-          className="fixed inset-x-0 bottom-0 flex items-center justify-around border-t py-2 safe-pb safe-pl safe-pr md:hidden"
-          style={{
-            zIndex: 'var(--token-semantic-z-index-overlay)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-            minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',
-          }}
-        >
-          {navLinks.slice(0, 4).map((link) => {
-            const active = pathname === link.href;
-            return (
+            {VENDOR_NAV_LINKS.slice(4).map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                aria-current={active ? 'page' : undefined}
-                className="flex flex-col items-center gap-0.5 px-2 py-1 text-xs font-medium min-w-0 flex-1"
+                onClick={() => setMoreSheetOpen(false)}
+                className="flex items-center rounded-lg border px-3 font-semibold"
                 style={{
-                  color: active
-                    ? 'var(--token-semantic-colors-interaction-primary-default)'
-                    : 'var(--token-semantic-colors-text-secondary)',
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  gap: 'var(--token-primitive-spacing-2-5)',
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  color: 'var(--token-semantic-colors-text-primary)',
+                  fontSize: 'var(--token-semantic-typography-body-size)',
                 }}
               >
-                <AppIcon name={link.icon} size={18} />
-                <span className="truncate max-w-full">{link.label.split(' ')[0]}</span>
+                <AppIcon name={link.icon} size={17} />
+                <span>{link.label}</span>
               </Link>
-            );
-          })}
-        </nav>
+            ))}
+
+            <button
+              type="button"
+              onClick={async () => {
+                setMoreSheetOpen(false);
+                await logout();
+                router.push('/login');
+              }}
+              className="flex items-center justify-center rounded-lg border px-3 font-semibold cursor-pointer"
+              style={{
+                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                borderColor: 'var(--token-semantic-colors-feedback-error-border)',
+                color: 'var(--token-semantic-colors-feedback-error-text)',
+                fontSize: 'var(--token-semantic-typography-body-size)',
+              }}
+            >
+              Sign Out
+            </button>
+          </div>
+        </Modal>
       </div>
     </RoleGuard>
   );

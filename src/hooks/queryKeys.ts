@@ -120,6 +120,9 @@ export const queryKeys = {
     vendorLedger: (page?: number) => ['local', 'vendor', 'ledger', page] as const,
     vendorGstStatements: ['local', 'vendor', 'gst-statements'] as const,
     vendorBusinesses: ['local', 'vendor', 'businesses'] as const,
+    vendorBusinessesSummary: (filters?: Record<string, unknown>) =>
+      ['local', 'vendor', 'businesses', 'summary', filters ?? {}] as const,
+    vendorDashboardSummary: ['local', 'vendor', 'dashboard', 'summary'] as const,
     vendorBusiness: (id: string) => ['local', 'vendor', 'business', id] as const,
     vendorOverview: (id: string) =>
       ['local', 'vendor', 'business', id, 'overview'] as const,
@@ -143,18 +146,32 @@ export const queryKeys = {
       ['local', 'vendor', 'business', businessId, 'campaigns'] as const,
     vendorAnalytics: (businessId: string, timeframe?: string) =>
       ['local', 'vendor', 'business', businessId, 'analytics', timeframe] as const,
-    adminBusinesses: (page?: number) =>
-      ['local', 'admin', 'businesses', page] as const,
+    adminOverview: ['local', 'admin', 'overview'] as const,
+    adminBusinesses: (page?: number, filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'businesses', page, filters ?? {}] as const,
     adminBusiness: (id: string) => ['local', 'admin', 'business', id] as const,
-    adminMediaQueue: ['local', 'admin', 'media'] as const,
-    adminReviewReports: ['local', 'admin', 'review-reports'] as const,
-    adminVendors: (page?: number) => ['local', 'admin', 'vendors', page] as const,
-    adminBookingQueue: ['local', 'admin', 'booking-queue'] as const,
-    adminReservations: ['local', 'admin', 'reservations'] as const,
-    adminCampaigns: ['local', 'admin', 'campaigns'] as const,
-    adminAuditLogs: (page?: number) =>
-      ['local', 'admin', 'audit-logs', page] as const,
-    adminDemandInsights: ['local', 'admin', 'demand-insights'] as const,
+    adminBusinessSection: (id: string, section: string, page?: number) =>
+      ['local', 'admin', 'business', id, 'section', section, page ?? 1] as const,
+    adminMediaQueue: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'media', filters ?? {}] as const,
+    adminReviewReports: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'review-reports', filters ?? {}] as const,
+    adminVendors: (page?: number, filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'vendors', page, filters ?? {}] as const,
+    adminBookingQueue: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'booking-queue', filters ?? {}] as const,
+    adminBookingDetail: (id: string) =>
+      ['local', 'admin', 'booking-detail', id] as const,
+    adminReservations: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'reservations', filters ?? {}] as const,
+    adminReservationDetail: (id: string) =>
+      ['local', 'admin', 'reservation-detail', id] as const,
+    adminCampaigns: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'campaigns', filters ?? {}] as const,
+    adminAuditLogs: (page?: number, filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'audit-logs', page, filters ?? {}] as const,
+    adminDemandInsights: (city?: string) =>
+      ['local', 'admin', 'demand-insights', city ?? 'all'] as const,
   },
   community: {
     all: ['community'] as const,
@@ -181,6 +198,8 @@ export const queryKeys = {
     stats: ['masterAdmin', 'stats'] as const,
     items: (filters?: Record<string, unknown>) =>
       ['masterAdmin', 'items', filters ?? {}] as const,
+    itemDetail: (id: string) =>
+      ['masterAdmin', 'item', id] as const,
     categoryConfig: (slug: string) =>
       ['masterAdmin', 'categoryConfig', slug] as const,
   },

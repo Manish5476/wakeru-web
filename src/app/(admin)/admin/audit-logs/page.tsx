@@ -1,10 +1,18 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { adminApi } from '@/api/admin';
-import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/design-system/components/Table';
+import React, { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { localAdminApi } from '@/api/admin';
+import { formatDate } from '@/lib/formatters';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
-import { Card } from '@/design-system/components/Card';
+import { Button } from '@/design-system/components/Button';
+import {
+  ChipFilterStrip,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
 
 interface AuditLogEntry {
   id?: string;
@@ -21,135 +29,156 @@ interface AuditLogEntry {
   details?: unknown;
 }
 
+type AuditFilter = 'ALL' | 'BOOKING_ACCEPT' | 'BUSINESS_VERIFY' | 'MEDIA_APPROVE';
+
 export default function AuditLogsPage() {
-  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<string>('ALL');
+  const [filter, setFilter] = useState<AuditFilter>('ALL');
+  const [page, setPage] = useState(1);
 
-  useEffect(() => {
-    let active = true;
-    async function loadLogs() {
-      try {
-        const res = await adminApi.getAuditLogs();
-        if (!active) return;
-        const list =
-          res && typeof res === 'object' && 'data' in res && Array.isArray((res as { data: unknown }).data)
-            ? (res as { data: AuditLogEntry[] }).data
-            : Array.isArray(res)
-              ? (res as AuditLogEntry[])
-              : [];
-        setLogs(list);
-      } catch (err) {
-        console.error('Failed to load audit logs', err);
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void loadLogs();
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const filteredLogs = logs.filter(l => {
-    if (filter === 'ALL') return true;
-    return l.action === filter;
+  const logsQuery = useQuery({
+    queryKey: ['admin', 'auditLogs', { filter, page }],
+    queryFn: ({ signal }) =>
+      localAdminApi.getAuditLogs({
+        page,
+        limit: 20,
+        action: filter === 'ALL' ? undefined : filter,
+        signal,
+      }),
+    placeholderData: keepPreviousData,
   });
 
+  const logs = (logsQuery.data?.data ?? []) as AuditLogEntry[];
+  const pagination = logsQuery.data?.pagination;
+
+  const columns = useMemo<ResponsiveColumn<AuditLogEntry>[]>(
+    () => [
+      {
+        key: 'ts',
+        header: 'Timestamp',
+        renderCell: (log) => {
+          const ts = log.createdAt || log.timestamp;
+          return (
+            <span className="whitespace-nowrap text-xs text-secondary">
+              {ts ? formatDate(ts) : '—'}
+            </span>
+          );
+        },
+      },
+      {
+        key: 'action',
+        header: 'Action',
+        renderCell: (log) => (
+          <Badge variant="default" size="sm">
+            {log.action || 'EVENT'}
+          </Badge>
+        ),
+      },
+      {
+        key: 'target',
+        header: 'Target Resource',
+        renderCell: (log) => (
+          <span className="font-mono text-xs font-semibold text-primary">
+            {log.entityId || log.target || log.resource || '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'actor',
+        header: 'Actor',
+        hideBelowLg: true,
+        renderCell: (log) => (
+          <span className="text-xs text-secondary">
+            {log.actor || log.vendorId || 'System'}
+          </span>
+        ),
+      },
+      {
+        key: 'details',
+        header: 'Details',
+        hideBelowLg: true,
+        renderCell: (log) => (
+          <span className="block max-w-xs truncate text-xs text-secondary">
+            {typeof log.details === 'string'
+              ? log.details
+              : log.details
+                ? JSON.stringify(log.details)
+                : '—'}
+          </span>
+        ),
+      },
+    ],
+    [],
+  );
+
   return (
-    <div className="space-y-6 p-6 sm:p-8 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
-            Compliance &amp; Security
-          </div>
-          <h1 className="text-3xl font-extrabold text-primary">
-            System Audit Logs
-          </h1>
-          <p className="text-sm text-secondary mt-1">
-            Immutable trace of admin actions, verification reviews, and booking transactions.
-          </p>
-        </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Compliance & Security"
+        title="System Audit Logs"
+        subtitle="Immutable trace of admin actions, verification reviews, and booking mutations."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void logsQuery.refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {['ALL', 'BOOKING_ACCEPT', 'BUSINESS_VERIFY', 'MEDIA_APPROVE'].map(act => (
-            <button
-              key={act}
-              type="button"
-              onClick={() => setFilter(act)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                filter === act
-                  ? 'bg-primary text-inverse shadow-xs'
-                  : 'bg-surface-muted text-secondary hover:text-primary'
-              }`}
-            >
-              {act === 'ALL' ? 'All Events' : act}
-            </button>
-          ))}
-        </div>
-      </div>
+      <ChipFilterStrip<AuditFilter>
+        ariaLabel="Filter audit events"
+        options={[
+          { key: 'ALL', label: 'All Events' },
+          { key: 'BOOKING_ACCEPT', label: 'Booking Accept' },
+          { key: 'BUSINESS_VERIFY', label: 'Business Verify' },
+          { key: 'MEDIA_APPROVE', label: 'Media Approve' },
+        ]}
+        activeKey={filter}
+        onChange={(next) => {
+          setFilter(next);
+          setPage(1);
+        }}
+      />
 
-      {loading ? (
-        <Card className="animate-pulse h-64 bg-surface-muted" />
-      ) : (
-        <Card className="overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Timestamp</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Target Resource</TableHead>
-                <TableHead>Actor / Role</TableHead>
-                <TableHead>IP Address</TableHead>
-                <TableHead>Operational Details</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredLogs.map((log, i) => (
-                <TableRow key={log.id || i}>
-                  <TableCell className="whitespace-nowrap text-xs text-secondary">
-                    {(log.createdAt || log.timestamp) ? new Date(log.createdAt || log.timestamp || '').toLocaleString() : '-'}
-                  </TableCell>
-
-                  <TableCell>
-                    <Badge variant="default" className="font-mono text-xs">
-                      {log.action || 'EVENT'}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="font-mono text-xs font-bold text-primary">
-                    {log.entityId || log.target || log.resource || '-'}
-                  </TableCell>
-
-                  <TableCell className="text-xs font-medium text-primary">
-                    {log.vendorId || log.actor || 'System'}
-                  </TableCell>
-
-                  <TableCell className="font-mono text-xs text-muted">
-                    {log.entityType || log.ip || '-'}
-                  </TableCell>
-
-                  <TableCell className="text-xs text-secondary max-w-sm">
-                    {typeof log.details === 'string'
-                      ? log.details
-                      : log.details
-                      ? JSON.stringify(log.details)
-                      : '-'}
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {filteredLogs.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-xs text-secondary">
-                    No audit records matching this filter.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+      <ResponsiveDataView<AuditLogEntry>
+        items={logs}
+        getRowKey={(log) => log.id || `${log.action}-${log.createdAt || log.timestamp}`}
+        columns={columns}
+        isLoading={logsQuery.isLoading}
+        onRetry={() => void logsQuery.refetch()}
+        tableAriaLabel="System audit trail"
+        emptyState={{
+          icon: 'file-text',
+          title: 'No Audit Records',
+          description: 'No audit events match the selected action filter.',
+        }}
+        pagination={
+          pagination
+            ? {
+                page: pagination.page,
+                totalPages: pagination.totalPages,
+                totalItems: pagination.total,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
+        renderMobileRow={(log) => {
+          const ts = log.createdAt || log.timestamp;
+          return {
+            title: log.action || 'EVENT',
+            subtitle: `Target: ${log.entityId || log.target || log.resource || '—'}`,
+            meta: `${log.actor || log.vendorId || 'System'}${ts ? ` · ${formatDate(ts)}` : ''}`,
+            status: (
+              <Badge variant="default" size="sm">
+                {log.entityType || 'LOG'}
+              </Badge>
+            ),
+          };
+        }}
+      />
     </div>
   );
 }

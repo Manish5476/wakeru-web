@@ -2,13 +2,17 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthContext';
+import { localVendorApi } from '@/api/vendor';
+import { queryKeys } from '@/hooks/queryKeys';
+import { useDebouncedValue } from '@/hooks/useDebounce';
 import {
   useActivateBusinessMode,
   useAllVendorBookingRequests,
   useUpdateBookingRequestStatus,
-  useVendorBusinesses,
-  useVendorDashboard,
+  useVendorBusinessesSummary,
+  useVendorDashboardSummary,
   useVendorOrganization,
   useVendorSession,
   useVendorWallet,
@@ -19,25 +23,23 @@ import type { BookingRequest, Business } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
-import { Card } from '@/design-system/components/Card';
-import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
-import { GlassCard } from '@/design-system/components/GlassCard';
-import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/design-system/components/Table';
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
+import { Skeleton } from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 
 type BizFilter = 'ALL' | 'VERIFIED' | 'PENDING';
 
 function isVerified(business: Business) {
   const status = String(business.verificationStatus || '').toUpperCase();
-  return status === 'VERIFIED' || status === 'APPROVED';
+  return status === 'VERIFIED' || status === 'APPROVED' || Boolean(business.verifiedAt);
 }
 
 function verificationVariant(status: string) {
@@ -60,71 +62,83 @@ function readableStatus(status: string) {
 
 export default function VendorDashboardPage() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { hasVendorAccount: authHasVendor } = useAuth();
   const [filter, setFilter] = useState<BizFilter>('ALL');
   const [businessSearch, setBusinessSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+
+  const debouncedSearch = useDebouncedValue(businessSearch.trim(), 300);
 
   const { data: sessionData, isLoading: sessionLoading, refetch: refetchSession } = useVendorSession();
   const hasVendor = Boolean(
     authHasVendor || (sessionData?.hasVendorAccount && sessionData?.vendor),
   );
 
-  const { data: businesses = [], isLoading: bizLoading } = useVendorBusinesses(hasVendor);
-  const { data: dashStats } = useVendorDashboard(hasVendor);
+  const { data: dashSummary } = useVendorDashboardSummary(hasVendor);
+  const {
+    data: bizPage,
+    isLoading: bizLoading,
+    error: bizError,
+    refetch: refetchBusinesses,
+  } = useVendorBusinessesSummary(
+    {
+      page,
+      limit: 20,
+      search: debouncedSearch || undefined,
+      verified: filter === 'VERIFIED' ? true : filter === 'PENDING' ? false : undefined,
+    },
+    hasVendor,
+  );
   const { data: org } = useVendorOrganization();
   const { data: wallet } = useVendorWallet();
   const { data: incomingBookings = [] } = useAllVendorBookingRequests({
     statusGroup: 'new',
+    limit: 5,
     enabled: hasVendor,
   });
 
   const activateBusinessMode = useActivateBusinessMode();
   const updateStatus = useUpdateBookingRequestStatus();
 
-  const verifiedCount = businesses.filter(isVerified).length;
-  const filteredBusinesses = useMemo<Business[]>(() => {
-    const normalizedSearch = businessSearch.trim().toLowerCase();
-    return businesses.filter((business) => {
-      const verified = isVerified(business);
-      if (filter === 'VERIFIED' && !verified) return false;
-      if (filter === 'PENDING' && verified) return false;
-      if (!normalizedSearch) return true;
+  const businesses = useMemo(() => bizPage?.items ?? [], [bizPage?.items]);
+  const pagination = bizPage?.pagination;
 
-      return [
-        business.businessName,
-        business.category,
-        business.city,
-        business.country,
-        business.description,
-      ]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(normalizedSearch));
-    });
-  }, [businesses, businessSearch, filter]);
+  const totalCount = dashSummary?.businessesCount ?? pagination?.total ?? businesses.length;
+  const verifiedCount = dashSummary?.verifiedCount ?? businesses.filter(isVerified).length;
+  const attentionCount = Math.max(0, totalCount - verifiedCount);
 
   const walletMinor = Number(wallet?.walletBalanceMinor ?? 0);
   const escrowMinor = Number(wallet?.pendingEscrowMinor ?? 0);
 
+  const prefetchBusiness = (businessId: string) => {
+    void queryClient.prefetchQuery({
+      queryKey: [...queryKeys.local.vendorBusiness(businessId), 'summary'],
+      queryFn: () => localVendorApi.getBusinessById(businessId, { view: 'summary' }).then((r) => r.data ?? null),
+      staleTime: 30 * 1000,
+    });
+  };
+
   if (sessionLoading || (hasVendor && bizLoading && businesses.length === 0)) {
     return (
-      <div className="mx-auto max-w-7xl space-y-4">
-        <Skeleton height={48} />
-        <Skeleton height={136} />
-        <Skeleton height={320} />
+      <div className="mx-auto max-w-7xl space-y-3">
+        <Skeleton height={44} />
+        <Skeleton height={88} />
+        <Skeleton height={240} />
       </div>
     );
   }
 
   if (!hasVendor) {
     return (
-      <div className="mx-auto max-w-2xl space-y-6">
+      <div className="mx-auto max-w-2xl">
         <GlassCard variant="prominent" padding="lg">
           <div className="space-y-4 text-center">
             <AppIcon
               name="briefcase"
-              size={44}
-              color="var(--token-semantic-colors-accent)"
+              size={40}
+              color="var(--token-semantic-colors-interaction-primary-default)"
             />
             <Typography variant="h1" weight="bold" color="textPrimary">
               Launch Your Partner Portal
@@ -169,325 +183,361 @@ export default function VendorDashboardPage() {
     );
   };
 
-  const metrics = [
+  const kpiItems: KpiStripItem[] = [
     {
-      label: 'Business listings',
-      value: String(businesses.length),
+      label: 'Listings',
+      value: String(totalCount),
       detail: `${verifiedCount} verified`,
-      icon: 'briefcase',
+      icon: <AppIcon name="briefcase" size={15} />,
     },
     {
       label: 'New requests',
-      value: String(incomingBookings.length),
-      detail: 'Awaiting your response',
-      icon: 'calendar',
+      value: String(dashSummary?.pendingRequestsTotal ?? incomingBookings.length),
+      detail: 'Awaiting response',
+      icon: <AppIcon name="calendar" size={15} />,
     },
     {
       label: 'Available wallet',
       value: formatCurrency(walletMinor / 100, wallet?.currency || 'INR'),
       detail: 'Ready to withdraw',
-      icon: 'wallet',
+      icon: <AppIcon name="wallet" size={15} />,
     },
     {
       label: 'Pending escrow',
       value: formatCurrency(escrowMinor / 100, wallet?.currency || 'INR'),
-      detail: `${dashStats?.totalReviews ?? 0} customer reviews`,
-      icon: 'shield',
+      detail: `${dashSummary?.totalReviews ?? 0} reviews`,
+      icon: <AppIcon name="shield" size={15} />,
+    },
+  ];
+
+  const requestColumns: ResponsiveColumn<BookingRequest>[] = [
+    {
+      key: 'traveler',
+      header: 'Traveler',
+      renderCell: (req) => (
+        <div>
+          <p className="font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+            {req.travelerName || 'Traveler'}
+          </p>
+          <p style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+            Ref #{req.bookingReference || req.id.slice(-6)}
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'listing',
+      header: 'Listing',
+      renderCell: (req) => (
+        <div className="max-w-48">
+          <p className="truncate font-medium" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+            {req.businessName || req.business?.businessName || req.business?.name || 'Listing'}
+          </p>
+          <p style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+            {req.guestCount ?? 1} guests
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'dates',
+      header: 'Dates',
+      hideBelowLg: true,
+      renderCell: (req) => (
+        <span className="whitespace-nowrap">
+          {formatDateRange(req.checkInDate || req.bookingDate, req.checkOutDate)}
+        </span>
+      ),
+    },
+    {
+      key: 'total',
+      header: 'Total',
+      align: 'right',
+      renderCell: (req) => (
+        <span
+          className="whitespace-nowrap font-semibold"
+          style={{ fontVariantNumeric: 'var(--token-domain-typography-currency-variant)' }}
+        >
+          {formatCurrency((req.priceSnapshotMinor ?? 0) / 100, req.currency || 'INR')}
+        </span>
+      ),
+    },
+    {
+      key: 'response',
+      header: 'Action',
+      align: 'right',
+      renderCell: (req) => (
+        <div className="flex justify-end gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={updateStatus.isPending}
+            isLoading={updateStatus.isPending && processingRequestId === req.id}
+            onClick={() => handleBookingAction(req.id, 'DECLINED')}
+          >
+            Decline
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={updateStatus.isPending && processingRequestId !== req.id}
+            isLoading={updateStatus.isPending && processingRequestId === req.id}
+            onClick={() => handleBookingAction(req.id, 'ACCEPTED')}
+          >
+            Approve
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
+  const businessColumns: ResponsiveColumn<Business>[] = [
+    {
+      key: 'business',
+      header: 'Business',
+      renderCell: (business) => (
+        <div className="max-w-64">
+          <p className="truncate font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+            {business.businessName}
+          </p>
+          {business.description ? (
+            <p className="truncate" style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+              {business.description}
+            </p>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: 'location',
+      header: 'Location',
+      renderCell: (business) => (
+        <span className="whitespace-nowrap" style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+          {[business.city, business.country].filter(Boolean).join(', ') || '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'category',
+      header: 'Category',
+      hideBelowLg: true,
+      renderCell: (business) => (
+        <span style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+          {readableStatus(String(business.category || 'Business'))}
+        </span>
+      ),
+    },
+    {
+      key: 'verification',
+      header: 'Verification',
+      renderCell: (business) => {
+        const status = String(business.verificationStatus || 'PENDING');
+        return (
+          <Badge variant={verificationVariant(status)} size="sm">
+            {readableStatus(status)}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: 'status',
+      header: 'Status',
+      hideBelowLg: true,
+      renderCell: (business) => {
+        const listingStatus = String(business.status || 'draft');
+        return (
+          <Badge variant={businessStatusVariant(listingStatus)} size="sm">
+            {readableStatus(listingStatus)}
+          </Badge>
+        );
+      },
+    },
+    {
+      key: 'actions',
+      header: 'Manage',
+      align: 'right',
+      renderCell: (business) => (
+        <Button
+          variant="outline"
+          size="sm"
+          onMouseEnter={() => prefetchBusiness(business.id)}
+          onFocus={() => prefetchBusiness(business.id)}
+          onClick={() => router.push(`/vendor/businesses/${business.id}`)}
+        >
+          Manage
+        </Button>
+      ),
     },
   ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-tertiary">
-            Partner workspace
-          </p>
-          <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-            Vendor hub
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            {org?.displayName ? `${org.displayName} · ` : ''}
-            Keep your listings current and respond to booking requests.
-          </Typography>
-        </div>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => router.push('/vendor/businesses/create')}
-          leftIcon={<AppIcon name="plus" size={16} />}
-        >
-          Add listing
-        </Button>
-      </header>
-
-      <section
-        aria-label="Vendor performance summary"
-        className="grid grid-cols-2 gap-3 xl:grid-cols-4"
-      >
-        {metrics.map((metric) => (
-          <div
-            key={metric.label}
-            className="min-w-0 rounded-xl border p-4"
-            style={{
-              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-              borderColor: 'var(--token-semantic-colors-border-subtle)',
-            }}
+    <div
+      className="mx-auto max-w-7xl flex flex-col"
+      style={{ gap: 'var(--token-semantic-spacing-layout-section)' }}
+    >
+      <PageHeader
+        eyebrow="Partner workspace"
+        title="Vendor hub"
+        subtitle={
+          org?.displayName
+            ? `${org.displayName} · Manage listings and incoming requests`
+            : 'Manage listings and incoming requests.'
+        }
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => router.push('/vendor/businesses/create')}
+            leftIcon={<AppIcon name="plus" size={15} />}
           >
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-xs font-medium text-secondary">{metric.label}</p>
-              <AppIcon
-                name={metric.icon}
-                size={16}
-                color="var(--token-semantic-colors-text-tertiary)"
-              />
-            </div>
-            <p className="mt-3 truncate text-xl font-bold tabular-nums text-primary">
-              {metric.value}
-            </p>
-            <p className="mt-1 truncate text-[11px] text-tertiary">{metric.detail}</p>
-          </div>
-        ))}
-      </section>
+            Add listing
+          </Button>
+        }
+      />
+
+      <KpiStrip items={kpiItems} ariaLabel="Vendor performance summary" />
 
       {incomingBookings.length > 0 ? (
-        <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-tertiary">
-                Action needed
-              </p>
-              <h2 className="mt-1 text-base font-bold text-primary">
-                Booking requests <span className="text-secondary">({incomingBookings.length})</span>
-              </h2>
-            </div>
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2
+              className="compact-section-title font-bold"
+              style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+            >
+              Booking requests ({incomingBookings.length})
+            </h2>
             <Button variant="ghost" size="sm" onClick={() => router.push('/vendor/bookings')}>
               View all
               <AppIcon name="chevron-right" size={14} />
             </Button>
           </div>
-          <Table className="min-w-[700px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Traveler
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Listing
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Requested stay
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-right text-[10px] uppercase tracking-wider">
-                  Total
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-right text-[10px] uppercase tracking-wider">
-                  Response
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {incomingBookings.slice(0, 4).map((request: BookingRequest) => (
-                <TableRow key={request.id}>
-                  <TableCell className="!px-3 !py-2.5">
-                    <p className="text-xs font-semibold text-primary">
-                      {request.travelerName || 'Traveler'}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-tertiary">
-                      Ref #{request.bookingReference || request.id.slice(-6)}
-                    </p>
-                  </TableCell>
-                  <TableCell className="!max-w-48 !px-3 !py-2.5">
-                    <p className="truncate text-xs font-medium text-primary">
-                      {request.businessName ||
-                        request.business?.businessName ||
-                        request.business?.name ||
-                        'Listing'}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-tertiary">
-                      {request.guestCount ?? 1} guests
-                    </p>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-xs">
-                    {formatDateRange(
-                      request.checkInDate || request.bookingDate,
-                      request.checkOutDate,
-                    )}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-right text-xs font-semibold tabular-nums">
-                    {formatCurrency(
-                      (request.priceSnapshotMinor ?? 0) / 100,
-                      request.currency || 'INR',
-                    )}
-                  </TableCell>
-                  <TableCell className="!px-3 !py-2.5">
-                    <div className="flex justify-end gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={updateStatus.isPending}
-                        isLoading={
-                          updateStatus.isPending && processingRequestId === request.id
-                        }
-                        onClick={() => handleBookingAction(request.id, 'DECLINED')}
-                      >
-                        Decline
-                      </Button>
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        disabled={
-                          updateStatus.isPending && processingRequestId !== request.id
-                        }
-                        isLoading={
-                          updateStatus.isPending && processingRequestId === request.id
-                        }
-                        onClick={() => handleBookingAction(request.id, 'ACCEPTED')}
-                      >
-                        Approve
-                      </Button>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ResponsiveDataView
+            items={incomingBookings.slice(0, 4)}
+            getRowKey={(req) => req.id}
+            columns={requestColumns}
+            tableAriaLabel="Incoming booking requests"
+            emptyState={{
+              icon: 'calendar',
+              title: 'No incoming requests',
+              description: 'New booking requests will appear here.',
+            }}
+            renderMobileRow={(req) => ({
+              title: req.travelerName || 'Traveler',
+              subtitle: `${req.businessName || req.business?.businessName || 'Listing'} · ${req.guestCount ?? 1} guests`,
+              meta: `${formatDateRange(req.checkInDate || req.bookingDate, req.checkOutDate)} · ${formatCurrency((req.priceSnapshotMinor ?? 0) / 100, req.currency || 'INR')}`,
+              status: <Badge variant="warning" size="sm">New</Badge>,
+              actions: (
+                <>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={updateStatus.isPending}
+                    onClick={() => handleBookingAction(req.id, 'DECLINED')}
+                  >
+                    Decline
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={updateStatus.isPending && processingRequestId !== req.id}
+                    isLoading={updateStatus.isPending && processingRequestId === req.id}
+                    onClick={() => handleBookingAction(req.id, 'ACCEPTED')}
+                  >
+                    Approve
+                  </Button>
+                </>
+              ),
+            })}
+          />
         </section>
       ) : null}
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-tertiary">
-              Portfolio
-            </p>
-            <h2 className="mt-1 text-base font-bold text-primary">Your listings</h2>
-          </div>
-          <label
-            className="flex min-h-10 w-full items-center gap-2 rounded-lg border px-3 sm:w-72"
-            style={{
-              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-              borderColor: 'var(--token-semantic-colors-border-default)',
-              color: 'var(--token-semantic-colors-text-tertiary)',
-            }}
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            className="compact-section-title font-bold"
+            style={{ color: 'var(--token-semantic-colors-text-primary)' }}
           >
-            <AppIcon name="search" size={15} />
-            <input
-              type="search"
-              value={businessSearch}
-              onChange={(event) => setBusinessSearch(event.target.value)}
-              placeholder="Search listings"
-              aria-label="Search listings"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none"
-              style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-            />
-          </label>
+            Your listings
+          </h2>
         </div>
 
-        <SegmentedTabs<BizFilter>
-          tabs={[
-            { key: 'ALL', label: `All (${businesses.length})` },
-            { key: 'VERIFIED', label: `Verified (${verifiedCount})` },
-            { key: 'PENDING', label: `Needs attention (${businesses.length - verifiedCount})` },
-          ]}
+        <ChipFilterStrip<BizFilter>
+          ariaLabel="Listing verification filter"
           activeKey={filter}
-          onChange={setFilter}
+          onChange={(next) => {
+            setFilter(next);
+            setPage(1);
+          }}
+          options={[
+            { key: 'ALL', label: 'All', count: totalCount },
+            { key: 'VERIFIED', label: 'Verified', count: verifiedCount },
+            { key: 'PENDING', label: 'Needs attention', count: attentionCount },
+          ]}
         />
 
-        {filteredBusinesses.length === 0 ? (
-          <Card variant="outlined" padding="lg">
-            <EmptyState
-              icon="briefcase"
-              title={businesses.length === 0 ? 'No listings yet' : 'No matching listings'}
-              description={
-                businesses.length === 0
-                  ? 'Create your first stay, dining venue, or tour business to begin accepting bookings.'
-                  : 'Try a different search or listing status.'
-              }
-              actionLabel={businesses.length === 0 ? 'Add listing' : undefined}
-              onAction={
-                businesses.length === 0
-                  ? () => router.push('/vendor/businesses/create')
-                  : undefined
-              }
-            />
-          </Card>
-        ) : (
-          <Table className="min-w-[760px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Business
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Location
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Category
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Verification
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-[10px] uppercase tracking-wider">
-                  Listing status
-                </TableHead>
-                <TableHead className="!h-9 !px-3 !py-2 text-right text-[10px] uppercase tracking-wider">
-                  <span className="sr-only">Manage listing</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredBusinesses.map((business) => {
-                const verificationStatus = String(business.verificationStatus || 'PENDING');
-                const listingStatus = String(business.status || 'draft');
-                return (
-                  <TableRow key={business.id}>
-                    <TableCell className="!max-w-64 !px-3 !py-2.5">
-                      <p className="truncate text-xs font-semibold text-primary">
-                        {business.businessName}
-                      </p>
-                      {business.description ? (
-                        <p className="mt-0.5 truncate text-[10px] text-tertiary">
-                          {business.description}
-                        </p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap !px-3 !py-2.5 text-xs text-secondary">
-                      {[business.city, business.country].filter(Boolean).join(', ') || '—'}
-                    </TableCell>
-                    <TableCell className="!px-3 !py-2.5 text-xs text-secondary">
-                      {readableStatus(String(business.category || 'Business'))}
-                    </TableCell>
-                    <TableCell className="!px-3 !py-2.5">
-                      <Badge variant={verificationVariant(verificationStatus)} size="sm">
-                        {readableStatus(verificationStatus)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="!px-3 !py-2.5">
-                      <Badge variant={businessStatusVariant(listingStatus)} size="sm">
-                        {readableStatus(listingStatus)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="!px-3 !py-2.5 text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => router.push(`/vendor/businesses/${business.id}`)}
-                      >
-                        Manage
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        )}
-        {filteredBusinesses.length > 0 ? (
-          <p className="px-1 text-xs text-tertiary">
-            Showing {filteredBusinesses.length} of {businesses.length} listings
-          </p>
-        ) : null}
+        <FilterBar
+          searchValue={businessSearch}
+          onSearchChange={(val) => {
+            setBusinessSearch(val);
+            setPage(1);
+          }}
+          searchPlaceholder="Search listings by name, city, category…"
+        />
+
+        <ResponsiveDataView
+          items={businesses}
+          getRowKey={(b) => b.id}
+          columns={businessColumns}
+          tableAriaLabel="Vendor listings"
+          isLoading={bizLoading}
+          error={bizError instanceof Error ? bizError.message : null}
+          onRetry={() => void refetchBusinesses()}
+          onRowClick={(b) => router.push(`/vendor/businesses/${b.id}`)}
+          pagination={
+            pagination
+              ? {
+                  page: pagination.page,
+                  totalPages: Math.max(1, pagination.totalPages),
+                  totalItems: pagination.total,
+                  onPageChange: setPage,
+                }
+              : undefined
+          }
+          emptyState={{
+            icon: 'briefcase',
+            title: totalCount === 0 ? 'No listings yet' : 'No matching listings',
+            description:
+              totalCount === 0
+                ? 'Create your first stay, dining venue, or tour business to begin accepting bookings.'
+                : 'Try a different search or verification filter.',
+            actionLabel: totalCount === 0 ? 'Add listing' : undefined,
+            onAction: totalCount === 0 ? () => router.push('/vendor/businesses/create') : undefined,
+          }}
+          renderMobileRow={(business) => {
+            const verificationStatus = String(business.verificationStatus || 'PENDING');
+            const listingStatus = String(business.status || 'draft');
+            return {
+              title: business.businessName,
+              subtitle: [business.city, business.country].filter(Boolean).join(', ') || readableStatus(String(business.category || 'Business')),
+              meta: `${readableStatus(String(business.category || 'Business'))} · ${readableStatus(listingStatus)}`,
+              status: (
+                <Badge variant={verificationVariant(verificationStatus)} size="sm">
+                  {readableStatus(verificationStatus)}
+                </Badge>
+              ),
+              actions: (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => router.push(`/vendor/businesses/${business.id}`)}
+                >
+                  Manage
+                </Button>
+              ),
+            };
+          }}
+        />
       </section>
     </div>
   );

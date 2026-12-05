@@ -227,7 +227,13 @@ export function MasterGeoPanel({
 
           <div className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
             {filteredCountries.length === 0 ? (
-              <EmptyState icon="globe" title="No Countries" description="No matching countries." />
+              <EmptyState
+                compact
+                contained={false}
+                icon="globe"
+                title="No Countries"
+                description="No matching countries."
+              />
             ) : (
               filteredCountries.map((country) => {
                 const selected = country.iso2 === effectiveIso2;
@@ -241,6 +247,7 @@ export function MasterGeoPanel({
                     }}
                     className="flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors"
                     style={{
+                      minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                       borderColor: selected
                         ? 'var(--token-semantic-colors-accent)'
                         : 'var(--token-semantic-colors-border-light)',
@@ -299,6 +306,8 @@ export function MasterGeoPanel({
           <div className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
             {filteredStates.length === 0 ? (
               <EmptyState
+                compact
+                contained={false}
                 icon="map"
                 title="No States"
                 description={`No state list returned for ${effectiveIso2}.`}
@@ -313,6 +322,7 @@ export function MasterGeoPanel({
                     onClick={() => setSelectedStateCode(st.stateCode)}
                     className="flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition-colors"
                     style={{
+                      minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                       borderColor: selected
                         ? 'var(--token-semantic-colors-accent)'
                         : 'var(--token-semantic-colors-border-light)',
@@ -365,6 +375,8 @@ export function MasterGeoPanel({
           <div className="max-h-96 space-y-1.5 overflow-y-auto pr-1">
             {filteredCities.length === 0 ? (
               <EmptyState
+                compact
+                contained={false}
                 icon="map-pin"
                 title="No Cities"
                 description={
@@ -378,7 +390,10 @@ export function MasterGeoPanel({
                 <div
                   key={`${city.countryIso2}-${city.stateCode}-${city.name}`}
                   className="flex items-center justify-between rounded-xl border px-3 py-2"
-                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                  style={{
+                    minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                    borderColor: 'var(--token-semantic-colors-border-light)',
+                  }}
                 >
                   <div>
                     <Typography variant="body" weight="semibold" color="textPrimary">

@@ -1,7 +1,8 @@
-"use client";
+'use client';
 
 import React from 'react';
 import Link from 'next/link';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 
 export type BusinessTabKey =
   | 'overview'
@@ -23,46 +24,57 @@ interface BusinessNavTabsProps {
   activeTab: BusinessTabKey;
 }
 
-const TABS: { key: BusinessTabKey; label: string; href: (id: string) => string; icon: string }[] = [
-  { key: 'details', label: 'Details & KYC', href: (id) => `/vendor/businesses/${id}`, icon: '🏢' },
-  { key: 'overview', label: 'Overview', href: (id) => `/vendor/businesses/${id}/overview`, icon: '📊' },
-  { key: 'services', label: 'Services & Pricing', href: (id) => `/vendor/businesses/${id}/services`, icon: '🏷️' },
-  { key: 'availability', label: 'Availability & Slots', href: (id) => `/vendor/businesses/${id}/availability`, icon: '📆' },
-  { key: 'media', label: 'Photos & Media', href: (id) => `/vendor/businesses/${id}/media`, icon: '📸' },
-  { key: 'offers', label: 'Special Offers', href: (id) => `/vendor/businesses/${id}/offers`, icon: '🎁' },
-  { key: 'bookings', label: 'Booking Requests', href: (id) => `/vendor/businesses/${id}/bookings`, icon: '📅' },
-  { key: 'reservations', label: 'Reservations', href: (id) => `/vendor/businesses/${id}/reservations`, icon: '🎫' },
-  { key: 'leads', label: 'Leads', href: (id) => `/vendor/businesses/${id}/leads`, icon: '📞' },
-  { key: 'inbox', label: 'Inbox', href: (id) => `/vendor/businesses/${id}/inbox`, icon: '💬' },
-  { key: 'reviews', label: 'Reviews', href: (id) => `/vendor/businesses/${id}/reviews`, icon: '⭐' },
-  { key: 'campaigns', label: 'Ads & Campaigns', href: (id) => `/vendor/businesses/${id}/campaigns`, icon: '🚀' },
-  { key: 'analytics', label: 'Analytics', href: (id) => `/vendor/businesses/${id}/analytics`, icon: '📈' },
+const TABS: {
+  key: BusinessTabKey;
+  label: string;
+  href: (id: string) => string;
+  icon: AppIconName;
+}[] = [
+  { key: 'details', label: 'Details & KYC', href: (id) => `/vendor/businesses/${id}`, icon: 'building' },
+  { key: 'overview', label: 'Overview', href: (id) => `/vendor/businesses/${id}/overview`, icon: 'bar-chart-2' },
+  { key: 'services', label: 'Services', href: (id) => `/vendor/businesses/${id}/services`, icon: 'tag' },
+  { key: 'availability', label: 'Availability', href: (id) => `/vendor/businesses/${id}/availability`, icon: 'calendar' },
+  { key: 'media', label: 'Media', href: (id) => `/vendor/businesses/${id}/media`, icon: 'image' },
+  { key: 'offers', label: 'Offers', href: (id) => `/vendor/businesses/${id}/offers`, icon: 'gift' },
+  { key: 'bookings', label: 'Bookings', href: (id) => `/vendor/businesses/${id}/bookings`, icon: 'inbox' },
+  { key: 'reservations', label: 'Reservations', href: (id) => `/vendor/businesses/${id}/reservations`, icon: 'ticket' },
+  { key: 'leads', label: 'Leads', href: (id) => `/vendor/businesses/${id}/leads`, icon: 'users' },
+  { key: 'inbox', label: 'Inbox', href: (id) => `/vendor/businesses/${id}/inbox`, icon: 'mail' },
+  { key: 'reviews', label: 'Reviews', href: (id) => `/vendor/businesses/${id}/reviews`, icon: 'star' },
+  { key: 'campaigns', label: 'Campaigns', href: (id) => `/vendor/businesses/${id}/campaigns`, icon: 'trending-up' },
+  { key: 'analytics', label: 'Analytics', href: (id) => `/vendor/businesses/${id}/analytics`, icon: 'pie-chart' },
 ];
 
 export function BusinessNavTabs({ businessId, activeTab }: BusinessNavTabsProps) {
   return (
     <div
-      className="overflow-x-auto border-b scrollbar-none"
-      style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+      className="border-b pb-2"
+      style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
     >
-      <nav className="flex min-w-max space-x-1 pb-2">
+      <nav aria-label="Business sections" className="chip-scroll-strip">
         {TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           return (
             <Link
               key={tab.key}
               href={tab.href(businessId)}
-              className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors"
+              aria-current={isActive ? 'page' : undefined}
+              className="shrink-0 snap-start inline-flex items-center whitespace-nowrap font-semibold transition-colors"
               style={{
+                minHeight: 'var(--token-semantic-sizes-control-md)',
+                paddingInline: 'var(--token-primitive-spacing-3)',
+                gap: 'var(--token-primitive-spacing-1-5)',
+                borderRadius: 'var(--token-semantic-radii-pill)',
+                fontSize: 'var(--token-semantic-typography-caption-size)',
                 backgroundColor: isActive
-                  ? 'var(--token-semantic-colors-accent)'
-                  : 'transparent',
+                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  : 'var(--token-semantic-colors-surface-sunken)',
                 color: isActive
-                  ? 'var(--token-semantic-colors-accent-on)'
+                  ? 'var(--token-semantic-colors-interaction-on-primary)'
                   : 'var(--token-semantic-colors-text-secondary)',
               }}
             >
-              <span>{tab.icon}</span>
+              <AppIcon name={tab.icon} size={14} />
               <span>{tab.label}</span>
             </Link>
           );

@@ -1,164 +1,259 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { adminApi } from '@/api/admin';
-import {
-  Table,
-  TableHeader,
-  TableRow,
-  TableHead,
-  TableBody,
-  TableCell,
-} from '@/design-system/components/Table';
-import { Button } from '@/design-system/components/Button';
+import React, { useCallback, useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { localAdminApi } from '@/api/admin';
+import { formatDate } from '@/lib/formatters';
+import { showConfirmDialog } from '@/stores/dialog.store';
+import { showToast } from '@/stores/toast.store';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
-import { Card } from '@/design-system/components/Card';
-import type { BusinessReview } from '@/types/api';
+import { Button } from '@/design-system/components/Button';
+import {
+  ChipFilterStrip,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
+import { Typography } from '@/design-system/components/Typography';
 
-interface ReviewReport {
+interface ReviewReportRow {
   id: string;
   reviewId: string;
-  reason: string;
-  status: string;
-  createdAt: string;
+  reason?: string;
+  status?: string;
+  createdAt?: string;
   reportedBy?: string;
-  review?: BusinessReview;
+  businessName?: string;
+  review?: { comment?: string; rating?: number } | null;
 }
 
+type ReportStatusFilter = 'pending' | 'dismissed' | 'ALL';
+
 export default function ReviewReportsPage() {
-  const [reports, setReports] = useState<ReviewReport[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState<ReportStatusFilter>('pending');
+  const [page, setPage] = useState(1);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    async function load() {
+  const reportsQuery = useQuery({
+    queryKey: ['admin', 'reviewReports', { statusFilter, page }],
+    queryFn: async ({ signal }) =>
+      localAdminApi.getReviewReports({ status: statusFilter, page, limit: 20, signal }),
+    placeholderData: keepPreviousData,
+  });
+
+  const reports = (reportsQuery.data?.data ?? []) as unknown as ReviewReportRow[];
+  const pagination = reportsQuery.data?.pagination;
+
+  const handleDismiss = useCallback(
+    async (reportId: string) => {
+      setBusyId(reportId);
       try {
-        const response = await adminApi.getReviewReports();
-        if (!active) return;
-        const data =
-          response && typeof response === 'object' && 'data' in response
-            ? (response as { data: unknown }).data
-            : response;
-        setReports(Array.isArray(data) ? (data as ReviewReport[]) : []);
-      } catch (error) {
-        console.error('Failed to load review reports:', error);
+        await localAdminApi.dismissReviewReport(reportId);
+        showToast.info('Dismissed', 'Review flag marked as dismissed.');
+        void reportsQuery.refetch();
+      } catch (err: unknown) {
+        showToast.error(
+          'Action Failed',
+          err instanceof Error ? err.message : 'Unable to dismiss report.',
+        );
       } finally {
-        if (active) setLoading(false);
+        setBusyId(null);
       }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, []);
+    },
+    [reportsQuery],
+  );
 
-  const handleDismiss = async (reportId: string) => {
-    try {
-      await adminApi.dismissReviewReport(reportId);
-      setReports(prev => prev.filter(r => r.id !== reportId));
-    } catch (error) {
-      console.error('Failed to dismiss report:', error);
-    }
-  };
+  const handleDelete = useCallback(
+    (reviewId: string, reportId: string) => {
+      showConfirmDialog({
+        title: 'Remove Reported Review?',
+        message: 'This permanently hides/removes the flagged review from public listings.',
+        confirmLabel: 'Remove Review',
+        destructive: true,
+        onConfirm: async () => {
+          setBusyId(reportId);
+          try {
+            await localAdminApi.deleteReview(reviewId);
+            showToast.success('Removed', 'Reported review removed.');
+            void reportsQuery.refetch();
+          } catch (err: unknown) {
+            showToast.error(
+              'Action Failed',
+              err instanceof Error ? err.message : 'Unable to delete review.',
+            );
+          } finally {
+            setBusyId(null);
+          }
+        },
+      });
+    },
+    [reportsQuery],
+  );
 
-  const handleDelete = async (reviewId: string, reportId: string) => {
-    if (!confirm('Are you sure you want to delete this reported review from public view?')) return;
-    try {
-      await adminApi.deleteReview(reviewId);
-      setReports(prev => prev.filter(r => r.id !== reportId));
-    } catch (error) {
-      console.error('Failed to delete review:', error);
-    }
-  };
+  const columns = useMemo<ResponsiveColumn<ReviewReportRow>[]>(
+    () => [
+      {
+        key: 'date',
+        header: 'Reported',
+        renderCell: (report) => (
+          <span className="whitespace-nowrap text-xs text-secondary">
+            {report.createdAt ? formatDate(report.createdAt) : '—'}
+          </span>
+        ),
+      },
+      {
+        key: 'reason',
+        header: 'Dispute Reason',
+        renderCell: (report) => (
+          <div className="min-w-0">
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              {report.reason || 'Policy violation'}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" className="truncate block">
+              Review: {report.reviewId.slice(-8)}
+              {report.review?.comment ? ` · "${report.review.comment}"` : ''}
+            </Typography>
+          </div>
+        ),
+      },
+      {
+        key: 'reporter',
+        header: 'Reporter',
+        hideBelowLg: true,
+        renderCell: (report) => (
+          <span className="text-xs text-secondary">{report.reportedBy || 'Host Partner'}</span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        renderCell: (report) => {
+          const upper = String(report.status || 'PENDING').toUpperCase();
+          return (
+            <Badge variant={upper === 'DISMISSED' ? 'neutral' : 'warning'} size="sm">
+              {upper}
+            </Badge>
+          );
+        },
+      },
+      {
+        key: 'actions',
+        header: 'Actions',
+        align: 'right',
+        renderCell: (report) => (
+          <div className="flex flex-wrap justify-end gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busyId === report.id}
+              onClick={() => void handleDismiss(report.id)}
+            >
+              Dismiss
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              disabled={busyId === report.id}
+              onClick={() => handleDelete(report.reviewId, report.id)}
+            >
+              Remove Review
+            </Button>
+          </div>
+        ),
+      },
+    ],
+    [busyId, handleDismiss, handleDelete],
+  );
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div>
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-muted text-secondary text-xs font-bold uppercase tracking-wider mb-2">
-          Community Trust &amp; Moderation
-        </div>
-        <h1 className="text-3xl font-extrabold text-primary">
-          Reported Reviews &amp; Disputes
-        </h1>
-        <p className="text-sm text-secondary mt-1">
-          Review community flags, competitor disputes, and inappropriate traveler feedback.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Community Trust"
+        title="Reported Reviews"
+        subtitle="Review community flags, competitor disputes, and inappropriate traveler feedback."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => void reportsQuery.refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      {loading ? (
-        <Card className="animate-pulse h-64 bg-surface-muted" />
-      ) : (
-        <Card className="overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Report Date</TableHead>
-                <TableHead>Dispute Reason</TableHead>
-                <TableHead>Review Reference</TableHead>
-                <TableHead>Reported By</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {reports.map(report => (
-                <TableRow key={report.id}>
-                  <TableCell className="text-xs text-secondary whitespace-nowrap">
-                    {new Date(report.createdAt).toLocaleDateString()}
-                  </TableCell>
+      <ChipFilterStrip<ReportStatusFilter>
+        ariaLabel="Review report status filter"
+        options={[
+          { key: 'pending', label: 'Pending' },
+          { key: 'dismissed', label: 'Dismissed' },
+          { key: 'ALL', label: 'All' },
+        ]}
+        activeKey={statusFilter}
+        onChange={(next) => {
+          setStatusFilter(next);
+          setPage(1);
+        }}
+      />
 
-                  <TableCell className="max-w-xs">
-                    <p className="text-xs font-medium text-primary">
-                      {report.reason}
-                    </p>
-                  </TableCell>
-
-                  <TableCell className="font-mono text-xs font-bold text-primary">
-                    {report.reviewId}
-                  </TableCell>
-
-                  <TableCell className="text-xs text-secondary">
-                    {report.reportedBy || 'Host Partner'}
-                  </TableCell>
-
-                  <TableCell>
-                    <Badge variant="warning" className="text-xs">
-                      {report.status || 'PENDING'}
-                    </Badge>
-                  </TableCell>
-
-                  <TableCell className="text-right space-x-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleDismiss(report.id)}
-                      className="text-xs"
-                    >
-                      Dismiss Flag
-                    </Button>
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleDelete(report.reviewId, report.id)}
-                      className="text-xs"
-                    >
-                      Remove Review
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-
-              {reports.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={6} className="text-center py-12 text-xs text-secondary">
-                    No pending review dispute reports in queue.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </Card>
-      )}
+      <ResponsiveDataView<ReviewReportRow>
+        items={reports}
+        getRowKey={(r) => r.id}
+        columns={columns}
+        isLoading={reportsQuery.isLoading}
+        onRetry={() => void reportsQuery.refetch()}
+        tableAriaLabel="Reported reviews moderation queue"
+        emptyState={{
+          icon: 'flag',
+          title: 'No Review Disputes',
+          description: 'No review reports match the selected status filter.',
+        }}
+        pagination={
+          pagination
+            ? {
+                page: pagination.page,
+                totalPages: pagination.totalPages,
+                totalItems: pagination.total,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
+        renderMobileRow={(report) => {
+          const upper = String(report.status || 'PENDING').toUpperCase();
+          return {
+            title: report.reason || 'Policy violation',
+            subtitle: `Review #${report.reviewId.slice(-8)} · ${report.reportedBy || 'Host Partner'}`,
+            meta: report.createdAt ? formatDate(report.createdAt) : undefined,
+            status: (
+              <Badge variant={upper === 'DISMISSED' ? 'neutral' : 'warning'} size="sm">
+                {upper}
+              </Badge>
+            ),
+            actions: (
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busyId === report.id}
+                  onClick={() => void handleDismiss(report.id)}
+                >
+                  Dismiss
+                </Button>
+                <Button
+                  size="sm"
+                  variant="danger"
+                  disabled={busyId === report.id}
+                  onClick={() => handleDelete(report.reviewId, report.id)}
+                >
+                  Remove
+                </Button>
+              </div>
+            ),
+          };
+        }}
+      />
     </div>
   );
 }

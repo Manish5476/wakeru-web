@@ -185,6 +185,8 @@ export function EmptyState({
   onAction,
   secondaryActionLabel,
   onSecondaryAction,
+  contained = false,
+  compact = false,
   className = '',
 }: {
   icon?: string;
@@ -194,52 +196,80 @@ export function EmptyState({
   onAction?: () => void;
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
+  contained?: boolean;
+  compact?: boolean;
   className?: string;
 }) {
   const isEmoji = icon && !/^[a-z0-9-]+$/i.test(icon);
+  const avatarSize = compact
+    ? 'var(--token-semantic-sizes-avatar-md)'
+    : 'var(--token-semantic-sizes-avatar-lg)';
 
-  return (
-    <Card variant="outlined" padding="xl" className={`text-center ${className}`}>
-      <div className="flex flex-col items-center mx-auto max-w-md" style={{ gap: 'var(--token-primitive-spacing-3)' }}>
-        <div
-          className="inline-flex items-center justify-center rounded-full border"
-          style={{
-            width: 'var(--token-semantic-sizes-avatar-xl)',
-            height: 'var(--token-semantic-sizes-avatar-xl)',
-            backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-            color: 'var(--token-semantic-colors-interaction-primary-default)',
-          }}
-        >
-          {isEmoji ? (
-            <span className="text-2xl">{icon}</span>
-          ) : (
-            <AppIcon name={icon} size={28} />
-          )}
-        </div>
+  const body = (
+    <div
+      className={`flex w-full flex-col items-center justify-center text-center ${className}`}
+      style={{
+        paddingBlock: compact ? 'var(--token-primitive-spacing-5)' : 'var(--token-primitive-spacing-8)',
+        paddingInline: 'var(--token-semantic-spacing-card-padding)',
+        gap: 'var(--token-primitive-spacing-2-5)',
+      }}
+    >
+      <div
+        className="inline-flex items-center justify-center rounded-full border"
+        style={{
+          width: avatarSize,
+          height: avatarSize,
+          backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          color: 'var(--token-semantic-colors-interaction-primary-default)',
+        }}
+      >
+        {isEmoji ? (
+          <span style={{ fontSize: 'var(--token-primitive-font-size-lg)' }}>{icon}</span>
+        ) : (
+          <AppIcon name={icon} size={compact ? 18 : 22} />
+        )}
+      </div>
 
+      <div className="max-w-lg" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--token-primitive-spacing-1)' }}>
         <Typography variant="h3" weight="bold" color="textPrimary" align="center">
           {title}
         </Typography>
-        <Typography variant="bodySm" color="textSecondary" align="center">
+        <Typography variant="caption" color="textSecondary" align="center">
           {description}
         </Typography>
-
-        {actionLabel || secondaryActionLabel ? (
-          <div className="flex flex-wrap items-center justify-center pt-2" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
-            {actionLabel && onAction ? (
-              <Button variant="primary" size="md" onClick={onAction}>
-                {actionLabel}
-              </Button>
-            ) : null}
-            {secondaryActionLabel && onSecondaryAction ? (
-              <Button variant="outline" size="md" onClick={onSecondaryAction}>
-                {secondaryActionLabel}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
       </div>
+
+      {actionLabel || secondaryActionLabel ? (
+        <div
+          className="flex flex-wrap items-center justify-center"
+          style={{
+            paddingTop: 'var(--token-primitive-spacing-1)',
+            gap: 'var(--token-primitive-spacing-2)',
+          }}
+        >
+          {actionLabel && onAction ? (
+            <Button variant="primary" size={compact ? 'sm' : 'md'} onClick={onAction}>
+              {actionLabel}
+            </Button>
+          ) : null}
+          {secondaryActionLabel && onSecondaryAction ? (
+            <Button variant="outline" size={compact ? 'sm' : 'md'} onClick={onSecondaryAction}>
+              {secondaryActionLabel}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+
+  if (!contained) {
+    return body;
+  }
+
+  return (
+    <Card variant="outlined" padding={compact ? 'sm' : 'md'} className="w-full text-center">
+      {body}
     </Card>
   );
 }

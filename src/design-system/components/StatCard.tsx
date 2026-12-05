@@ -14,6 +14,7 @@ export interface StatCardProps {
   trend?: { value: number; isPositive: boolean };
   icon?: React.ReactNode;
   variant?: StatCardVariant;
+  compact?: boolean;
   onClick?: () => void;
   className?: string;
 }
@@ -64,15 +65,16 @@ export function StatCard({
   trend,
   icon,
   variant = 'default',
+  compact = false,
   onClick,
   className = '',
 }: StatCardProps) {
   const meta = VARIANT_CONFIG[variant] || VARIANT_CONFIG.default;
 
   const iconWrapStyle: CSSProperties = {
-    width: 'var(--token-semantic-sizes-avatar-md)',
-    height: 'var(--token-semantic-sizes-avatar-md)',
-    borderRadius: 'var(--token-semantic-radii-card)',
+    width: compact ? 'var(--token-semantic-sizes-avatar-sm)' : 'var(--token-semantic-sizes-avatar-md)',
+    height: compact ? 'var(--token-semantic-sizes-avatar-sm)' : 'var(--token-semantic-sizes-avatar-md)',
+    borderRadius: 'var(--token-semantic-radii-control)',
     backgroundColor: meta.iconBg,
     color: meta.iconColor,
     borderWidth: 'var(--token-semantic-borders-default)',
@@ -83,12 +85,18 @@ export function StatCard({
   return (
     <GlassCard
       variant="prominent"
-      padding="lg"
+      padding={compact ? 'sm' : 'lg'}
       interactive={Boolean(onClick)}
       onClick={onClick}
       className={`relative group ${className}`}
     >
-      <div className="flex items-center justify-between gap-3 mb-3">
+      <div
+        className="flex items-center justify-between"
+        style={{
+          gap: 'var(--token-primitive-spacing-2)',
+          marginBottom: compact ? 'var(--token-primitive-spacing-1-5)' : 'var(--token-primitive-spacing-3)',
+        }}
+      >
         <Typography variant="overline" color="textSecondary" truncate>
           {title}
         </Typography>
@@ -99,25 +107,39 @@ export function StatCard({
         ) : null}
       </div>
 
-      <div className="flex items-baseline gap-2 mb-1">
+      <div className="flex items-baseline" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
         {typeof amount === 'number' ? (
           <AmountDisplay
             amount={amount}
             currency={currency}
-            size="xl"
+            size={compact ? 'md' : 'xl'}
             color={meta.textColor}
           />
         ) : (
-          <Typography variant="h1" weight="extrabold" style={{ color: meta.textColor }}>
+          <span
+            className="font-bold truncate"
+            style={{
+              color: meta.textColor,
+              fontSize: compact
+                ? 'var(--token-semantic-typography-currency-size)'
+                : 'var(--token-semantic-typography-heading-sm-size)',
+              lineHeight: 'var(--token-primitive-line-height-tight)',
+              fontVariantNumeric: 'var(--token-semantic-typography-currency-variant)',
+            }}
+          >
             {amount}
-          </Typography>
+          </span>
         )}
       </div>
 
       {subtitle || trend ? (
         <div
-          className="flex items-center justify-between text-xs mt-2 pt-2 border-t"
-          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+          className="flex items-center justify-between text-xs border-t"
+          style={{
+            borderColor: 'var(--token-semantic-colors-border-subtle)',
+            marginTop: compact ? 'var(--token-primitive-spacing-1-5)' : 'var(--token-primitive-spacing-2)',
+            paddingTop: compact ? 'var(--token-primitive-spacing-1-5)' : 'var(--token-primitive-spacing-2)',
+          }}
         >
           {subtitle ? (
             <Typography variant="caption" color="textSecondary" truncate>
@@ -128,11 +150,13 @@ export function StatCard({
           )}
           {trend ? (
             <span
-              className="rounded-full px-2 py-0.5 font-semibold"
+              className="rounded-full font-semibold shrink-0"
               style={{
                 backgroundColor: meta.badgeBg,
                 color: meta.badgeColor,
                 fontSize: 'var(--token-semantic-typography-2xs-size)',
+                paddingInline: 'var(--token-primitive-spacing-2)',
+                paddingBlock: 'var(--token-primitive-spacing-0-5)',
               }}
             >
               {trend.isPositive ? '↑' : '↓'} {Math.abs(trend.value)}%
@@ -141,6 +165,121 @@ export function StatCard({
         </div>
       ) : null}
     </GlassCard>
+  );
+}
+
+export type KpiTone = StatCardVariant | 'neutral' | 'accent';
+
+export interface KpiStripItem {
+  key?: string;
+  label: string;
+  value: string | number;
+  detail?: string;
+  hint?: string;
+  icon?: React.ReactNode;
+  variant?: StatCardVariant;
+  tone?: KpiTone;
+  onClick?: () => void;
+}
+
+const KPI_TONE_COLOR: Record<KpiTone, string> = {
+  default: 'var(--token-semantic-colors-text-primary)',
+  neutral: 'var(--token-semantic-colors-text-primary)',
+  accent: 'var(--token-semantic-colors-accent)',
+  success: 'var(--token-semantic-colors-feedback-success-text)',
+  warning: 'var(--token-semantic-colors-feedback-warning-text)',
+  danger: 'var(--token-semantic-colors-feedback-danger-text)',
+};
+
+export function KpiStrip({
+  items,
+  columnsClass = 'grid-cols-2 lg:grid-cols-4',
+  ariaLabel = 'Summary metrics',
+  className = '',
+}: {
+  items: KpiStripItem[];
+  columnsClass?: string;
+  ariaLabel?: string;
+  className?: string;
+}) {
+  return (
+    <section
+      aria-label={ariaLabel}
+      className={`grid ${columnsClass} ${className}`}
+      style={{ gap: 'var(--token-semantic-spacing-list-gap)' }}
+    >
+      {items.map((item) => {
+        const tone = item.tone ?? item.variant ?? 'default';
+        const subtext = item.detail ?? item.hint;
+        return (
+          <div
+            key={item.key || item.label}
+            className="min-w-0 border transition-colors"
+            style={{
+              borderRadius: 'var(--token-semantic-radii-card)',
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              padding: 'var(--token-semantic-spacing-card-padding)',
+            }}
+            onClick={item.onClick}
+            role={item.onClick ? 'button' : undefined}
+            tabIndex={item.onClick ? 0 : undefined}
+            onKeyDown={
+              item.onClick
+                ? (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      item.onClick?.();
+                    }
+                  }
+                : undefined
+            }
+          >
+            <div className="flex items-center justify-between" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
+              <span
+                className="truncate font-semibold uppercase"
+                style={{
+                  fontSize: 'var(--token-semantic-typography-overline-size)',
+                  letterSpacing: 'var(--token-primitive-letter-spacing-label)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                {item.label}
+              </span>
+              {item.icon ? (
+                <span className="shrink-0" style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+                  {item.icon}
+                </span>
+              ) : null}
+            </div>
+            <p
+              className="truncate font-bold"
+              style={{
+                marginTop: 'var(--token-primitive-spacing-1)',
+                color: KPI_TONE_COLOR[tone],
+                fontSize: 'var(--token-semantic-typography-currency-size)',
+                lineHeight: 'var(--token-primitive-line-height-tight)',
+                fontVariantNumeric: 'var(--token-semantic-typography-currency-variant)',
+              }}
+            >
+              {item.value}
+            </p>
+            {subtext ? (
+              <p
+                className="truncate"
+                style={{
+                  marginTop: 'var(--token-primitive-spacing-0-5)',
+                  color: 'var(--token-semantic-colors-text-tertiary)',
+                  fontSize: 'var(--token-semantic-typography-caption-size)',
+                }}
+              >
+                {subtext}
+              </p>
+            ) : null}
+          </div>
+        );
+      })}
+    </section>
   );
 }
 

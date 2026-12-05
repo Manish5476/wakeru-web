@@ -147,6 +147,18 @@ export function Modal({
         maxHeight: '90dvh',
       }}
     >
+      {variant !== 'center' ? (
+        <div
+          aria-hidden="true"
+          className="mx-auto shrink-0 rounded-full sm:hidden"
+          style={{
+            width: 'var(--token-primitive-spacing-10)',
+            height: 'var(--token-primitive-spacing-1)',
+            marginTop: 'var(--token-primitive-spacing-2)',
+            backgroundColor: 'var(--token-semantic-colors-border-strong)',
+          }}
+        />
+      ) : null}
       {(title || description || dismissible) && (
         <div
           className="flex items-start justify-between border-b shrink-0"

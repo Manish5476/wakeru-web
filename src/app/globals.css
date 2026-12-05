@@ -16,69 +16,33 @@ html {
 }
 
 [data-shell="admin-command-center"] {
-  color-scheme: light;
   overflow-x: clip;
-  font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--token-semantic-typography-body-family);
   background-color: var(--token-semantic-colors-surface-background);
   color: var(--token-semantic-colors-text-primary);
-  scrollbar-color: #d3cac3 #f5f2ef;
+  scrollbar-color: var(--token-semantic-colors-border-strong) var(--token-semantic-colors-surface-sunken);
   scrollbar-width: thin;
+}
 
-  --token-semantic-typography-body-family: inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --token-semantic-typography-display-family: inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --token-component-typography-heading-family: var(--token-semantic-typography-display-family);
-  --token-primitive-font-size-xs: 0.75rem;
-  --token-primitive-font-size-sm: 0.8125rem;
-  --token-primitive-font-size-base: 0.875rem;
-  --token-primitive-font-size-lg: 1rem;
-  --token-primitive-font-size-xl: 1.125rem;
-  --token-primitive-font-size-2xl: 1.25rem;
-  --token-primitive-font-size-3xl: 1.5rem;
-  --token-primitive-font-size-4xl: 1.75rem;
-  --token-semantic-spacing-card-padding: 1rem;
-  --token-semantic-colors-surface-canvas: #f8f6f4;
-  --token-semantic-colors-surface-background: #f8f6f4;
-  --token-semantic-colors-surface-raised: #fff;
-  --token-semantic-colors-surface-sunken: #f5f2ef;
-  --token-semantic-colors-surface-overlay: #fff;
-  --token-semantic-colors-text-primary: #292521;
-  --token-semantic-colors-text-secondary: #756d67;
-  --token-semantic-colors-text-tertiary: #918880;
-  --token-semantic-colors-text-brand: #e85a24;
-  --token-semantic-colors-text-link: #d94d19;
-  --token-semantic-colors-border-subtle: #eee9e5;
-  --token-semantic-colors-border-light: #e9e2dc;
-  --token-semantic-colors-border-default: #e1d9d2;
-  --token-semantic-colors-border-strong: #d1c7bf;
-  --token-semantic-colors-border-focus: #ee6a37;
-  --token-semantic-colors-business-accent: #ed5a22;
-  --token-semantic-colors-business-on-accent: #fff;
-  --token-semantic-colors-interaction-primary: #ed5a22;
-  --token-semantic-colors-interaction-primary-default: #ed5a22;
-  --token-semantic-colors-interaction-primary-hover: #d94d19;
-  --token-semantic-colors-interaction-primary-active: #c94314;
-  --token-semantic-colors-interaction-primary-foreground: #fff;
-  --token-semantic-colors-interaction-on-primary: #fff;
-  --token-semantic-colors-interaction-primary-soft: #ffebe2;
-  --token-semantic-colors-interaction-secondary-default: #f5f2ef;
-  --token-semantic-colors-interaction-secondary-foreground: #292521;
-  --token-semantic-colors-focus-ring: #ed5a22;
-  --token-semantic-colors-skeleton-base: #eee9e5;
-  --token-semantic-colors-skeleton-shimmer: #f8f6f4;
-  --token-component-colors-button-primary-background: #ed5a22;
-  --token-component-colors-button-primary-background-hover: #d94d19;
-  --token-component-colors-button-primary-background-active: #c94314;
-  --token-component-colors-button-primary-text: #fff;
-  --token-component-colors-button-primary-focus-ring: #ed5a22;
-  --token-component-colors-button-secondary-background: #f5f2ef;
-  --token-component-colors-button-secondary-text: #292521;
-  --token-component-colors-button-secondary-border: #e1d9d2;
-  --token-component-colors-input-background: #fff;
-  --token-component-colors-input-text: #292521;
-  --token-component-colors-input-border: #d1c7bf;
-  --token-component-colors-input-focus: #ed5a22;
-  --token-component-colors-card-background: #fff;
-  --token-component-colors-card-border: #eee9e5;
+[data-density="compact"] .compact-title {
+  font-size: var(--token-semantic-typography-heading-sm-size);
+  line-height: var(--token-primitive-line-height-snug);
+}
+
+[data-density="compact"] .compact-section-title {
+  font-size: var(--token-semantic-typography-heading-md-size);
+  line-height: var(--token-primitive-line-height-snug);
+}
+
+[data-density="compact"] .compact-stat-value {
+  font-size: var(--token-semantic-typography-currency-size);
+  line-height: var(--token-primitive-line-height-tight);
+  font-variant-numeric: var(--token-semantic-typography-currency-variant);
+}
+
+[data-density="compact"] .compact-card {
+  padding: var(--token-semantic-spacing-card-padding);
+  border-radius: var(--token-semantic-radii-card);
 }
 
 .admin-command-center .text-primary {
@@ -127,164 +91,56 @@ html {
   border-color: var(--token-semantic-colors-border-strong);
 }
 
-.admin-command-center table thead th {
+[data-density="compact"] table thead th {
   position: sticky;
   top: 0;
-  z-index: 1;
-  height: 2.75rem;
-  padding-inline: 0.875rem;
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
+  z-index: var(--token-semantic-z-index-raised);
+  height: var(--token-primitive-size-compact-table-head);
+  padding-inline: var(--token-primitive-spacing-3);
+  font-size: var(--token-semantic-typography-overline-size);
+  letter-spacing: var(--token-primitive-letter-spacing-label);
   text-transform: uppercase;
+  background-color: var(--token-semantic-colors-surface-sunken);
 }
 
-.admin-command-center main .text-4xl {
-  font-size: 1.75rem !important;
+[data-density="compact"] table tbody td {
+  padding: var(--token-primitive-spacing-2) var(--token-primitive-spacing-3);
+  font-size: var(--token-semantic-typography-caption-size);
 }
 
-.admin-command-center main .text-3xl {
-  font-size: 1.5rem !important;
-}
-
-.admin-command-center main .text-2xl {
-  font-size: 1.25rem !important;
-}
-
-.admin-command-center main .text-xl {
-  font-size: 1.125rem !important;
-}
-
-.admin-command-center main .text-lg {
-  font-size: 1rem !important;
-}
-
-.admin-command-center main .text-base {
-  font-size: 0.875rem !important;
-}
-
-.admin-command-center main .text-sm {
-  font-size: 0.8125rem !important;
-}
-
-.admin-command-center table tbody td {
-  padding: 0.7rem 0.875rem;
-  font-size: 0.75rem;
-}
-
-.admin-command-center table tbody td .text-sm {
-  font-size: 0.8125rem;
+[data-density="compact"] {
+  font-size: var(--token-semantic-typography-body-size);
 }
 
 .admin-command-center * {
-  scrollbar-color: #d3cac3 #f5f2ef;
+  scrollbar-color: var(--token-semantic-colors-border-strong) var(--token-semantic-colors-surface-sunken);
   scrollbar-width: thin;
 }
 
 .admin-mobile-drawer::backdrop {
-  background: rgb(41 37 33 / 28%);
-  backdrop-filter: blur(2px);
+  background: var(--token-component-colors-sheet-backdrop);
+  backdrop-filter: blur(var(--token-primitive-blur-sm));
 }
 
 .vendor-portal-theme {
-  color-scheme: light;
   overflow-x: clip;
   accent-color: var(--token-semantic-colors-interaction-primary-default);
   font-family: var(--token-semantic-typography-body-family);
-
-  --token-semantic-typography-body-family: inter, "avenir next", ui-sans-serif, system-ui, sans-serif;
-  --token-semantic-typography-display-family: "iowan old style", "palatino linotype", "book antiqua", georgia, serif;
-  --token-component-typography-heading-family: var(--token-semantic-typography-display-family);
-  --token-semantic-colors-surface-canvas: #f6f1e9;
-  --token-semantic-colors-surface-background: #f6f1e9;
-  --token-semantic-colors-surface-raised: #fffdf8;
-  --token-semantic-colors-surface-sunken: #efe8de;
-  --token-semantic-colors-surface-overlay: #fffefa;
-  --token-semantic-colors-surface-brand: #b55637;
-  --token-semantic-colors-text-primary: #182638;
-  --token-semantic-colors-text-secondary: #505b65;
-  --token-semantic-colors-text-tertiary: #777a78;
-  --token-semantic-colors-text-brand: #a64e32;
-  --token-semantic-colors-text-link: #a64e32;
-  --token-semantic-colors-border-subtle: #ebe2d7;
-  --token-semantic-colors-border-light: #e6ddd1;
-  --token-semantic-colors-border-default: #ddd2c5;
-  --token-semantic-colors-border-strong: #cbbdae;
-  --token-semantic-colors-border-focus: #b55637;
-  --token-semantic-colors-business-accent: #b55637;
-  --token-semantic-colors-business-on-accent: #fffaf3;
-  --token-semantic-colors-interaction-primary: #b55637;
-  --token-semantic-colors-interaction-primary-default: #b55637;
-  --token-semantic-colors-interaction-primary-hover: #a14a31;
-  --token-semantic-colors-interaction-primary-active: #883e2b;
-  --token-semantic-colors-interaction-primary-focus-ring: #b55637;
-  --token-semantic-colors-interaction-primary-foreground: #fffaf3;
-  --token-semantic-colors-interaction-on-primary: #fffaf3;
-  --token-semantic-colors-interaction-primary-soft: #f2dfd3;
-  --token-semantic-colors-interaction-secondary-default: #efe8de;
-  --token-semantic-colors-interaction-secondary-foreground: #182638;
-  --token-semantic-colors-focus-ring: #b55637;
-  --token-component-colors-button-primary-background: #b55637;
-  --token-component-colors-button-primary-background-hover: #a14a31;
-  --token-component-colors-button-primary-background-active: #883e2b;
-  --token-component-colors-button-primary-text: #fffaf3;
-  --token-component-colors-button-primary-focus-ring: #b55637;
-  --token-component-colors-button-secondary-background: #efe8de;
-  --token-component-colors-button-secondary-text: #182638;
-  --token-component-colors-button-secondary-border: #ddd2c5;
-  --token-component-colors-input-background: #fffdf8;
-  --token-component-colors-input-text: #182638;
-  --token-component-colors-input-border: #cbbdae;
-  --token-component-colors-input-focus: #b55637;
-  --token-component-colors-card-background: #fffdf8;
-  --token-component-colors-card-border: #ebe2d7;
 }
 
-.vendor-portal-theme[data-vendor-theme="dark"] {
-  color-scheme: dark;
+.chip-scroll-strip {
+  display: flex;
+  align-items: center;
+  gap: var(--token-primitive-spacing-1-5);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to right, transparent 0, black 8px, black calc(100% - 16px), transparent 100%);
+}
 
-  --token-semantic-colors-surface-canvas: #1b1d1b;
-  --token-semantic-colors-surface-background: #1b1d1b;
-  --token-semantic-colors-surface-raised: #242623;
-  --token-semantic-colors-surface-sunken: #20221f;
-  --token-semantic-colors-surface-overlay: #2a2c28;
-  --token-semantic-colors-surface-brand: #d17a58;
-  --token-semantic-colors-text-primary: #f4ede2;
-  --token-semantic-colors-text-secondary: #c8c0b4;
-  --token-semantic-colors-text-tertiary: #96938b;
-  --token-semantic-colors-text-brand: #e29a78;
-  --token-semantic-colors-text-link: #e29a78;
-  --token-semantic-colors-border-subtle: #343631;
-  --token-semantic-colors-border-light: #3a3c36;
-  --token-semantic-colors-border-default: #484941;
-  --token-semantic-colors-border-strong: #5b5b51;
-  --token-semantic-colors-border-focus: #d17a58;
-  --token-semantic-colors-business-accent: #d17a58;
-  --token-semantic-colors-business-on-accent: #211713;
-  --token-semantic-colors-interaction-primary: #d17a58;
-  --token-semantic-colors-interaction-primary-default: #d17a58;
-  --token-semantic-colors-interaction-primary-hover: #df8d6b;
-  --token-semantic-colors-interaction-primary-active: #e69b79;
-  --token-semantic-colors-interaction-primary-focus-ring: #d17a58;
-  --token-semantic-colors-interaction-primary-foreground: #211713;
-  --token-semantic-colors-interaction-on-primary: #211713;
-  --token-semantic-colors-interaction-primary-soft: #3b2b24;
-  --token-semantic-colors-interaction-secondary-default: #343631;
-  --token-semantic-colors-interaction-secondary-foreground: #f4ede2;
-  --token-semantic-colors-focus-ring: #d17a58;
-  --token-component-colors-button-primary-background: #d17a58;
-  --token-component-colors-button-primary-background-hover: #df8d6b;
-  --token-component-colors-button-primary-background-active: #e69b79;
-  --token-component-colors-button-primary-text: #211713;
-  --token-component-colors-button-primary-focus-ring: #d17a58;
-  --token-component-colors-button-secondary-background: #343631;
-  --token-component-colors-button-secondary-text: #f4ede2;
-  --token-component-colors-button-secondary-border: #484941;
-  --token-component-colors-input-background: #242623;
-  --token-component-colors-input-text: #f4ede2;
-  --token-component-colors-input-border: #5b5b51;
-  --token-component-colors-input-focus: #d17a58;
-  --token-component-colors-card-background: #242623;
-  --token-component-colors-card-border: #343631;
+.chip-scroll-strip::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -300,17 +156,18 @@ h1, h2, h3 { text-wrap: balance; }
 p, li { text-wrap: pretty; }
 :where(a, code) { overflow-wrap: anywhere; }
 
-.admin-command-center main h1 {
-  font-size: 1.5rem !important;
-  line-height: 1.3;
+[data-density="compact"] main h1 {
+  font-size: var(--token-semantic-typography-heading-sm-size);
+  line-height: var(--token-primitive-line-height-snug);
 }
 
-.admin-command-center main h2 {
-  font-size: 1.25rem !important;
+[data-density="compact"] main h2 {
+  font-size: var(--token-semantic-typography-heading-md-size);
+  line-height: var(--token-primitive-line-height-snug);
 }
 
-.admin-command-center main h3 {
-  font-size: 1rem !important;
+[data-density="compact"] main h3 {
+  font-size: var(--token-semantic-typography-label-size);
 }
 
 section[id],

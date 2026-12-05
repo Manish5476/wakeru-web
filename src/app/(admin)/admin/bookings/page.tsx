@@ -1,17 +1,30 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { adminApi } from '@/api/admin';
-import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/design-system/components/Table';
-import { Badge } from '@/design-system/components/Badge';
-import { Card } from '@/design-system/components/Card';
+import React, { useMemo, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { localAdminApi } from '@/api/admin';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
-import type { BookingRequest } from '@/types/api';
+import { useDebouncedValue } from '@/hooks/useDebounce';
+import { useAdminOverview } from '@/hooks/useLocal';
+import type { BookingRequest } from '@/types/local.types';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import {
+  ChipFilterStrip,
+  FilterBar,
+  PageHeader,
+  ResponsiveDataView,
+  type ResponsiveColumn,
+} from '@/design-system/components/CompactShellPrimitives';
+import { Skeleton } from '@/design-system/components/Feedback';
+import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
+import { Typography } from '@/design-system/components/Typography';
 
-type BookingFilter = 'ALL' | 'ACCEPTED' | 'REQUESTED' | 'DECLINED';
+type BookingFilter = 'ALL' | 'REQUESTED' | 'ACCEPTED' | 'DECLINED';
 
-function normalizeStatus(status: BookingRequest['status']): 'ACCEPTED' | 'REQUESTED' | 'DECLINED' {
-  const normalized = String(status).toUpperCase();
+function normalizeStatus(status?: string): 'ACCEPTED' | 'REQUESTED' | 'DECLINED' {
+  const normalized = String(status || '').toUpperCase();
   if (normalized === 'ACCEPTED' || normalized === 'CONFIRMED' || normalized === 'COMPLETED') {
     return 'ACCEPTED';
   }
@@ -21,8 +34,8 @@ function normalizeStatus(status: BookingRequest['status']): 'ACCEPTED' | 'REQUES
   return 'REQUESTED';
 }
 
-function statusLabel(status: string): string {
-  return String(status).replaceAll('_', ' ').toUpperCase();
+function statusLabel(status?: string): string {
+  return String(status || 'REQUESTED').replaceAll('_', ' ').toUpperCase();
 }
 
 function getBookingDate(booking: BookingRequest): string | null {
@@ -30,14 +43,13 @@ function getBookingDate(booking: BookingRequest): string | null {
     booking.bookingDate ||
     booking.checkInDate ||
     booking.requestedDates?.checkIn ||
-    booking.requestedDates?.date ||
     booking.startAt ||
     null;
   return value && !Number.isNaN(new Date(value).getTime()) ? value : null;
 }
 
-function formatDate(value?: string | null): string {
-  if (!value || Number.isNaN(new Date(value).getTime())) return 'Date unavailable';
+function formatShortDate(value?: string | null): string {
+  if (!value || Number.isNaN(new Date(value).getTime())) return '—';
   return new Date(value).toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
@@ -60,314 +72,352 @@ function formatPrice(booking: BookingRequest): string {
 }
 
 export default function AdminBookingsPage() {
-  const [bookings, setBookings] = useState<BookingRequest[]>([]);
-  const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<BookingFilter>('ALL');
   const [search, setSearch] = useState('');
-  const [selectedBooking, setSelectedBooking] = useState<BookingRequest | null>(null);
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
+  const [page, setPage] = useState(1);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    const fetchBookings = async () => {
-      try {
-        const res = await adminApi.getBookingQueue(1, 100);
-        if (!active) return;
-        setBookings(Array.isArray(res?.data) ? res.data : []);
-      } catch (e) {
-        console.error(e);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void fetchBookings();
-    return () => {
-      active = false;
-    };
-  }, []);
+  const overviewQuery = useAdminOverview();
+  const overview = overviewQuery.data?.data;
 
-  const filteredBookings = bookings.filter(booking => {
-    const matchesStatus = filter === 'ALL' || normalizeStatus(booking.status) === filter;
-    const searchText = [
-      booking.bookingReference,
-      booking.id,
-      booking.business?.name,
-      booking.business?.businessName,
-      booking.businessName,
-      booking.service?.serviceName,
-      booking.serviceName,
-      booking.bookingType,
-    ]
-      .filter(Boolean)
-      .join(' ')
-      .toLowerCase();
-    return matchesStatus && searchText.includes(search.trim().toLowerCase());
+  const bookingsQuery = useQuery({
+    queryKey: ['admin', 'bookings', { page, filter, debouncedSearch }],
+    queryFn: ({ signal }) =>
+      localAdminApi.getBookingQueue({
+        page,
+        limit: 20,
+        view: 'summary',
+        status: filter === 'ALL' ? undefined : filter.toLowerCase(),
+        search: debouncedSearch || undefined,
+        signal,
+      }),
+    placeholderData: keepPreviousData,
   });
 
-  const countByFilter = (target: BookingFilter) =>
-    target === 'ALL' ? bookings.length : bookings.filter(b => normalizeStatus(b.status) === target).length;
+  const detailQuery = useQuery({
+    queryKey: ['admin', 'bookingDetail', selectedId || ''],
+    queryFn: async ({ signal }) => {
+      if (!selectedId) return null;
+      const res = await localAdminApi.getBookingById(selectedId, signal);
+      return res.data ?? null;
+    },
+    enabled: Boolean(selectedId),
+  });
+
+  const bookings = useMemo(() => bookingsQuery.data?.data ?? [], [bookingsQuery.data?.data]);
+  const pagination = bookingsQuery.data?.pagination;
+  const selectedBooking =
+    detailQuery.data ?? bookings.find((b) => b.id === selectedId) ?? null;
+
+  const kpis = useMemo<KpiStripItem[]>(
+    () => [
+      {
+        label: 'Queue Total',
+        value: pagination?.total ?? bookings.length,
+        tone: 'neutral',
+      },
+      {
+        label: 'Pending Review',
+        value: overview?.pendingBookings ?? 0,
+        tone: (overview?.pendingBookings ?? 0) > 0 ? 'warning' : 'success',
+      },
+    ],
+    [pagination?.total, bookings.length, overview?.pendingBookings],
+  );
+
+  const columns = useMemo<ResponsiveColumn<BookingRequest>[]>(
+    () => [
+      {
+        key: 'ref',
+        header: 'Booking',
+        renderCell: (booking) => (
+          <div className="min-w-0">
+            <span className="font-mono text-xs font-bold text-primary">
+              {booking.bookingReference || booking.id.slice(-8)}
+            </span>
+            <Typography variant="caption" color="textSecondary" className="truncate block">
+              {booking.bookingType || 'Booking'}
+            </Typography>
+          </div>
+        ),
+      },
+      {
+        key: 'venue',
+        header: 'Business / Service',
+        renderCell: (booking) => (
+          <div className="min-w-0">
+            <Typography variant="body" weight="semibold" color="textPrimary" className="truncate">
+              {booking.business?.businessName ||
+                booking.business?.name ||
+                booking.businessName ||
+                `Business ${booking.businessId.slice(0, 8)}`}
+            </Typography>
+            <Typography variant="caption" color="textSecondary" className="truncate block">
+              {booking.service?.serviceName || booking.serviceName || 'Reservation'}
+            </Typography>
+          </div>
+        ),
+      },
+      {
+        key: 'schedule',
+        header: 'Schedule',
+        hideBelowLg: true,
+        renderCell: (booking) => (
+          <span className="whitespace-nowrap text-xs">
+            {formatShortDate(getBookingDate(booking))}
+          </span>
+        ),
+      },
+      {
+        key: 'value',
+        header: 'Value',
+        align: 'right',
+        renderCell: (booking) => (
+          <span className="whitespace-nowrap text-xs font-bold tabular-nums">
+            {formatPrice(booking)}
+          </span>
+        ),
+      },
+      {
+        key: 'status',
+        header: 'Status',
+        renderCell: (booking) => {
+          const st = normalizeStatus(booking.status);
+          return (
+            <Badge
+              variant={st === 'ACCEPTED' ? 'success' : st === 'DECLINED' ? 'danger' : 'warning'}
+              size="sm"
+            >
+              {statusLabel(booking.status)}
+            </Badge>
+          );
+        },
+      },
+    ],
+    [],
+  );
 
   return (
-    <div className="mx-auto flex h-full min-h-0 max-w-[1600px] flex-col overflow-hidden p-4 sm:p-6 lg:p-8">
-      <header className="mb-5 flex shrink-0 flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-secondary">
-            Platform operations / reservations
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">
-            Booking inquiries
-          </h1>
-          <p className="mt-1 max-w-2xl text-sm text-secondary">
-            Review reservation requests, booking details, and host decisions.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 text-xs">
-          <div className="rounded-xl border border-default bg-surface-raised px-3 py-2">
-            <span className="text-secondary">Total bookings</span>
-            <span className="ml-2 font-bold text-primary">{bookings.length}</span>
-          </div>
-          <div className="rounded-xl border border-default bg-surface-raised px-3 py-2">
-            <span className="text-secondary">Pending review</span>
-            <span className="ml-2 font-bold text-primary">{countByFilter('REQUESTED')}</span>
-          </div>
-        </div>
-      </header>
+    <div className="space-y-4">
+      <PageHeader
+        eyebrow="Operations"
+        title="Booking Queue"
+        subtitle="Review reservation inquiries, partner responses, and payment modes."
+        actions={
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void bookingsQuery.refetch();
+              void overviewQuery.refetch();
+            }}
+            leftIcon={<AppIcon name="refresh-cw" size={14} />}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-      <Card className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 flex-col gap-3 border-b border-default p-4 sm:flex-row sm:items-center sm:justify-between">
-          <label className="flex h-10 w-full max-w-sm items-center gap-2 rounded-lg border border-default bg-surface-raised px-3 text-secondary focus-within:border-focus">
-            <span aria-hidden="true" className="text-base">⌕</span>
-            <input
-              type="search"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-              placeholder="Search reference, business, service..."
-              aria-label="Search bookings"
-              className="min-w-0 flex-1 bg-transparent text-sm text-primary outline-none placeholder:text-secondary"
-            />
-          </label>
+      <KpiStrip items={kpis} columnsClass="grid-cols-2 sm:grid-cols-2" ariaLabel="Booking queue stats" />
 
-          <div className="flex w-fit max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-default bg-surface-sunken p-1">
-            {(['ALL', 'ACCEPTED', 'REQUESTED', 'DECLINED'] as const).map(tab => {
-              const label =
-                tab === 'ALL'
-                  ? 'All'
-                  : tab === 'ACCEPTED'
-                    ? 'Confirmed'
-                    : tab === 'REQUESTED'
-                      ? 'Pending'
-                      : 'Declined';
-              return (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setFilter(tab)}
-                  aria-pressed={filter === tab}
-                  className={`whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    filter === tab
-                      ? 'bg-surface-raised text-primary shadow-sm'
-                      : 'text-secondary hover:text-primary'
-                  }`}
-                >
-                  {label}<span className="ml-1.5 text-secondary">{countByFilter(tab)}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      <FilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          setPage(1);
+        }}
+        searchPlaceholder="Search ref, business, service..."
+        activeFilterCount={(filter !== 'ALL' ? 1 : 0) + (search ? 1 : 0)}
+        onResetFilters={() => {
+          setFilter('ALL');
+          setSearch('');
+          setPage(1);
+        }}
+        sheetTitle="Filter Bookings"
+      >
+        <ChipFilterStrip<BookingFilter>
+          ariaLabel="Booking status filter"
+          options={[
+            { key: 'ALL', label: 'All' },
+            { key: 'REQUESTED', label: 'Pending' },
+            { key: 'ACCEPTED', label: 'Confirmed' },
+            { key: 'DECLINED', label: 'Declined' },
+          ]}
+          activeKey={filter}
+          onChange={(next) => {
+            setFilter(next);
+            setPage(1);
+          }}
+        />
+      </FilterBar>
 
-        <div className="flex shrink-0 items-center justify-between px-4 py-3">
-          <p className="text-xs text-secondary">
-            {loading
-              ? 'Loading bookings...'
-              : `Showing ${filteredBookings.length} of ${bookings.length} bookings`}
-          </p>
-          <p className="hidden text-xs text-secondary sm:block">Select a row’s details to inspect the full request</p>
-        </div>
+      <ResponsiveDataView<BookingRequest>
+        items={bookings}
+        getRowKey={(b) => b.id}
+        columns={columns}
+        onRowClick={(booking) => setSelectedId(booking.id)}
+        isLoading={bookingsQuery.isLoading}
+        onRetry={() => void bookingsQuery.refetch()}
+        tableAriaLabel="Admin booking inquiries"
+        emptyState={{
+          icon: 'calendar',
+          title: 'No Booking Inquiries',
+          description: 'No booking requests match the active search or status filter.',
+        }}
+        pagination={
+          pagination
+            ? {
+                page: pagination.page,
+                totalPages: pagination.totalPages,
+                totalItems: pagination.total,
+                onPageChange: setPage,
+              }
+            : undefined
+        }
+        renderMobileRow={(booking) => {
+          const st = normalizeStatus(booking.status);
+          return {
+            title:
+              booking.business?.businessName ||
+              booking.business?.name ||
+              booking.businessName ||
+              `#${booking.bookingReference || booking.id.slice(-6)}`,
+            subtitle: `#${booking.bookingReference || booking.id.slice(-6)} · ${booking.serviceName || booking.bookingType || 'Booking'}`,
+            meta: `${formatShortDate(getBookingDate(booking))} · ${formatPrice(booking)}`,
+            status: (
+              <Badge
+                variant={st === 'ACCEPTED' ? 'success' : st === 'DECLINED' ? 'danger' : 'warning'}
+                size="sm"
+              >
+                {statusLabel(booking.status)}
+              </Badge>
+            ),
+          };
+        }}
+      />
 
-        <Table
-          className="min-w-[980px]"
-          containerClassName="min-h-0 flex-1 overflow-y-auto"
-        >
-          <TableHeader>
-            <TableRow className="bg-surface-sunken">
-              <TableHead className="sticky top-0 z-10 bg-surface-sunken text-[10px] uppercase tracking-wider">Booking</TableHead>
-              <TableHead className="sticky top-0 z-10 bg-surface-sunken text-[10px] uppercase tracking-wider">Business / service</TableHead>
-              <TableHead className="sticky top-0 z-10 bg-surface-sunken text-[10px] uppercase tracking-wider">Schedule</TableHead>
-              <TableHead className="sticky top-0 z-10 bg-surface-sunken text-[10px] uppercase tracking-wider">Value</TableHead>
-              <TableHead className="sticky top-0 z-10 bg-surface-sunken text-[10px] uppercase tracking-wider">Status</TableHead>
-              <TableHead className="sticky top-0 z-10 bg-surface-sunken text-right text-[10px] uppercase tracking-wider">Details</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow>
-                <TableCell colSpan={6} className="h-48 text-center text-sm text-secondary">
-                  Loading booking queue…
-                </TableCell>
-              </TableRow>
-            ) : filteredBookings.map(booking => (
-              <TableRow key={booking.id} className="group hover:bg-surface-sunken/70">
-                <TableCell className="py-3">
-                  <div className="font-mono text-xs font-bold text-primary">{booking.bookingReference}</div>
-                  <div className="mt-1 max-w-40 truncate font-mono text-[10px] text-secondary">{booking.id}</div>
-                </TableCell>
-                <TableCell className="py-3">
-                  <div className="max-w-64 truncate text-sm font-semibold text-primary">
-                    {booking.business?.name ||
-                      booking.business?.businessName ||
-                      booking.businessName ||
-                      `Business ${booking.businessId.slice(0, 8)}`}
-                  </div>
-                  <div className="mt-1 flex items-center gap-2 text-xs text-secondary">
-                    <span>{booking.service?.serviceName || booking.serviceName || (booking.serviceId ? `Service ${booking.serviceId.slice(0, 8)}` : 'Service unavailable')}</span>
-                    {booking.bookingType && <Badge variant="outline" size="sm">{booking.bookingType}</Badge>}
-                  </div>
-                </TableCell>
-                <TableCell className="py-3 text-xs">
-                  <div className="font-medium text-primary">{formatDate(getBookingDate(booking))}</div>
-                  {(booking.checkOutDate || booking.requestedDates?.checkOut || booking.endAt) && (
-                    <div className="mt-1 text-secondary">Until {formatDate(booking.checkOutDate || booking.requestedDates?.checkOut || booking.endAt)}</div>
-                  )}
-                  {(booking.requestedDates?.partySize || booking.guestCount) && (
-                    <div className="mt-1 text-secondary">{booking.requestedDates?.partySize || booking.guestCount} guests</div>
-                  )}
-                </TableCell>
-                <TableCell className="py-3">
-                  <div className="text-sm font-bold text-primary">{formatPrice(booking)}</div>
-                  {booking.paymentMode && (
-                    <div className="mt-1 text-[10px] text-secondary">{booking.paymentMode.replaceAll('_', ' ')}</div>
-                  )}
-                </TableCell>
-                <TableCell className="py-3">
-                  <Badge
-                    variant={
-                      normalizeStatus(booking.status) === 'ACCEPTED'
-                        ? 'success'
-                        : normalizeStatus(booking.status) === 'DECLINED'
-                          ? 'danger'
-                          : 'warning'
-                    }
-                    size="sm"
-                  >
-                    {statusLabel(booking.status)}
-                  </Badge>
-                  {(booking.rejectionReason || booking.reason || booking.cancellationReason) && (
-                    <p className="mt-1 max-w-48 truncate text-[11px] text-secondary">
-                      {booking.rejectionReason || booking.reason || booking.cancellationReason}
-                    </p>
-                  )}
-                </TableCell>
-                <TableCell className="py-3 text-right">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBooking(booking)}
-                    className="rounded-md border border-default px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-surface-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"
-                    aria-label={`View details for booking ${booking.bookingReference}`}
-                  >
-                    View details
-                  </button>
-                </TableCell>
-              </TableRow>
-            ))}
-            {!loading && filteredBookings.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="h-48 text-center text-sm text-secondary">
-                  {search ? 'No bookings match your search.' : 'No booking inquiries match this status.'}
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </Card>
-
-      {selectedBooking && (
+      {selectedBooking ? (
         <BusinessDetailDrawer
           eyebrow="Booking details"
-          title={selectedBooking.bookingReference}
-          subtitle={selectedBooking.business?.name || selectedBooking.business?.businessName || selectedBooking.businessName || `Business ${selectedBooking.businessId.slice(0, 8)}`}
-          onClose={() => setSelectedBooking(null)}
+          title={selectedBooking.bookingReference || selectedBooking.id.slice(-8)}
+          subtitle={
+            selectedBooking.business?.businessName ||
+            selectedBooking.business?.name ||
+            selectedBooking.businessName ||
+            `Business ${selectedBooking.businessId.slice(0, 8)}`
+          }
+          onClose={() => setSelectedId(null)}
         >
-          <div className="space-y-6">
-            <section className="rounded-xl border border-default bg-surface-sunken p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs text-secondary">Booking status</p>
-                  <div className="mt-2">
-                    <Badge
-                      variant={
-                        normalizeStatus(selectedBooking.status) === 'ACCEPTED'
-                          ? 'success'
-                          : normalizeStatus(selectedBooking.status) === 'DECLINED'
-                            ? 'danger'
-                            : 'warning'
-                      }
-                    >
-                      {statusLabel(selectedBooking.status)}
-                    </Badge>
+          {detailQuery.isFetching && !detailQuery.data ? (
+            <Skeleton height={160} />
+          ) : (
+            <div className="space-y-4">
+              <section className="rounded-lg border border-default bg-surface-sunken p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <Typography variant="caption" color="textSecondary">
+                      Status
+                    </Typography>
+                    <div className="mt-1">
+                      <Badge
+                        variant={
+                          normalizeStatus(selectedBooking.status) === 'ACCEPTED'
+                            ? 'success'
+                            : normalizeStatus(selectedBooking.status) === 'DECLINED'
+                              ? 'danger'
+                              : 'warning'
+                        }
+                      >
+                        {statusLabel(selectedBooking.status)}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <Typography variant="caption" color="textSecondary">
+                      Price snapshot
+                    </Typography>
+                    <p className="text-lg font-bold tabular-nums text-primary">
+                      {formatPrice(selectedBooking)}
+                    </p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-xs text-secondary">Price snapshot</p>
-                  <p className="mt-1 text-xl font-bold text-primary">{formatPrice(selectedBooking)}</p>
-                </div>
-              </div>
-            </section>
+              </section>
 
-            <section>
-              <h3 className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">Reservation</h3>
-              <dl className="grid gap-3 sm:grid-cols-2">
+              <dl className="grid gap-2.5 sm:grid-cols-2">
                 {[
                   ['Booking type', selectedBooking.bookingType || 'Not specified'],
-                  ['Service', selectedBooking.service?.serviceName || selectedBooking.serviceName || selectedBooking.serviceId || 'Not specified'],
-                  ['Check-in', formatDate(getBookingDate(selectedBooking))],
-                  ['Check-out', formatDate(selectedBooking.checkOutDate || selectedBooking.requestedDates?.checkOut || selectedBooking.endAt || null)],
-                  ['Guests', selectedBooking.requestedDates?.partySize || selectedBooking.guestCount || 'Not specified'],
-                  ['Units', selectedBooking.requestedDates?.unitsCount || selectedBooking.unitsCount || selectedBooking.requestedDates?.quantity || 'Not specified'],
-                  ['Payment mode', selectedBooking.paymentMode?.replaceAll('_', ' ') || 'Not specified'],
+                  [
+                    'Service',
+                    selectedBooking.service?.serviceName ||
+                      selectedBooking.serviceName ||
+                      selectedBooking.serviceId ||
+                      'Not specified',
+                  ],
+                  ['Check-in', formatShortDate(getBookingDate(selectedBooking))],
+                  [
+                    'Check-out',
+                    formatShortDate(
+                      selectedBooking.checkOutDate ||
+                        selectedBooking.requestedDates?.checkOut ||
+                        selectedBooking.endAt ||
+                        null,
+                    ),
+                  ],
+                  [
+                    'Guests',
+                    String(
+                      selectedBooking.requestedDates?.partySize ||
+                        selectedBooking.guestCount ||
+                        'Not specified',
+                    ),
+                  ],
+                  [
+                    'Payment mode',
+                    selectedBooking.paymentMode?.replaceAll('_', ' ') || 'Not specified',
+                  ],
                   ['Region', selectedBooking.regionCode || 'Not specified'],
                 ].map(([label, value]) => (
-                  <div key={label} className="rounded-lg border border-default p-3">
+                  <div key={label} className="rounded-lg border border-default p-2.5">
                     <dt className="text-xs text-secondary">{label}</dt>
-                    <dd className="mt-1 break-words text-sm font-medium text-primary">{value}</dd>
+                    <dd className="mt-0.5 break-words text-xs font-semibold text-primary">
+                      {value}
+                    </dd>
                   </div>
                 ))}
               </dl>
-            </section>
 
-            {(selectedBooking.requestedDates?.notes || selectedBooking.notes || selectedBooking.travelerNote || selectedBooking.vendorNote || selectedBooking.rejectionReason || selectedBooking.cancellationReason) && (
-              <section>
-                <h3 className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">Notes</h3>
-                <div className="space-y-2">
-                  {[selectedBooking.requestedDates?.notes, selectedBooking.notes, selectedBooking.travelerNote, selectedBooking.vendorNote, selectedBooking.rejectionReason, selectedBooking.cancellationReason]
+              {selectedBooking.notes ||
+              selectedBooking.travelerNote ||
+              selectedBooking.vendorNote ||
+              selectedBooking.rejectionReason ||
+              selectedBooking.cancellationReason ? (
+                <section className="space-y-2">
+                  <Typography variant="caption" weight="bold" color="textSecondary">
+                    NOTES
+                  </Typography>
+                  {[
+                    selectedBooking.notes,
+                    selectedBooking.travelerNote,
+                    selectedBooking.vendorNote,
+                    selectedBooking.rejectionReason,
+                    selectedBooking.cancellationReason,
+                  ]
                     .filter((note): note is string => Boolean(note))
                     .map((note, index) => (
-                      <p key={`${index}-${note}`} className="rounded-lg border border-default bg-surface-sunken p-3 text-sm text-primary">{note}</p>
+                      <p
+                        key={`${index}-${note}`}
+                        className="rounded-lg border border-default bg-surface-sunken p-2.5 text-xs text-primary"
+                      >
+                        {note}
+                      </p>
                     ))}
-                </div>
-              </section>
-            )}
-
-            <section>
-              <h3 className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-secondary">Status history</h3>
-              {selectedBooking.statusHistory?.length ? (
-                <ol className="space-y-3">
-                  {selectedBooking.statusHistory.map((entry, index) => (
-                    <li key={`${entry.timestamp}-${index}`} className="flex gap-3">
-                      <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-accent" />
-                      <div>
-                        <p className="text-sm font-semibold text-primary">{statusLabel(entry.status)} <span className="font-normal text-secondary">by {entry.actor}</span></p>
-                        <p className="mt-0.5 text-xs text-secondary">{formatDate(entry.timestamp)}{entry.reason ? ` · ${entry.reason}` : ''}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              ) : (
-                <p className="text-sm text-secondary">No status history is available.</p>
-              )}
-            </section>
-          </div>
+                </section>
+              ) : null}
+            </div>
+          )}
         </BusinessDetailDrawer>
-      )}
+      ) : null}
     </div>
   );
 }
