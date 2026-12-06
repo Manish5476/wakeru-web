@@ -64,7 +64,31 @@ The official web companion application for **TripSplit / Wakeru**, built with Ne
    ```bash
    cp .env.example .env.local
    ```
-   *By default, `.env.example` points to the live Render backend at `https://wakeru.onrender.com/api/v1`.*
+   Replace the placeholders with the values for your Firebase project and local environment. The server-side API defaults to `https://wakeru.onrender.com/api/v1`.
+
+### Firebase Authentication Setup
+
+Firebase Authentication is already integrated for email/password and Google sign-in. The browser signs in with Firebase and sends its ID token to the Wakeru API through the same-origin `/api/v1` routes; the API issues the app session cookies.
+
+1. In the Firebase project used by the Wakeru backend, add a Web app and copy its Firebase config values.
+2. In **Firebase Console → Authentication → Sign-in method**, enable **Email/Password** and, if needed, **Google**.
+3. In **Authentication → Settings → Authorized domains**, add your Vercel domain (for example, `your-app.vercel.app`) and any custom domain. Keep `localhost` for local development.
+4. In **Vercel → Project → Settings → Environment Variables**, add these variables for each environment you deploy (Production, Preview, and/or Development):
+
+   | Variable | Firebase Web app config |
+   | --- | --- |
+   | `NEXT_PUBLIC_FIREBASE_API_KEY` | `apiKey` |
+   | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | `authDomain` |
+   | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | `projectId` |
+   | `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET` | `storageBucket` |
+   | `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` |
+   | `NEXT_PUBLIC_FIREBASE_APP_ID` | `appId` |
+
+   Also set `WAKERU_API_BASE_URL` to `https://wakeru.onrender.com/api/v1` and set `WAKERU_BFF_SECRET` to a randomly generated secret with at least 32 characters. `AUTH_SECRET` is accepted as a fallback, but do not expose either server secret with a `NEXT_PUBLIC_` prefix.
+
+5. Redeploy after changing variables. `NEXT_PUBLIC_*` values are included in the client bundle at build time, so an already-built deployment will not pick up new Firebase values.
+
+Firebase web config values are intended to be public; protect access with Firebase Authentication settings and authorized domains. Never put service-account credentials or server secrets in `NEXT_PUBLIC_*` variables.
 
 3. Install dependencies (already resolved in workspace):
    ```bash
@@ -101,7 +125,7 @@ The official web companion application for **TripSplit / Wakeru**, built with Ne
 
 - **App Router (`src/app`)**: Route groups for authenticated travelers `(traveler)` and public auth pages (`login`, `register`, `forgot-password`).
 - **API Services Layer (`src/api`)**: Strongly typed clients (`tripsApi`, `expensesApi`, `financeApi`, `ledgerApi`, `settlementsApi`, `friendsApi`, `notificationsApi`) with automatic `Authorization: Bearer` token injection and UUID `Idempotency-Key` headers on mutations.
-- **Auth Context (`src/features/auth/AuthContext.tsx`)**: Lightweight Firebase Identity Toolkit REST integration requiring zero external heavy SDKs, with persistent token storage and quick developer role switching.
+- **Auth Context (`src/features/auth/AuthContext.tsx`)**: Firebase Web SDK authentication with persistent browser auth state, Firebase ID-token exchange through the same-origin API, and server-managed HttpOnly session cookies.
 - **Design System (`src/design-system`)**: Reusable UI components (Button, Card, Input, Modal, Badge, Dropdown, Table, Spinner, Toast) styled with modern Tailwind CSS v4 utility classes.
 
 ---

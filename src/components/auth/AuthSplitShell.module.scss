@@ -1,0 +1,566 @@
+@property --mood-primary {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #10b981;
+}
+
+@property --mood-secondary {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #38bdf8;
+}
+
+.leftPanel {
+  --mood-primary: #10b981;
+  --mood-secondary: #38bdf8;
+  --mood-accent-ink: color-mix(
+    in srgb,
+    var(--mood-primary) 78%,
+    var(--token-semantic-colors-text-primary)
+  );
+  --mood-ease: 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  --ui-ease: 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+
+  background-color: var(--token-semantic-colors-surface-raised);
+  background-image:
+    radial-gradient(
+      circle at 90% 10%,
+      color-mix(in srgb, var(--mood-secondary) 24%, transparent),
+      transparent 38%
+    ),
+    linear-gradient(
+      145deg,
+      color-mix(
+        in srgb,
+        var(--mood-primary) 16%,
+        var(--token-semantic-colors-surface-raised)
+      ),
+      color-mix(
+        in srgb,
+        var(--mood-secondary) 10%,
+        var(--token-semantic-colors-surface-sunken)
+      )
+    );
+  transition:
+    --mood-primary var(--mood-ease),
+    --mood-secondary var(--mood-ease);
+}
+
+.moodEmerald {
+  --mood-primary: #10b981;
+  --mood-secondary: #38bdf8;
+}
+
+.moodCoral {
+  --mood-primary: #ff5a36;
+  --mood-secondary: #ffb350;
+}
+
+.moodTokyo {
+  --mood-primary: #60a5fa;
+  --mood-secondary: #c084fc;
+}
+
+.moodControls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.2rem 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--mood-primary) 22%, transparent);
+  border-radius: 9999px;
+  background-color: color-mix(
+    in srgb,
+    var(--token-semantic-colors-surface-raised) 62%,
+    transparent
+  );
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: border-color var(--mood-ease);
+}
+
+.moodDot {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+
+  &:hover .moodDotSwatch {
+    transform: scale(1.22);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mood-accent-ink);
+    outline-offset: 1px;
+  }
+}
+
+.moodDotSwatch {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, currentColor 16%, transparent);
+  transition:
+    transform var(--ui-ease),
+    box-shadow var(--ui-ease);
+}
+
+.moodDotActive .moodDotSwatch {
+  transform: scale(1.12);
+  box-shadow:
+    0 0 0 2px var(--token-semantic-colors-surface-raised),
+    0 0 0 3.5px color-mix(in srgb, currentColor 65%, transparent);
+}
+
+.ambientOrb {
+  position: absolute;
+  top: 8%;
+  right: 2%;
+  width: min(52vw, 24rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--mood-secondary) 36%, transparent) 0%,
+    color-mix(in srgb, var(--mood-primary) 18%, transparent) 44%,
+    transparent 72%
+  );
+  filter: blur(30px);
+  opacity: 0.72;
+  animation: orb-drift 16s ease-in-out infinite;
+}
+
+.artworkGrid {
+  position: absolute;
+  inset: 0;
+  opacity: 0.24;
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--token-semantic-colors-text-primary) 22%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 22px 22px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.5) 0%, transparent 72%);
+}
+
+.artwork {
+  z-index: 1;
+}
+
+.sunCore {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.16;
+  animation: sun-breathe 5.5s ease-in-out infinite;
+  transition: fill var(--mood-ease);
+}
+
+.outerRing {
+  transform-box: fill-box;
+  transform-origin: center;
+  stroke-dasharray: 6 10;
+  opacity: 0.34;
+  animation: ring-rotate 40s linear infinite;
+  transition: stroke var(--mood-ease);
+}
+
+.farHill,
+.middleHill,
+.nearHill {
+  transition: fill var(--mood-ease);
+}
+
+.farHill {
+  fill: var(--mood-secondary);
+  opacity: 0.09;
+}
+
+.middleHill {
+  fill: var(--mood-primary);
+  opacity: 0.14;
+}
+
+.nearHill {
+  fill: var(--mood-secondary);
+  opacity: 0.18;
+}
+
+.travelRoute {
+  stroke-dasharray: 5 12;
+  opacity: 0.85;
+  animation: route-flow 3s linear infinite;
+  transition: stroke var(--mood-ease);
+}
+
+.routeDot,
+.destinationDot,
+.destinationHalo {
+  transition: fill var(--mood-ease);
+}
+
+.routeDot {
+  opacity: 0.88;
+}
+
+.destinationHalo {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0.22;
+  animation: halo-pulse 2.8s ease-in-out infinite;
+}
+
+.destinationDot {
+  opacity: 0.95;
+}
+
+.mapPin {
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 6px 12px color-mix(in srgb, var(--mood-primary) 30%, transparent));
+  animation: pin-float 4s ease-in-out infinite;
+
+  path,
+  circle {
+    transition: fill var(--mood-ease);
+  }
+}
+
+.landmark {
+  opacity: 0.34;
+}
+
+.artworkFade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 32%,
+    color-mix(in srgb, var(--token-semantic-colors-surface-raised) 44%, transparent) 100%
+  );
+}
+
+.brandIcon {
+  color: var(--mood-accent-ink);
+  border: 1px solid color-mix(in srgb, var(--mood-primary) 26%, transparent);
+  background-color: color-mix(in srgb, var(--mood-primary) 16%, transparent);
+  transition:
+    color var(--mood-ease),
+    border-color var(--mood-ease),
+    background-color var(--mood-ease);
+}
+
+.brandBadge {
+  color: var(--mood-accent-ink);
+  border-color: color-mix(in srgb, var(--mood-primary) 32%, transparent);
+  background-color: color-mix(in srgb, var(--mood-primary) 12%, transparent);
+  transition:
+    color var(--mood-ease),
+    border-color var(--mood-ease),
+    background-color var(--mood-ease);
+}
+
+.accentHeadline {
+  color: var(--mood-accent-ink);
+  transition: color var(--mood-ease);
+}
+
+.featureCarousel {
+  gap: 0.75rem;
+}
+
+.featureCard {
+  min-height: 4.75rem;
+  border-color: color-mix(in srgb, var(--mood-primary) 26%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--token-semantic-colors-surface-raised) 72%,
+    transparent
+  );
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--mood-primary) 28%, transparent);
+  transition:
+    border-color var(--ui-ease),
+    background-color var(--ui-ease),
+    transform var(--ui-ease);
+
+  &:hover {
+    transform: translateY(-1px);
+    border-color: color-mix(in srgb, var(--mood-primary) 55%, transparent);
+    background-color: color-mix(
+      in srgb,
+      var(--token-semantic-colors-surface-raised) 84%,
+      transparent
+    );
+  }
+
+  &:hover .featureIcon {
+    color: var(--mood-accent-ink);
+    background-color: color-mix(in srgb, var(--mood-secondary) 22%, transparent);
+  }
+}
+
+.featureIcon {
+  color: var(--mood-accent-ink);
+  background-color: color-mix(in srgb, var(--mood-primary) 15%, transparent);
+  transition:
+    color var(--ui-ease),
+    background-color var(--ui-ease);
+}
+
+.featureSlide {
+  animation: feature-enter-next 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.featureSlidePrev {
+  animation: feature-enter-prev 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.featureControls,
+.featurePagination,
+.featureArrows {
+  display: flex;
+  align-items: center;
+}
+
+.featureControls {
+  justify-content: space-between;
+}
+
+.featurePagination {
+  gap: 0.2rem;
+}
+
+.featureArrows {
+  gap: 0.45rem;
+}
+
+.featureDot {
+  display: inline-grid;
+  place-items: center;
+  min-height: 1.5rem;
+  padding: 0 0.2rem;
+  border: 0;
+  border-radius: 9999px;
+  background: transparent;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid var(--mood-accent-ink);
+    outline-offset: 1px;
+  }
+}
+
+.featureDotTrack {
+  position: relative;
+  display: block;
+  width: 0.45rem;
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: color-mix(in srgb, currentColor 28%, transparent);
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color var(--ui-ease);
+}
+
+.featureDotActive .featureDotTrack {
+  width: 1.85rem;
+  background-color: color-mix(in srgb, var(--mood-primary) 26%, transparent);
+}
+
+.featureDotFill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background-color: var(--mood-primary);
+  transform-origin: left center;
+
+  &[data-autoplay='true'] {
+    animation: feature-progress var(--feature-duration, 6000ms) linear forwards;
+  }
+}
+
+.featureArrow {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--mood-primary) 26%, transparent);
+  border-radius: 9999px;
+  background-color: color-mix(
+    in srgb,
+    var(--token-semantic-colors-surface-raised) 62%,
+    transparent
+  );
+  backdrop-filter: blur(8px);
+  color: inherit;
+  cursor: pointer;
+  transition:
+    border-color var(--ui-ease),
+    background-color var(--ui-ease),
+    color var(--ui-ease),
+    transform var(--ui-ease);
+
+  &:hover {
+    border-color: var(--mood-primary);
+    background-color: color-mix(in srgb, var(--mood-primary) 16%, transparent);
+    color: var(--mood-accent-ink);
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--mood-accent-ink);
+    outline-offset: 2px;
+  }
+}
+
+.rightPanel {
+  background-color: var(--token-semantic-colors-surface-raised);
+  border-top: 1px solid var(--token-semantic-colors-border-subtle);
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+
+  @media (min-width: 1024px) {
+    border-top: 0;
+    border-left: 1px solid var(--token-semantic-colors-border-subtle);
+  }
+}
+
+@keyframes orb-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+
+  50% {
+    transform: translate3d(-1.25rem, 0.85rem, 0) scale(1.08);
+  }
+}
+
+@keyframes sun-breathe {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.12;
+  }
+
+  50% {
+    transform: scale(1.06);
+    opacity: 0.22;
+  }
+}
+
+@keyframes ring-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -68;
+  }
+}
+
+@keyframes halo-pulse {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.28;
+  }
+
+  50% {
+    transform: scale(1.25);
+    opacity: 0.08;
+  }
+}
+
+@keyframes pin-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-0.4rem);
+  }
+}
+
+@keyframes feature-enter-next {
+  from {
+    opacity: 0;
+    transform: translateX(0.65rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes feature-enter-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-0.65rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes feature-progress {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambientOrb,
+  .sunCore,
+  .outerRing,
+  .travelRoute,
+  .destinationHalo,
+  .mapPin,
+  .featureSlide,
+  .featureSlidePrev,
+  .featureDotFill {
+    animation: none;
+  }
+
+  .leftPanel,
+  .moodControls,
+  .moodDotSwatch,
+  .sunCore,
+  .outerRing,
+  .farHill,
+  .middleHill,
+  .nearHill,
+  .travelRoute,
+  .routeDot,
+  .destinationDot,
+  .destinationHalo,
+  .brandIcon,
+  .brandBadge,
+  .accentHeadline,
+  .featureCard,
+  .featureIcon,
+  .featureDotTrack,
+  .featureArrow {
+    transition-duration: 0.01ms;
+  }
+}
