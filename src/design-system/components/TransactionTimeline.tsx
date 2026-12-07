@@ -171,7 +171,7 @@ export function TransactionTimeline<T>({
   }, [items, locale, newestFirst, rangeEnd, rangeStart, timeZone]);
 
   return (
-    <div className="w-full space-y-6">
+    <div className="relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-50">
       {groups.map((group) => (
         <section
           key={group.key}
@@ -189,7 +189,7 @@ export function TransactionTimeline<T>({
             {group.label}
           </h3>
 
-          <ol className="relative space-y-2.5 before:absolute before:bottom-3 before:left-[5px] before:top-3 before:border-l before:border-dashed before:opacity-50">
+          <ol className="relative space-y-2.5">
             {group.items.map((item) => {
               const meta = getCategoryMeta(item.category || 'other');
               const time = item.date
@@ -205,7 +205,7 @@ export function TransactionTimeline<T>({
               return (
                 <li
                   key={item.id}
-                  className="relative grid grid-cols-[74px_minmax(0,1fr)] items-center gap-2.5 sm:grid-cols-[94px_minmax(0,1fr)] sm:gap-3.5"
+                  className="relative grid grid-cols-[90px_minmax(0,1fr)] items-center gap-2.5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-3.5"
                 >
                   <span
                     className="absolute left-0 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-[3px]"
@@ -216,7 +216,7 @@ export function TransactionTimeline<T>({
                     aria-hidden="true"
                   />
                   <time
-                    className="truncate pl-6 font-mono text-[10px] sm:text-[11px]"
+                    className="whitespace-nowrap pl-6 pr-2 text-right font-mono text-[10px] sm:text-[11px]"
                     style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
                     dateTime={item.date}
                   >
