@@ -37,13 +37,16 @@ export default function Nav() {
   return (
     <>
       <header
-        className={`fixed top-0 inset-x-0 z-50 transition-all duration-500 ${
-          scrolled
-            ? "bg-cream/90 backdrop-blur-xl shadow-[0_10px_40px_-18px_rgb(16_27_43/0.16)] border-b border-ink/8"
-            : "bg-transparent border-b border-transparent"
-        }`}
+        className="fixed top-3 sm:top-5 inset-x-0 z-50 px-3 sm:px-6 pointer-events-none"
       >
-        <nav className="mx-auto max-w-7xl px-5 sm:px-8 h-[68px] flex items-center justify-between gap-4" aria-label="Main">
+        <nav
+          className={`pointer-events-auto mx-auto flex items-center justify-between gap-4 rounded-full border px-4 sm:px-8 transition-all duration-500 ${
+            scrolled
+              ? "max-w-6xl h-[60px] bg-cream/95 backdrop-blur-xl border-ink/10 shadow-[0_16px_44px_-18px_rgb(16_27_43/0.3)]"
+              : "max-w-7xl h-[64px] bg-cream/80 backdrop-blur-lg border-ink/10 shadow-[0_12px_36px_-18px_rgb(16_27_43/0.25)]"
+          }`}
+          aria-label="Main"
+        >
           <a href="#top" className="flex items-center gap-2.5 group" aria-label="TripSplit home">
             <span className="transition-transform duration-500 group-hover:rotate-[14deg] group-hover:-translate-y-0.5">
               <Logo size={32} />
@@ -83,7 +86,7 @@ export default function Nav() {
           </div>
 
           <button
-            className="lg:hidden p-2.5 -mr-2 text-ink rounded-xl hover:bg-ink/5 transition-colors"
+            className="lg:hidden p-2.5 text-ink rounded-xl hover:bg-ink/5 transition-colors"
             onClick={() => setOpen(true)}
             aria-label="Open menu"
             aria-expanded={open}

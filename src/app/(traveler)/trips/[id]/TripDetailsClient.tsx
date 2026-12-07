@@ -34,6 +34,8 @@ import { isUserTripAdmin } from '@/lib/tripPermissions';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { IChecklistItem, IItineraryDay } from '@/types/travelPlan.types';
+import { TripItineraryTimeline } from './TripItineraryTimeline';
+import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -88,7 +90,12 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
     error,
     refetch,
   } = useTrip(tripId);
-  const { data: expensesData } = useInfiniteTripExpenses(tripId);
+  const {
+    data: expensesData,
+    hasNextPage: hasMoreExpenses,
+    fetchNextPage: fetchMoreExpenses,
+    isFetchingNextPage: isFetchingMoreExpenses,
+  } = useInfiniteTripExpenses(tripId);
   const { data: settlementData } = useSettlement(tripId);
   const { data: travelPlan } = useTravelPlan(tripId);
   const { data: searchedUsers = [] } = useSearchUsers(debouncedQuery);
@@ -517,44 +524,16 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
 
       {activeTab === 'Planner' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <GlassCard padding="lg" className="lg:col-span-7 space-y-4">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Day-by-Day Itinerary ({itineraryDays.length} days)
-            </Typography>
-            {itineraryDays.length === 0 ? (
-              <EmptyState
-                icon="calendar"
-                title="No itinerary schedule yet"
-                description="Organize flights, check-ins, and activities per day."
-              />
-            ) : (
-              <div className="space-y-3">
-                {itineraryDays.map((day, idx) => (
-                  <Card key={day._id || day.date || idx} variant="outlined" padding="md" className="space-y-2">
-                    <Typography variant="bodySm" weight="bold" color="textPrimary">
-                      Day {day.dayNumber ?? idx + 1}{' '}
-                      {day.theme || day.destination
-                        ? `· ${day.theme || day.destination}`
-                        : ''}
-                    </Typography>
-                    {(day.activities ?? []).map((act, aIdx) => (
-                      <div key={act._id || aIdx} className="flex justify-between text-xs">
-                        <Typography variant="caption" color="textSecondary">
-                          {act.time ? `${act.time} · ` : ''}
-                          {act.activity}
-                        </Typography>
-                        {act.cost ? (
-                          <Typography variant="caption" weight="bold" color="textPrimary">
-                            {formatCurrency(act.cost, act.currency || baseCurrency)}
-                          </Typography>
-                        ) : null}
-                      </div>
-                    ))}
-                  </Card>
-                ))}
-              </div>
-            )}
-          </GlassCard>
+          <div className="lg:col-span-7">
+            <TripItineraryTimeline
+              tripId={tripId}
+              tripStartDate={trip.startDate}
+              stops={stops}
+              days={itineraryDays}
+              transportDetails={travelPlan?.transportDetails ?? []}
+              baseCurrency={baseCurrency}
+            />
+          </div>
 
           <GlassCard padding="lg" className="lg:col-span-5 space-y-4">
             <Typography variant="subtitle" weight="bold" color="textPrimary">
@@ -643,15 +622,17 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
               onAction={() => router.push(`/trips/${tripId}/expenses/add`)}
             />
           ) : (
-            <div className="space-y-3">
-              {expenses.map((exp) => (
-                <ExpenseCard
-                  key={exp._id || exp.id}
-                  expense={exp}
-                  onClick={() => router.push(`/expenses/${exp._id || exp.id}`)}
-                />
-              ))}
-            </div>
+            <TripExpenseTimeline
+              expenses={expenses}
+              members={members}
+              tripStartDate={trip.startDate}
+              hasNextPage={Boolean(hasMoreExpenses)}
+              isFetchingNextPage={isFetchingMoreExpenses}
+              onExpenseClick={(expense) =>
+                router.push(`/expenses/${expense._id || expense.id}`)
+              }
+              onLoadMore={() => void fetchMoreExpenses()}
+            />
           )}
         </div>
       ) : null}
