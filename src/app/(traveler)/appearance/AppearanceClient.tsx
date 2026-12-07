@@ -2,7 +2,7 @@
 
 import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { fallbackCoverImages } from '@/constants/coverImages';
+import { BACKGROUND_IMAGE_MAP } from '@/constants/backgroundImages';
 import { themePresets } from '@/design-system/tokens/generated';
 import { LANDING_ACCENTS } from '@/features/appearance/landingAccents';
 import { showConfirmDialog } from '@/stores/dialog.store';
@@ -80,12 +80,19 @@ export function AppearanceClient() {
   const presetKeys = themePresets;
 
   const coverEntries = useMemo(
-    () =>
-      fallbackCoverImages.slice(0, 12).map((url, idx) => ({
-        id: `cover_${idx + 1}`,
+    () => {
+      const allEntries = Object.entries(BACKGROUND_IMAGE_MAP).map(([id, url]) => ({
+        id,
         url,
-      })),
-    [],
+      }));
+      const visibleEntries = allEntries.slice(0, 12);
+      const selectedEntry = allEntries.find((entry) => entry.id === backgroundImage);
+
+      return selectedEntry && !visibleEntries.some((entry) => entry.id === selectedEntry.id)
+        ? [...visibleEntries.slice(0, 11), selectedEntry]
+        : visibleEntries;
+    },
+    [backgroundImage],
   );
 
   const resolvedPreviewUrl = useMemo(() => {
@@ -93,8 +100,7 @@ export function AppearanceClient() {
     if (backgroundImage.startsWith('http') || backgroundImage.startsWith('data:')) {
       return backgroundImage;
     }
-    const matched = coverEntries.find((c) => c.id === backgroundImage);
-    return matched?.url || coverEntries[0]?.url || '';
+    return BACKGROUND_IMAGE_MAP[backgroundImage] || coverEntries[0]?.url || '';
   }, [backgroundImage, coverEntries]);
 
   const handleUploadWallpaper = (e: React.ChangeEvent<HTMLInputElement>) => {
