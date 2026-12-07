@@ -139,7 +139,7 @@ export default function Hero() {
       </div>
 
       {/* main above-the-fold container */}
-      <div className="relative z-10 mx-auto w-full max-w-7xl px-5 sm:px-8 pt-24 lg:pt-28 pb-6 flex-1 flex flex-col justify-center">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pt-8 pb-6 sm:px-8 lg:pt-12">
         <div className="grid lg:grid-cols-[1.06fr_0.94fr] gap-10 lg:gap-10 items-center">
           {/* left: compact editorial message */}
           <div>
@@ -161,7 +161,7 @@ export default function Hero() {
                 <>Your trip.</>,
                 <>Your people.</>,
                 <>
-                  Your expenses. <span className="text-coral">Sorted.</span>
+                  Your expenses. <span className="hero-display-accent text-coral">Sorted.</span>
                 </>,
               ]}
             />

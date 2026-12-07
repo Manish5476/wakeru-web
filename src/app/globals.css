@@ -162,6 +162,13 @@ body {
   --color-coral2: var(--landing-primary-hover);
 }
 
+.landing-page .hero-display-accent {
+  font-family: "Bodoni 72", Didot, "Iowan Old Style", ui-serif, Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+}
+
 .landing-page .bg-coral,
 .landing-page .bg-coral2 {
   color: var(--landing-accent-foreground, var(--token-semantic-colors-interaction-on-primary));
