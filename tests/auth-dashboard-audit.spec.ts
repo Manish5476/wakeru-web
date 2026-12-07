@@ -474,4 +474,100 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       expect(overflow).toBe(false);
     }
   });
+
+  test('6. Redesigned Expenses & Expense Details pages render cleanly on mobile and desktop', async ({
+    page,
+    context,
+  }) => {
+    let state = {
+      loggedIn: true,
+      activeUser: 'A' as 'A' | 'B',
+      accessExpired: false,
+      refreshFails: false,
+    };
+
+    await context.addCookies([
+      { name: 'wakeru_access_token', value: 'token_user_a', url: 'http://localhost:3000' },
+    ]);
+
+    const sampleExpense = {
+      _id: 'exp_dinner_1',
+      title: 'Dinner',
+      amount: 2500,
+      amountLocal: 2500,
+      amountBase: 2500,
+      currency: 'INR',
+      localCurrency: 'INR',
+      baseCurrency: 'INR',
+      category: 'food',
+      date: '2026-12-07T18:30:00.000Z',
+      paidBy: 'usr_alpha',
+      paidByName: 'Alice',
+      isSettled: false,
+      splitMethod: 'equal',
+      tripId: { _id: 'trip_a1', title: 'Goa Trip' },
+      splits: [
+        { userId: 'usr_alpha', displayName: 'Alice', amount: 1250, amountLocal: 1250, isPaid: true },
+        { userId: 'usr_bhavesh', displayName: 'Bhavesh', amount: 1250, amountLocal: 1250, isPaid: false },
+      ],
+      comments: [
+        { _id: 'c1', userId: 'usr_bhavesh', authorName: 'Bhavesh', text: "Let's split this equally 👍" },
+      ],
+    };
+
+    await page.route('**/api/v1/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/expenses/exp_dinner_1')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: { expense: sampleExpense } }),
+        });
+      }
+      if (url.includes('/expenses')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            data: {
+              expenses: [sampleExpense],
+              totalAmount: 2500,
+              pagination: { page: 1, limit: 20, totalPages: 1 },
+            },
+          }),
+        });
+      }
+      return makeAuthRoutes({
+        getState: () => state,
+        setState: (patch) => {
+          state = { ...state, ...patch };
+        },
+      })(route);
+    });
+
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/expenses');
+      await expect(page.getByRole('heading', { name: 'Expenses' })).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText('Dinner')).toBeVisible();
+      await expect(page.getByText('Unsettled').first()).toBeVisible();
+      const expOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(expOverflow).toBe(false);
+
+      await page.goto('/expenses/exp_dinner_1');
+      await expect(page.getByRole('heading', { name: 'Expense Details' })).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText('Split Breakdown (2)')).toBeVisible();
+      await expect(page.getByText('Comments (1)')).toBeVisible();
+      const detOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(detOverflow).toBe(false);
+    }
+  });
 });

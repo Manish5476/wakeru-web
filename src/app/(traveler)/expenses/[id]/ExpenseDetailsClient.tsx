@@ -12,19 +12,31 @@ import {
   useMarkSplitPaid,
   useUnarchiveExpense,
 } from '@/hooks/useExpenses';
-import { formatCurrency, formatDate, getInitials } from '@/lib/formatters';
+import { formatCurrency, formatDate, getCategoryMeta, getInitials } from '@/lib/formatters';
+import { getTripCoverImage } from '@/lib/tripImage';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { IExpense, ISplit } from '@/types/expense.types';
-import { AppIcon } from '@/design-system/components/AppIcon';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
+import { EmptyState, ProgressBar, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
 import { Typography } from '@/design-system/components/Typography';
+
+const CATEGORY_ICON_MAP: Record<string, AppIconName> = {
+  food: 'utensils',
+  stay: 'hotel',
+  transport: 'car',
+  activity: 'zap',
+  shopping: 'shopping-bag',
+  health: 'heart-pulse',
+  bills: 'file-text',
+  other: 'tag',
+};
 
 interface ExpenseCommentItem {
   _id?: string;
@@ -141,6 +153,18 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
   const settlementProgress = totalSplits > 0 ? Math.round((paidSplits / totalSplits) * 100) : 0;
   const isPayer = expense.paidBy === user?._id;
   const comments = expense.comments || [];
+  const categoryKey = (expense.category || 'other').toLowerCase();
+  const categoryMeta = getCategoryMeta(categoryKey);
+  const categoryIcon: AppIconName = CATEGORY_ICON_MAP[categoryKey] || 'tag';
+  const heroCoverUrl = getTripCoverImage({
+    title: resolvedTripTitle || expense.title || 'Trip',
+  });
+  const pendingSplitToPay = splits.find(
+    (s) => !s.isPaid && isPayer && s.userId !== user?._id,
+  );
+  const myPendingSplit = splits.find(
+    (s) => !s.isPaid && !isPayer && s.userId === user?._id,
+  );
 
   const handleArchive = () => {
     showConfirmDialog({
@@ -287,7 +311,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
           </Typography>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="hidden sm:flex items-center gap-2">
           {isArchived ? (
             <>
               <Button
@@ -316,7 +340,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                 size="sm"
                 onClick={handleArchive}
                 isLoading={isArchiving}
-                leftIcon={<AppIcon name="archive" size={16} />}
+                leftIcon={<AppIcon name="package" size={16} />}
               >
                 Archive
               </Button>
@@ -329,7 +353,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                       `/trips/${resolvedTripId}/expenses/edit?expenseId=${encodeURIComponent(expense._id)}`,
                     )
                   }
-                  leftIcon={<AppIcon name="edit-2" size={16} />}
+                  leftIcon={<AppIcon name="edit" size={16} />}
                 >
                   Edit
                 </Button>
@@ -349,69 +373,125 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
       </div>
 
       {/* Bento 2-column Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Left Column */}
-        <div className="space-y-6 lg:col-span-7">
-          {/* Executive Amount Hero Card */}
-          <GlassCard variant="prominent" padding="lg">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Badge variant="default" size="sm">
-                    {(expense.category || 'other').toUpperCase()}
-                  </Badge>
-                  {isArchived ? (
-                    <Badge variant="warning" size="sm">
-                      Archived
-                    </Badge>
-                  ) : isSettled ? (
-                    <Badge variant="success" size="sm">
-                      Settled
-                    </Badge>
-                  ) : (
-                    <Badge variant="warning" size="sm">
-                      Pending
-                    </Badge>
-                  )}
+        <div className="space-y-5 lg:col-span-7">
+          {/* Atmospheric Expense Hero Card */}
+          <GlassCard variant="prominent" padding="none" className="relative overflow-hidden">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[68%] overflow-hidden"
+              style={{
+                maskImage:
+                  'linear-gradient(to left, black 25%, rgba(0,0,0,0.45) 62%, transparent 98%)',
+                WebkitMaskImage:
+                  'linear-gradient(to left, black 25%, rgba(0,0,0,0.45) 62%, transparent 98%)',
+              }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={heroCoverUrl}
+                alt=""
+                className="h-full w-full object-cover opacity-50 sm:opacity-70"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(to right, var(--token-semantic-colors-surface-raised) 0%, color-mix(in oklab, var(--token-semantic-colors-surface-raised) 45%, transparent) 60%, transparent 100%)',
+                }}
+              />
+            </div>
+
+            <div className="relative z-10 space-y-4 p-4 sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    aria-hidden="true"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                      borderColor:
+                        'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 32%, transparent)',
+                      color: 'var(--token-semantic-colors-interaction-primary-default)',
+                    }}
+                  >
+                    <AppIcon name={categoryIcon} size={20} />
+                  </div>
+                  <div className="min-w-0">
+                    <Typography variant="h2" weight="bold" color="textPrimary" truncate>
+                      {expense.title}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary" truncate>
+                      {categoryMeta.label}
+                    </Typography>
+                  </div>
                 </div>
 
-                {resolvedTripId && (
+                {isArchived ? (
+                  <Badge variant="warning" size="sm">
+                    <AppIcon name="package" size={12} />
+                    <span>Archived</span>
+                  </Badge>
+                ) : isSettled ? (
+                  <Badge variant="success" size="sm">
+                    <AppIcon name="check-circle" size={12} />
+                    <span>Settled</span>
+                  </Badge>
+                ) : (
+                  <Badge variant="warning" size="sm">
+                    <AppIcon name="clock" size={12} />
+                    <span>Unsettled</span>
+                  </Badge>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <Typography variant="display" weight="bold" color="textPrimary" className="tabular-nums">
+                  {formatCurrency(amountLocal, localCurrency)}
+                </Typography>
+                {isForeign ? (
+                  <Typography variant="caption" color="textSecondary">
+                    Converted base: {formatCurrency(amountBase, baseCurrency)}
+                  </Typography>
+                ) : null}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className="inline-flex items-center gap-1.5 text-xs font-medium"
+                  style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                >
+                  <AppIcon name="calendar" size={14} />
+                  <span>{formatDate(expense.date)}</span>
+                  {resolvedTripTitle ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        onClick={() => resolvedTripId && router.push(`/trips/${resolvedTripId}`)}
+                        className="font-semibold hover:underline cursor-pointer"
+                        style={{ color: 'var(--token-semantic-colors-text-link)' }}
+                      >
+                        {resolvedTripTitle}
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+                {resolvedTripId && !resolvedTripTitle ? (
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => router.push(`/trips/${resolvedTripId}`)}
+                    rightIcon={<AppIcon name="arrow-right" size={13} />}
                   >
-                    {resolvedTripTitle || 'View Trip'}
+                    View Trip
                   </Button>
-                )}
+                ) : null}
               </div>
 
-              <Typography variant="h2" weight="bold" color="textPrimary">
-                {expense.title}
-              </Typography>
-
-              <div
-                className="rounded-xl border p-4 tabular-nums"
-                style={{
-                  borderColor: 'var(--token-semantic-colors-border-light)',
-                  backgroundColor: 'var(--token-semantic-colors-surface)',
-                }}
-              >
-                <Typography variant="caption" color="textSecondary">
-                  TOTAL AMOUNT
-                </Typography>
-                <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-                  {formatCurrency(amountLocal, localCurrency)}
-                </Typography>
-                {isForeign && (
-                  <Typography variant="caption" color="textSecondary" className="mt-1">
-                    Converted base: {formatCurrency(amountBase, baseCurrency)}
-                  </Typography>
-                )}
-              </div>
-
-              {totalSplits > 0 && (
-                <div className="space-y-1.5">
+              {totalSplits > 0 ? (
+                <div className="space-y-1.5 pt-1">
                   <div className="flex items-center justify-between text-xs">
                     <Typography variant="caption" color="textSecondary">
                       Settlement Progress
@@ -425,31 +505,75 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                       {paidSplits} / {totalSplits} settled ({settlementProgress}%)
                     </Typography>
                   </div>
-                  <div
-                    className="h-2 w-full overflow-hidden rounded-full"
-                    style={{ backgroundColor: 'var(--token-semantic-colors-surface-muted)' }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all"
-                      style={{
-                        width: `${settlementProgress}%`,
-                        backgroundColor: 'var(--token-semantic-colors-positive)',
-                      }}
-                    />
-                  </div>
+                  <ProgressBar
+                    progress={settlementProgress / 100}
+                    variant={isSettled ? 'success' : 'accent'}
+                  />
                 </div>
-              )}
+              ) : null}
             </div>
           </GlassCard>
 
-          {/* Split Distribution Matrix */}
-          <Card variant="outlined" padding="md" className="space-y-4">
+          {/* Paid By & Category 2-Column Strip */}
+          <GlassCard variant="medium" padding="none">
+            <div className="grid grid-cols-2 items-center">
+              <div className="flex items-center gap-3 p-3.5 min-w-0">
+                <span
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                    color: 'var(--token-semantic-colors-interaction-primary-default)',
+                  }}
+                >
+                  {getInitials(expense.paidByName || 'Member')}
+                </span>
+                <div className="min-w-0">
+                  <Typography variant="caption" color="textTertiary">
+                    Paid by
+                  </Typography>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
+                      {expense.paidByName || expense.paidBy}
+                    </Typography>
+                    {isPayer ? <Badge variant="success" size="sm" label="You" /> : null}
+                  </div>
+                </div>
+              </div>
+
+              <div
+                className="flex items-center gap-3 border-l p-3.5 min-w-0"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+              >
+                <div
+                  aria-hidden="true"
+                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                    color: 'var(--token-semantic-colors-interaction-primary-default)',
+                  }}
+                >
+                  <AppIcon name={categoryIcon} size={18} />
+                </div>
+                <div className="min-w-0">
+                  <Typography variant="caption" color="textTertiary">
+                    Category · {(expense.splitMethod || 'equal').toUpperCase()}
+                  </Typography>
+                  <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
+                    {categoryMeta.label}
+                  </Typography>
+                </div>
+              </div>
+            </div>
+          </GlassCard>
+
+          {/* Split Breakdown Matrix */}
+          <GlassCard variant="medium" padding="md" className="space-y-4">
             <div className="flex items-center justify-between">
               <Typography variant="h3" weight="bold" color="textPrimary">
-                Split Details
+                Split Breakdown ({splits.length})
               </Typography>
               <Badge variant="info" size="sm">
-                {splits.length} MEMBERS
+                {(expense.splitMethod || 'equal').toUpperCase()}
               </Badge>
             </div>
 
@@ -468,22 +592,22 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                       key={split.userId}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
                       style={{
-                        borderColor: 'var(--token-semantic-colors-border-light)',
-                        backgroundColor: 'var(--token-semantic-colors-surface)',
+                        borderColor: 'var(--token-semantic-colors-border-subtle)',
+                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
                       }}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <span
-                          className="flex h-9 w-9 items-center justify-center rounded-full text-xs font-bold"
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                           style={{
-                            backgroundColor: 'var(--token-semantic-colors-accent-soft)',
-                            color: 'var(--token-semantic-colors-accent)',
+                            backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                            color: 'var(--token-semantic-colors-interaction-primary-default)',
                           }}
                         >
                           {getInitials(split.displayName || 'Member')}
                         </span>
-                        <div>
-                          <Typography variant="body" weight="semibold" color="textPrimary">
+                        <div className="min-w-0">
+                          <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
                             {split.displayName || 'Member'}
                             {isCurrentUser ? ' (You)' : ''}
                           </Typography>
@@ -499,11 +623,9 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 shrink-0">
                         {split.isPaid ? (
-                          <Badge variant="success" size="sm">
-                            Paid
-                          </Badge>
+                          <Badge variant="success" size="sm" label="Paid" />
                         ) : (
                           <>
                             {canMarkPaid && (
@@ -532,9 +654,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                               </Button>
                             )}
                             {!canMarkPaid && !(isCurrentUser && !isPayer) && (
-                              <Badge variant="warning" size="sm">
-                                Pending
-                              </Badge>
+                              <Badge variant="outline" size="sm" label="Pending" />
                             )}
                           </>
                         )}
@@ -544,23 +664,54 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                 })}
               </div>
             )}
-          </Card>
+
+            {pendingSplitToPay ? (
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                isLoading={isMarkingPaid}
+                onClick={() => handleMarkPaid(pendingSplitToPay.userId)}
+                leftIcon={<AppIcon name="check-circle" size={18} />}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+              >
+                Mark {pendingSplitToPay.displayName || 'Split'} as Paid
+              </Button>
+            ) : myPendingSplit ? (
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={() =>
+                  router.push(
+                    resolvedTripId
+                      ? `/settlements/${resolvedTripId}?expenseId=${encodeURIComponent(expense._id)}`
+                      : '/settlements',
+                  )
+                }
+                leftIcon={<AppIcon name="check-circle" size={18} />}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+              >
+                Settle Your Share Now
+              </Button>
+            ) : null}
+          </GlassCard>
         </div>
 
         {/* Right Column */}
-        <div className="space-y-6 lg:col-span-5">
+        <div className="space-y-5 lg:col-span-5">
           {/* Transaction Meta Card */}
-          <Card variant="outlined" padding="md" className="space-y-3">
+          <GlassCard variant="medium" padding="md" className="space-y-3">
             <Typography variant="h3" weight="bold" color="textPrimary">
               Transaction Information
             </Typography>
 
-            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
               <div className="flex items-center justify-between py-2.5">
                 <Typography variant="caption" color="textSecondary">
                   Paid by
                 </Typography>
-                <Typography variant="body" weight="semibold" color="textPrimary">
+                <Typography variant="bodySm" weight="semibold" color="textPrimary">
                   {expense.paidByName || expense.paidBy}
                 </Typography>
               </div>
@@ -569,7 +720,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                 <Typography variant="caption" color="textSecondary">
                   Date
                 </Typography>
-                <Typography variant="body" weight="medium" color="textPrimary">
+                <Typography variant="bodySm" weight="medium" color="textPrimary">
                   {formatDate(expense.date)}
                 </Typography>
               </div>
@@ -578,7 +729,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                 <Typography variant="caption" color="textSecondary">
                   Split Method
                 </Typography>
-                <Typography variant="body" weight="medium" color="textPrimary">
+                <Typography variant="bodySm" weight="medium" color="textPrimary">
                   {(expense.splitMethod || 'equal').toUpperCase()}
                 </Typography>
               </div>
@@ -588,7 +739,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                   <Typography variant="caption" color="textSecondary">
                     Stop
                   </Typography>
-                  <Typography variant="body" weight="medium" color="textPrimary">
+                  <Typography variant="bodySm" weight="medium" color="textPrimary">
                     {expense.stopTitle}
                   </Typography>
                 </div>
@@ -599,14 +750,14 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
               <div
                 className="rounded-xl border p-3"
                 style={{
-                  borderColor: 'var(--token-semantic-colors-border-light)',
-                  backgroundColor: 'var(--token-semantic-colors-surface-muted)',
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
                 }}
               >
                 <Typography variant="caption" weight="semibold" color="textSecondary">
                   Notes
                 </Typography>
-                <Typography variant="body" color="textPrimary" className="mt-1">
+                <Typography variant="bodySm" color="textPrimary" className="mt-1">
                   {expense.notes}
                 </Typography>
               </div>
@@ -633,13 +784,20 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                 View Attached Receipt
               </Button>
             )}
-          </Card>
+          </GlassCard>
 
           {/* Comments Discussion Feed */}
-          <Card variant="outlined" padding="md" className="space-y-4">
-            <Typography variant="h3" weight="bold" color="textPrimary">
-              Comments ({comments.length})
-            </Typography>
+          <GlassCard variant="medium" padding="md" className="space-y-4">
+            <div className="flex items-center gap-2">
+              <AppIcon
+                name="mail"
+                size={16}
+                color="var(--token-semantic-colors-interaction-primary-default)"
+              />
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Comments ({comments.length})
+              </Typography>
+            </div>
 
             <div className="space-y-2.5">
               {comments.length === 0 ? (
@@ -658,26 +816,37 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                       key={cid}
                       className="rounded-xl border p-3"
                       style={{
-                        borderColor: 'var(--token-semantic-colors-border-light)',
-                        backgroundColor: 'var(--token-semantic-colors-surface)',
+                        borderColor: 'var(--token-semantic-colors-border-subtle)',
+                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
                       }}
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <Typography variant="caption" weight="semibold" color="textPrimary">
-                            {author}
-                          </Typography>
-                          <Typography variant="body" color="textSecondary" className="mt-0.5">
-                            {body}
-                          </Typography>
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <span
+                            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                            style={{
+                              backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                              color: 'var(--token-semantic-colors-interaction-primary-default)',
+                            }}
+                          >
+                            {getInitials(author)}
+                          </span>
+                          <div className="min-w-0">
+                            <Typography variant="caption" weight="semibold" color="textPrimary">
+                              {author}
+                            </Typography>
+                            <Typography variant="bodySm" color="textSecondary" className="mt-0.5">
+                              {body}
+                            </Typography>
+                          </div>
                         </div>
                         {isOwn && (comment._id || comment.id) && (
                           <button
                             type="button"
                             onClick={() => handleDeleteComment(comment._id || comment.id || '')}
                             aria-label="Delete comment"
-                            className="p-1"
-                            style={{ color: 'var(--token-semantic-colors-negative)' }}
+                            className="p-1 cursor-pointer"
+                            style={{ color: 'var(--token-semantic-colors-feedback-danger)' }}
                           >
                             <AppIcon name="trash-2" size={14} />
                           </button>
@@ -692,7 +861,7 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
             <form onSubmit={handleAddComment} className="flex items-center gap-2">
               <div className="flex-1">
                 <Input
-                  placeholder="Write a comment..."
+                  placeholder="Add a comment..."
                   value={commentText}
                   onChangeText={setCommentText}
                 />
@@ -702,12 +871,70 @@ export function ExpenseDetailsClient({ expenseId }: { expenseId: string }) {
                 variant="primary"
                 size="sm"
                 isLoading={isAddingComment}
+                aria-label="Send comment"
                 leftIcon={<AppIcon name="send" size={14} />}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
               >
                 Send
               </Button>
             </form>
-          </Card>
+          </GlassCard>
+
+          {/* Mobile Quick Management Bar (Edit / Archive / Delete) */}
+          <div className="grid grid-cols-3 gap-2.5 sm:hidden">
+            {resolvedTripId ? (
+              <GlassCard
+                variant="subtle"
+                padding="sm"
+                interactive
+                onPress={() =>
+                  router.push(
+                    `/trips/${resolvedTripId}/expenses/edit?expenseId=${encodeURIComponent(expense._id)}`,
+                  )
+                }
+                className="flex flex-col items-center justify-center gap-1 text-center"
+              >
+                <AppIcon name="edit" size={16} color="var(--token-semantic-colors-text-secondary)" />
+                <Typography variant="caption" weight="semibold" color="textSecondary">
+                  Edit
+                </Typography>
+              </GlassCard>
+            ) : null}
+
+            <GlassCard
+              variant="subtle"
+              padding="sm"
+              interactive
+              onPress={isArchived ? handleUnarchive : handleArchive}
+              className="flex flex-col items-center justify-center gap-1 text-center"
+            >
+              <AppIcon
+                name={isArchived ? 'refresh-cw' : 'package'}
+                size={16}
+                color="var(--token-semantic-colors-text-secondary)"
+              />
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                {isArchived ? 'Restore' : 'Archive'}
+              </Typography>
+            </GlassCard>
+
+            <GlassCard
+              variant="subtle"
+              padding="sm"
+              interactive
+              onPress={handleDelete}
+              className="flex flex-col items-center justify-center gap-1 text-center"
+            >
+              <AppIcon
+                name="trash-2"
+                size={16}
+                color="var(--token-semantic-colors-feedback-danger)"
+              />
+              <Typography variant="caption" weight="semibold" color="danger">
+                Delete
+              </Typography>
+            </GlassCard>
+          </div>
         </div>
       </div>
 

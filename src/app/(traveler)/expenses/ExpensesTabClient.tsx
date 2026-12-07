@@ -8,6 +8,7 @@ import { useInfiniteMyExpenses } from '@/hooks/useExpenses';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { TripExpenseTimeline } from '../trips/[id]/TripExpenseTimeline';
 import type { IExpense } from '@/types/expense.types';
+import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -17,6 +18,7 @@ import {
   RetryErrorState,
   Skeleton,
 } from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
@@ -232,91 +234,185 @@ export function ExpensesTabClient() {
   const selectedId = selectedExpense?._id || selectedExpense?.id || '';
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Splits
-          </Typography>
-          <Typography variant="bodySm" color="textSecondary">
-            {unsettledCount > 0
-              ? `${unsettledCount} unsettled expense${unsettledCount === 1 ? '' : 's'}`
-              : 'All trip expenses settled'}
-          </Typography>
-        </div>
+    <div className="space-y-5">
+      {/* Atmospheric Expenses Hero Header */}
+      <section
+        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        style={{
+          borderRadius: 'var(--token-semantic-radii-card)',
+          backgroundColor:
+            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          boxShadow: 'var(--token-semantic-shadows-card)',
+        }}
+      >
+        <HeroHorizonBackdrop />
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push('/receipts/upload')}
-            leftIcon={<AppIcon name="camera" size={16} />}
-          >
-            Scan Receipt
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push('/balances')}
-            leftIcon={<AppIcon name="pie-chart" size={16} />}
-          >
-            Balances
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => router.push('/expenses/create')}
-            leftIcon={<AppIcon name="plus" size={16} />}
-          >
-            Add Expense
-          </Button>
-        </div>
-      </div>
-
-      {/* Bento Summary Strip */}
-      <Card variant="outlined" padding="md">
-        <div className="grid grid-cols-3 gap-3 text-center">
-          <button
-            type="button"
-            onClick={() => setFilterType('all')}
-            className="cursor-pointer space-y-0.5"
-          >
-            <Typography variant="caption" color="textTertiary">
-              TOTAL SPENT
+        <div className="relative z-10 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+          <div className="max-w-xl space-y-1">
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            >
+              Trip Expenses
             </Typography>
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
+            <h1
+              className="font-extrabold tracking-tight"
+              style={{
+                fontFamily: 'var(--token-semantic-typography-display-family)',
+                fontSize: 'clamp(1.65rem, 1.3rem + 1.4vw, 2.35rem)',
+                lineHeight: 'var(--token-primitive-line-height-tight)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              Expenses
+            </h1>
+            <Typography variant="caption" color="textSecondary" weight="medium">
+              {unsettledCount > 0
+                ? `${unsettledCount} unsettled expense${unsettledCount === 1 ? '' : 's'} · Track, split and settle`
+                : 'Track, split and manage your trip expenses'}
+            </Typography>
+            <div
+              aria-hidden="true"
+              className="mt-1.5 h-0.5 w-24 rounded-full"
+              style={{
+                background:
+                  'linear-gradient(90deg, var(--token-semantic-colors-interaction-primary-default) 0%, transparent 100%)',
+              }}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => router.push('/receipts/upload')}
+              leftIcon={<AppIcon name="camera" size={15} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Scan Receipt
+            </Button>
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => router.push('/balances')}
+              leftIcon={<AppIcon name="pie-chart" size={15} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Balances
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push('/expenses/create')}
+              leftIcon={<AppIcon name="plus" size={15} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Add Expense
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      {/* 3 Bento Summary Cards */}
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <GlassCard
+          variant={filterType === 'all' ? 'prominent' : 'medium'}
+          padding="sm"
+          interactive
+          onPress={() => setFilterType('all')}
+          className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:text-left sm:gap-3"
+        >
+          <div
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-9 sm:w-9"
+            style={{
+              backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              color: 'var(--token-semantic-colors-interaction-primary-default)',
+            }}
+          >
+            <AppIcon name="wallet" size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <Typography variant="subtitle" weight="bold" color="textPrimary" truncate>
               {formatCurrency(totalSpent, baseCurrency)}
             </Typography>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilterType('you_paid')}
-            className="cursor-pointer space-y-0.5 border-x px-2"
-            style={{ borderColor: 'var(--token-semantic-colors-border-default)' }}
-          >
-            <Typography variant="caption" color="textTertiary">
-              YOU LENT
+            <Typography variant="caption" color="textTertiary" truncate>
+              Total Spent
             </Typography>
-            <Typography variant="subtitle" weight="bold" color="success">
+          </div>
+        </GlassCard>
+
+        <GlassCard
+          variant={filterType === 'you_paid' ? 'prominent' : 'medium'}
+          padding="sm"
+          interactive
+          onPress={() => setFilterType('you_paid')}
+          className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:text-left sm:gap-3"
+        >
+          <div
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-9 sm:w-9"
+            style={{
+              backgroundColor: 'var(--token-semantic-colors-balance-owed-to-me-background)',
+              borderColor:
+                'color-mix(in oklab, var(--token-semantic-colors-balance-owed-to-me) 28%, transparent)',
+              color: 'var(--token-semantic-colors-balance-owed-to-me-text)',
+            }}
+          >
+            <AppIcon name="users" size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <Typography
+              variant="subtitle"
+              weight="bold"
+              color="success"
+              truncate
+            >
               {formatCurrency(balances?.totalLent ?? 0, baseCurrency)}
             </Typography>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setFilterType('you_owe')}
-            className="cursor-pointer space-y-0.5"
-          >
-            <Typography variant="caption" color="textTertiary">
-              YOU OWE
+            <Typography variant="caption" color="textTertiary" truncate>
+              You Lent
             </Typography>
-            <Typography variant="subtitle" weight="bold" color="danger">
+          </div>
+        </GlassCard>
+
+        <GlassCard
+          variant={filterType === 'you_owe' ? 'prominent' : 'medium'}
+          padding="sm"
+          interactive
+          onPress={() => setFilterType('you_owe')}
+          className="flex flex-col items-center gap-1.5 text-center sm:flex-row sm:text-left sm:gap-3"
+        >
+          <div
+            aria-hidden="true"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border sm:h-9 sm:w-9"
+            style={{
+              backgroundColor: 'var(--token-semantic-colors-balance-i-owe-background)',
+              borderColor:
+                'color-mix(in oklab, var(--token-semantic-colors-balance-i-owe) 28%, transparent)',
+              color: 'var(--token-semantic-colors-balance-i-owe-text)',
+            }}
+          >
+            <AppIcon name="trending-down" size={16} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <Typography
+              variant="subtitle"
+              weight="bold"
+              color="danger"
+              truncate
+            >
               {formatCurrency(balances?.totalOwed ?? 0, baseCurrency)}
             </Typography>
-          </button>
-        </div>
-      </Card>
+            <Typography variant="caption" color="textTertiary" truncate>
+              You Owe
+            </Typography>
+          </div>
+        </GlassCard>
+      </div>
 
       {/* Search + Date & Status Filters */}
       <div className="space-y-3">
@@ -345,9 +441,10 @@ export function ExpensesTabClient() {
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               className="w-full rounded-xl border px-3 py-2 text-xs font-semibold"
               style={{
-                borderColor: 'var(--token-semantic-colors-border)',
-                backgroundColor: 'var(--token-semantic-colors-surface)',
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                backgroundColor: 'var(--token-semantic-colors-surface-raised)',
                 color: 'var(--token-semantic-colors-text-primary)',
+                minHeight: 'var(--token-semantic-sizes-control-md)',
               }}
             >
               <option value="date_desc">Newest First</option>
@@ -490,7 +587,7 @@ export function ExpensesTabClient() {
 
             {Array.isArray(selectedExpense.splits) &&
               selectedExpense.splits.length > 0 && (
-                <div className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+                <div className="space-y-1.5 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
                   <Typography variant="caption" weight="semibold" color="textSecondary">
                     SPLIT BREAKDOWN ({selectedExpense.splits.length})
                   </Typography>

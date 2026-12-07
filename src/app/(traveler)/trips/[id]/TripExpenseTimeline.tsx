@@ -59,6 +59,8 @@ export function TripExpenseTimeline({
           category: expense.category,
           categoryLabel,
           detail: `${payerName} · ${categoryLabel}`,
+          statusLabel: expense.isSettled ? 'Settled' : 'Unsettled',
+          statusVariant: (expense.isSettled ? 'success' : 'warning') as 'success' | 'warning',
         };
       }),
     [expenses, members],

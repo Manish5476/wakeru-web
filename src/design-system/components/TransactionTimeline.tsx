@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { formatCurrency, getCategoryMeta } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
+import { Badge, type BadgeVariant } from './Badge';
 import { Button } from './Button';
 
 export interface TransactionTimelineItem<T> {
@@ -17,6 +18,8 @@ export interface TransactionTimelineItem<T> {
   detail?: string;
   emoji?: string;
   direction?: 'credit' | 'debit';
+  statusLabel?: string;
+  statusVariant?: BadgeVariant;
 }
 
 interface TransactionTimelineProps<T> {
@@ -171,7 +174,12 @@ export function TransactionTimeline<T>({
   }, [items, locale, newestFirst, rangeEnd, rangeStart, timeZone]);
 
   return (
-    <div className="relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-50">
+    <div
+      className="relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-60"
+      style={{
+        ['--tw-border-opacity' as string]: 1,
+      }}
+    >
       {groups.map((group) => (
         <section
           key={group.key}
@@ -211,7 +219,7 @@ export function TransactionTimeline<T>({
                     className="absolute left-0 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-[3px]"
                     style={{
                       borderColor: 'var(--token-semantic-colors-interaction-primary-default)',
-                      backgroundColor: 'var(--token-component-colors-card-background)',
+                      backgroundColor: 'var(--token-semantic-colors-surface-raised)',
                     }}
                     aria-hidden="true"
                   />
@@ -225,10 +233,10 @@ export function TransactionTimeline<T>({
                   <button
                     type="button"
                     onClick={() => onItemClick(item.source)}
-                    className="flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-[18px] border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-3"
+                    className="flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-[18px] border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-3"
                     style={{
                       borderColor: 'var(--token-semantic-colors-border-subtle)',
-                      backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                      backgroundColor: 'var(--token-semantic-colors-surface-raised)',
                       boxShadow: 'var(--token-semantic-shadows-card)',
                       outlineColor: 'var(--token-semantic-colors-focus-ring)',
                     }}
@@ -260,16 +268,25 @@ export function TransactionTimeline<T>({
                         {item.detail || item.categoryLabel || meta.label}
                       </span>
                     </span>
-                    <span
-                      className="shrink-0 text-right text-sm font-extrabold tracking-tight sm:text-base"
-                      style={{
-                        color: amountColor,
-                        fontFamily: 'var(--token-domain-typography-currency-family)',
-                        fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
-                      }}
-                    >
-                      {item.direction === 'credit' ? '+' : item.direction === 'debit' ? '−' : ''}
-                      {formatCurrency(item.amount, item.currency)}
+                    <span className="flex shrink-0 flex-col items-end gap-1 text-right">
+                      <span
+                        className="text-sm font-extrabold tracking-tight sm:text-base"
+                        style={{
+                          color: amountColor,
+                          fontFamily: 'var(--token-domain-typography-currency-family)',
+                          fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
+                        }}
+                      >
+                        {item.direction === 'credit' ? '+' : item.direction === 'debit' ? '−' : ''}
+                        {formatCurrency(item.amount, item.currency)}
+                      </span>
+                      {item.statusLabel ? (
+                        <Badge
+                          variant={item.statusVariant || 'neutral'}
+                          size="sm"
+                          label={item.statusLabel}
+                        />
+                      ) : null}
                     </span>
                   </button>
                 </li>
