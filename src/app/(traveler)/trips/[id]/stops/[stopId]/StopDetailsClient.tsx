@@ -12,7 +12,7 @@ import {
   useTrip,
   useUpdateStopRate,
 } from '@/hooks/useTrips';
-import { formatCurrency, formatDateRange } from '@/lib/formatters';
+import { formatCurrency, formatDateRange, getCategoryMeta } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { IStop } from '@/types/trip.types';
@@ -23,13 +23,90 @@ import { Card } from '@/design-system/components/Card';
 import { ExpenseCard } from '@/design-system/components/ExpenseCard';
 import {
   EmptyState,
-  ProgressBar,
   RetryErrorState,
   Skeleton,
 } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Typography } from '@/design-system/components/Typography';
+
+interface StopCategoryTotal {
+  category: string;
+  amount: number;
+}
+
+function normalizeCategory(value: string): string {
+  const category = value.trim().toLowerCase();
+  if (category.includes('food') || category.includes('dining')) return 'food';
+  if (
+    category.includes('stay') ||
+    category.includes('accommodation') ||
+    category.includes('hotel')
+  ) return 'stay';
+  if (
+    category.includes('transport') ||
+    category.includes('travel')
+  ) return 'transport';
+  if (
+    category.includes('activity') ||
+    category.includes('tour')
+  ) return 'activity';
+  if (category.includes('shop')) return 'shopping';
+  if (category.includes('grocery')) return 'groceries';
+  if (category.includes('health') || category.includes('medical')) return 'health';
+  if (
+    category.includes('entertainment') ||
+    category.includes('nightlife')
+  ) return 'entertainment';
+  return category.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'other';
+}
+
+function readCategoryAmount(value: unknown): number | undefined {
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && value.trim() !== '') {
+    const parsed = Number(value);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    for (const key of ['totalAmount', 'total', 'amount', 'value', 'spent']) {
+      const parsed = readCategoryAmount(record[key]);
+      if (parsed !== undefined) return parsed;
+    }
+  }
+  return undefined;
+}
+
+function categoryEntries(value: unknown): StopCategoryTotal[] {
+  const entries: StopCategoryTotal[] = [];
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item !== 'object' || item === null) continue;
+      const record = item as Record<string, unknown>;
+      const name =
+        record.category || record._id || record.name || record.label || record.type;
+      const amount = readCategoryAmount(item);
+      if (typeof name === 'string' && amount !== undefined && amount > 0) {
+        entries.push({ category: normalizeCategory(name), amount });
+      }
+    }
+  } else if (typeof value === 'object' && value !== null) {
+    for (const [key, item] of Object.entries(value)) {
+      const amount = readCategoryAmount(item);
+      if (/^\d+$/.test(key) && typeof item === 'object' && item !== null) {
+        const record = item as Record<string, unknown>;
+        const name =
+          record.category || record._id || record.name || record.label || record.type;
+        if (typeof name === 'string' && amount !== undefined && amount > 0) {
+          entries.push({ category: normalizeCategory(name), amount });
+        }
+      } else if (!/^\d+$/.test(key) && amount !== undefined && amount > 0) {
+        entries.push({ category: normalizeCategory(key), amount });
+      }
+    }
+  }
+  return entries;
+}
 
 export function StopDetailsClient({
   tripId,
@@ -60,6 +137,7 @@ export function StopDetailsClient({
   );
 
   const [rateInput, setRateInput] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   const expenses = useMemo(
     () => expensesData?.pages.flatMap((p) => p?.expenses ?? p?.items ?? []) ?? [],
@@ -77,6 +155,32 @@ export function StopDetailsClient({
     stop?.totalSpentBase ??
     expenses.reduce((sum, e) => sum + (e.amountBase ?? e.amount ?? 0), 0);
   const budgetCap = stop?.budget ?? 0;
+  const categoryBreakdown = useMemo(() => {
+    const fromSummary = categoryEntries(stopSummary?.categoryBreakdown);
+    if (fromSummary.length > 0) return fromSummary;
+
+    const totals = new Map<string, number>();
+    for (const expense of expenses) {
+      const category = normalizeCategory(expense.category || 'other');
+      totals.set(
+        category,
+        (totals.get(category) ?? 0) + (expense.amountBase ?? expense.amount ?? 0),
+      );
+    }
+    return [...totals.entries()]
+      .map(([category, amount]) => ({ category, amount }))
+      .sort((a, b) => b.amount - a.amount);
+  }, [expenses, stopSummary?.categoryBreakdown]);
+  const visibleExpenses = selectedCategory
+    ? expenses.filter(
+        (expense) =>
+          normalizeCategory(expense.category || 'other') === selectedCategory,
+      )
+    : expenses;
+  const categoryTotal = categoryBreakdown.reduce(
+    (sum, item) => sum + item.amount,
+    0,
+  );
 
   const handleUpdateRate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,72 +235,113 @@ export function StopDetailsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push(`/trips/${tripId}`)}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
-          >
-            Back to Trip
-          </Button>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-2xl">{stop?.emoji || '📍'}</span>
-              <Typography variant="h1" weight="bold" color="textPrimary">
-                {stop?.name || 'Stop Details'}
+      <GlassCard
+        padding="lg"
+        className="relative overflow-hidden border"
+        style={{
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          backgroundImage:
+            'linear-gradient(115deg, var(--token-semantic-colors-interaction-primary-soft), var(--token-semantic-colors-surface-overlay) 62%)',
+        }}
+      >
+        <div className="relative flex flex-wrap items-start justify-between gap-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push(`/trips/${tripId}`)}
+              leftIcon={<AppIcon name="arrow-left" size={18} />}
+            >
+              Back to Trip
+            </Button>
+            <span
+              className="mt-1 grid h-14 w-14 shrink-0 place-items-center rounded-2xl text-3xl shadow-sm"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-surface-overlay)',
+              }}
+              aria-hidden="true"
+            >
+              {stop?.emoji || '📍'}
+            </span>
+            <div className="min-w-0 pt-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Typography variant="h1" weight="bold" color="textPrimary">
+                  {stop?.city || stop?.name || 'Stop Details'}
+                </Typography>
+                <Badge variant="neutral" label={localCurrency} />
+                {stop?.countryCode ? (
+                  <Badge variant="neutral" label={stop.countryCode} />
+                ) : null}
+              </div>
+              <Typography variant="bodySm" color="textSecondary">
+                {stop?.country ? `${stop.country} · ` : ''}
+                {formatDateRange(stop?.startDate, stop?.endDate)}
               </Typography>
-              <Badge variant="neutral" label={localCurrency} />
             </div>
-            <Typography variant="caption" color="textSecondary">
-              {stop?.country ? `${stop.country} · ` : ''}
-              {formatDateRange(stop?.startDate, stop?.endDate)}
-            </Typography>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                router.push(`/trips/${tripId}/stops/edit?stopId=${stopId}`)
+              }
+              leftIcon={<AppIcon name="edit" size={16} />}
+            >
+              Edit Stop
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              loading={deleteStopMutation.isPending}
+              onClick={handleDeleteStop}
+              leftIcon={<AppIcon name="trash-2" size={16} />}
+            >
+              Delete
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() =>
+                router.push(`/trips/${tripId}/expenses/add?stopId=${stopId}`)
+              }
+              leftIcon={<AppIcon name="plus" size={16} />}
+            >
+              Add Expense
+            </Button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              router.push(`/trips/${tripId}/stops/edit?stopId=${stopId}`)
-            }
-            leftIcon={<AppIcon name="edit" size={16} />}
-          >
-            Edit Stop
-          </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            loading={deleteStopMutation.isPending}
-            onClick={handleDeleteStop}
-            leftIcon={<AppIcon name="trash-2" size={16} />}
-          >
-            Delete
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() =>
-              router.push(`/trips/${tripId}/expenses/add?stopId=${stopId}`)
-            }
-            leftIcon={<AppIcon name="plus" size={16} />}
-          >
-            Add Expense
-          </Button>
-        </div>
-      </div>
+      </GlassCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-5">
-          <GlassCard padding="lg" className="space-y-4">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Stop Financial Summary
-            </Typography>
-            <div className="grid grid-cols-2 gap-3">
+          <GlassCard padding="lg" className="space-y-5">
+            <div className="flex items-start justify-between gap-3">
               <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Spending at this stop
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Live summary of destination expenses
+                </Typography>
+              </div>
+              <span
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                style={{
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name="wallet" size={19} />
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div
+                className="rounded-2xl p-4"
+                style={{ backgroundColor: 'var(--token-semantic-colors-surface-sunken)' }}
+              >
                 <Typography variant="caption" color="textTertiary">
                   LOCAL SPENT
                 </Typography>
@@ -204,7 +349,10 @@ export function StopDetailsClient({
                   {formatCurrency(totalSpentLocal, localCurrency)}
                 </Typography>
               </div>
-              <div>
+              <div
+                className="rounded-2xl p-4"
+                style={{ backgroundColor: 'var(--token-semantic-colors-surface-sunken)' }}
+              >
                 <Typography variant="caption" color="textTertiary">
                   BASE EQUIVALENT
                 </Typography>
@@ -215,12 +363,60 @@ export function StopDetailsClient({
             </div>
 
             {budgetCap > 0 ? (
-              <ProgressBar
-                progress={totalSpentLocal / budgetCap}
-                showLabel
-                label={`Stop budget: ${formatCurrency(budgetCap, localCurrency)}`}
-              />
-            ) : null}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+                    Stop budget
+                  </span>
+                  <span className="font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                    {formatCurrency(budgetCap, localCurrency)}
+                  </span>
+                </div>
+                <div
+                  className="h-2.5 overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'var(--token-semantic-colors-surface-sunken)' }}
+                  role="progressbar"
+                  aria-label="Stop budget used"
+                  aria-valuenow={Math.min(Math.round((totalSpentLocal / budgetCap) * 100), 100)}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{
+                      width: `${Math.min(Math.max((totalSpentLocal / budgetCap) * 100, 0), 100)}%`,
+                      backgroundColor: totalSpentLocal > budgetCap
+                        ? 'var(--token-semantic-colors-feedback-danger)'
+                        : 'var(--token-semantic-colors-interaction-primary-default)',
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+                    {Math.round((totalSpentLocal / budgetCap) * 100)}% used
+                  </span>
+                  <span style={{ color: totalSpentLocal > budgetCap
+                    ? 'var(--token-semantic-colors-feedback-danger)'
+                    : 'var(--token-semantic-colors-feedback-success)' }}
+                  >
+                    {totalSpentLocal > budgetCap
+                      ? `${formatCurrency(totalSpentLocal - budgetCap, localCurrency)} over`
+                      : `${formatCurrency(budgetCap - totalSpentLocal, localCurrency)} left`}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div
+                className="flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs"
+                style={{
+                  backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name="info" size={15} />
+                No destination budget set yet.
+              </div>
+            )}
 
             {localCurrency !== baseCurrency ? (
               <form
@@ -283,29 +479,103 @@ export function StopDetailsClient({
             </Card>
           ) : null}
 
-          {stopSummary?.categoryBreakdown ? (
-            <Card variant="outlined" padding="md" className="space-y-2.5">
-              <Typography variant="subtitle" weight="bold" color="textPrimary">
-                Category Breakdown
-              </Typography>
-              {Object.entries(stopSummary.categoryBreakdown).map(([cat, amt]) => (
-                <div key={cat} className="flex justify-between text-xs">
-                  <Typography variant="caption" color="textSecondary">
-                    {cat}
+          {categoryBreakdown.length > 0 ? (
+            <GlassCard padding="md" className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <Typography variant="subtitle" weight="bold" color="textPrimary">
+                    Spending mix
                   </Typography>
-                  <Typography variant="caption" weight="bold" color="textPrimary">
-                    {formatCurrency(Number(amt) || 0, baseCurrency)}
+                  <Typography variant="caption" color="textSecondary">
+                    Tap a category to filter expenses
                   </Typography>
                 </div>
-              ))}
-            </Card>
+                {selectedCategory ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedCategory(null)}
+                  >
+                    Clear
+                  </Button>
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                {categoryBreakdown.map(({ category, amount }) => {
+                  const selected = selectedCategory === category;
+                  const percentage = categoryTotal > 0 ? (amount / categoryTotal) * 100 : 0;
+                  const meta = getCategoryMeta(category);
+                  return (
+                    <button
+                      key={category}
+                      type="button"
+                      onClick={() =>
+                        setSelectedCategory(selected ? null : category)
+                      }
+                      aria-pressed={selected}
+                      className="w-full rounded-xl border p-3 text-left transition-colors"
+                      style={{
+                        borderColor: selected
+                          ? 'var(--token-semantic-colors-interaction-primary-default)'
+                          : 'var(--token-semantic-colors-border-subtle)',
+                        backgroundColor: selected
+                          ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                          : 'var(--token-semantic-colors-surface-background)',
+                      }}
+                    >
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span aria-hidden="true">{meta.emoji}</span>
+                          <span className="truncate text-xs font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                            {meta.label}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-xs font-bold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                          {formatCurrency(amount, baseCurrency)}
+                        </span>
+                      </span>
+                      <span
+                        className="mt-2 block h-1.5 overflow-hidden rounded-full"
+                        style={{ backgroundColor: 'var(--token-semantic-colors-surface-sunken)' }}
+                      >
+                        <span
+                          className="block h-full rounded-full"
+                          style={{
+                            width: `${percentage}%`,
+                            backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                          }}
+                        />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </GlassCard>
           ) : null}
         </div>
 
         <div className="lg:col-span-7 space-y-4">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Stop Expenses ({expenses.length})
-          </Typography>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Stop Expenses ({visibleExpenses.length})
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                {selectedCategory
+                  ? `Filtered by ${getCategoryMeta(selectedCategory).label}`
+                  : 'Every expense recorded at this destination'}
+              </Typography>
+            </div>
+            {selectedCategory ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSelectedCategory(null)}
+              >
+                Show all
+              </Button>
+            ) : null}
+          </div>
 
           {loadingExpenses ? (
             <div className="space-y-3">
@@ -322,7 +592,15 @@ export function StopDetailsClient({
               }
               onRetry={() => void refetch()}
             />
-          ) : expenses.length === 0 ? (
+          ) : expenses.length > 0 && visibleExpenses.length === 0 ? (
+            <EmptyState
+              icon="filter"
+              title="No expenses in this category"
+              description="Choose another category or clear the filter to see all stop expenses."
+              actionLabel="Show all expenses"
+              onAction={() => setSelectedCategory(null)}
+            />
+          ) : visibleExpenses.length === 0 ? (
             <EmptyState
               icon="receipt"
               title="No expenses at this stop yet"
@@ -334,7 +612,7 @@ export function StopDetailsClient({
             />
           ) : (
             <div className="space-y-3">
-              {expenses.map((exp) => (
+              {visibleExpenses.map((exp) => (
                 <ExpenseCard
                   key={exp._id || exp.id}
                   expense={exp}

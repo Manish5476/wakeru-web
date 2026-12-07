@@ -37,6 +37,7 @@ import type { IChecklistItem, IItineraryDay } from '@/types/travelPlan.types';
 import { TripItineraryTimeline } from './TripItineraryTimeline';
 import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { TripOverviewDashboard } from './TripOverviewDashboard';
+import { TripStopCard } from './TripStopCard';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -621,35 +622,15 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
               onAction={() => router.push(`/trips/${tripId}/stops/add`)}
             />
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-2">
               {stops.map((stop, idx) => (
-                <Card
+                <TripStopCard
                   key={stop._id || stop.id || idx}
-                  variant="outlined"
-                  padding="md"
-                  interactive
-                  onPress={() =>
-                    router.push(
-                      `/trips/${tripId}/stops/${stop._id || stop.id}`,
-                    )
-                  }
-                  className="flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-2xl">{stop.emoji || '📍'}</span>
-                    <div className="min-w-0">
-                      <Typography variant="subtitle" weight="bold" color="textPrimary" truncate>
-                        {idx + 1}. {stop.name}
-                      </Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        {stop.country || stop.currency || baseCurrency}
-                      </Typography>
-                    </div>
-                  </div>
-                  <Typography variant="bodySm" weight="bold" color="primary">
-                    {formatCurrency(stop.totalSpentBase ?? 0, baseCurrency)}
-                  </Typography>
-                </Card>
+                  stop={stop}
+                  index={idx}
+                  tripId={tripId}
+                  baseCurrency={baseCurrency}
+                />
               ))}
             </div>
           )}

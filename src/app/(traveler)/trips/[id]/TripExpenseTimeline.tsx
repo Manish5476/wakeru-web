@@ -140,7 +140,7 @@ export function TripExpenseTimeline({
   }, [expenses, locale, timeZone, tripStartDate]);
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       {groups.map((group) => (
         <section key={group.key} aria-label={`Day ${group.dayNumber}, ${group.label}`}>
           <h3
