@@ -248,7 +248,7 @@ export function AppSidebar({
 
         {showLabels ? (
           <div style={{ marginBottom: 'var(--token-primitive-spacing-3)' }}>
-            <ModeSwitch compact className="w-full justify-between" />
+            <ModeSwitch compact stretch className="w-full" />
           </div>
         ) : null}
 

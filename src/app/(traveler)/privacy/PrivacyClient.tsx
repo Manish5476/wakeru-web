@@ -38,9 +38,10 @@ function PrivacySwitchRow({
         className="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors"
         style={{
           backgroundColor: checked
-            ? 'var(--token-semantic-colors-accent)'
+            ? 'var(--token-semantic-colors-interaction-primary-default)'
             : 'var(--token-semantic-colors-surface-muted)',
         }}
+        aria-label={label}
       >
         <span
           className="inline-block h-4 w-4 rounded-full transition-transform"
@@ -140,8 +141,8 @@ export function PrivacyClient() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex items-center gap-3">
+    <div className="w-full space-y-5">
+      <div className="flex items-start gap-2 sm:items-center sm:gap-3">
         <Button
           variant="ghost"
           size="sm"
@@ -150,7 +151,7 @@ export function PrivacyClient() {
         >
           Back
         </Button>
-        <div>
+        <div className="min-w-0">
           <Typography variant="h1" weight="bold" color="textPrimary">
             Privacy & Security
           </Typography>
@@ -198,6 +199,7 @@ export function PrivacyClient() {
         </div>
       </GlassCard>
 
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
       {/* Authentication & Access */}
       <Card variant="outlined" padding="md" className="space-y-3">
         <Typography variant="h3" weight="bold" color="textPrimary">
@@ -290,7 +292,7 @@ export function PrivacyClient() {
       </Card>
 
       {/* Account Lifecycle */}
-      <Card variant="outlined" padding="md" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-4 lg:col-span-2">
         <Typography variant="h3" weight="bold" color="textPrimary">
           Account Actions
         </Typography>
@@ -311,6 +313,7 @@ export function PrivacyClient() {
           </Button>
         </div>
       </Card>
+      </div>
     </div>
   );
 }

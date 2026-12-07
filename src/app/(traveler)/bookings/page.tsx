@@ -3,15 +3,16 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCancelBookingRequest, useTravelerBookings } from '@/hooks/useLocal';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency, formatDateRange, formatDateTime } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest } from '@/types/local.types';
-import { AppIcon } from '@/design-system/components/AppIcon';
-import { Badge } from '@/design-system/components/Badge';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { Badge, type BadgeVariant } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
+import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -25,25 +26,154 @@ const FILTER_TABS: Array<{ key: FilterTab; label: string }> = [
   { key: 'CANCELLED', label: 'Cancelled' },
 ];
 
+const CANCELLED_STATUSES = new Set(['CANCELLED', 'DECLINED', 'REJECTED', 'EXPIRED']);
+
+function getStatus(booking: BookingRequest): string {
+  return String(booking.status || 'REQUESTED').toUpperCase();
+}
+
+function matchesFilter(status: string, filter: FilterTab): boolean {
+  if (filter === 'ALL') return true;
+  if (filter === 'REQUESTED') return status === 'REQUESTED' || status === 'PENDING';
+  if (filter === 'ACCEPTED') return status === 'ACCEPTED' || status === 'CONFIRMED';
+  if (filter === 'CANCELLED') return CANCELLED_STATUSES.has(status);
+  return status === filter;
+}
+
+function getStatusVariant(status: string): BadgeVariant {
+  if (['ACCEPTED', 'CONFIRMED', 'COMPLETED'].includes(status)) return 'success';
+  if (CANCELLED_STATUSES.has(status)) return 'danger';
+  if (['REQUESTED', 'PENDING'].includes(status)) return 'warning';
+  return 'neutral';
+}
+
+function formatLabel(value?: string | null): string {
+  if (!value) return 'Booking';
+  return value
+    .replace(/[_-]+/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function getCategoryIcon(category?: string): AppIconName {
+  const normalized = (category || '').toLowerCase();
+  if (normalized.includes('stay') || normalized.includes('hotel')) return 'hotel';
+  if (normalized.includes('dining') || normalized.includes('food') || normalized.includes('restaurant')) {
+    return 'utensils';
+  }
+  if (normalized.includes('transport') || normalized.includes('ride')) return 'car';
+  if (normalized.includes('tour') || normalized.includes('activity')) return 'compass';
+  return 'ticket';
+}
+
+function getBookingPeriod(booking: BookingRequest): string {
+  const start =
+    booking.checkInDate ||
+    booking.requestedDates?.checkIn ||
+    booking.requestedDates?.date ||
+    booking.startAt ||
+    booking.bookingDate;
+  const end =
+    booking.checkOutDate ||
+    booking.requestedDates?.checkOut ||
+    booking.endAt;
+  return start ? formatDateRange(start, end) : 'Dates to be confirmed';
+}
+
+function formatPaymentMode(mode?: string): string {
+  if (mode === 'PAY_AT_HOST') return 'Pay at venue';
+  if (mode === 'ONLINE_ESCROW') return 'Protected online payment';
+  return 'Payment method not selected';
+}
+
+function formatAttributeLabel(key: string): string {
+  const labels: Record<string, string> = {
+    hasAc: 'Air conditioning',
+    isVeg: 'Vegetarian',
+    bedType: 'Bed type',
+    maxGuests: 'Maximum guests',
+    roomType: 'Room type',
+    viewType: 'View',
+    floorArea: 'Floor area',
+    mealPeriod: 'Meal period',
+  };
+  return labels[key] || formatLabel(key);
+}
+
+function formatAttributeValue(value: unknown): string | null {
+  if (typeof value === 'string') return value.trim() || null;
+  if (typeof value === 'number' && Number.isFinite(value)) return value.toLocaleString();
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+    return value.join(', ');
+  }
+  return null;
+}
+
+function getStringValues(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+function BookingMeta({
+  icon,
+  label,
+  value,
+}: {
+  icon: AppIconName;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-2.5">
+      <AppIcon
+        name={icon}
+        size={15}
+        color="var(--token-semantic-colors-text-secondary)"
+      />
+      <div className="min-w-0">
+        <Typography variant="caption" color="textSecondary">
+          {label}
+        </Typography>
+        <Typography variant="body" weight="semibold" color="textPrimary" className="break-words">
+          {value}
+        </Typography>
+      </div>
+    </div>
+  );
+}
+
 export default function BookingsPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
+  const [selectedBooking, setSelectedBooking] = useState<BookingRequest | null>(null);
   const { data: bookings = [], isLoading, isError, refetch } = useTravelerBookings();
   const cancelMutation = useCancelBookingRequest();
 
-  const filteredBookings = useMemo<BookingRequest[]>(() => {
-    return bookings.filter((b) => {
-      if (!b) return false;
-      if (activeTab === 'ALL') return true;
-      const st = String(b.status || '').toUpperCase();
-      if (activeTab === 'REQUESTED') return st === 'REQUESTED' || st === 'PENDING';
-      if (activeTab === 'ACCEPTED') return st === 'ACCEPTED' || st === 'CONFIRMED';
-      if (activeTab === 'CANCELLED') {
-        return st === 'CANCELLED' || st === 'DECLINED' || st === 'REJECTED' || st === 'EXPIRED';
-      }
-      return st === activeTab;
-    });
-  }, [bookings, activeTab]);
+  const filteredBookings = useMemo(
+    () => bookings.filter((booking) => booking && matchesFilter(getStatus(booking), activeTab)),
+    [bookings, activeTab],
+  );
+
+  const filterTabs = useMemo(
+    () =>
+      FILTER_TABS.map((tab) => ({
+        ...tab,
+        count:
+          tab.key === 'ALL'
+            ? bookings.length
+            : bookings.filter((booking) => matchesFilter(getStatus(booking), tab.key)).length,
+      })),
+    [bookings],
+  );
+
+  const awaitingCount = bookings.filter((booking) =>
+    ['REQUESTED', 'PENDING'].includes(getStatus(booking)),
+  ).length;
+  const confirmedCount = bookings.filter((booking) =>
+    ['ACCEPTED', 'CONFIRMED'].includes(getStatus(booking)),
+  ).length;
 
   const handleCancel = (requestId: string) => {
     showConfirmDialog({
@@ -53,131 +183,671 @@ export default function BookingsPage() {
       destructive: true,
       onConfirm: () => {
         cancelMutation.mutate(requestId, {
-          onSuccess: () => showToast.info('Cancelled', 'Booking request cancelled.'),
+          onSuccess: () => {
+            showToast.info('Cancelled', 'Booking request cancelled.');
+            setSelectedBooking((current) => (current?.id === requestId ? null : current));
+          },
+          onError: (error) => {
+            showToast.error(
+              'Could not cancel booking',
+              error instanceof Error ? error.message : 'Please try again.',
+            );
+          },
         });
       },
     });
   };
 
+  const openFullBooking = (booking: BookingRequest) => {
+    setSelectedBooking(null);
+    router.push(`/bookings/${booking.id}`);
+  };
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            My Bookings & Reservations
+    <div className="w-full min-w-0 space-y-5">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <Typography variant="caption" weight="semibold" color="textSecondary">
+            YOUR TRAVEL
           </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Track host approvals, complete escrow checkout, and access check-in passes.
+          <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
+            Bookings & reservations
+          </Typography>
+          <Typography variant="body" color="textSecondary" className="mt-1">
+            Keep your plans, host updates, and reservation details together.
           </Typography>
         </div>
-
         <Button
           variant="outline"
           size="sm"
           onClick={() => router.push('/discover')}
           leftIcon={<AppIcon name="compass" size={16} />}
+          className="self-start sm:self-auto"
         >
-          Explore Venues
+          Explore venues
         </Button>
-      </div>
+      </header>
 
-      <ScrollableTabs<FilterTab>
-        tabs={FILTER_TABS}
-        activeKey={activeTab}
-        onChange={setActiveTab}
-      />
+      <section aria-label="Booking overview" className="grid gap-3 sm:grid-cols-3">
+        {[
+          { label: 'Total bookings', count: bookings.length, icon: 'calendar' as const },
+          { label: 'Awaiting host', count: awaitingCount, icon: 'clock' as const },
+          { label: 'Confirmed', count: confirmedCount, icon: 'check-circle' as const },
+        ].map((item) => (
+          <Card key={item.label} variant="outlined" padding="md">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <Typography variant="caption" color="textSecondary">
+                  {item.label}
+                </Typography>
+                <Typography variant="h2" weight="bold" color="textPrimary" className="mt-1">
+                  {item.count.toLocaleString()}
+                </Typography>
+              </div>
+              <span
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl"
+                style={{
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                }}
+              >
+                <AppIcon name={item.icon} size={19} />
+              </span>
+            </div>
+          </Card>
+        ))}
+      </section>
 
-      {isLoading && bookings.length === 0 ? (
-        <div className="space-y-3">
-          <Skeleton height={110} />
-          <Skeleton height={110} />
+      <section className="space-y-4">
+        <div>
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            Your reservations
+          </Typography>
+          <Typography variant="caption" color="textSecondary">
+            Select a booking to see its complete details and activity.
+          </Typography>
         </div>
-      ) : isError && bookings.length === 0 ? (
-        <RetryErrorState
-          title="Unable to Load Bookings"
-          message="Could not retrieve your booking requests."
-          onRetry={() => void refetch()}
+
+        <ScrollableTabs<FilterTab>
+          tabs={filterTabs}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          size="sm"
+          ariaLabel="Filter bookings by status"
         />
-      ) : filteredBookings.length === 0 ? (
-        <Card variant="outlined" padding="lg">
-          <EmptyState
+
+        {isLoading && bookings.length === 0 ? (
+          <div className="grid gap-4 xl:grid-cols-2">
+            <Skeleton height={228} />
+            <Skeleton height={228} />
+            <Skeleton height={228} />
+            <Skeleton height={228} />
+          </div>
+        ) : isError && bookings.length === 0 ? (
+          <RetryErrorState
+            title="Unable to load bookings"
+            message="Could not retrieve your booking requests."
+            onRetry={() => void refetch()}
+          />
+        ) : filteredBookings.length === 0 ? (
+          <Card variant="outlined" padding="lg">
+            <EmptyState
+              icon="calendar"
+              title={activeTab === 'ALL' ? 'No bookings yet' : `No ${activeTab.toLowerCase()} bookings`}
+              description="Your stays, dining reservations, and tours will appear here once requested."
+              actionLabel="Explore venues"
+              onAction={() => router.push('/discover')}
+            />
+          </Card>
+        ) : (
+          <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+            {filteredBookings.map((booking) => {
+              const status = getStatus(booking);
+              const canCancel = status === 'REQUESTED' || status === 'PENDING';
+              const category =
+                booking.businessCategory ||
+                booking.business?.category ||
+                booking.bookingType;
+              const serviceName =
+                booking.service?.serviceName || booking.serviceName || formatLabel(category);
+              const guestCount =
+                booking.guestCount ?? booking.requestedDates?.partySize;
+              const currency =
+                booking.currency || booking.priceBreakdown?.currency || 'INR';
+              const amountMinor =
+                booking.priceBreakdown?.travelerPaysMinor ??
+                booking.priceSnapshotMinor ??
+                0;
+              const date = getBookingPeriod(booking);
+              const city = booking.business?.city;
+
+              return (
+                <Card
+                  key={booking.id}
+                  variant="outlined"
+                  padding="none"
+                  className="min-w-0 overflow-hidden"
+                >
+                  <div className="flex min-w-0 items-start gap-3 p-4 sm:p-5">
+                    <span
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+                      style={{
+                        color: 'var(--token-semantic-colors-interaction-primary-default)',
+                        backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                      }}
+                    >
+                      <AppIcon name={getCategoryIcon(category)} size={20} />
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Typography
+                          variant="body"
+                          weight="bold"
+                          color="textPrimary"
+                          className="min-w-0"
+                        >
+                          {booking.businessName || booking.business?.businessName || 'Venue booking'}
+                        </Typography>
+                        <Badge variant={getStatusVariant(status)} size="sm">
+                          {formatLabel(status)}
+                        </Badge>
+                      </div>
+                      <Typography variant="caption" color="textSecondary" className="mt-1 block">
+                        {serviceName}
+                        {city ? ` · ${city}` : ''}
+                      </Typography>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <Typography variant="caption" color="textSecondary">
+                        TOTAL
+                      </Typography>
+                      <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                        {formatCurrency(amountMinor / 100, currency)}
+                      </Typography>
+                    </div>
+                  </div>
+
+                  <div
+                    className="grid grid-cols-2 gap-4 border-y px-4 py-4 sm:grid-cols-3 sm:px-5"
+                    style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+                  >
+                    <BookingMeta icon="calendar" label="Date" value={date} />
+                    <BookingMeta
+                      icon="users"
+                      label="Guests"
+                      value={guestCount ? `${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}` : 'Not specified'}
+                    />
+                    <BookingMeta
+                      icon="credit-card"
+                      label="Payment"
+                      value={formatPaymentMode(booking.paymentMode)}
+                    />
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                    <Typography variant="caption" color="textSecondary" className="font-mono">
+                      Ref {booking.bookingReference || booking.id.slice(-6)}
+                    </Typography>
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {canCancel ? (
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          onClick={() => handleCancel(booking.id)}
+                        >
+                          Cancel
+                        </Button>
+                      ) : null}
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setSelectedBooking(booking)}
+                        leftIcon={<AppIcon name="arrow-right" size={14} />}
+                      >
+                        View details
+                      </Button>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <Modal
+        isOpen={Boolean(selectedBooking)}
+        onClose={() => setSelectedBooking(null)}
+        title={
+          selectedBooking?.businessName ||
+          selectedBooking?.business?.businessName ||
+          'Booking details'
+        }
+        description={
+          selectedBooking
+            ? `Reference ${selectedBooking.bookingReference || selectedBooking.id}`
+            : undefined
+        }
+        size="2xl"
+        variant="drawer"
+        footer={
+          selectedBooking ? (
+            <div className="flex w-full flex-wrap justify-end gap-2">
+              {selectedBooking.reservation?.id ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const reservationId = selectedBooking.reservation?.id;
+                    if (reservationId) {
+                      setSelectedBooking(null);
+                      router.push(`/reservations/${reservationId}`);
+                    }
+                  }}
+                >
+                  View reservation pass
+                </Button>
+              ) : null}
+              {getStatus(selectedBooking) === 'REQUESTED' ||
+              getStatus(selectedBooking) === 'PENDING' ? (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => handleCancel(selectedBooking.id)}
+                  isLoading={cancelMutation.isPending}
+                >
+                  Cancel request
+                </Button>
+              ) : null}
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openFullBooking(selectedBooking)}
+              >
+                {getStatus(selectedBooking) === 'ACCEPTED'
+                  ? 'Continue checkout'
+                  : 'Open full booking'}
+              </Button>
+            </div>
+          ) : undefined
+        }
+      >
+        {selectedBooking ? (
+          <BookingDrawerContent booking={selectedBooking} />
+        ) : null}
+      </Modal>
+    </div>
+  );
+}
+
+function BookingDrawerContent({ booking }: { booking: BookingRequest }) {
+  const status = getStatus(booking);
+  const currency =
+    booking.priceBreakdown?.currency || booking.currency || 'INR';
+  const totalMinor =
+    booking.priceBreakdown?.travelerPaysMinor ??
+    booking.priceBreakdown?.totalMinor ??
+    booking.priceSnapshotMinor;
+  const service = booking.service;
+  const attributes = Object.entries(service?.attributes || {}).filter(
+    ([key, value]) =>
+      !['amenities', 'inclusions', 'imageurl', 'videourl'].includes(key.toLowerCase()) &&
+      formatAttributeValue(value) !== null,
+  );
+  const amenities = getStringValues(service?.attributes?.amenities);
+  const inclusions = getStringValues(service?.attributes?.inclusions);
+  const dateStart =
+    booking.checkInDate ||
+    booking.requestedDates?.checkIn ||
+    booking.requestedDates?.date ||
+    booking.startAt ||
+    booking.bookingDate;
+  const dateEnd =
+    booking.checkOutDate ||
+    booking.requestedDates?.checkOut ||
+    booking.endAt;
+  const guestCount =
+    booking.guestCount ??
+    booking.requestedDates?.partySize ??
+    booking.reservation?.partySize;
+  const unitsCount =
+    booking.unitsCount ??
+    booking.requestedDates?.quantity ??
+    booking.requestedDates?.unitsCount ??
+    booking.reservation?.quantity;
+  const address = [
+    booking.business?.address,
+    booking.business?.city,
+    booking.reservation?.businessAddress,
+    booking.reservation?.businessCity,
+  ]
+    .filter(Boolean)
+    .filter((value, index, list) => list.indexOf(value) === index)
+    .join(', ');
+  const history = booking.statusHistory || booking.reservation?.statusHistory || [];
+
+  return (
+    <div className="space-y-4">
+      <Card variant="outlined" padding="md">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="space-y-2">
+            <Badge variant={getStatusVariant(status)} size="sm">
+              {formatLabel(status)}
+            </Badge>
+            <div>
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {service?.serviceName || booking.serviceName || formatLabel(booking.bookingType)}
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                {formatLabel(booking.businessCategory || booking.business?.category || booking.bookingType)}
+                {booking.business?.city ? ` · ${booking.business.city}` : ''}
+              </Typography>
+            </div>
+          </div>
+          <div className="text-right">
+            <Typography variant="caption" color="textSecondary">
+              BOOKING TOTAL
+            </Typography>
+            <Typography variant="h2" weight="bold" color="textPrimary" className="tabular-nums">
+              {formatCurrency(totalMinor / 100, currency)}
+            </Typography>
+            {booking.paymentMode ? (
+              <Typography variant="caption" color="textSecondary">
+                {formatPaymentMode(booking.paymentMode)}
+              </Typography>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+
+      <section className="grid gap-3 sm:grid-cols-2" aria-label="Booking summary">
+        <Card variant="outlined" padding="md">
+          <BookingMeta
             icon="calendar"
-            title="No Bookings Found"
-            description="Your requested stays, dining reservations, and tour bookings appear here."
-            actionLabel="Explore Venues"
-            onAction={() => router.push('/discover')}
+            label={booking.bookingType?.toUpperCase() === 'STAY' ? 'Stay dates' : 'Booking date'}
+            value={dateStart ? formatDateRange(dateStart, dateEnd) : 'Dates to be confirmed'}
+          />
+          {booking.requestedDates?.time ? (
+            <Typography variant="caption" color="textSecondary" className="mt-2 block">
+              Requested time: {booking.requestedDates.time}
+            </Typography>
+          ) : null}
+        </Card>
+        <Card variant="outlined" padding="md">
+          <BookingMeta
+            icon="users"
+            label="Party"
+            value={[
+              guestCount !== undefined
+                ? `${guestCount} ${guestCount === 1 ? 'guest' : 'guests'}`
+                : null,
+              unitsCount !== undefined
+                ? `${unitsCount} ${unitsCount === 1 ? 'unit' : 'units'}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Not specified'}
           />
         </Card>
-      ) : (
-        <div className="space-y-3">
-          {filteredBookings.map((booking) => {
-            const status = String(booking.status || 'REQUESTED').toUpperCase();
-            const isCancellable = status === 'REQUESTED' || status === 'PENDING';
-            const totalMajor = (booking.priceSnapshotMinor ?? 0) / 100;
-            const currency = booking.currency || 'INR';
+        <Card variant="outlined" padding="md">
+          <BookingMeta
+            icon="credit-card"
+            label="Payment method"
+            value={formatPaymentMode(booking.paymentMode)}
+          />
+        </Card>
+        <Card variant="outlined" padding="md">
+          <BookingMeta
+            icon="clock"
+            label="Requested"
+            value={booking.createdAt ? formatDateTime(booking.createdAt) : 'Date unavailable'}
+          />
+        </Card>
+      </section>
 
-            return (
-              <Card key={booking.id} variant="outlined" padding="md" className="space-y-3">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Typography variant="body" weight="bold" color="textPrimary">
-                        {booking.businessName || 'Venue Booking'}
-                      </Typography>
-                      <Badge
-                        variant={
-                          status === 'ACCEPTED' || status === 'CONFIRMED' || status === 'COMPLETED'
-                            ? 'success'
-                            : status === 'CANCELLED' || status === 'DECLINED'
-                              ? 'danger'
-                              : 'warning'
-                        }
-                        size="sm"
-                      >
-                        {status}
-                      </Badge>
-                    </div>
-                    <Typography variant="caption" color="textSecondary" className="mt-0.5">
-                      Ref #{booking.bookingReference || booking.id.slice(-6)} ·{' '}
-                      {booking.checkInDate || booking.bookingDate
-                        ? formatDate(booking.checkInDate || booking.bookingDate)
-                        : 'Flexible dates'}{' '}
-                      · {booking.guestCount ?? 1} guests
+      {service ? (
+        <Card variant="outlined" padding="md" className="space-y-4">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Service details
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {service.serviceType ? formatLabel(service.serviceType) : 'Reserved service'}
+              {service.priceUnit ? ` · ${formatLabel(service.priceUnit)}` : ''}
+            </Typography>
+          </div>
+
+          {attributes.length > 0 ? (
+            <dl className="grid gap-3 sm:grid-cols-2">
+              {attributes.map(([key, value]) => (
+                <div
+                  key={key}
+                  className="rounded-xl p-3"
+                  style={{ backgroundColor: 'var(--token-semantic-colors-surface-sunken)' }}
+                >
+                  <dt>
+                    <Typography variant="caption" color="textSecondary">
+                      {formatAttributeLabel(key)}
                     </Typography>
-                  </div>
-
-                  <div className="text-right tabular-nums">
-                    {totalMajor > 0 && (
-                      <Typography variant="body" weight="bold" color="textPrimary">
-                        {formatCurrency(totalMajor, currency)}
-                      </Typography>
-                    )}
-                  </div>
+                  </dt>
+                  <dd>
+                    <Typography variant="body" weight="semibold" color="textPrimary">
+                      {formatAttributeValue(value)}
+                    </Typography>
+                  </dd>
                 </div>
+              ))}
+            </dl>
+          ) : null}
 
-                <div className="flex flex-wrap justify-end gap-2">
-                  {isCancellable && (
-                    <Button
-                      variant="danger"
-                      size="sm"
-                      onClick={() => handleCancel(booking.id)}
-                    >
-                      Cancel Request
-                    </Button>
-                  )}
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => router.push(`/bookings/${booking.id}`)}
-                  >
-                    View Booking
-                  </Button>
-                </div>
-              </Card>
-            );
-          })}
+          {amenities.length > 0 ? (
+            <div>
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                AMENITIES
+              </Typography>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {amenities.map((amenity) => (
+                  <Badge key={amenity} variant="neutral" size="sm">
+                    {amenity}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {inclusions.length > 0 ? (
+            <div>
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                INCLUDED
+              </Typography>
+              <ul className="mt-2 space-y-2">
+                {inclusions.map((inclusion) => (
+                  <li key={inclusion} className="flex items-start gap-2">
+                    <AppIcon
+                      name="check-circle"
+                      size={15}
+                      color="var(--token-semantic-colors-feedback-success)"
+                    />
+                    <Typography variant="caption" color="textPrimary">
+                      {inclusion}
+                    </Typography>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {booking.business || booking.businessName ? (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            Host & location
+          </Typography>
+          <div className="flex items-start gap-2">
+            <AppIcon name="map-pin" size={16} color="var(--token-semantic-colors-text-secondary)" />
+            <div className="min-w-0">
+              <Typography variant="body" weight="semibold" color="textPrimary">
+                {booking.businessName || booking.business?.businessName || 'Host'}
+              </Typography>
+              {address ? (
+                <Typography variant="caption" color="textSecondary">
+                  {address}
+                </Typography>
+              ) : null}
+            </div>
+          </div>
+          {booking.business?.phone ? (
+            <a
+              href={`tel:${booking.business.phone}`}
+              className="inline-flex items-center gap-2 text-sm font-semibold"
+              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            >
+              <AppIcon name="phone" size={15} />
+              {booking.business.phone}
+            </a>
+          ) : null}
+        </Card>
+      ) : null}
+
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <Typography variant="h3" weight="bold" color="textPrimary">
+          Price summary
+        </Typography>
+        {booking.priceBreakdown ? (
+          <div className="space-y-2">
+            <PriceRow
+              label="Subtotal"
+              amountMinor={booking.priceBreakdown.subtotalMinor}
+              currency={currency}
+            />
+            {booking.priceBreakdown.taxMinor > 0 ? (
+              <PriceRow
+                label="Taxes"
+                amountMinor={booking.priceBreakdown.taxMinor}
+                currency={currency}
+              />
+            ) : null}
+            {booking.priceBreakdown.discountMinor > 0 ? (
+              <PriceRow
+                label="Discount"
+                amountMinor={-booking.priceBreakdown.discountMinor}
+                currency={currency}
+              />
+            ) : null}
+          </div>
+        ) : (
+          <Typography variant="caption" color="textSecondary">
+            The itemized price breakdown was not provided for this booking.
+          </Typography>
+        )}
+        <div
+          className="flex items-center justify-between gap-3 border-t pt-3"
+          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+        >
+          <Typography variant="body" weight="bold" color="textPrimary">
+            Total
+          </Typography>
+          <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+            {formatCurrency(totalMinor / 100, currency)}
+          </Typography>
         </div>
-      )}
+      </Card>
+
+      {booking.travelerNote || booking.notes || booking.cancellationTerms || booking.cancellationReason ? (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          {booking.travelerNote || booking.notes ? (
+            <div>
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                YOUR NOTES
+              </Typography>
+              <Typography variant="body" color="textPrimary" className="mt-1">
+                {booking.travelerNote || booking.notes}
+              </Typography>
+            </div>
+          ) : null}
+          {booking.cancellationTerms ? (
+            <div>
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                CANCELLATION POLICY
+              </Typography>
+              <Typography variant="caption" color="textPrimary" className="mt-1 block">
+                {booking.cancellationTerms}
+              </Typography>
+            </div>
+          ) : null}
+          {booking.cancellationReason ? (
+            <div>
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                CANCELLATION REASON
+              </Typography>
+              <Typography variant="caption" color="textPrimary" className="mt-1 block">
+                {booking.cancellationReason}
+              </Typography>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <Typography variant="h3" weight="bold" color="textPrimary">
+          Booking activity
+        </Typography>
+        {history.length > 0 ? (
+          <ol className="space-y-3">
+            {history.map((entry, index) => (
+              <li key={`${entry.status}-${entry.timestamp}-${index}`} className="flex gap-3">
+                <span
+                  className="mt-1 inline-flex h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{
+                    backgroundColor:
+                      index === history.length - 1
+                        ? 'var(--token-semantic-colors-interaction-primary-default)'
+                        : 'var(--token-semantic-colors-border-strong)',
+                  }}
+                />
+                <div className="min-w-0">
+                  <Typography variant="body" weight="semibold" color="textPrimary">
+                    {formatLabel(entry.status)}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    {formatLabel(entry.actor)}
+                    {entry.timestamp ? ` · ${formatDateTime(entry.timestamp)}` : ''}
+                    {entry.reason ? ` · ${entry.reason}` : ''}
+                  </Typography>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <Typography variant="caption" color="textSecondary">
+            Requested {booking.createdAt ? formatDateTime(booking.createdAt) : 'date unavailable'}.
+          </Typography>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function PriceRow({
+  label,
+  amountMinor,
+  currency,
+}: {
+  label: string;
+  amountMinor: number;
+  currency: string;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Typography variant="caption" color="textSecondary">
+        {label}
+      </Typography>
+      <Typography variant="caption" color="textPrimary" className="tabular-nums">
+        {formatCurrency(amountMinor / 100, currency)}
+      </Typography>
     </div>
   );
 }

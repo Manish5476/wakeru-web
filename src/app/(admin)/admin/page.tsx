@@ -147,7 +147,7 @@ export default function AdminDashboardPage() {
   const regions = controlsQuery.data?.regions ?? [];
 
   return (
-    <div className="space-y-4">
+    <div className="w-full min-w-0 space-y-5">
       <PageHeader
         eyebrow="Command Center"
         title="Admin Dashboard"
@@ -174,7 +174,39 @@ export default function AdminDashboardPage() {
 
       {activeTab === 'overview' ? (
         overviewQuery.isLoading && !stats ? (
-          <Skeleton height={160} />
+          <section aria-label="Loading admin overview" className="space-y-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {Array.from({ length: 4 }, (_, index) => (
+                <Skeleton key={`kpi-${index}`} height={88} />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }, (_, index) => (
+                <Skeleton key={`action-${index}`} height={56} />
+              ))}
+            </div>
+          </section>
+        ) : overviewQuery.isError && !stats ? (
+          <Card variant="outlined" padding="md">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Typography variant="body" weight="bold" color="textPrimary">
+                  Admin overview unavailable
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Check your connection, then retry loading the platform metrics.
+                </Typography>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void overviewQuery.refetch()}
+                leftIcon={<AppIcon name="refresh-cw" size={14} />}
+              >
+                Retry
+              </Button>
+            </div>
+          </Card>
         ) : (
           <section className="space-y-4">
             <KpiStrip items={kpis} ariaLabel="Admin overview KPIs" />

@@ -610,7 +610,7 @@ export function GenericMasterManager() {
 
   return (
     <div
-      className="mx-auto max-w-6xl flex flex-col"
+      className="w-full min-w-0 flex flex-col"
       style={{ gap: 'var(--token-semantic-spacing-list-gap)' }}
     >
       <PageHeader

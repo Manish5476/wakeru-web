@@ -494,7 +494,7 @@ export interface Reservation {
   priceMinor?: number;
   currency?: string;
   priceBreakdown?: BookingPriceBreakdown | null;
-  statusHistory?: BookingStatusHistoryEntry[];
+  statusHistory?: BookingStatusHistoryEntry[] | null;
   serviceName?: string;
   bookingDate?: string;
   cancellationPolicySnapshot?: string;
@@ -514,7 +514,10 @@ export interface BookingRequest {
     name?: string;
     businessName?: string;
     category?: string;
+    address?: string;
     city?: string;
+    phone?: string;
+    whatsappNumber?: string;
   } | null;
   service?: {
     id: string;
@@ -522,6 +525,7 @@ export interface BookingRequest {
     serviceType?: string;
     priceUnit?: string;
     basePriceMinor?: number;
+    attributes?: Record<string, unknown> | null;
   } | null;
   travelerHash: string;
   travelerName?: string;

@@ -6,7 +6,7 @@ import { useUserAnalytics, useYearlySummary } from '@/hooks/useAnalytics';
 import { useDashboard } from '@/hooks/useDashboard';
 import { formatCurrency } from '@/lib/formatters';
 import { SimpleBarChart, SimpleDonut } from '@/components/charts/Charts';
-import { AppIcon } from '@/design-system/components/AppIcon';
+import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
@@ -27,12 +27,16 @@ const RANGE_TABS: Array<{ key: TimeRange; label: string }> = [
 interface CategoryMetric {
   category?: string;
   _id?: string;
+  emoji?: string;
   totalAmount?: number;
   count?: number;
+  percentage?: number;
+  averagePerExpense?: number;
 }
 
 interface MonthMetric {
   month?: string | number;
+  monthName?: string;
   label?: string;
   totalAmount?: number;
 }
@@ -40,7 +44,64 @@ interface MonthMetric {
 interface TripMetric {
   tripId?: string;
   title?: string;
+  tripTitle?: string;
   totalAmount?: number;
+  percentage?: number;
+  count?: number;
+}
+
+interface ExpenseMetric {
+  title?: string;
+  amountBase?: number;
+  amountLocal?: number;
+  currency?: string;
+  date?: string;
+  paidByName?: string;
+  category?: string;
+}
+
+interface AnalyticsData {
+  summary?: {
+    totalSpent?: number;
+    totalExpenses?: number;
+    averagePerExpense?: number;
+    averagePerDay?: number;
+    medianExpense?: number;
+    baseCurrency?: string;
+  };
+  categories?: CategoryMetric[];
+  monthlySpending?: MonthMetric[];
+  tripBreakdown?: TripMetric[];
+  highestExpense?: ExpenseMetric;
+  lowestExpense?: ExpenseMetric;
+}
+
+interface YearlyData {
+  totalSpent?: number;
+  totalExpenses?: number;
+  averagePerMonth?: number;
+  categories?: CategoryMetric[];
+  monthlyBreakdown?: MonthMetric[];
+}
+
+function formatMonthLabel(month: MonthMetric): string {
+  if (month.monthName || month.label) return String(month.monthName || month.label);
+  if (typeof month.month === 'string' && /^\d{4}-\d{2}$/.test(month.month)) {
+    const date = new Date(`${month.month}-01T00:00:00`);
+    return date.toLocaleDateString('en-US', { month: 'short' });
+  }
+  if (typeof month.month === 'number' && month.month >= 1 && month.month <= 12) {
+    return new Date(2000, month.month - 1, 1).toLocaleDateString('en-US', {
+      month: 'short',
+    });
+  }
+  return String(month.month || 'Month');
+}
+
+function formatCategoryLabel(category?: string): string {
+  return (category || 'Other')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function computeStartDateIso(range: TimeRange, anchorTimestamp: number): string {
@@ -61,7 +122,9 @@ function computeStartDateIso(range: TimeRange, anchorTimestamp: number): string 
 export function AnalyticsClient() {
   const router = useRouter();
   const [anchorTimestamp] = useState(() => Date.now());
-  const [selectedYear, setSelectedYear] = useState(() => new Date().getFullYear());
+  const [selectedYear, setSelectedYear] = useState(
+    () => new Date(anchorTimestamp).getFullYear(),
+  );
   const [timeRange, setTimeRange] = useState<TimeRange>('3M');
 
   const startDate = useMemo(
@@ -78,50 +141,101 @@ export function AnalyticsClient() {
     groupBy: 'month',
     ...(startDate ? { startDate } : {}),
   });
-  const { data: yearlyRaw, refetch: refetchYearly } = useYearlySummary(selectedYear);
+  const {
+    data: yearlyRaw,
+    isLoading: yearlyLoading,
+    refetch: refetchYearly,
+  } = useYearlySummary(selectedYear);
 
-  const analytics = (analyticsRaw as {
-    data?: Record<string, unknown>;
-    summary?: { totalSpent?: number; totalExpenses?: number; averagePerDay?: number };
-    categories?: CategoryMetric[];
-    monthlySpending?: MonthMetric[];
-    tripBreakdown?: TripMetric[];
-  } | undefined);
-  const analyticsData = (analytics?.data as typeof analytics) || analytics;
+  const analytics = analyticsRaw as
+    | (AnalyticsData & { data?: AnalyticsData })
+    | undefined;
+  const analyticsData = analytics?.data ?? analytics;
 
-  const yearly = (yearlyRaw as {
-    data?: Record<string, unknown>;
-    totalSpent?: number;
-    totalExpenses?: number;
-    categories?: CategoryMetric[];
-    monthlyBreakdown?: MonthMetric[];
-  } | undefined);
-  const yearlyData = (yearly?.data as typeof yearly) || yearly;
+  const yearly = yearlyRaw as
+    | (YearlyData & { data?: YearlyData })
+    | undefined;
+  const yearlyData = yearly?.data ?? yearly;
 
   const summary = analyticsData?.summary;
+  const currentYear = new Date(anchorTimestamp).getFullYear();
+  const isYearView = timeRange === '1Y';
   const categories = useMemo<CategoryMetric[]>(
-    () => analyticsData?.categories || yearlyData?.categories || [],
-    [analyticsData, yearlyData],
+    () =>
+      (isYearView ? yearlyData?.categories : analyticsData?.categories) ||
+      yearlyData?.categories ||
+      [],
+    [analyticsData, isYearView, yearlyData],
   );
   const monthlySpending = useMemo<MonthMetric[]>(
-    () => analyticsData?.monthlySpending || yearlyData?.monthlyBreakdown || [],
-    [analyticsData, yearlyData],
+    () =>
+      (isYearView ? yearlyData?.monthlyBreakdown : analyticsData?.monthlySpending) ||
+      analyticsData?.monthlySpending ||
+      yearlyData?.monthlyBreakdown ||
+      [],
+    [analyticsData, isYearView, yearlyData],
   );
   const tripBreakdown = useMemo<TripMetric[]>(
     () => analyticsData?.tripBreakdown || [],
     [analyticsData],
   );
+  const highestExpense = analyticsData?.highestExpense;
+  const lowestExpense = analyticsData?.lowestExpense;
 
-  const totalSpent = summary?.totalSpent ?? yearlyData?.totalSpent ?? 0;
-  const totalCount = summary?.totalExpenses ?? yearlyData?.totalExpenses ?? 0;
-  const avgPerDay = summary?.averagePerDay ?? totalSpent / 30;
+  const totalSpent = (isYearView ? yearlyData?.totalSpent : summary?.totalSpent) ??
+    summary?.totalSpent ??
+    yearlyData?.totalSpent ??
+    0;
+  const totalCount = (isYearView ? yearlyData?.totalExpenses : summary?.totalExpenses) ??
+    summary?.totalExpenses ??
+    yearlyData?.totalExpenses ??
+    0;
+  const avgPerExpense = (isYearView ? undefined : summary?.averagePerExpense) ??
+    (totalCount > 0 ? totalSpent / totalCount : 0);
+  const daysInYear =
+    new Date(selectedYear, 1, 29).getDate() === 29 ? 366 : 365;
+  const avgPerDay = (isYearView ? undefined : summary?.averagePerDay) ??
+    (isYearView ? totalSpent / daysInYear : 0);
   const currency =
-    (dashboardData as { baseCurrency?: string } | undefined)?.baseCurrency || 'INR';
+    summary?.baseCurrency ||
+    (dashboardData as { baseCurrency?: string } | undefined)?.baseCurrency ||
+    'INR';
+
+  const metrics: Array<{ label: string; value: string; icon: AppIconName }> = [
+    {
+      label: `Total spend · ${timeRange}`,
+      value: formatCurrency(totalSpent, currency),
+      icon: 'wallet',
+    },
+    {
+      label: 'Logged expenses',
+      value: totalCount.toLocaleString(),
+      icon: 'receipt',
+    },
+    {
+      label: 'Average per expense',
+      value: formatCurrency(avgPerExpense, currency),
+      icon: 'bar-chart-2',
+    },
+    {
+      label: 'Median expense',
+      value:
+        isYearView || summary?.medianExpense === undefined
+          ? '—'
+          : formatCurrency(summary.medianExpense, currency),
+      icon: 'activity',
+    },
+    {
+      label: 'Daily average',
+      value: formatCurrency(avgPerDay, currency),
+      icon: 'calendar',
+    },
+  ];
 
   const barData = useMemo(
     () =>
       monthlySpending.map((m) => ({
-        label: String(m.label || m.month || 'Month').slice(0, 6),
+        label: formatMonthLabel(m),
         value: Number(m.totalAmount || 0),
       })),
     [monthlySpending],
@@ -129,42 +243,43 @@ export function AnalyticsClient() {
 
   const donutData = useMemo(() => {
     const palette = [
-      'var(--token-semantic-colors-accent)',
-      'var(--token-semantic-colors-positive)',
-      'var(--token-semantic-colors-warning)',
-      'var(--token-semantic-colors-negative)',
       'var(--token-semantic-colors-interaction-primary-default)',
+      'var(--token-semantic-colors-feedback-success)',
+      'var(--token-semantic-colors-feedback-warning)',
+      'var(--token-semantic-colors-feedback-danger)',
       'var(--token-semantic-colors-text-secondary)',
+      'var(--token-semantic-colors-border-strong)',
     ];
     const slice = categories.slice(0, 6);
     const sum = slice.reduce((acc, c) => acc + Number(c.totalAmount || 0), 0) || 1;
     return slice.map((c, idx) => {
       const value = Number(c.totalAmount || 0);
       return {
-        label: String(c.category || c._id || 'Other'),
+        label: `${c.emoji ? `${c.emoji} ` : ''}${formatCategoryLabel(c.category || c._id)}`,
         value,
         color: palette[idx % palette.length],
-        percentage: (value / sum) * 100,
+        percentage: c.percentage ?? (value / sum) * 100,
       };
     });
   }, [categories]);
 
-  const hasCached = Boolean(analyticsRaw || yearlyRaw);
+  const pageLoading = isYearView ? yearlyLoading : analyticsLoading;
+  const hasCached = isYearView ? Boolean(yearlyRaw) : Boolean(analyticsRaw);
 
-  if (analyticsLoading && !hasCached) {
+  if (pageLoading && !hasCached) {
     return (
-      <div className="mx-auto max-w-6xl space-y-4">
+      <div className="w-full space-y-4">
         <Skeleton height={48} />
-        <Skeleton height={160} />
-        <Skeleton height={280} />
+        <Skeleton height={120} />
+        <Skeleton height={320} />
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="w-full space-y-5">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -173,7 +288,7 @@ export function AnalyticsClient() {
           >
             Back
           </Button>
-          <div>
+          <div className="min-w-0">
             <Typography variant="h1" weight="bold" color="textPrimary">
               Spending Analytics
             </Typography>
@@ -183,17 +298,17 @@ export function AnalyticsClient() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setSelectedYear((y) => y - 1)}
-          >
-            {selectedYear - 1}
-          </Button>
-          <Button variant="primary" size="sm">
-            {selectedYear}
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {[currentYear - 1, currentYear].map((year) => (
+            <Button
+              key={year}
+              variant={year === selectedYear ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setSelectedYear(year)}
+            >
+              {year}
+            </Button>
+          ))}
           <Button
             variant="outline"
             size="sm"
@@ -215,41 +330,57 @@ export function AnalyticsClient() {
       />
 
       {/* KPIs */}
-      <GlassCard variant="prominent" padding="lg">
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 tabular-nums">
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              TOTAL SPEND ({timeRange})
-            </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(totalSpent, currency)}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              LOGGED EXPENSES
-            </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {totalCount}
-            </Typography>
-          </div>
-          <div>
-            <Typography variant="caption" color="textSecondary">
-              DAILY AVERAGE
-            </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(avgPerDay, currency)}
-            </Typography>
-          </div>
-        </div>
-      </GlassCard>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+        {metrics.map((metric) => (
+          <GlassCard key={metric.label} variant="prominent" padding="md">
+            <div className="flex min-w-0 items-start justify-between gap-2">
+              <div className="min-w-0">
+                <Typography variant="caption" color="textSecondary">
+                  {metric.label}
+                </Typography>
+                <Typography
+                  variant="h2"
+                  weight="bold"
+                  color="textPrimary"
+                  className="mt-1 break-words tabular-nums"
+                >
+                  {metric.value}
+                </Typography>
+              </div>
+              <span
+                className="inline-flex shrink-0 items-center justify-center rounded-xl"
+                style={{
+                  width: 'var(--token-semantic-sizes-control-md)',
+                  height: 'var(--token-semantic-sizes-control-md)',
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name={metric.icon} size={16} />
+              </span>
+            </div>
+          </GlassCard>
+        ))}
+      </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Monthly Spend Trend
-          </Typography>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 2xl:gap-5">
+        <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Monthly Spend Trend
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                {isYearView ? `Calendar year ${selectedYear}` : `Selected period · ${timeRange}`}
+              </Typography>
+            </div>
+            <AppIcon
+              name="trending-up"
+              size={18}
+              color="var(--token-semantic-colors-interaction-primary-default)"
+            />
+          </div>
           {barData.length === 0 ? (
             <EmptyState
               icon="bar-chart-2"
@@ -257,14 +388,26 @@ export function AnalyticsClient() {
               description="Add expenses in this timeframe to visualize monthly velocity."
             />
           ) : (
-            <SimpleBarChart data={barData} height={220} showValues />
+            <SimpleBarChart data={barData} height={260} showValues />
           )}
         </Card>
 
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Category Share
-          </Typography>
+        <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Category Share
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                How this period’s spending is distributed
+              </Typography>
+            </div>
+            <AppIcon
+              name="pie-chart"
+              size={18}
+              color="var(--token-semantic-colors-interaction-primary-default)"
+            />
+          </div>
           {donutData.length === 0 ? (
             <EmptyState
               icon="pie-chart"
@@ -284,21 +427,61 @@ export function AnalyticsClient() {
 
       {/* Trip Spend Breakdown */}
       {tripBreakdown.length > 0 && (
-        <Card variant="outlined" padding="md" className="space-y-3">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Spend by Trip
-          </Typography>
+        <Card variant="outlined" padding="md" className="space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Spend by Trip
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Compare the trips contributing to your total
+              </Typography>
+            </div>
+            <AppIcon
+              name="plane"
+              size={18}
+              color="var(--token-semantic-colors-interaction-primary-default)"
+            />
+          </div>
           <div className="space-y-2">
             {tripBreakdown.map((t, idx) => (
               <div
                 key={t.tripId || idx}
-                className="flex items-center justify-between rounded-xl border p-3"
-                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                className="grid grid-cols-1 gap-2 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                }}
               >
-                <Typography variant="body" weight="semibold" color="textPrimary">
-                  {t.title || 'Trip'}
-                </Typography>
-                <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                <div className="min-w-0">
+                  <Typography variant="body" weight="semibold" color="textPrimary" truncate>
+                    {t.tripTitle || t.title || 'Trip'}
+                  </Typography>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <Typography variant="caption" color="textSecondary">
+                      {t.count ?? 0} expenses
+                    </Typography>
+                    {t.percentage !== undefined ? (
+                      <Typography variant="caption" color="textSecondary">
+                        {t.percentage.toFixed(1)}% of total
+                      </Typography>
+                    ) : null}
+                  </div>
+                  <div
+                    className="mt-2 h-1.5 overflow-hidden rounded-full"
+                    style={{ backgroundColor: 'var(--token-semantic-colors-border-subtle)' }}
+                    aria-hidden="true"
+                  >
+                    <div
+                      className="h-full rounded-full"
+                      style={{
+                        width: `${Math.min(100, Math.max(0, t.percentage ?? ((t.totalAmount || 0) / (totalSpent || 1)) * 100))}%`,
+                        backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                      }}
+                    />
+                  </div>
+                </div>
+                <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums sm:text-right">
                   {formatCurrency(t.totalAmount || 0, currency)}
                 </Typography>
               </div>
@@ -306,6 +489,45 @@ export function AnalyticsClient() {
           </div>
         </Card>
       )}
+
+      {highestExpense || lowestExpense ? (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {[
+            { label: 'Largest expense', expense: highestExpense, icon: 'trending-up' as const },
+            { label: 'Smallest expense', expense: lowestExpense, icon: 'trending-down' as const },
+          ].map(({ label, expense, icon }) =>
+            expense ? (
+              <Card key={label} variant="outlined" padding="md">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Typography variant="caption" color="textSecondary">
+                      {label}
+                    </Typography>
+                    <Typography variant="h3" weight="bold" color="textPrimary" className="mt-1" truncate>
+                      {expense.title || 'Expense'}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {[expense.category ? formatCategoryLabel(expense.category) : null, expense.paidByName]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </Typography>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <AppIcon
+                      name={icon}
+                      size={16}
+                      color="var(--token-semantic-colors-interaction-primary-default)"
+                    />
+                    <Typography variant="body" weight="bold" color="textPrimary" className="mt-1 tabular-nums">
+                      {formatCurrency(expense.amountBase ?? expense.amountLocal ?? 0, currency)}
+                    </Typography>
+                  </div>
+                </div>
+              </Card>
+            ) : null,
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }
