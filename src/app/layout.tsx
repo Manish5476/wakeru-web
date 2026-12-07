@@ -9,6 +9,10 @@ import Script from 'next/script';
 import './globals.css';
 import { themePresets } from '@/design-system/tokens/generated';
 import {
+  DEFAULT_LANDING_ACCENT,
+  LANDING_ACCENTS,
+} from '@/features/appearance/landingAccents';
+import {
   DEFAULT_DESCRIPTION,
   SEO_KEYWORDS,
   SITE_NAME,
@@ -54,7 +58,37 @@ const darkPresetsList = [
   'titanium',
 ];
 
-const themeInitScript = `try{var m=localStorage.getItem('themeMode')||'system';var p=localStorage.getItem('themePreset')||localStorage.getItem('wakeru-theme-preset');var a=${JSON.stringify(themePresets)};var d=${JSON.stringify(darkPresetsList)};var sysDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;if(m==='system'&&(!p||p==='light'||p==='dark')){p=sysDark?'dark':'light';}if(!a.includes(p)){p=sysDark?'dark':'light';}document.documentElement.dataset.theme=p;document.documentElement.style.colorScheme=d.includes(p)?'dark':'light';var cs=localStorage.getItem('cardSurfaceStyle')||localStorage.getItem('cardStyle');if(cs){document.documentElement.dataset.cardStyle=cs;}var fp=localStorage.getItem('fontPreset');if(fp){document.documentElement.dataset.fontPreset=fp;}}catch{}`;
+const landingAccentInitData = Object.fromEntries(
+  LANDING_ACCENTS.map(({ key, primary, hover, foreground }) => [
+    key,
+    { primary, hover, foreground },
+  ]),
+);
+
+const themeInitScript = `try{
+var root=document.documentElement;
+var m=localStorage.getItem('themeMode')||'system';
+var p=localStorage.getItem('themePreset')||localStorage.getItem('wakeru-theme-preset');
+var a=${JSON.stringify(themePresets)};
+var d=${JSON.stringify(darkPresetsList)};
+var sysDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;
+if(m==='system'&&(!p||p==='light'||p==='dark')){p=sysDark?'dark':'light';}
+if(!a.includes(p)){p=sysDark?'dark':'light';}
+root.dataset.theme=p;
+root.style.colorScheme=d.includes(p)?'dark':'light';
+var cs=localStorage.getItem('cardSurfaceStyle')||localStorage.getItem('cardStyle');
+if(cs){root.dataset.cardStyle=cs;}
+var fp=localStorage.getItem('fontPreset');
+if(fp){root.dataset.fontPreset=fp;}
+var landingAccents=${JSON.stringify(landingAccentInitData)};
+var accentKey=localStorage.getItem('landingAccent')||'${DEFAULT_LANDING_ACCENT}';
+if(!landingAccents[accentKey]){accentKey='${DEFAULT_LANDING_ACCENT}';}
+var accent=landingAccents[accentKey];
+root.dataset.landingAccent=accentKey;
+root.style.setProperty('--landing-accent-primary',accent.primary);
+root.style.setProperty('--landing-accent-hover',accent.hover);
+root.style.setProperty('--landing-accent-foreground',accent.foreground);
+}catch{}`;
 
 export const viewport: Viewport = {
   width: 'device-width',
