@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import { authApi } from '@/api/auth';
 import { themePresets, type ThemePreset } from '@/design-system/tokens/generated';
+import {
+  applyLandingAccentToDom,
+  DEFAULT_LANDING_ACCENT,
+  isLandingAccent,
+  type LandingAccent,
+} from '@/features/appearance/landingAccents';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type BackgroundType = 'color' | 'image' | 'video';
@@ -229,9 +235,11 @@ export interface ThemeStore {
   backgroundVideo: string | null;
   backgroundBlur: number;
   backgroundImagePosition: ImagePosition;
+  landingAccent: LandingAccent;
 
   setMode: (mode: ThemeMode) => void;
   setPreset: (preset: ThemePreset) => void;
+  setLandingAccent: (accent: LandingAccent) => void;
   setFontPreset: (font: FontPreset) => void;
   setCardStyle: (style: CardStyle) => void;
   toggleTheme: () => void;
@@ -321,6 +329,10 @@ function getInitialSnapshot() {
   const backgroundImage = readStr('backgroundImage') || 'cover_1';
   const backgroundVideo = readStr('backgroundVideo');
   const backgroundBlur = readNum('backgroundBlur', 50);
+  const landingAccentRaw = readStr('landingAccent');
+  const landingAccent = isLandingAccent(landingAccentRaw)
+    ? landingAccentRaw
+    : DEFAULT_LANDING_ACCENT;
   let backgroundImagePosition: ImagePosition = { x: 0, y: 0, scale: 1 };
   const rawPos = readStr('backgroundImagePosition');
   if (rawPos) {
@@ -352,6 +364,7 @@ function getInitialSnapshot() {
     backgroundVideo,
     backgroundBlur,
     backgroundImagePosition,
+    landingAccent,
   };
 }
 
@@ -359,6 +372,13 @@ const initial = getInitialSnapshot();
 
 export const useThemeStore = create<ThemeStore>((set, get) => ({
   ...initial,
+
+  setLandingAccent: (landingAccent) => {
+    if (!isLandingAccent(landingAccent)) return;
+    writeStr('landingAccent', landingAccent);
+    set({ landingAccent });
+    applyLandingAccentToDom(landingAccent);
+  },
 
   setMode: (mode) => {
     writeStr('themeMode', mode);
@@ -517,6 +537,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       'backgroundVideo',
       'backgroundBlur',
       'backgroundImagePosition',
+      'landingAccent',
     ];
     keys.forEach((k) => writeStr(k, null));
 
@@ -545,8 +566,10 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       backgroundBlur: 50,
       backgroundType: 'color',
       backgroundImagePosition: { x: 0, y: 0, scale: 1 },
+      landingAccent: DEFAULT_LANDING_ACCENT,
     });
 
+    applyLandingAccentToDom(DEFAULT_LANDING_ACCENT);
     applyThemeToDom({
       mode: defaultMode,
       preset: defaultPreset,
@@ -560,6 +583,7 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
   rehydrateFromStorage: () => {
     const snap = getInitialSnapshot();
     set(snap);
+    applyLandingAccentToDom(snap.landingAccent);
     applyThemeToDom(snap);
   },
 

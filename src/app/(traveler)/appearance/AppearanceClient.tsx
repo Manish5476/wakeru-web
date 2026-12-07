@@ -4,6 +4,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fallbackCoverImages } from '@/constants/coverImages';
 import { themePresets } from '@/design-system/tokens/generated';
+import { LANDING_ACCENTS } from '@/features/appearance/landingAccents';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import {
   THEME_PRESET_META,
@@ -46,6 +47,7 @@ export function AppearanceClient() {
   const {
     mode,
     preset,
+    landingAccent,
     fontPreset,
     cardStyle,
     backgroundType,
@@ -54,6 +56,7 @@ export function AppearanceClient() {
     backgroundImagePosition,
     setMode,
     setPreset,
+    setLandingAccent,
     setFontPreset,
     setCardStyle,
     setBackgroundType,
@@ -170,7 +173,7 @@ export function AppearanceClient() {
   const handleReset = () => {
     showConfirmDialog({
       title: 'Reset Appearance?',
-      message: 'Restore default theme preset, typography, card surface, and canvas.',
+      message: 'Restore the default theme, landing-page color, typography, cards, and canvas.',
       confirmLabel: 'Reset Defaults',
       destructive: true,
       onConfirm: () => {
@@ -198,7 +201,7 @@ export function AppearanceClient() {
               Appearance Studio
             </Typography>
             <Typography variant="caption" color="textSecondary">
-              Customize 14 curated color themes, glass cards, typography, and backdrop art.
+              Customize curated themes, landing-page colors, cards, typography, and backdrop art.
             </Typography>
           </div>
         </div>
@@ -323,6 +326,63 @@ export function AppearanceClient() {
             );
           })}
         </div>
+      )}
+
+      {activeTab === 'theme' && (
+        <Card variant="soft" padding="md" className="space-y-4">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Landing Page Accent
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Change the landing page buttons and highlights without changing your app theme.
+            </Typography>
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+            {LANDING_ACCENTS.map((accent) => {
+              const selected = landingAccent === accent.key;
+              return (
+                <button
+                  key={accent.key}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => setLandingAccent(accent.key)}
+                  className="flex min-h-14 items-center justify-between gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  style={{
+                    borderColor: selected
+                      ? accent.primary
+                      : 'var(--token-semantic-colors-border-subtle)',
+                    backgroundColor: selected
+                      ? `color-mix(in srgb, ${accent.primary} 8%, var(--token-semantic-colors-surface-raised))`
+                      : 'var(--token-semantic-colors-surface-raised)',
+                    outlineColor: accent.primary,
+                  }}
+                >
+                  <span className="flex min-w-0 items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="h-7 w-7 shrink-0 rounded-full shadow-sm"
+                      style={{ backgroundColor: accent.primary }}
+                    />
+                    <span className="truncate">
+                      <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                        {accent.label}
+                      </Typography>
+                      {accent.key === 'brown' && (
+                        <Typography variant="caption" color="textSecondary">
+                          Default
+                        </Typography>
+                      )}
+                    </span>
+                  </span>
+                  {selected && (
+                    <AppIcon name="check-circle" size={17} color={accent.primary} />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
       )}
 
       {activeTab === 'canvas' && (
