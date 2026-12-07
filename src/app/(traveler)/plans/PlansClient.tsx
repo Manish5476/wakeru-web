@@ -182,7 +182,7 @@ export function PlansClient() {
 
   if (isLoading && plans.length === 0) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="w-full space-y-4">
         <Skeleton height={48} />
         <Skeleton height={280} />
       </div>
@@ -190,9 +190,9 @@ export function PlansClient() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="w-full space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -201,7 +201,7 @@ export function PlansClient() {
           >
             {t('common.back')}
           </Button>
-          <div>
+          <div className="min-w-0">
             <Typography variant="h1" weight="bold" color="textPrimary">
               {t('plans.title')}
             </Typography>
@@ -211,7 +211,7 @@ export function PlansClient() {
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {PLAN_CURRENCIES.map((curr) => (
             <Button
               key={curr}
@@ -274,7 +274,7 @@ export function PlansClient() {
         onChange={setBillingCycle}
       />
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 2xl:gap-5">
         {sortedPlans.map((plan) => {
           const isCurrent = plan.key === currentPlanKey;
           const isPopular = plan.key === 'pro' || plan.key === 'explorer';

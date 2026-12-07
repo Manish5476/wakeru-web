@@ -14,7 +14,7 @@ export interface ModalProps {
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
   size?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl';
   dismissible?: boolean;
-  variant?: 'responsive' | 'center' | 'sheet';
+  variant?: 'responsive' | 'center' | 'sheet' | 'drawer';
 }
 
 const MAX_WIDTH_CLASS: Record<NonNullable<ModalProps['size']>, string> = {
@@ -111,14 +111,23 @@ export function Modal({
   }, [dismissible, isOpen, onClose]);
 
   const placementClass =
-    variant === 'sheet'
+    variant === 'drawer'
+      ? 'm-0 ml-auto mr-0 h-dvh w-full'
+      : variant === 'sheet'
       ? 'mt-auto mb-0 mx-auto w-full rounded-b-none'
       : variant === 'center'
         ? 'm-auto w-full'
         : 'mt-auto mb-0 mx-auto w-full sm:m-auto';
 
   const dialogBorderRadius: CSSProperties =
-    variant === 'sheet'
+    variant === 'drawer'
+      ? {
+          borderTopLeftRadius: 'var(--token-semantic-radii-modal)',
+          borderTopRightRadius: 'var(--token-primitive-radius-none)',
+          borderBottomLeftRadius: 'var(--token-semantic-radii-modal)',
+          borderBottomRightRadius: 'var(--token-primitive-radius-none)',
+        }
+      : variant === 'sheet'
       ? {
           borderTopLeftRadius: 'var(--token-semantic-radii-sheet)',
           borderTopRightRadius: 'var(--token-semantic-radii-sheet)',
@@ -144,10 +153,19 @@ export function Modal({
         borderWidth: 'var(--token-semantic-borders-default)',
         borderStyle: 'solid',
         boxShadow: 'var(--token-component-shadows-modal)',
-        maxHeight: '90dvh',
+        maxHeight: variant === 'drawer' ? '100dvh' : '90dvh',
+        ...(variant === 'drawer'
+          ? {
+              height: '100dvh',
+              marginTop: 0,
+              marginBottom: 0,
+              marginLeft: 'auto',
+              marginRight: 0,
+            }
+          : {}),
       }}
     >
-      {variant !== 'center' ? (
+      {variant !== 'center' && variant !== 'drawer' ? (
         <div
           aria-hidden="true"
           className="mx-auto shrink-0 rounded-full sm:hidden"

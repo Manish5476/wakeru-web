@@ -8,14 +8,19 @@ import { getUserActiveMode } from '@/lib/roleHelpers';
 import { usePlatformFlags } from '@/hooks/usePlatformFlags';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from './AppIcon';
-import { ScrollableTabs } from './SegmentedControl';
+import { ScrollableTabs, SegmentedTabs } from './SegmentedControl';
 
 export interface ModeSwitchProps {
   compact?: boolean;
+  stretch?: boolean;
   className?: string;
 }
 
-export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps) {
+export function ModeSwitch({
+  compact = false,
+  stretch = false,
+  className = '',
+}: ModeSwitchProps) {
   const router = useRouter();
   const { user, hasVendorAccount, switchActiveMode } = useAuth();
   const [switchingTo, setSwitchingTo] = useState<'customer' | 'vendor' | null>(null);
@@ -85,19 +90,25 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
     }
   };
 
-  return (
-    <ScrollableTabs<'customer' | 'vendor'>
-      tabs={[
-        { key: 'customer', label: 'Traveler', icon: 'plane' },
-        { key: 'vendor', label: 'Business', icon: 'store' },
-      ]}
-      activeKey={isTraveler ? 'customer' : 'vendor'}
-      onChange={handleSelect}
-      size="sm"
-      compact={compact}
-      ariaLabel="Shell workspace mode"
-      className={`${className} ${switchingTo ? 'pointer-events-none opacity-70' : ''}`}
-    />
+  const tabs: Array<{ key: 'customer' | 'vendor'; label: string; icon: string }> = [
+    { key: 'customer', label: 'Traveler', icon: 'plane' },
+    { key: 'vendor', label: 'Business', icon: 'store' },
+  ];
+  const activeKey: 'customer' | 'vendor' = isTraveler ? 'customer' : 'vendor';
+  const tabProps = {
+    tabs,
+    activeKey,
+    onChange: handleSelect,
+    size: 'sm' as const,
+    compact,
+    ariaLabel: 'Shell workspace mode',
+    className: `${className} ${switchingTo ? 'pointer-events-none opacity-70' : ''}`,
+  };
+
+  return stretch ? (
+    <SegmentedTabs<'customer' | 'vendor'> {...tabProps} />
+  ) : (
+    <ScrollableTabs<'customer' | 'vendor'> {...tabProps} />
   );
 }
 
