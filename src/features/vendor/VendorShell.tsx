@@ -83,11 +83,15 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
         style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
       >
         <aside
-          className="hidden shrink-0 flex-col border-r md:flex"
+          className="hidden min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border md:sticky md:flex"
           style={{
             width: sidebarCollapsed
               ? 'var(--token-semantic-sizes-sidebar-collapsed)'
               : 'var(--token-semantic-sizes-sidebar-expanded)',
+            height: 'calc(100dvh - var(--token-primitive-spacing-6))',
+            marginBlock: 'var(--token-primitive-spacing-3)',
+            marginInlineStart: 'var(--token-primitive-spacing-3)',
+            top: 'var(--token-primitive-spacing-3)',
             backgroundColor: 'var(--token-semantic-colors-surface-raised)',
             borderColor: 'var(--token-semantic-colors-border-subtle)',
             transitionProperty: 'width',
@@ -167,7 +171,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
 
           <nav
             aria-label="Vendor portal navigation"
-            className="flex-1 space-y-1 app-scroll-region"
+            className="app-scroll-region min-h-0 flex-1 space-y-1"
             style={{ padding: 'var(--token-primitive-spacing-2)' }}
           >
             {VENDOR_NAV_LINKS.map((link) => {
@@ -378,7 +382,9 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
         <main
           className="app-main-container w-full max-w-full flex-1 min-w-0"
           style={{
-            padding: 'var(--token-semantic-spacing-layout-page-gutter)',
+            paddingInline: 'var(--token-semantic-spacing-layout-page-gutter)',
+            paddingBlockStart: 'var(--token-primitive-spacing-6)',
+            paddingBlockEnd: 'var(--token-semantic-spacing-layout-page-gutter)',
           }}
         >
           {children}

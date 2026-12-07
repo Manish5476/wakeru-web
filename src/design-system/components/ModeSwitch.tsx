@@ -84,6 +84,7 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
       activeKey={isTraveler ? 'customer' : 'vendor'}
       onChange={handleSelect}
       size="sm"
+      compact={compact}
       ariaLabel="Shell workspace mode"
       className={className}
     />

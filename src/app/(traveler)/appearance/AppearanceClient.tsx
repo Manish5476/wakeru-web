@@ -3,7 +3,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { fallbackCoverImages } from '@/constants/coverImages';
-import { themePresets, type ThemePreset } from '@/design-system/tokens/generated';
+import { themePresets } from '@/design-system/tokens/generated';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import {
   THEME_PRESET_META,
@@ -74,7 +74,7 @@ export function AppearanceClient() {
     null,
   );
 
-  const presetKeys = useMemo(() => Object.keys(themePresets) as ThemePreset[], []);
+  const presetKeys = themePresets;
 
   const coverEntries = useMemo(
     () =>
@@ -181,7 +181,7 @@ export function AppearanceClient() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -209,13 +209,13 @@ export function AppearanceClient() {
       </div>
 
       {/* Live Preview Banner */}
-      <GlassCard variant="prominent" padding="lg">
+      <GlassCard variant="prominent" padding="md">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Badge variant="info" size="sm">
               ACTIVE PRESET
             </Badge>
-            <Typography variant="h2" weight="bold" color="textPrimary" className="mt-1">
+            <Typography variant="h3" weight="bold" color="textPrimary" className="mt-1">
               {THEME_PRESET_META[preset]?.name || preset}
             </Typography>
             <Typography variant="caption" color="textSecondary">
@@ -241,7 +241,7 @@ export function AppearanceClient() {
 
       <SegmentedTabs<AppearanceTab>
         tabs={[
-          { key: 'theme', label: '14 Theme Presets' },
+          { key: 'theme', label: `${presetKeys.length} Theme Presets` },
           { key: 'canvas', label: 'Backdrop & Wallpaper' },
           { key: 'typography', label: 'Cards & Typography' },
         ]}
@@ -255,52 +255,71 @@ export function AppearanceClient() {
             const meta = THEME_PRESET_META[presetKey];
             const selected = preset === presetKey;
             return (
-              <div
+              <button
                 key={presetKey}
+                type="button"
                 data-theme={presetKey}
-                className="rounded-2xl border p-4 transition-all"
+                aria-pressed={selected}
+                onClick={() => setPreset(presetKey)}
+                className="flex min-h-24 w-full flex-col justify-between rounded-2xl border p-4 text-left transition-all hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2"
                 style={{
-                  backgroundColor: 'var(--token-semantic-colors-surface)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-raised)',
                   borderColor: selected
-                    ? 'var(--token-semantic-colors-accent)'
-                    : 'var(--token-semantic-colors-border)',
+                    ? 'var(--token-semantic-colors-interaction-primary-default)'
+                    : 'var(--token-semantic-colors-border-subtle)',
+                  outlineColor: 'var(--token-semantic-colors-focus-ring)',
+                  boxShadow: selected ? 'var(--token-semantic-shadows-card)' : undefined,
                 }}
               >
-                <button
-                  type="button"
-                  onClick={() => setPreset(presetKey)}
-                  className="flex w-full items-start justify-between gap-3 text-left"
-                >
-                  <div className="space-y-1">
+                <div className="flex w-full items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-2">
-                      <span
-                        className="h-3.5 w-3.5 rounded-full"
-                        style={{ backgroundColor: 'var(--token-semantic-colors-accent)' }}
-                      />
+                      <span aria-hidden="true" className="text-base leading-none">
+                        {meta.emoji}
+                      </span>
                       <span
                         className="text-sm font-bold"
                         style={{ color: 'var(--token-semantic-colors-text-primary)' }}
                       >
-                        {meta?.name || presetKey}
+                        {meta.name}
                       </span>
                     </div>
                     <p
                       className="text-xs"
                       style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
                     >
-                      {meta?.description || 'Semantic theme preset'}
+                      {meta.description}
                     </p>
                   </div>
-
                   {selected && (
                     <AppIcon
                       name="check-circle"
                       size={18}
-                      color="var(--token-semantic-colors-accent)"
+                      color="var(--token-semantic-colors-interaction-primary-default)"
                     />
                   )}
-                </button>
-              </div>
+                </div>
+                <div aria-hidden="true" className="mt-3 flex gap-1.5">
+                  <span
+                    className="h-1.5 w-8 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                    }}
+                  />
+                  <span
+                    className="h-1.5 w-5 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-interaction-secondary-default)',
+                    }}
+                  />
+                  <span
+                    className="h-1.5 w-3 rounded-full"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-interaction-info-default)',
+                    }}
+                  />
+                </div>
+              </button>
             );
           })}
         </div>
@@ -308,8 +327,8 @@ export function AppearanceClient() {
 
       {activeTab === 'canvas' && (
         <div className="space-y-5">
-          <Card variant="outlined" padding="md" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <Card variant="soft" padding="md" className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <Typography variant="h3" weight="bold" color="textPrimary">
                   Background Mode
@@ -365,7 +384,7 @@ export function AppearanceClient() {
                   </Button>
                 </div>
 
-                <div className="flex items-end gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
                   <div className="flex-1">
                     <Input
                       label="Custom Image URL"
@@ -374,7 +393,7 @@ export function AppearanceClient() {
                       onChangeText={setImageUrlInput}
                     />
                   </div>
-                  <Button variant="primary" size="sm" onClick={handleApplyUrl}>
+                  <Button variant="primary" size="sm" onClick={handleApplyUrl} className="sm:shrink-0">
                     Apply URL
                   </Button>
                 </div>
@@ -405,12 +424,15 @@ export function AppearanceClient() {
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => setBackgroundImage(item.id)}
+                        onClick={() => {
+                          setBackgroundImage(item.id);
+                          setBackgroundType('image');
+                        }}
                         className="overflow-hidden rounded-xl border p-0.5"
                         style={{
                           borderColor: active
-                            ? 'var(--token-semantic-colors-accent)'
-                            : 'var(--token-semantic-colors-border-light)',
+                            ? 'var(--token-semantic-colors-interaction-primary-default)'
+                            : 'var(--token-semantic-colors-border-subtle)',
                         }}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -431,7 +453,7 @@ export function AppearanceClient() {
 
       {activeTab === 'typography' && (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Card variant="outlined" padding="md" className="space-y-3">
+          <Card variant="soft" padding="md" className="space-y-3">
             <Typography variant="h3" weight="bold" color="textPrimary">
               Card Surface Treatment
             </Typography>
@@ -446,11 +468,11 @@ export function AppearanceClient() {
                     className="flex w-full items-center justify-between rounded-xl border p-3 text-left"
                     style={{
                       borderColor: selected
-                        ? 'var(--token-semantic-colors-accent)'
-                        : 'var(--token-semantic-colors-border-light)',
+                        ? 'var(--token-semantic-colors-interaction-primary-default)'
+                        : 'var(--token-semantic-colors-border-subtle)',
                       backgroundColor: selected
-                        ? 'var(--token-semantic-colors-accent-soft)'
-                        : 'var(--token-semantic-colors-surface)',
+                        ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                        : 'var(--token-semantic-colors-surface-raised)',
                     }}
                   >
                     <div>
@@ -462,7 +484,11 @@ export function AppearanceClient() {
                       </Typography>
                     </div>
                     {selected && (
-                      <AppIcon name="check" size={16} color="var(--token-semantic-colors-accent)" />
+                      <AppIcon
+                        name="check"
+                        size={16}
+                        color="var(--token-semantic-colors-interaction-primary-default)"
+                      />
                     )}
                   </button>
                 );
@@ -470,7 +496,7 @@ export function AppearanceClient() {
             </div>
           </Card>
 
-          <Card variant="outlined" padding="md" className="space-y-3">
+          <Card variant="soft" padding="md" className="space-y-3">
             <Typography variant="h3" weight="bold" color="textPrimary">
               Typography Family
             </Typography>
@@ -485,11 +511,11 @@ export function AppearanceClient() {
                     className="flex w-full items-center justify-between rounded-xl border p-3 text-left"
                     style={{
                       borderColor: selected
-                        ? 'var(--token-semantic-colors-accent)'
-                        : 'var(--token-semantic-colors-border-light)',
+                        ? 'var(--token-semantic-colors-interaction-primary-default)'
+                        : 'var(--token-semantic-colors-border-subtle)',
                       backgroundColor: selected
-                        ? 'var(--token-semantic-colors-accent-soft)'
-                        : 'var(--token-semantic-colors-surface)',
+                        ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                        : 'var(--token-semantic-colors-surface-raised)',
                     }}
                   >
                     <div>
@@ -501,7 +527,11 @@ export function AppearanceClient() {
                       </Typography>
                     </div>
                     {selected && (
-                      <AppIcon name="check" size={16} color="var(--token-semantic-colors-accent)" />
+                      <AppIcon
+                        name="check"
+                        size={16}
+                        color="var(--token-semantic-colors-interaction-primary-default)"
+                      />
                     )}
                   </button>
                 );
@@ -524,7 +554,7 @@ export function AppearanceClient() {
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             className="relative h-64 w-full cursor-move overflow-hidden rounded-xl border select-none"
-            style={{ borderColor: 'var(--token-semantic-colors-border)' }}
+            style={{ borderColor: 'var(--token-semantic-colors-border-default)' }}
           >
             {resolvedPreviewUrl && (
               // eslint-disable-next-line @next/next/no-img-element
