@@ -272,7 +272,6 @@ export function TripsTabClient() {
               tabs={FILTERS}
               activeKey={statusFilter}
               onChange={setStatusFilter}
-              variant="pill"
               size="sm"
               ariaLabel="Filter trips by status"
             />

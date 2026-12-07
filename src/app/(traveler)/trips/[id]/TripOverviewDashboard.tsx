@@ -5,8 +5,10 @@ import { useTripAnalytics } from '@/hooks/useExpenses';
 import { formatCurrency, formatShortDate, getCategoryMeta } from '@/lib/formatters';
 import type { IExpense } from '@/types/expense.types';
 import type { ITrip, ITripMember } from '@/types/trip.types';
+import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { SimpleBarChart, SimpleDonut } from '@/components/charts/Charts';
 
 type OverviewTab = 'budget' | 'categories' | 'activity';
@@ -93,19 +95,6 @@ function getTripLength(startDate: string, endDate: string): number {
 
 function getCategoryLabel(category: string): string {
   return CATEGORY_LABELS[category] || getCategoryMeta(category).label;
-}
-
-function getExpensePayer(expense: IExpense, members: ITripMember[]): string {
-  if (expense.paidByName) return expense.paidByName;
-  const member = members.find(
-    (item) => item.userId === expense.paidBy || item.id === expense.paidBy,
-  );
-  return member?.displayName || member?.name || expense.paidBy || 'Unknown';
-}
-
-function getExpenseDateLabel(value: string): string {
-  if (!value) return 'Date not set';
-  return formatShortDate(value) || 'Date not set';
 }
 
 export function TripOverviewDashboard({
@@ -258,75 +247,33 @@ export function TripOverviewDashboard({
       aria-label="Trip spending overview"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-7">
-        <div
-          role="tablist"
-          aria-label="Trip overview"
-          className="inline-flex max-w-full items-center gap-1 rounded-full border p-1"
-          style={{
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-            backgroundColor: 'var(--token-semantic-colors-surface-background)',
-          }}
-        >
-          {([
-            ['budget', 'Budget'],
-            ['categories', 'Categories'],
-            ['activity', 'Activity'],
-          ] as const).map(([key, label]) => {
-            const selected = activeTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setActiveTab(key)}
-                className="rounded-full px-3.5 py-2 text-xs font-bold transition-colors sm:px-5"
-                style={{
-                  backgroundColor: selected
-                    ? 'var(--token-domain-colors-expense-category-stay)'
-                    : 'transparent',
-                  color: selected
-                    ? 'var(--token-semantic-colors-text-on-fixed-dark)'
-                    : 'var(--token-semantic-colors-text-secondary)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <ScrollableTabs<OverviewTab>
+          tabs={[
+            { key: 'budget', label: 'Budget' },
+            { key: 'categories', label: 'Categories' },
+            { key: 'activity', label: 'Activity' },
+          ]}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          size="sm"
+          ariaLabel="Trip overview"
+        />
 
-        <div
-          className="flex items-center gap-1 rounded-full p-1"
-          aria-label="Filter overview by date"
-        >
-          {([
-            ['all', 'All trip'],
-            ['recent', 'Last 3 days'],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                if (key === 'recent') {
-                  setRecentCutoff(Date.now() - 3 * 86_400_000);
-                }
-                setDateRange(key);
-              }}
-              aria-pressed={dateRange === key}
-              className="rounded-full border px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors sm:text-[10px]"
-              style={{
-                borderColor:
-                  dateRange === key
-                    ? 'var(--token-semantic-colors-border-strong)'
-                    : 'transparent',
-                color: 'var(--token-semantic-colors-text-secondary)',
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ScrollableTabs<DateRange>
+          tabs={[
+            { key: 'all', label: 'All trip' },
+            { key: 'recent', label: 'Last 3 days' },
+          ]}
+          activeKey={dateRange}
+          onChange={(range) => {
+            if (range === 'recent') {
+              setRecentCutoff(Date.now() - 3 * 86_400_000);
+            }
+            setDateRange(range);
+          }}
+          size="sm"
+          ariaLabel="Filter overview by date"
+        />
       </div>
 
       {analyticsError ? (
@@ -582,50 +529,15 @@ export function TripOverviewDashboard({
               </Button>
             </div>
             {visibleExpenses.length > 0 ? (
-              <ul className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                {[...visibleExpenses]
+              <TripExpenseTimeline
+                expenses={[...visibleExpenses]
                   .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-                  .slice(0, 8)
-                  .map((expense) => {
-                    const meta = getCategoryMeta(expense.category);
-                    return (
-                      <li key={expense._id || expense.id}>
-                        <button
-                          type="button"
-                          onClick={() => onExpenseClick(expense)}
-                          className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-black/[0.025]"
-                        >
-                          <span className="w-7 shrink-0 text-center text-lg" aria-hidden="true">
-                            {meta.emoji}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span
-                              className="block truncate text-sm font-semibold"
-                              style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-                            >
-                              {expense.title || expense.description || 'Untitled expense'}
-                            </span>
-                            <span
-                              className="mt-0.5 block truncate font-mono text-[10px]"
-                              style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
-                            >
-                              {getExpensePayer(expense, members)} · {getExpenseDateLabel(expense.date)}
-                            </span>
-                          </span>
-                          <span
-                            className="shrink-0 text-sm font-bold"
-                            style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-                          >
-                            {formatCurrency(
-                              expense.amountLocal ?? expense.amount,
-                              expense.localCurrency || expense.currency || baseCurrency,
-                            )}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-              </ul>
+                  .slice(0, 8)}
+                members={members}
+                tripStartDate={trip.startDate}
+                tripEndDate={trip.endDate}
+                onExpenseClick={onExpenseClick}
+              />
             ) : (
               <EmptyAnalytics onAddExpense={onAddExpense} />
             )}

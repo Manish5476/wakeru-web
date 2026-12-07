@@ -4,15 +4,15 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useInfiniteTransactions } from '@/hooks/useFinance';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
-import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
 
 type TransactionType = 'all' | 'regular' | 'trip_expense' | 'income' | 'lent' | 'borrowed';
@@ -139,37 +139,47 @@ export function FinanceTransactionsClient() {
     return { inflow, outflow, net: inflow - outflow };
   }, [transactions]);
 
-  const groupedTransactions = useMemo(() => {
-    const groups: Array<{ dateLabel: string; items: TransactionRow[] }> = [];
-    const map = new Map<string, TransactionRow[]>();
-    const today = new Date();
-    const todayIso = today.toISOString().split('T')[0];
-    const yesterdayIso = new Date(
-      today.getFullYear(),
-      today.getMonth(),
-      today.getDate() - 1,
-    )
-      .toISOString()
-      .split('T')[0];
-
-    transactions.forEach((tx) => {
-      const iso = String(tx.date || '').split('T')[0] || 'Unknown';
-      const label =
-        iso === todayIso
-          ? 'Today'
-          : iso === yesterdayIso
-            ? 'Yesterday'
-            : tx.date
-              ? formatDate(tx.date)
-              : 'Undated';
-      const existing = map.get(label);
-      if (existing) existing.push(tx);
-      else map.set(label, [tx]);
-    });
-
-    map.forEach((items, dateLabel) => groups.push({ dateLabel, items }));
-    return groups;
-  }, [transactions]);
+  const timelineItems = useMemo(
+    () =>
+      transactions.map((transaction, index) => {
+        const isCredit =
+          transaction.type === 'income' ||
+          transaction.type === 'repayment' ||
+          transaction.type === 'lent';
+        const typeLabel = (transaction.type || 'expense')
+          .replace(/_/g, ' ')
+          .replace(/^\w/, (letter) => letter.toUpperCase());
+        return {
+          id:
+            transaction._id ||
+            transaction.id ||
+            `${transaction.title}-${transaction.date}-${index}`,
+          source: transaction,
+          title:
+            transaction.title ||
+            transaction.personName ||
+            transaction.category ||
+            'Transaction',
+          date: transaction.date,
+          amount: transaction.myShare ?? transaction.amount ?? 0,
+          currency:
+            transaction.localCurrency ||
+            transaction.currency ||
+            regionCurrency,
+          category: transaction.category || 'other',
+          categoryLabel: typeLabel,
+          detail: [
+            transaction.personName,
+            transaction.tripName,
+            transaction.category,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+          direction: isCredit ? ('credit' as const) : ('debit' as const),
+        };
+      }),
+    [regionCurrency, transactions],
+  );
 
   const hasCached = Boolean(data);
 
@@ -311,81 +321,16 @@ export function FinanceTransactionsClient() {
           />
         </Card>
       ) : (
-        <div className="space-y-5">
-          {groupedTransactions.map((group) => (
-            <div key={group.dateLabel} className="space-y-2.5">
-              <Typography variant="caption" weight="bold" color="textSecondary">
-                {group.dateLabel.toUpperCase()} ({group.items.length})
-              </Typography>
-              <div className="space-y-2.5">
-                {group.items.map((tx) => {
-                  const amount = tx.myShare ?? tx.amount ?? 0;
-                  const currency = tx.localCurrency || tx.currency || regionCurrency;
-                  const isCredit =
-                    tx.type === 'income' || tx.type === 'repayment' || tx.type === 'lent';
-
-                  return (
-                    <Card key={tx._id || tx.id} variant="outlined" padding="md">
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/finance/transaction/${tx._id || tx.id}`)}
-                        className="flex w-full flex-wrap items-center justify-between gap-3 text-left"
-                      >
-                        <div>
-                          <Typography variant="body" weight="semibold" color="textPrimary">
-                            {tx.title || tx.personName || tx.category || 'Transaction'}
-                          </Typography>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            <Badge variant="default" size="sm">
-                              {(tx.type || 'expense').replace('_', ' ').toUpperCase()}
-                            </Badge>
-                            {tx.category && (
-                              <Badge variant="info" size="sm">
-                                {tx.category}
-                              </Badge>
-                            )}
-                            {tx.tripName && (
-                              <Typography variant="caption" color="textSecondary">
-                                {tx.tripName}
-                              </Typography>
-                            )}
-                            <Typography variant="caption" color="textSecondary">
-                              {formatDate(tx.date)}
-                            </Typography>
-                          </div>
-                        </div>
-
-                        <p
-                          className="text-base font-bold tabular-nums"
-                          style={{
-                            color: isCredit
-                              ? 'var(--token-semantic-colors-positive)'
-                              : 'var(--token-semantic-colors-negative)',
-                          }}
-                        >
-                          {isCredit ? '+' : '−'}
-                          {formatCurrency(amount, currency)}
-                        </p>
-                      </button>
-                    </Card>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-
-          {hasNextPage && (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="outline"
-                isLoading={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load More
-              </Button>
-            </div>
-          )}
-        </div>
+        <TransactionTimeline
+          items={timelineItems}
+          newestFirst
+          hasNextPage={Boolean(hasNextPage)}
+          isFetchingNextPage={isFetchingNextPage}
+          onItemClick={(transaction) =>
+            router.push(`/finance/transaction/${transaction._id || transaction.id}`)
+          }
+          onLoadMore={() => void fetchNextPage()}
+        />
       )}
     </div>
   );

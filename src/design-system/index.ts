@@ -24,6 +24,7 @@ export * from './components/StatCard';
 export * from './components/SyncStatusIndicator';
 export * from './components/Table';
 export * from './components/ToastHost';
+export * from './components/TransactionTimeline';
 export * from './components/TripCard';
 export * from './components/Typography';
 export * from './components/VenueLocationMapCard';

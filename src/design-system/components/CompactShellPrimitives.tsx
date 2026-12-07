@@ -7,6 +7,7 @@ import { Badge } from './Badge';
 import { Button } from './Button';
 import { EmptyState, RetryErrorState, Skeleton } from './Feedback';
 import { Modal } from './Modal';
+import { ScrollableTabs } from './SegmentedControl';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './Table';
 
 export interface PageHeaderProps {
@@ -111,48 +112,14 @@ export function ChipFilterStrip<K extends string = string>({
   className?: string;
 }) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={`chip-scroll-strip ${className}`}>
-      {options.map((opt) => {
-        const active = opt.key === activeKey;
-        return (
-          <button
-            key={opt.key}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(opt.key)}
-            className="shrink-0 snap-start inline-flex items-center justify-center whitespace-nowrap border font-semibold cursor-pointer transition-colors"
-            style={{
-              minWidth: 'var(--token-semantic-sizes-touch-target-min)',
-              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-              paddingInline: 'var(--token-primitive-spacing-3)',
-              gap: 'var(--token-primitive-spacing-1-5)',
-              borderRadius: 'var(--token-semantic-radii-pill)',
-              fontSize: 'var(--token-semantic-typography-caption-size)',
-              borderColor: active
-                ? 'var(--token-semantic-colors-interaction-primary-default)'
-                : 'var(--token-semantic-colors-border-default)',
-              backgroundColor: active
-                ? 'var(--token-semantic-colors-interaction-primary-default)'
-                : 'var(--token-semantic-colors-surface-raised)',
-              color: active
-                ? 'var(--token-semantic-colors-interaction-on-primary)'
-                : 'var(--token-semantic-colors-text-secondary)',
-            }}
-          >
-            <span>{opt.label}</span>
-            {opt.count !== undefined ? (
-              <span
-                className="opacity-85"
-                style={{ fontVariantNumeric: 'var(--token-domain-typography-currency-variant)' }}
-              >
-                {opt.count}
-              </span>
-            ) : null}
-          </button>
-        );
-      })}
-    </div>
+    <ScrollableTabs
+      tabs={options}
+      activeKey={activeKey}
+      onChange={onChange}
+      ariaLabel={ariaLabel}
+      size="sm"
+      className={className}
+    />
   );
 }
 

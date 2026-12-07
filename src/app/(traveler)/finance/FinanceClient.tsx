@@ -335,7 +335,6 @@ export function FinanceClient() {
           tabs={FINANCE_TABS}
           activeKey={activeTab}
           onChange={setActiveTab}
-          variant="pill"
           size="sm"
           ariaLabel="Finance views"
         />

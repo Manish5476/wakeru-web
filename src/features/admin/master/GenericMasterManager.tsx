@@ -662,7 +662,6 @@ export function GenericMasterManager() {
 
       <ScrollableTabs<MasterWorkspaceTab>
         ariaLabel="Master workspace sections"
-        variant="pill"
         size="sm"
         activeKey={activeTab}
         onChange={setActiveTab}

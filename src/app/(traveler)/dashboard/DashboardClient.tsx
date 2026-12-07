@@ -3,7 +3,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatCurrency, formatDateRange, formatShortDate } from '@/lib/formatters';
+import { formatCurrency, formatDateRange } from '@/lib/formatters';
 import { SimpleBarChart } from '@/components/charts/Charts';
 import { JoinedTripBanner } from '@/components/dashboard/JoinedTripBanner';
 import { MoneyOverviewWidget } from '@/components/dashboard/MoneyOverviewWidget';
@@ -27,7 +27,11 @@ import {
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { ModeSwitch } from '@/design-system/components/ModeSwitch';
 import { Avatar, AvatarGroup } from '@/design-system/components/Primitives';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
+
+type DashboardTab = 'spending' | 'activity' | 'travel';
 
 const CATEGORY_CONFIG: Record<string, { icon: AppIconName; label: string }> = {
   food: { icon: 'utensils', label: 'Food & Dining' },
@@ -99,6 +103,7 @@ export function DashboardClient() {
   );
   const [refreshing, setRefreshing] = useState(false);
   const [showBreakdownModal, setShowBreakdownModal] = useState(false);
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('spending');
 
   const firstName =
     user?.displayName?.split(' ')[0] ||
@@ -122,6 +127,35 @@ export function DashboardClient() {
   const totalLent = balances?.totalLent ?? 0;
   const netBalance = balances?.netBalance ?? data?.stats?.netBalance ?? 0;
   const baseCurrency = balances?.baseCurrency ?? 'INR';
+  const activityItems = recentExpenses.slice(0, 6).map((expense, index) => {
+    const isYouPaid = expense.direction === 'you_paid';
+    const category = CATEGORY_CONFIG[expense.category] || CATEGORY_CONFIG.other;
+    const hasBaseAmount = expense.amountBase !== undefined;
+
+    return {
+      id: expense._id || expense.id || `${expense.title}-${expense.date}-${index}`,
+      source: expense,
+      title: expense.title || 'Expense',
+      date: expense.date,
+      amount:
+        expense.amountBase ??
+        expense.amountLocal ??
+        expense.amount ??
+        0,
+      currency: hasBaseAmount
+        ? expense.baseCurrency || baseCurrency
+        : expense.localCurrency || expense.currency || baseCurrency,
+      category: expense.category,
+      categoryLabel: category.label,
+      detail: `${expense.tripTitle || 'Trip'} · ${
+        isYouPaid ? 'You paid' : `${expense.paidByName || 'Other'} paid`
+      }`,
+      direction: isYouPaid ? ('credit' as const) : ('debit' as const),
+    };
+  });
+  const mostExpensiveTripId =
+    quickStats?.mostExpensiveTrip?.tripId ||
+    quickStats?.mostExpensiveTrip?._id;
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -471,29 +505,146 @@ export function DashboardClient() {
             </div>
           </GlassCard>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <div className="lg:col-span-7 space-y-5">
-              {monthlyTrend.length > 0 ? (
-                <GlassCard padding="lg" className="space-y-4">
-                  <Typography variant="subtitle" weight="bold" color="textPrimary">
-                    Monthly Spending Trend
-                  </Typography>
-                  <SimpleBarChart
-                    data={monthlyTrend.slice(-6).map((m) => ({
-                      label: m.monthName || (m.month ? m.month.slice(5) : ''),
-                      value: m.total || 0,
-                      color: 'var(--token-semantic-colors-interaction-primary-default)',
-                    }))}
-                    height={160}
-                  />
-                </GlassCard>
-              ) : null}
+          <section className="space-y-4">
+            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+              <div>
+                <Typography variant="h3" weight="bold" color="textPrimary">
+                  Your dashboard
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Switch between spending, activity, and travel insights.
+                </Typography>
+              </div>
+              <ScrollableTabs<DashboardTab>
+                tabs={[
+                  { key: 'spending', label: 'Spending', icon: 'bar-chart-2' },
+                  {
+                    key: 'activity',
+                    label: 'Activity',
+                    icon: 'receipt',
+                    count: recentExpenses.length,
+                  },
+                  { key: 'travel', label: 'Travel insights', icon: 'compass' },
+                ]}
+                activeKey={dashboardTab}
+                onChange={setDashboardTab}
+                size="sm"
+                ariaLabel="Dashboard sections"
+              />
+            </div>
 
+            {dashboardTab === 'spending' ? (
+              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+                <div className="lg:col-span-7">
+                  <GlassCard padding="lg" className="h-full space-y-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <Typography variant="subtitle" weight="bold" color="textPrimary">
+                        Monthly Spending Trend
+                      </Typography>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => router.push('/analytics')}
+                        rightIcon={<AppIcon name="arrow-right" size={14} />}
+                      >
+                        Analytics
+                      </Button>
+                    </div>
+                    {monthlyTrend.length > 0 ? (
+                      <SimpleBarChart
+                        data={monthlyTrend.slice(-6).map((month) => ({
+                          label:
+                            month.monthName ||
+                            (month.month ? month.month.slice(5) : ''),
+                          value: month.total || 0,
+                          color:
+                            'var(--token-semantic-colors-interaction-primary-default)',
+                        }))}
+                        height={180}
+                      />
+                    ) : (
+                      <EmptyState
+                        icon="bar-chart-2"
+                        title="No spending trend yet"
+                        description="Shared expenses will build your monthly spending history."
+                        actionLabel="Add Expense"
+                        onAction={() => router.push('/expenses/create')}
+                      />
+                    )}
+                  </GlassCard>
+                </div>
+
+                <div className="space-y-5 lg:col-span-5">
+                  <Card variant="outlined" padding="lg" className="space-y-4">
+                    <Typography variant="subtitle" weight="bold" color="textPrimary">
+                      Spending Breakdown
+                    </Typography>
+                    {categories.length > 0 ? (
+                      <div className="space-y-3">
+                        {categories.slice(0, 6).map((category, index) => {
+                          const config =
+                            CATEGORY_CONFIG[category.category] ||
+                            CATEGORY_CONFIG.other;
+                          return (
+                            <div key={category.category} className="space-y-1.5">
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <AppIcon
+                                    name={config.icon}
+                                    size={15}
+                                    color="var(--token-semantic-colors-interaction-primary-default)"
+                                  />
+                                  <Typography
+                                    variant="caption"
+                                    weight="semibold"
+                                    color="textPrimary"
+                                    truncate
+                                  >
+                                    {config.label}
+                                  </Typography>
+                                </div>
+                                <Typography
+                                  variant="caption"
+                                  weight="bold"
+                                  color="textPrimary"
+                                >
+                                  {formatCurrency(
+                                    category.totalAmount || 0,
+                                    baseCurrency,
+                                  )}
+                                </Typography>
+                              </div>
+                              <ProgressBar
+                                progress={(category.percentage || 0) / 100}
+                                variant={index === 0 ? 'accent' : 'default'}
+                              />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        icon="tag"
+                        title="No category data yet"
+                        description="Expense categories will appear here as you log costs."
+                      />
+                    )}
+                  </Card>
+                </div>
+              </div>
+            ) : null}
+
+            {dashboardTab === 'activity' ? (
               <GlassCard padding="lg" className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <Typography variant="subtitle" weight="bold" color="textPrimary">
-                    Recent Activity
-                  </Typography>
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <Typography variant="subtitle" weight="bold" color="textPrimary">
+                      Recent Activity
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      Your latest trip expenses, grouped by date and time.
+                    </Typography>
+                  </div>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -504,7 +655,16 @@ export function DashboardClient() {
                   </Button>
                 </div>
 
-                {recentExpenses.length === 0 ? (
+                {activityItems.length > 0 ? (
+                  <TransactionTimeline
+                    items={activityItems}
+                    newestFirst
+                    onItemClick={(expense) => {
+                      const id = expense._id || expense.id;
+                      if (id) router.push(`/expenses/${id}`);
+                    }}
+                  />
+                ) : (
                   <EmptyState
                     icon="receipt"
                     title="No recent expenses"
@@ -512,156 +672,91 @@ export function DashboardClient() {
                     actionLabel="Log Expense"
                     onAction={() => router.push('/expenses/create')}
                   />
-                ) : (
-                  <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                    {recentExpenses.slice(0, 6).map((expense, idx) => {
-                      const id = expense._id || expense.id;
-                      const cat =
-                        CATEGORY_CONFIG[expense.category] || CATEGORY_CONFIG.other;
-                      const isYouPaid = expense.direction === 'you_paid';
-                      const dateLabel = formatShortDate(expense.date);
-
-                      return (
-                        <button
-                          key={id || idx}
-                          type="button"
-                          onClick={() => id && router.push(`/expenses/${id}`)}
-                          className="w-full flex items-center justify-between gap-3 py-3 text-left cursor-pointer"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div
-                              className="inline-flex items-center justify-center rounded-xl border p-2 shrink-0"
-                              style={{
-                                backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-                                borderColor: 'var(--token-semantic-colors-border-default)',
-                                color: 'var(--token-semantic-colors-interaction-primary-default)',
-                              }}
-                            >
-                              <AppIcon name={cat.icon} size={16} />
-                            </div>
-                            <div className="min-w-0">
-                              <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
-                                {expense.title}
-                              </Typography>
-                              <Typography variant="caption" color="textSecondary" truncate>
-                                {expense.tripTitle || 'Trip'}
-                                {dateLabel ? ` · ${dateLabel}` : ''} ·{' '}
-                                {isYouPaid
-                                  ? 'You paid'
-                                  : `${expense.paidByName || 'Other'} paid`}
-                              </Typography>
-                            </div>
-                          </div>
-
-                          <Typography
-                            variant="bodySm"
-                            weight="bold"
-                            color={isYouPaid ? 'success' : 'textPrimary'}
-                          >
-                            {isYouPaid ? '+' : ''}
-                            {formatCurrency(
-                              expense.amountBase ?? expense.amountLocal ?? expense.amount ?? 0,
-                              baseCurrency,
-                            )}
-                          </Typography>
-                        </button>
-                      );
-                    })}
-                  </div>
                 )}
               </GlassCard>
-            </div>
+            ) : null}
 
-            <div className="lg:col-span-5 space-y-5">
-              {categories.length > 0 ? (
-                <Card variant="outlined" padding="lg" className="space-y-4">
-                  <Typography variant="subtitle" weight="bold" color="textPrimary">
-                    Spending Breakdown
-                  </Typography>
-                  <div className="space-y-3">
-                    {categories.slice(0, 6).map((cat, idx) => {
-                      const config =
-                        CATEGORY_CONFIG[cat.category] || CATEGORY_CONFIG.other;
-                      return (
-                        <div key={cat.category} className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <AppIcon
-                                name={config.icon}
-                                size={15}
-                                color="var(--token-semantic-colors-interaction-primary-default)"
-                              />
-                              <Typography variant="caption" weight="semibold" color="textPrimary" truncate>
-                                {config.label}
-                              </Typography>
-                            </div>
-                            <Typography variant="caption" weight="bold" color="textPrimary">
-                              {formatCurrency(cat.totalAmount || 0, baseCurrency)}
-                            </Typography>
-                          </div>
-                          <ProgressBar
-                            progress={(cat.percentage || 0) / 100}
-                            variant={idx === 0 ? 'accent' : 'default'}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </Card>
-              ) : null}
-
-              {quickStats?.favoriteBuddy ? (
-                <GlassCard padding="lg" className="space-y-4">
-                  <Typography variant="subtitle" weight="bold" color="textPrimary">
-                    Travel Companion Highlight
-                  </Typography>
-                  <div className="flex items-center gap-3">
-                    <Avatar
-                      url={
-                        quickStats.favoriteBuddy.photoURL ||
-                        quickStats.favoriteBuddy.avatar
-                      }
-                      fallback={
-                        quickStats.favoriteBuddy.displayName?.charAt(0) || '?'
-                      }
-                      size="md"
-                    />
-                    <div className="min-w-0">
-                      <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
-                        {quickStats.favoriteBuddy.displayName}
-                      </Typography>
-                      <Typography variant="caption" color="textTertiary">
-                        Most frequent expense collaborator
-                      </Typography>
+            {dashboardTab === 'travel' ? (
+              <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                {quickStats?.favoriteBuddy ? (
+                  <GlassCard padding="lg" className="space-y-4">
+                    <Typography variant="subtitle" weight="bold" color="textPrimary">
+                      Travel Companion Highlight
+                    </Typography>
+                    <div className="flex items-center gap-3">
+                      <Avatar
+                        url={
+                          quickStats.favoriteBuddy.photoURL ||
+                          quickStats.favoriteBuddy.avatar
+                        }
+                        fallback={
+                          quickStats.favoriteBuddy.displayName?.charAt(0) || '?'
+                        }
+                        size="md"
+                      />
+                      <div className="min-w-0">
+                        <Typography
+                          variant="bodySm"
+                          weight="bold"
+                          color="textPrimary"
+                          truncate
+                        >
+                          {quickStats.favoriteBuddy.displayName ||
+                            'Your travel companion'}
+                        </Typography>
+                        <Typography variant="caption" color="textTertiary">
+                          Most frequent expense collaborator
+                        </Typography>
+                      </div>
                     </div>
-                  </div>
+                  </GlassCard>
+                ) : null}
 
-                  {quickStats.mostExpensiveTrip ? (
-                    <div
-                      className="rounded-xl border p-3 space-y-1"
-                      style={{
-                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-                        borderColor: 'var(--token-semantic-colors-border-subtle)',
+                {quickStats?.mostExpensiveTrip ? (
+                  <Card variant="outlined" padding="lg" className="space-y-3">
+                    <Typography variant="caption" color="textTertiary">
+                      HIGHEST EXPENDITURE TRIP
+                    </Typography>
+                    <Typography variant="subtitle" weight="bold" color="textPrimary">
+                      {quickStats.mostExpensiveTrip.title || 'Trip'}
+                    </Typography>
+                    <Typography variant="h3" weight="bold" color="primary">
+                      {formatCurrency(
+                        quickStats.mostExpensiveTrip.totalSpent || 0,
+                        quickStats.mostExpensiveTrip.baseCurrency || baseCurrency,
+                      )}
+                    </Typography>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        if (mostExpensiveTripId) {
+                          router.push(`/trips/${mostExpensiveTripId}`);
+                        }
                       }}
+                      rightIcon={<AppIcon name="arrow-right" size={14} />}
+                      disabled={!mostExpensiveTripId}
                     >
-                      <Typography variant="caption" color="textTertiary">
-                        HIGHEST EXPENDITURE TRIP
-                      </Typography>
-                      <Typography variant="bodySm" weight="bold" color="textPrimary">
-                        {quickStats.mostExpensiveTrip.title}
-                      </Typography>
-                      <Typography variant="caption" color="primary" weight="bold">
-                        {formatCurrency(
-                          quickStats.mostExpensiveTrip.totalSpent || 0,
-                          quickStats.mostExpensiveTrip.baseCurrency || baseCurrency,
-                        )}
-                      </Typography>
-                    </div>
-                  ) : null}
-                </GlassCard>
-              ) : null}
-            </div>
-          </div>
+                      View Trip
+                    </Button>
+                  </Card>
+                ) : null}
+
+                {!quickStats?.favoriteBuddy &&
+                !quickStats?.mostExpensiveTrip ? (
+                  <Card variant="outlined" padding="lg">
+                    <EmptyState
+                      icon="compass"
+                      title="Travel insights are on the way"
+                      description="Trip and companion highlights will appear after you travel with your crew."
+                      actionLabel="Explore Trips"
+                      onAction={() => router.push('/trips')}
+                    />
+                  </Card>
+                ) : null}
+              </div>
+            ) : null}
+          </section>
         </>
       )}
 

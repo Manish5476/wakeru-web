@@ -4,15 +4,15 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useInfiniteTransactions } from '@/hooks/useFinance';
-import { formatCurrency, formatDate } from '@/lib/formatters';
+import { formatCurrency } from '@/lib/formatters';
 import { AppIcon } from '@/design-system/components/AppIcon';
-import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
+import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
 
 type TimelineFilter = 'all' | 'expense' | 'income';
@@ -53,26 +53,28 @@ export function FinanceTimelineClient() {
     [data],
   );
 
-  const groupedByDate = useMemo(() => {
-    const groups = new Map<string, { label: string; ts: number; items: TimelineTransaction[] }>();
-    transactions.forEach((tx) => {
-      const date = new Date(tx.date);
-      const dayKey = date.toISOString().slice(0, 10);
-      const label = date.toLocaleDateString('en-IN', {
-        weekday: 'short',
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      });
-      const existing = groups.get(dayKey);
-      if (existing) {
-        existing.items.push(tx);
-      } else {
-        groups.set(dayKey, { label, ts: date.getTime(), items: [tx] });
-      }
-    });
-    return Array.from(groups.values()).sort((a, b) => b.ts - a.ts);
-  }, [transactions]);
+  const timelineItems = useMemo(
+    () =>
+      transactions.map((transaction, index) => {
+        const isCredit =
+          transaction.type === 'income' || transaction.type === 'repayment';
+        return {
+          id:
+            transaction._id ||
+            `${transaction.title || transaction.category || 'transaction'}-${transaction.date}-${index}`,
+          source: transaction,
+          title: transaction.title || transaction.category || 'Transaction',
+          date: transaction.date,
+          amount: transaction.amount || 0,
+          currency: 'INR',
+          category: transaction.category || 'other',
+          categoryLabel: isCredit ? 'Income' : 'Expense',
+          detail: transaction.paymentMethod,
+          direction: isCredit ? ('credit' as const) : ('debit' as const),
+        };
+      }),
+    [transactions],
+  );
 
   const totalExpense = transactions
     .filter((t) => t.type === 'expense')
@@ -172,7 +174,7 @@ export function FinanceTimelineClient() {
           message="Could not fetch chronological finance transactions."
           onRetry={() => void refetch()}
         />
-      ) : groupedByDate.length === 0 ? (
+      ) : timelineItems.length === 0 ? (
         <Card variant="outlined" padding="lg">
           <EmptyState
             icon="calendar"
@@ -183,74 +185,16 @@ export function FinanceTimelineClient() {
           />
         </Card>
       ) : (
-        <div className="space-y-6">
-          {groupedByDate.map((group) => (
-            <section key={group.label} className="space-y-2.5">
-              <Typography variant="caption" weight="bold" color="textSecondary">
-                {group.label.toUpperCase()}
-              </Typography>
-              <div className="space-y-2">
-                {group.items.map((tx) => {
-                  const isIncome = tx.type === 'income' || tx.type === 'repayment';
-                  return (
-                    <Card key={tx._id} variant="outlined" padding="md">
-                      <button
-                        type="button"
-                        onClick={() => router.push(`/finance/transaction/${tx._id}`)}
-                        className="flex w-full items-center justify-between gap-3 text-left"
-                      >
-                        <div>
-                          <Typography variant="body" weight="semibold" color="textPrimary">
-                            {tx.title || tx.category || 'Transaction'}
-                          </Typography>
-                          <div className="mt-1 flex flex-wrap items-center gap-2">
-                            {tx.category && (
-                              <Badge variant="default" size="sm">
-                                {tx.category}
-                              </Badge>
-                            )}
-                            {tx.paymentMethod && (
-                              <Typography variant="caption" color="textSecondary">
-                                {tx.paymentMethod}
-                              </Typography>
-                            )}
-                            <Typography variant="caption" color="textSecondary">
-                              {formatDate(tx.date)}
-                            </Typography>
-                          </div>
-                        </div>
-
-                        <p
-                          className="text-base font-bold tabular-nums"
-                          style={{
-                            color: isIncome
-                              ? 'var(--token-semantic-colors-positive)'
-                              : 'var(--token-semantic-colors-negative)',
-                          }}
-                        >
-                          {isIncome ? '+' : '−'}
-                          {formatCurrency(tx.amount || 0, 'INR')}
-                        </p>
-                      </button>
-                    </Card>
-                  );
-                })}
-              </div>
-            </section>
-          ))}
-
-          {hasNextPage && (
-            <div className="flex justify-center">
-              <Button
-                variant="outline"
-                isLoading={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load More
-              </Button>
-            </div>
-          )}
-        </div>
+        <TransactionTimeline
+          items={timelineItems}
+          newestFirst
+          hasNextPage={Boolean(hasNextPage)}
+          isFetchingNextPage={isFetchingNextPage}
+          onItemClick={(transaction) =>
+            router.push(`/finance/transaction/${transaction._id}`)
+          }
+          onLoadMore={() => void fetchNextPage()}
+        />
       )}
     </div>
   );

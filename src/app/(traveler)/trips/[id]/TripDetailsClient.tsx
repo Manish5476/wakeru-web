@@ -368,7 +368,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         tabs={TABS}
         activeKey={activeTab}
         onChange={setActiveTab}
-        variant="pill"
         size="sm"
         ariaLabel="Trip workspace sections"
       />

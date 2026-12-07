@@ -112,7 +112,6 @@ export function AllTripsClient() {
             tabs={FILTERS}
             activeKey={filter}
             onChange={setFilter}
-            variant="pill"
             size="sm"
             ariaLabel="Trip status filter"
           />

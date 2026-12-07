@@ -1,0 +1,296 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { formatCurrency, getCategoryMeta } from '@/lib/formatters';
+import { useRegionStore } from '@/stores/region.store';
+import { Button } from './Button';
+
+export interface TransactionTimelineItem<T> {
+  id: string;
+  source: T;
+  title: string;
+  date?: string;
+  amount: number;
+  currency?: string;
+  category?: string;
+  categoryLabel?: string;
+  detail?: string;
+  emoji?: string;
+  direction?: 'credit' | 'debit';
+}
+
+interface TransactionTimelineProps<T> {
+  items: TransactionTimelineItem<T>[];
+  rangeStart?: string;
+  rangeEnd?: string;
+  newestFirst?: boolean;
+  hasNextPage?: boolean;
+  isFetchingNextPage?: boolean;
+  onItemClick: (item: T) => void;
+  onLoadMore?: () => void;
+}
+
+interface TransactionDayGroup<T> {
+  key: string;
+  label: string;
+  dayNumber?: number;
+  items: TransactionTimelineItem<T>[];
+}
+
+function getLocalDateKey(value: string, timeZone: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10) || 'undated';
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(date);
+    const part = (type: string) => parts.find((item) => item.type === type)?.value;
+    return `${part('year')}-${part('month')}-${part('day')}`;
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
+function formatGroupLabel(dateKey: string, locale: string): string {
+  if (dateKey === 'undated') return 'Date not set';
+  const date = new Date(`${dateKey}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return dateKey;
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      timeZone: 'UTC',
+    }).format(date);
+  } catch {
+    return dateKey;
+  }
+}
+
+function formatTransactionTime(
+  value: string,
+  locale: string,
+  timeZone: string,
+): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'All day';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone,
+    }).format(date);
+  } catch {
+    return '';
+  }
+}
+
+function getDayNumber(
+  dateKey: string,
+  startDateKey?: string,
+  endDateKey?: string,
+): number | undefined {
+  if (!startDateKey || !endDateKey || dateKey < startDateKey || dateKey > endDateKey) {
+    return undefined;
+  }
+  const date = new Date(`${dateKey}T00:00:00Z`);
+  const start = new Date(`${startDateKey}T00:00:00Z`);
+  if (Number.isNaN(date.getTime()) || Number.isNaN(start.getTime())) return undefined;
+  return Math.floor((date.getTime() - start.getTime()) / 86_400_000) + 1;
+}
+
+export function TransactionTimeline<T>({
+  items,
+  rangeStart,
+  rangeEnd,
+  newestFirst = false,
+  hasNextPage = false,
+  isFetchingNextPage = false,
+  onItemClick,
+  onLoadMore,
+}: TransactionTimelineProps<T>) {
+  const locale = useRegionStore((state) => state.locale);
+  const timeZone = useRegionStore((state) => state.timezone);
+
+  const groups = useMemo<TransactionDayGroup<T>[]>(() => {
+    const grouped = new Map<string, TransactionTimelineItem<T>[]>();
+    for (const item of items) {
+      const key = item.date ? getLocalDateKey(item.date, timeZone) : 'undated';
+      const dayItems = grouped.get(key) ?? [];
+      dayItems.push(item);
+      grouped.set(key, dayItems);
+    }
+
+    const startDateKey = rangeStart
+      ? getLocalDateKey(rangeStart, timeZone)
+      : undefined;
+    const endDateKey = rangeEnd
+      ? getLocalDateKey(rangeEnd, timeZone)
+      : undefined;
+
+    return [...grouped.entries()]
+      .sort(([a], [b]) => {
+        if (a === 'undated') return 1;
+        if (b === 'undated') return -1;
+        return newestFirst ? b.localeCompare(a) : a.localeCompare(b);
+      })
+      .map(([key, dayItems], index) => {
+        const dateLabel = formatGroupLabel(key, locale);
+        const isBeforeRange =
+          key !== 'undated' && Boolean(startDateKey && key < startDateKey);
+        const isAfterRange =
+          key !== 'undated' && Boolean(endDateKey && key > endDateKey);
+        const dayNumber = getDayNumber(key, startDateKey, endDateKey);
+        return {
+          key,
+          label: isBeforeRange
+            ? `Before trip · ${dateLabel}`
+            : isAfterRange
+              ? `After trip · ${dateLabel}`
+              : dateLabel,
+          dayNumber:
+            dayNumber && dayNumber > 0
+              ? dayNumber
+              : key === 'undated' || isBeforeRange || isAfterRange
+                ? undefined
+                : startDateKey && endDateKey
+                  ? index + 1
+                  : undefined,
+          items: dayItems.sort((a, b) =>
+            newestFirst
+              ? (b.date || '').localeCompare(a.date || '')
+              : (a.date || '').localeCompare(b.date || ''),
+          ),
+        };
+      });
+  }, [items, locale, newestFirst, rangeEnd, rangeStart, timeZone]);
+
+  return (
+    <div className="w-full space-y-6">
+      {groups.map((group) => (
+        <section
+          key={group.key}
+          aria-label={`${group.dayNumber ? `Day ${group.dayNumber}, ` : ''}${group.label}`}
+        >
+          <h3
+            className="mb-3 pl-7 font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+            style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+          >
+            {group.dayNumber ? (
+              <>
+                Day {group.dayNumber} <span aria-hidden="true">·</span>{' '}
+              </>
+            ) : null}
+            {group.label}
+          </h3>
+
+          <ol className="relative space-y-2.5 before:absolute before:bottom-3 before:left-[5px] before:top-3 before:border-l before:border-dashed before:opacity-50">
+            {group.items.map((item) => {
+              const meta = getCategoryMeta(item.category || 'other');
+              const time = item.date
+                ? formatTransactionTime(item.date, locale, timeZone)
+                : '';
+              const amountColor =
+                item.direction === 'credit'
+                  ? 'var(--token-semantic-colors-feedback-success)'
+                  : item.direction === 'debit'
+                    ? 'var(--token-semantic-colors-feedback-danger)'
+                    : 'var(--token-semantic-colors-text-primary)';
+
+              return (
+                <li
+                  key={item.id}
+                  className="relative grid grid-cols-[74px_minmax(0,1fr)] items-center gap-2.5 sm:grid-cols-[94px_minmax(0,1fr)] sm:gap-3.5"
+                >
+                  <span
+                    className="absolute left-0 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-[3px]"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                      backgroundColor: 'var(--token-component-colors-card-background)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <time
+                    className="truncate pl-6 font-mono text-[10px] sm:text-[11px]"
+                    style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+                    dateTime={item.date}
+                  >
+                    {time}
+                  </time>
+                  <button
+                    type="button"
+                    onClick={() => onItemClick(item.source)}
+                    className="flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-[18px] border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-3"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-border-subtle)',
+                      backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                      boxShadow: 'var(--token-semantic-shadows-card)',
+                      outlineColor: 'var(--token-semantic-colors-focus-ring)',
+                    }}
+                    aria-label={`${item.title}, ${formatCurrency(
+                      item.amount,
+                      item.currency,
+                    )}. ${item.detail || item.categoryLabel || meta.label}.`}
+                  >
+                    <span
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg sm:h-10 sm:w-10"
+                      style={{
+                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      {item.emoji || meta.emoji}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className="block truncate text-[13px] font-bold sm:text-sm"
+                        style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                      >
+                        {item.title}
+                      </span>
+                      <span
+                        className="mt-0.5 block truncate text-[10px] sm:text-[11px]"
+                        style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+                      >
+                        {item.detail || item.categoryLabel || meta.label}
+                      </span>
+                    </span>
+                    <span
+                      className="shrink-0 text-right text-sm font-extrabold tracking-tight sm:text-base"
+                      style={{
+                        color: amountColor,
+                        fontFamily: 'var(--token-domain-typography-currency-family)',
+                        fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
+                      }}
+                    >
+                      {item.direction === 'credit' ? '+' : item.direction === 'debit' ? '−' : ''}
+                      {formatCurrency(item.amount, item.currency)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+      ))}
+
+      {hasNextPage && onLoadMore ? (
+        <div className="flex justify-center pt-2">
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isFetchingNextPage}
+            onClick={onLoadMore}
+          >
+            Load more
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
