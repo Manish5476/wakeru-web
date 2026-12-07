@@ -294,9 +294,17 @@ export function ProfileClient() {
                 variant="outline"
                 size="sm"
                 fullWidth
-                onClick={() =>
-                  void switchActiveMode('vendor').then(() => router.push('/vendor'))
-                }
+                onClick={async () => {
+                  try {
+                    await switchActiveMode('vendor');
+                    router.push('/vendor');
+                  } catch (error) {
+                    showToast.error(
+                      'Could not switch modes',
+                      error instanceof Error ? error.message : 'Please try again.',
+                    );
+                  }
+                }}
                 rightIcon={<AppIcon name="chevron-right" size={14} />}
               >
                 Open Business Home

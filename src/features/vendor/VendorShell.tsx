@@ -8,6 +8,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { GlobalHeader } from '@/design-system/components/GlobalHeader';
 import { Modal } from '@/design-system/components/Modal';
 import { showToast } from '@/stores/toast.store';
 import { useTheme } from '@/features/appearance/ThemeProvider';
@@ -277,7 +278,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => void openTravelerMode()}
                     disabled={switchingToTraveler}
-                    className="inline-flex items-center px-1.5 font-semibold hover:underline cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center px-1.5 font-semibold hover:underline cursor-pointer disabled:opacity-60 lg:hidden"
                     style={{
                       minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                       fontSize: 'var(--token-semantic-typography-caption-size)',
@@ -325,77 +326,84 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
         </aside>
 
         <header
-          className="sticky top-0 flex items-center justify-between border-b safe-pt safe-pl safe-pr md:hidden"
+          className="sticky top-0 z-30 w-full px-2 pt-3 safe-pt safe-pl safe-pr sm:px-4 sm:pt-4 md:hidden"
           style={{
             zIndex: 'var(--token-semantic-z-index-dropdown)',
-            height: 'var(--token-semantic-sizes-header-height)',
-            paddingInline: 'var(--token-semantic-spacing-layout-page-gutter)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
           }}
         >
-          <Link
-            href="/vendor"
-            className="inline-flex min-w-0 items-center font-bold"
+          <div
+            className="glass-panel-prominent flex min-w-0 items-center justify-between gap-2 rounded-[22px] border"
             style={{
-              minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-              gap: 'var(--token-primitive-spacing-2)',
-              fontSize: 'var(--token-semantic-typography-label-size)',
-              color: 'var(--token-semantic-colors-interaction-primary-default)',
+              height: 'var(--token-semantic-sizes-header-height)',
+              paddingInline: 'var(--token-primitive-spacing-3)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              boxShadow: 'var(--token-semantic-shadows-raised)',
             }}
           >
-            <AppIcon name="briefcase" size={18} />
-            <span className="truncate">Partner Portal</span>
-          </Link>
-          <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-1-5)' }}>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
-              className="inline-flex items-center justify-center rounded-full border cursor-pointer"
-              style={{
-                width: 'var(--token-semantic-sizes-touch-target-min)',
-                height: 'var(--token-semantic-sizes-touch-target-min)',
-                borderColor: 'var(--token-semantic-colors-border-default)',
-                color: 'var(--token-semantic-colors-text-secondary)',
-              }}
-            >
-              <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
-            </button>
-            <PwaInstallButton compact />
-            <button
-              type="button"
-              onClick={() => void openTravelerMode()}
-              disabled={switchingToTraveler}
-              className="inline-flex items-center px-2 font-semibold cursor-pointer disabled:opacity-60"
+            <Link
+              href="/vendor"
+              className="inline-flex min-w-0 items-center font-bold"
               style={{
                 minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                fontSize: 'var(--token-semantic-typography-caption-size)',
-                color: 'var(--token-semantic-colors-text-link)',
+                gap: 'var(--token-primitive-spacing-2)',
+                fontSize: 'var(--token-semantic-typography-label-size)',
+                color: 'var(--token-semantic-colors-interaction-primary-default)',
               }}
             >
-              {switchingToTraveler ? 'Switching…' : 'Traveler'}
-            </button>
+              <AppIcon name="briefcase" size={18} />
+              <span className="truncate">Partner Portal</span>
+            </Link>
+            <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-1-5)' }}>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                className="inline-flex items-center justify-center rounded-full border cursor-pointer"
+                style={{
+                  width: 'var(--token-semantic-sizes-touch-target-min)',
+                  height: 'var(--token-semantic-sizes-touch-target-min)',
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
+              </button>
+              <PwaInstallButton compact />
+              <button
+                type="button"
+                onClick={() => void openTravelerMode()}
+                disabled={switchingToTraveler}
+                className="inline-flex items-center px-2 font-semibold cursor-pointer disabled:opacity-60"
+                style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  fontSize: 'var(--token-semantic-typography-caption-size)',
+                  color: 'var(--token-semantic-colors-text-link)',
+                }}
+              >
+                {switchingToTraveler ? 'Switching…' : 'Traveler'}
+              </button>
+            </div>
           </div>
         </header>
 
         <main
-          className="app-main-container w-full max-w-full flex-1 min-w-0"
+          className="app-main-container w-full max-w-full flex-1 min-w-0 px-3 py-4 sm:px-6 sm:py-6 lg:px-8"
           style={{
-            paddingInline: 'var(--token-semantic-spacing-layout-page-gutter)',
-            paddingBlockStart: 'var(--token-primitive-spacing-6)',
-            paddingBlockEnd: 'var(--token-semantic-spacing-layout-page-gutter)',
+            paddingBottom:
+              'calc(var(--token-semantic-sizes-bottom-bar-height) + var(--token-semantic-spacing-safe-bottom) + var(--token-primitive-spacing-4))',
           }}
         >
+          <div className="hidden md:block -mx-6 -mt-6 lg:-mx-8">
+            <GlobalHeader onMenuPress={() => setMoreSheetOpen(true)} />
+          </div>
           {children}
         </main>
 
         <nav
           aria-label="Business navigation"
-          className="fixed inset-x-0 bottom-0 flex items-center justify-around border-t safe-pb safe-pl safe-pr md:hidden"
+          className="glass-panel-prominent fixed inset-x-0 bottom-0 flex items-center justify-around border-t safe-pb safe-pl safe-pr md:hidden"
           style={{
             zIndex: 'var(--token-semantic-z-index-overlay)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
             borderColor: 'var(--token-semantic-colors-border-subtle)',
             minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',
           }}
@@ -407,11 +415,14 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                 key={link.href}
                 href={link.href}
                 aria-current={active ? 'page' : undefined}
-                className="flex min-w-0 flex-1 flex-col items-center justify-center px-1 font-medium"
+                className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-1 font-medium"
                 style={{
                   minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                   gap: 'var(--token-primitive-spacing-0-5)',
                   fontSize: 'var(--token-semantic-typography-overline-size)',
+                  backgroundColor: active
+                    ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                    : 'transparent',
                   color: active
                     ? 'var(--token-semantic-colors-interaction-primary-default)'
                     : 'var(--token-semantic-colors-text-secondary)',
@@ -426,7 +437,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMoreSheetOpen(true)}
             aria-label="More partner options"
-            className="flex min-w-0 flex-1 flex-col items-center justify-center px-1 font-medium cursor-pointer"
+            className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-1 font-medium cursor-pointer"
             style={{
               minHeight: 'var(--token-semantic-sizes-touch-target-min)',
               gap: 'var(--token-primitive-spacing-0-5)',
