@@ -1489,6 +1489,12 @@
   --token-domain-shadows-balance-card: var(--token-semantic-shadows-card);
   --token-domain-shadows-settle-up: var(--token-semantic-shadows-raised);
   --token-domain-borders-participant-ring-width: var(--token-semantic-borders-participant-ring);
+  --token-semantic-colors-accent: var(--token-semantic-colors-interaction-primary-default);
+  --token-semantic-colors-accent-on: var(--token-semantic-colors-interaction-on-primary);
+  --token-semantic-colors-accent-soft: var(--token-semantic-colors-interaction-primary-soft);
+  --token-semantic-colors-positive: var(--token-semantic-colors-interaction-success-default);
+  --token-semantic-colors-surface-muted: var(--token-semantic-colors-surface-sunken);
+  --token-semantic-colors-border-light: var(--token-semantic-colors-border-subtle);
   --color-ink: var(--token-primitive-colors-ink);
   --color-ink2: var(--token-primitive-colors-ink-2);
   --color-ink3: var(--token-primitive-colors-ink-3);
