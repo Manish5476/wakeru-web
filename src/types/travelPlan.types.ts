@@ -91,6 +91,7 @@ export interface IFlightDetail {
   date: string;
   time: string;
   cost?: number;
+  currency?: string;
   confirmationNo?: string;
   status?: 'confirmed' | 'pending' | 'cancelled';
 }
