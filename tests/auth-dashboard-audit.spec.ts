@@ -395,4 +395,83 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
     );
     expect(desktopOverflow).toBe(false);
   });
+
+  test('5. Redesigned Trips page renders hero, compact quick strip, spotlight, and trip grid cleanly on mobile and desktop', async ({
+    page,
+    context,
+  }) => {
+    let state = {
+      loggedIn: true,
+      activeUser: 'A' as 'A' | 'B',
+      accessExpired: false,
+      refreshFails: false,
+    };
+
+    await context.addCookies([
+      { name: 'wakeru_access_token', value: 'token_user_a', url: 'http://localhost:3000' },
+    ]);
+
+    await page.route('**/api/v1/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/trips')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            success: true,
+            data: {
+              trips: [
+                {
+                  _id: 'trip_manali',
+                  title: 'Manali Adventure',
+                  startDate: '2026-12-12T00:00:00.000Z',
+                  endDate: '2026-12-16T00:00:00.000Z',
+                  status: 'planning',
+                  baseCurrency: 'INR',
+                  totalBudget: 20000,
+                  totalSpent: 12500,
+                  members: [{ userId: 'u1', displayName: 'Alice' }],
+                },
+                {
+                  _id: 'trip_coorg',
+                  title: 'Coorg Getaway',
+                  startDate: '2026-11-20T00:00:00.000Z',
+                  endDate: '2026-11-24T00:00:00.000Z',
+                  status: 'completed',
+                  baseCurrency: 'INR',
+                  totalBudget: 15000,
+                  totalSpent: 8000,
+                  members: [{ userId: 'u1', displayName: 'Alice' }],
+                },
+              ],
+              pagination: { page: 1, limit: 10, totalPages: 1, totalCount: 2 },
+              stats: { activeTripsCount: 1, totalSpentBase: 20500, totalCountries: 1, totalTravelers: 4 },
+            },
+          }),
+        });
+      }
+      return makeAuthRoutes({
+        getState: () => state,
+        setState: (patch) => {
+          state = { ...state, ...patch };
+        },
+      })(route);
+    });
+
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/trips');
+      await expect(page.getByRole('heading', { name: /Your Journeys/i })).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText('Continue your journey')).toBeVisible();
+      await expect(page.getByRole('tab', { name: 'All Trips' })).toBeVisible();
+      await expect(page.getByText('Manali Adventure').first()).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+  });
 });

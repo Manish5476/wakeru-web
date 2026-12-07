@@ -1,10 +1,9 @@
-import { clearPersistedActiveMode } from './roleHelpers';
-
 const USER_LOCAL_STORAGE_KEYS = [
   'wakeru:voucher_bookings_v1',
   'wakeru:vouchers_v1',
   'wakeru_saved_venues_v1',
   'wakeru_wishlist_ids_v1',
+  'wakeru_last_active_mode',
   'dismiss_onboarding',
   'crew_invited',
   'balances_checked',
@@ -27,7 +26,6 @@ export function clearClientSessionData(options?: {
   onBeforeClear?: () => void;
 }): void {
   options?.onBeforeClear?.();
-  clearPersistedActiveMode();
 
   if (typeof window === 'undefined') {
     return;
