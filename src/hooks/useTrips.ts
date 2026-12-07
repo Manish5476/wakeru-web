@@ -74,6 +74,7 @@ export function useMyTrips(filters?: {
     },
     initialPageParam: 1,
     retry: 1,
+    staleTime: Infinity,
   });
 }
 
@@ -84,6 +85,7 @@ export function useLatestTrip() {
       const response = await tripsApi.getMyTrips({ limit: 1 });
       return response.data?.trips?.[0] || null;
     },
+    staleTime: Infinity,
   });
 }
 
@@ -95,6 +97,7 @@ export function useTrip(tripId: string) {
       return response.data?.trip ?? null;
     },
     enabled: Boolean(tripId),
+    staleTime: Infinity,
   });
 }
 
@@ -106,7 +109,7 @@ export function useTripSummary(tripId: string) {
       return response.data?.summary ?? null;
     },
     enabled: Boolean(tripId),
-    staleTime: 1000 * 30,
+    staleTime: Infinity,
   });
 }
 
@@ -118,6 +121,7 @@ export function useTripStory(tripId: string) {
       return response.data?.story ?? null;
     },
     enabled: Boolean(tripId),
+    staleTime: Infinity,
   });
 }
 
@@ -129,6 +133,7 @@ export function useTripMembers(tripId: string) {
       return response.data;
     },
     enabled: Boolean(tripId),
+    staleTime: Infinity,
   });
 }
 
@@ -281,6 +286,7 @@ export function useAddStop() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
@@ -309,6 +315,7 @@ export function useUpdateStop() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
@@ -337,6 +344,7 @@ export function useUpdateStopRate() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.expenses.byTrip(tripId),
       });
@@ -363,6 +371,7 @@ export function useReorderStops() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       showToast.info('Itinerary Updated', 'Stops reordered.');
     },
   });
@@ -383,6 +392,7 @@ export function useDeleteStop() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
@@ -408,6 +418,7 @@ export function useUpdateMemberRole() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.members(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
@@ -433,6 +444,7 @@ export function useAddTripMember() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.members(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
@@ -459,6 +471,7 @@ export function useRemoveMember() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.members(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.list() });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });

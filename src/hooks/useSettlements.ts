@@ -15,7 +15,7 @@ export function useSettlement(tripId: string) {
       return response.data;
     },
     enabled: Boolean(tripId),
-    staleTime: 15 * 1000,
+    staleTime: Infinity,
   });
 }
 

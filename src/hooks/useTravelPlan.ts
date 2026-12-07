@@ -22,6 +22,7 @@ export function useTravelPlan(tripId: string) {
       return raw as ITravelPlan;
     },
     enabled: Boolean(tripId),
+    staleTime: Infinity,
   });
 }
 

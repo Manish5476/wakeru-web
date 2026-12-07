@@ -78,6 +78,7 @@ export function useTripExpenses(
       return response.data;
     },
     enabled: Boolean(tripId),
+    staleTime: Infinity,
   });
 }
 
@@ -98,6 +99,7 @@ export function useInfiniteTripExpenses(
     getNextPageParam: getNextExpensePage,
     initialPageParam: 1,
     enabled: Boolean(tripId),
+    staleTime: Infinity,
   });
 }
 
