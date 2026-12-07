@@ -5,6 +5,7 @@ import { useTripAnalytics } from '@/hooks/useExpenses';
 import { formatCurrency, formatShortDate, getCategoryMeta } from '@/lib/formatters';
 import type { IExpense } from '@/types/expense.types';
 import type { ITrip, ITripMember } from '@/types/trip.types';
+import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
@@ -94,19 +95,6 @@ function getTripLength(startDate: string, endDate: string): number {
 
 function getCategoryLabel(category: string): string {
   return CATEGORY_LABELS[category] || getCategoryMeta(category).label;
-}
-
-function getExpensePayer(expense: IExpense, members: ITripMember[]): string {
-  if (expense.paidByName) return expense.paidByName;
-  const member = members.find(
-    (item) => item.userId === expense.paidBy || item.id === expense.paidBy,
-  );
-  return member?.displayName || member?.name || expense.paidBy || 'Unknown';
-}
-
-function getExpenseDateLabel(value: string): string {
-  if (!value) return 'Date not set';
-  return formatShortDate(value) || 'Date not set';
 }
 
 export function TripOverviewDashboard({
@@ -541,50 +529,15 @@ export function TripOverviewDashboard({
               </Button>
             </div>
             {visibleExpenses.length > 0 ? (
-              <ul className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                {[...visibleExpenses]
+              <TripExpenseTimeline
+                expenses={[...visibleExpenses]
                   .sort((a, b) => (b.date || '').localeCompare(a.date || ''))
-                  .slice(0, 8)
-                  .map((expense) => {
-                    const meta = getCategoryMeta(expense.category);
-                    return (
-                      <li key={expense._id || expense.id}>
-                        <button
-                          type="button"
-                          onClick={() => onExpenseClick(expense)}
-                          className="flex w-full items-center gap-3 py-3 text-left transition-colors hover:bg-black/[0.025]"
-                        >
-                          <span className="w-7 shrink-0 text-center text-lg" aria-hidden="true">
-                            {meta.emoji}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span
-                              className="block truncate text-sm font-semibold"
-                              style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-                            >
-                              {expense.title || expense.description || 'Untitled expense'}
-                            </span>
-                            <span
-                              className="mt-0.5 block truncate font-mono text-[10px]"
-                              style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
-                            >
-                              {getExpensePayer(expense, members)} · {getExpenseDateLabel(expense.date)}
-                            </span>
-                          </span>
-                          <span
-                            className="shrink-0 text-sm font-bold"
-                            style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-                          >
-                            {formatCurrency(
-                              expense.amountLocal ?? expense.amount,
-                              expense.localCurrency || expense.currency || baseCurrency,
-                            )}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-              </ul>
+                  .slice(0, 8)}
+                members={members}
+                tripStartDate={trip.startDate}
+                tripEndDate={trip.endDate}
+                onExpenseClick={onExpenseClick}
+              />
             ) : (
               <EmptyAnalytics onAddExpense={onAddExpense} />
             )}

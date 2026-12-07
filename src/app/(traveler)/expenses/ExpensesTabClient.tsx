@@ -6,12 +6,12 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useInfiniteMyExpenses } from '@/hooks/useExpenses';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { TripExpenseTimeline } from '../trips/[id]/TripExpenseTimeline';
 import type { IExpense } from '@/types/expense.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { ExpenseCard } from '@/design-system/components/ExpenseCard';
 import {
   EmptyState,
   RetryErrorState,
@@ -126,18 +126,6 @@ function getPayerName(expense: IExpense): string | undefined {
   return undefined;
 }
 
-function getTripRef(expense: IExpense): { _id: string; title: string } | undefined {
-  const raw: unknown = expense.tripId;
-  if (typeof raw === 'object' && raw !== null) {
-    const obj = raw as PopulatedRef;
-    const id = obj._id || obj.id || '';
-    if (id) {
-      return { _id: id, title: obj.title || obj.name || 'Trip' };
-    }
-  }
-  return undefined;
-}
-
 export function ExpensesTabClient() {
   const router = useRouter();
   const { user } = useAuth();
@@ -164,6 +152,7 @@ export function ExpensesTabClient() {
     () => getDateRange(datePreset, customStartDate, customEndDate),
     [datePreset, customStartDate, customEndDate],
   );
+  const apiSortBy = sortBy === 'date_desc' ? 'date' : 'amountBase';
 
   const {
     data,
@@ -183,7 +172,7 @@ export function ExpensesTabClient() {
         : filterType === 'unsettled'
           ? false
           : undefined,
-    sortBy,
+    sortBy: apiSortBy,
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
   });
@@ -220,7 +209,9 @@ export function ExpensesTabClient() {
         (a, b) => (a.amountBase ?? a.amount) - (b.amountBase ?? b.amount),
       );
     }
-    return filtered;
+    return [...filtered].sort((a, b) =>
+      (b.date || '').localeCompare(a.date || ''),
+    );
   }, [allExpenses, identityIds, filterType, sortBy]);
 
   const balances = dashData?.balances;
@@ -430,49 +421,14 @@ export function ExpensesTabClient() {
           }
         />
       ) : (
-        <div className="space-y-3">
-          {filteredExpenses.map((exp) => {
-            const id = exp._id || exp.id || '';
-            const tripRef = getTripRef(exp);
-            const payerName = getPayerName(exp);
-
-            return (
-              <ExpenseCard
-                key={id || `${exp.title}-${exp.date}`}
-                expense={{
-                  id,
-                  _id: id,
-                  title: exp.title,
-                  description: exp.description,
-                  amount: exp.amount,
-                  amountLocal: exp.amountLocal,
-                  currency: exp.currency,
-                  localCurrency: exp.localCurrency,
-                  category: exp.category,
-                  date: exp.date,
-                  paidByName: payerName,
-                  isSettled: exp.isSettled,
-                  tripId: tripRef,
-                  splits: exp.splits,
-                }}
-                onClick={() => setSelectedExpense(exp)}
-              />
-            );
-          })}
-
-          {hasNextPage ? (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="outline"
-                size="md"
-                loading={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load More Expenses
-              </Button>
-            </div>
-          ) : null}
-        </div>
+        <TripExpenseTimeline
+          expenses={filteredExpenses}
+          newestFirst
+          hasNextPage={Boolean(hasNextPage)}
+          isFetchingNextPage={isFetchingNextPage}
+          onExpenseClick={setSelectedExpense}
+          onLoadMore={() => void fetchNextPage()}
+        />
       )}
 
       {/* Quick Expense Inspection Modal (mirrors native ExpenseDetailsModal) */}

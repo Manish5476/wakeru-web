@@ -5,10 +5,10 @@ import { useRouter } from 'next/navigation';
 import { useInfiniteTripExpenses } from '@/hooks/useExpenses';
 import { useTrip } from '@/hooks/useTrips';
 import { formatCurrency } from '@/lib/formatters';
+import { TripExpenseTimeline } from '../TripExpenseTimeline';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { ExpenseCard } from '@/design-system/components/ExpenseCard';
 import {
   EmptyState,
   RetryErrorState,
@@ -143,28 +143,18 @@ export function TripExpensesClient({ tripId }: { tripId: string }) {
           onAction={() => router.push(`/trips/${tripId}/expenses/add`)}
         />
       ) : (
-        <div className="space-y-3">
-          {expenses.map((exp) => (
-            <ExpenseCard
-              key={exp._id || exp.id}
-              expense={exp}
-              onClick={() => router.push(`/expenses/${exp._id || exp.id}`)}
-            />
-          ))}
-
-          {hasNextPage ? (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="outline"
-                size="md"
-                loading={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load More
-              </Button>
-            </div>
-          ) : null}
-        </div>
+        <TripExpenseTimeline
+          expenses={expenses}
+          members={trip?.members ?? []}
+          tripStartDate={trip?.startDate}
+          tripEndDate={trip?.endDate}
+          hasNextPage={Boolean(hasNextPage)}
+          isFetchingNextPage={isFetchingNextPage}
+          onExpenseClick={(expense) =>
+            router.push(`/expenses/${expense._id || expense.id}`)
+          }
+          onLoadMore={() => void fetchNextPage()}
+        />
       )}
     </div>
   );

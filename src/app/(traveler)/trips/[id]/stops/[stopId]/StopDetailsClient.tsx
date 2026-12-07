@@ -13,6 +13,7 @@ import {
   useUpdateStopRate,
 } from '@/hooks/useTrips';
 import { formatCurrency, formatDateRange, getCategoryMeta } from '@/lib/formatters';
+import { TripExpenseTimeline } from '../../TripExpenseTimeline';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { IStop } from '@/types/trip.types';
@@ -20,7 +21,6 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { ExpenseCard } from '@/design-system/components/ExpenseCard';
 import {
   EmptyState,
   RetryErrorState,
@@ -611,30 +611,18 @@ export function StopDetailsClient({
               }
             />
           ) : (
-            <div className="space-y-3">
-              {visibleExpenses.map((exp) => (
-                <ExpenseCard
-                  key={exp._id || exp.id}
-                  expense={exp}
-                  onClick={() =>
-                    router.push(`/expenses/${exp._id || exp.id}`)
-                  }
-                />
-              ))}
-
-              {hasNextPage ? (
-                <div className="flex justify-center pt-2">
-                  <Button
-                    variant="outline"
-                    size="md"
-                    loading={isFetchingNextPage}
-                    onClick={() => void fetchNextPage()}
-                  >
-                    Load More
-                  </Button>
-                </div>
-              ) : null}
-            </div>
+            <TripExpenseTimeline
+              expenses={visibleExpenses}
+              members={trip?.members ?? []}
+              tripStartDate={stop?.startDate || trip?.startDate}
+              tripEndDate={stop?.endDate || trip?.endDate}
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              onExpenseClick={(expense) =>
+                router.push(`/expenses/${expense._id || expense.id}`)
+              }
+              onLoadMore={() => void fetchNextPage()}
+            />
           )}
         </div>
       </div>
