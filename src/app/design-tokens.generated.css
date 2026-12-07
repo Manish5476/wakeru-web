@@ -1497,8 +1497,8 @@
   --color-cream: var(--token-primitive-colors-cream);
   --color-cream2: var(--token-primitive-colors-cream-2);
   --color-paper: var(--token-primitive-colors-paper);
-  --color-coral: var(--token-primitive-colors-coral);
-  --color-coral2: var(--token-primitive-colors-coral-light);
+  --color-coral: var(--token-semantic-colors-interaction-primary-default);
+  --color-coral2: var(--token-semantic-colors-interaction-primary-hover);
   --color-sun: var(--token-primitive-colors-sun);
   --color-sea: var(--token-primitive-colors-sea);
   --color-sky2: var(--token-primitive-colors-sky);
@@ -5181,8 +5181,8 @@
   --color-cream: var(--token-primitive-colors-cream);
   --color-cream2: var(--token-primitive-colors-cream-2);
   --color-paper: var(--token-primitive-colors-paper);
-  --color-coral: var(--token-primitive-colors-coral);
-  --color-coral2: var(--token-primitive-colors-coral-light);
+  --color-coral: var(--token-semantic-colors-interaction-primary-default);
+  --color-coral2: var(--token-semantic-colors-interaction-primary-hover);
   --color-sun: var(--token-primitive-colors-sun);
   --color-sea: var(--token-primitive-colors-sea);
   --color-sky2: var(--token-primitive-colors-sky);

@@ -10,7 +10,7 @@ import {
    ═══════════════════════════════════════════════════════════════ */
 
 const CATEGORIES = [
-  { emoji: "🏨", name: "Stays & Villas", count: 128, color: "#FF5A36" },
+  { emoji: "🏨", name: "Stays & Villas", count: 128, color: "var(--landing-primary)" },
   { emoji: "🍽️", name: "Dining & Clubs", count: 214, color: "#FFB350" },
   { emoji: "🏄", name: "Adventures", count: 87, color: "#35C98E" },
   { emoji: "🍹", name: "Nightlife", count: 63, color: "#6AB9E9" },
@@ -197,7 +197,7 @@ export function VendorCommerce() {
                               className="h-full rounded transition-all duration-1000"
                               style={{
                                 width: `${f.pct}%`,
-                                background: `linear-gradient(90deg, #FF5A36 ${i * 20}%, #FFB350 100%)`,
+                                background: `linear-gradient(90deg, var(--landing-primary) ${i * 20}%, #FFB350 100%)`,
                               }}
                             />
                           </div>
@@ -363,7 +363,7 @@ export function SmartKey() {
                   {/* unlock button */}
                   <button
                     onClick={() => setUnlocked(!unlocked)}
-                    className={`mt-5 w-full rounded-xl py-3.5 font-bold text-[0.92rem] transition-all duration-500 ${unlocked ? "bg-paper border border-ink/10 text-ink hover:bg-cream" : "bg-coral text-ink hover:bg-coral2 shadow-[0_8px_24px_-8px_rgb(255_90_54/0.6)]"}`}
+                    className={`mt-5 w-full rounded-xl py-3.5 font-bold text-[0.92rem] transition-all duration-500 ${unlocked ? "bg-paper border border-ink/10 text-ink hover:bg-cream" : "bg-coral text-ink hover:bg-coral2 shadow-[0_8px_24px_-8px_var(--landing-primary-shadow)]"}`}
                   >
                     {unlocked ? "🔒 Lock" : "🔓 Tap to Unlock"}
                   </button>

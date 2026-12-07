@@ -173,7 +173,7 @@ export function Pricing() {
           </Reveal>
           {/* plus */}
           <Reveal delay={140}>
-            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-gradient-to-b from-cream to-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_24px_60px_-24px_rgb(255_90_54/0.4)]">
+            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-gradient-to-b from-cream to-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_24px_60px_-24px_var(--landing-primary-shadow)]">
               <span className="stamp absolute right-5 top-5 text-ink text-[9px] px-3 py-2 uppercase">Early access</span>
               <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Explorer</p>
               <p className="mt-3 font-display font-bold text-[2.6rem] text-ink leading-none">
@@ -193,7 +193,7 @@ export function Pricing() {
                   </li>
                 ))}
               </ul>
-              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_rgb(255_90_54/0.7)]">
+              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
                 Get Explorer <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
               </a>
             </div>
@@ -299,7 +299,7 @@ export function FinalCta() {
         </Reveal>
         <Reveal delay={320}>
           <div className="mt-9 flex flex-wrap justify-center gap-4">
-            <a href="#top" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-paper text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_rgb(255_90_54/0.85)]">
+            <a href="#top" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-paper text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
               Create Your First Trip
               <IconArrow size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />
             </a>
@@ -341,7 +341,7 @@ export function Footer() {
     <footer className="relative bg-ink text-cream border-t border-cream/8 overflow-hidden">
       {/* animated route */}
       <svg className="absolute top-8 left-0 w-full h-16 opacity-25" viewBox="0 0 1400 60" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 40 C 200 10, 400 60, 700 30 S 1200 10, 1400 35" fill="none" stroke="#FF5A36" strokeWidth="2" strokeDasharray="7 8" className="anim-dash" />
+        <path d="M0 40 C 200 10, 400 60, 700 30 S 1200 10, 1400 35" fill="none" stroke="var(--landing-primary)" strokeWidth="2" strokeDasharray="7 8" className="anim-dash" />
       </svg>
       <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 pt-20 pb-10">
         <div className="grid lg:grid-cols-[1.2fr_2fr] gap-12">

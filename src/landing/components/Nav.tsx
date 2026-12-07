@@ -78,7 +78,7 @@ export default function Nav() {
             </a>
             <a
               href="#get-started"
-              className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-5 py-2.5 text-[0.9rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_8px_24px_-8px_rgb(255_90_54/0.35)]"
+              className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-5 py-2.5 text-[0.9rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_8px_24px_-8px_var(--landing-primary-shadow)]"
             >
               Create a Trip
               <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />

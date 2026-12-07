@@ -154,6 +154,13 @@ body {
 
 .landing-page {
   overflow-x: clip;
+  --landing-primary: var(--token-semantic-colors-interaction-primary-default);
+  --landing-primary-shadow: color-mix(in srgb, var(--landing-primary) 55%, transparent);
+}
+
+.landing-page .bg-coral,
+.landing-page .bg-coral2 {
+  color: var(--token-semantic-colors-interaction-on-primary);
 }
 
 .landing-page :where(a, button, [role="button"]):focus-visible {

@@ -261,7 +261,7 @@ export function BtnLink({
 }) {
   const v =
     variant === "primary"
-      ? "bg-coral text-paper hover:bg-coral2 shadow-[0_10px_30px_-10px_rgb(255_90_54/0.65)]"
+      ? "bg-coral text-paper hover:bg-coral2 shadow-[0_10px_30px_-10px_var(--landing-primary-shadow)]"
       : variant === "cream"
       ? "bg-paper text-ink hover:bg-cream"
       : "border border-cream/25 text-cream hover:bg-cream/10 hover:border-cream/50";

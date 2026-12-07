@@ -112,7 +112,7 @@ export function Problem() {
 function PlanPreview() {
   return (
     <svg viewBox="0 0 320 100" className="w-full max-w-[300px]" aria-hidden>
-      <path d="M14 78 C 80 78, 90 26, 160 26 S 250 70, 306 22" fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeDasharray="7 7" className="anim-dash" strokeLinecap="round" />
+      <path d="M14 78 C 80 78, 90 26, 160 26 S 250 70, 306 22" fill="none" stroke="var(--landing-primary)" strokeWidth="2.5" strokeDasharray="7 7" className="anim-dash" strokeLinecap="round" />
       {[
         { x: 14, y: 78, l: "Day 1" },
         { x: 160, y: 26, l: "Day 3" },
@@ -129,7 +129,7 @@ function PlanPreview() {
 
 function SplitPreview() {
   const arcs = [
-    { c: "#FF5A36", off: 0 },
+    { c: "var(--landing-primary)", off: 0 },
     { c: "#FFB350", off: 25 },
     { c: "#35C98E", off: 50 },
     { c: "#6AB9E9", off: 75 },
@@ -207,7 +207,7 @@ function InsightsPreview() {
           className="flex-1 rounded-t-md origin-bottom transition-transform duration-700 ease-out"
           style={{
             height: `${b}%`,
-            background: i === 5 ? "#FF5A36" : "#31486a",
+            background: i === 5 ? "var(--landing-primary)" : "#31486a",
             transform: on ? "scaleY(1)" : "scaleY(0.08)",
             transitionDelay: `${i * 80}ms`,
           }}
@@ -440,7 +440,7 @@ export function ValueModules() {
   // function PlanPreview() {
   //   return (
   //     <svg viewBox="0 0 320 110" className="w-full" aria-hidden>
-  //       <path d="M14 88 C 80 88, 90 30, 160 30 S 250 78, 306 26" fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeDasharray="7 7" className="anim-dash" strokeLinecap="round" />
+  //       <path d="M14 88 C 80 88, 90 30, 160 30 S 250 78, 306 26" fill="none" stroke="var(--landing-primary)" strokeWidth="2.5" strokeDasharray="7 7" className="anim-dash" strokeLinecap="round" />
   //       {[
   //         { x: 14, y: 88, l: "Day 1" },
   //         { x: 160, y: 30, l: "Day 3" },
@@ -457,7 +457,7 @@ export function ValueModules() {
 
   // function SplitPreview() {
   //   const arcs = [
-  //     { c: "#FF5A36", off: 0 },
+  //     { c: "var(--landing-primary)", off: 0 },
   //     { c: "#FFB350", off: 25 },
   //     { c: "#35C98E", off: 50 },
   //     { c: "#6AB9E9", off: 75 },
@@ -523,7 +523,7 @@ export function ValueModules() {
   //   return (
   //     <div ref={ref} className="flex items-end gap-2 h-20 w-full max-w-[220px]">
   //       {bars.map((b, i) => (
-  //         <div key={i} className="flex-1 rounded-t-md origin-bottom transition-transform duration-700 ease-out" style={{ height: `${b}%`, background: i === 5 ? "#FF5A36" : "#31486a", transform: on ? "scaleY(1)" : "scaleY(0.08)", transitionDelay: `${i * 90}ms` }} />
+  //         <div key={i} className="flex-1 rounded-t-md origin-bottom transition-transform duration-700 ease-out" style={{ height: `${b}%`, background: i === 5 ? "var(--landing-primary)" : "#31486a", transform: on ? "scaleY(1)" : "scaleY(0.08)", transitionDelay: `${i * 90}ms` }} />
   //       ))}
   //     </div>
   //   );
