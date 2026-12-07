@@ -256,6 +256,7 @@ export function TripOverviewDashboard({
           activeKey={activeTab}
           onChange={setActiveTab}
           size="sm"
+          appearance="neutral"
           ariaLabel="Trip overview"
         />
 
@@ -272,6 +273,7 @@ export function TripOverviewDashboard({
             setDateRange(range);
           }}
           size="sm"
+          appearance="neutral"
           ariaLabel="Filter overview by date"
         />
       </div>

@@ -27,7 +27,7 @@ import {
 } from '@/hooks/useTrips';
 import { useSearchUsers } from '@/hooks/useUsers';
 import { useDebounce } from '@/hooks/useDebounce';
-import { formatCurrency, formatDateRange } from '@/lib/formatters';
+import { formatCurrency, formatDateRange, getInitials } from '@/lib/formatters';
 import { copyToClipboard, shareContent } from '@/lib/share';
 import { getTripCoverImage } from '@/lib/tripImage';
 import { isUserTripAdmin } from '@/lib/tripPermissions';
@@ -64,15 +64,31 @@ type TripTabId =
   | 'Settle'
   | 'Explore';
 
-const TABS: Array<{ key: TripTabId; label: string }> = [
-  { key: 'Overview', label: 'Overview' },
-  { key: 'Planner', label: 'Planner' },
-  { key: 'Expenses', label: 'Expenses' },
-  { key: 'Stops', label: 'Stops' },
-  { key: 'Members', label: 'Members' },
-  { key: 'Settle', label: 'Settle' },
-  { key: 'Explore', label: 'Explore' },
+const TABS: Array<{ key: TripTabId; label: string; accentColor: string }> = [
+  { key: 'Overview', label: 'Overview', accentColor: '#047857' },
+  { key: 'Planner', label: 'Planner', accentColor: '#1d4ed8' },
+  { key: 'Expenses', label: 'Expenses', accentColor: '#c2410c' },
+  { key: 'Stops', label: 'Stops', accentColor: '#be123c' },
+  { key: 'Members', label: 'Members', accentColor: '#6d28d9' },
+  { key: 'Settle', label: 'Settle', accentColor: '#0f766e' },
+  { key: 'Explore', label: 'Explore', accentColor: '#0369a1' },
 ];
+
+const OPEN_SETTLEMENT_STATUSES = new Set(['pending', 'initiated', 'disputed']);
+
+function isOpenSettlement(status: unknown): boolean {
+  return OPEN_SETTLEMENT_STATUSES.has(String(status || '').toLowerCase());
+}
+
+function settlementStatusVariant(
+  status: string,
+): 'success' | 'warning' | 'danger' | 'neutral' {
+  const normalized = status.toLowerCase();
+  if (normalized === 'confirmed') return 'success';
+  if (normalized === 'pending' || normalized === 'initiated') return 'warning';
+  if (normalized === 'disputed' || normalized === 'rejected') return 'danger';
+  return 'neutral';
+}
 
 export function TripDetailsClient({ tripId }: { tripId: string }) {
   const router = useRouter();
@@ -167,9 +183,15 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
   };
 
   const settlementTransactions = settlementData?.settlement?.transactions ?? [];
-  const pendingSettlementsCount = settlementTransactions.filter(
-    (t) => t.status !== 'confirmed',
-  ).length;
+  const pendingSettlements = settlementTransactions.filter((transaction) =>
+    isOpenSettlement(transaction.status),
+  );
+  const pendingSettlementsCount = pendingSettlements.length;
+  const pendingSettlementAmount = pendingSettlements.reduce(
+    (total, transaction) =>
+      total + (transaction.amountBase ?? transaction.amount ?? 0),
+    0,
+  );
 
   const itineraryDays: IItineraryDay[] = travelPlan?.itinerary ?? [];
   const checklist: IChecklistItem[] = travelPlan?.checklist ?? [];
@@ -369,6 +391,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         activeKey={activeTab}
         onChange={setActiveTab}
         size="sm"
+        appearance="colorful"
         ariaLabel="Trip workspace sections"
       />
 
@@ -653,12 +676,17 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
       ) : null}
 
       {activeTab === 'Members' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex items-center justify-between">
-              <Typography variant="subtitle" weight="bold" color="textPrimary">
-                Crew Members ({members.length})
-              </Typography>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Your crew · {members.length}
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  See who is on the trip and how shared costs are tracking.
+                </Typography>
+              </div>
               {isAdmin ? (
                 <Button
                   variant="primary"
@@ -677,24 +705,50 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
                   key={m.userId || m.id}
                   variant="outlined"
                   padding="md"
-                  className="flex items-center justify-between gap-3"
+                  className="flex flex-col gap-3 transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex min-w-0 items-center gap-3">
                     <Avatar
                       url={m.photoURL || m.avatar || m.avatarUrl}
                       fallback={(m.displayName || m.name || '?').charAt(0)}
-                      size="sm"
+                      size="md"
                     />
                     <div className="min-w-0">
                       <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
                         {m.displayName || m.name || 'Member'}
                       </Typography>
                       <Typography variant="caption" color="textSecondary" truncate>
-                        {m.email || ''}
+                        {m.email || 'Trip member'}
                       </Typography>
                     </div>
                   </div>
-                  <Badge variant="neutral" label={m.role} />
+
+                  <div className="flex items-center justify-between gap-4 sm:justify-end">
+                    <div className="min-w-[4.5rem] text-right">
+                      <Typography variant="caption" color="textTertiary">
+                        PAID
+                      </Typography>
+                      <Typography variant="caption" weight="semibold" color="textPrimary">
+                        {typeof m.totalPaidBase === 'number'
+                          ? formatCurrency(m.totalPaidBase, baseCurrency)
+                          : '—'}
+                      </Typography>
+                    </div>
+                    <div className="min-w-[4.5rem] text-right">
+                      <Typography variant="caption" color="textTertiary">
+                        SHARE
+                      </Typography>
+                      <Typography variant="caption" weight="semibold" color="textPrimary">
+                        {typeof m.totalOwesBase === 'number'
+                          ? formatCurrency(m.totalOwesBase, baseCurrency)
+                          : '—'}
+                      </Typography>
+                    </div>
+                    <Badge
+                      variant="neutral"
+                      label={m.role.charAt(0).toUpperCase() + m.role.slice(1)}
+                    />
+                  </div>
                 </Card>
               ))}
             </div>
@@ -731,10 +785,26 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
             ) : null}
           </div>
 
-          <GlassCard padding="lg" className="lg:col-span-5 space-y-4">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Trip Invite Code
-            </Typography>
+          <GlassCard padding="lg" className="space-y-4 lg:col-span-5">
+            <div className="flex items-start gap-3">
+              <span
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                style={{
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name="user-plus" size={18} />
+              </span>
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Invite your crew
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Share a code or link to bring people into this trip.
+                </Typography>
+              </div>
+            </div>
             {inviteCodeStr ? (
               <>
                 <div
@@ -747,10 +817,11 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
                 >
                   {inviteCodeStr}
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   <Button
                     variant="outline"
                     size="sm"
+                    className="w-full"
                     onClick={() => void handleCopyInvite()}
                     leftIcon={<AppIcon name="copy" size={14} />}
                   >
@@ -759,6 +830,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
                   <Button
                     variant="primary"
                     size="sm"
+                    className="w-full"
                     onClick={() => void handleShareInvite()}
                     leftIcon={<AppIcon name="share-2" size={14} />}
                   >
@@ -782,34 +854,67 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
       ) : null}
 
       {activeTab === 'Settle' ? (
-        <GlassCard padding="lg" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <Typography variant="subtitle" weight="bold" color="textPrimary">
-                Simplified Settlements
-              </Typography>
+        <GlassCard padding="lg" className="space-y-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+            <div className="flex min-w-0 items-start gap-3">
+              <span
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl"
+                style={{
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name="arrow-left-right" size={18} />
+              </span>
+              <div className="min-w-0">
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Settle up
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  {pendingSettlementsCount} transfer
+                  {pendingSettlementsCount === 1 ? '' : 's'} left to settle this trip.
+                </Typography>
+                {settlementData?.settlement?.isStale ? (
+                  <div className="mt-2">
+                    <Badge variant="warning" label="Balances need recalculation" />
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="rounded-2xl border px-4 py-3 sm:min-w-48 sm:text-right"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
               <Typography variant="caption" color="textSecondary">
-                {pendingSettlementsCount} transfer
-                {pendingSettlementsCount === 1 ? '' : 's'} needed to settle this trip cleanly
+                TOTAL TO SETTLE
+              </Typography>
+              <Typography variant="h3" weight="bold" color="primary">
+                {formatCurrency(pendingSettlementAmount, baseCurrency)}
               </Typography>
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                loading={calcSettlementMutation.isPending}
-                onClick={() => void calcSettlementMutation.mutateAsync(tripId)}
-              >
-                Recalculate
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => router.push(`/settlements/${tripId}`)}
-              >
-                Open Full Settlement Hub
-              </Button>
-            </div>
+          </div>
+
+          <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:justify-end"
+            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+          >
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-full sm:w-auto"
+              loading={calcSettlementMutation.isPending}
+              onClick={() => void calcSettlementMutation.mutateAsync(tripId)}
+            >
+              Recalculate
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full sm:w-auto"
+              onClick={() => router.push(`/settlements/${tripId}`)}
+              leftIcon={<AppIcon name="arrow-up-right" size={15} />}
+            >
+              Open Settlement Hub
+            </Button>
           </div>
 
           {settlementTransactions.length === 0 ? (
@@ -819,23 +924,63 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
               description="No pending transfers exist for this trip right now."
             />
           ) : (
-            <div className="space-y-2.5">
-              {settlementTransactions.map((tx) => (
-                <Card key={tx._id} variant="outlined" padding="md" className="flex items-center justify-between gap-3">
-                  <div>
-                    <Typography variant="bodySm" weight="semibold" color="textPrimary">
-                      {getParticipantName(tx.from)} pays{' '}
-                      {getParticipantName(tx.to)}
-                    </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      Status: {tx.status}
-                    </Typography>
-                  </div>
-                  <Typography variant="bodySm" weight="bold" color="primary">
-                    {formatCurrency(tx.amount, baseCurrency)}
-                  </Typography>
-                </Card>
-              ))}
+            <div className="space-y-3">
+              {settlementTransactions.map((tx) => {
+                const normalizedStatus = String(tx.status || 'pending').toLowerCase();
+                const payerName = tx.fromName || tx.fromUserName || getParticipantName(tx.from);
+                const recipientName =
+                  tx.toName || tx.toUserName || getParticipantName(tx.to);
+                return (
+                  <Card
+                    key={tx._id || tx.id}
+                    variant="outlined"
+                    padding="md"
+                    className="flex flex-col gap-4 transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar fallback={getInitials(payerName)} size="sm" />
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                            {payerName}
+                          </Typography>
+                          <AppIcon
+                            name="arrow-right"
+                            size={14}
+                            color="var(--token-semantic-colors-text-tertiary)"
+                          />
+                          <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                            {recipientName}
+                          </Typography>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
+                          <Badge
+                            variant={settlementStatusVariant(normalizedStatus)}
+                            label={
+                              normalizedStatus.charAt(0).toUpperCase() +
+                              normalizedStatus.slice(1)
+                            }
+                          />
+                          <Typography variant="caption" color="textSecondary">
+                            Settlement transfer
+                          </Typography>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 border-t pt-3 sm:block sm:border-t-0 sm:pt-0 sm:text-right">
+                      <Typography variant="caption" color="textSecondary" className="sm:hidden">
+                        Amount
+                      </Typography>
+                      <Typography variant="h3" weight="bold" color="primary" className="tabular-nums">
+                        {formatCurrency(
+                          tx.amountBase ?? tx.amount ?? 0,
+                          tx.baseCurrency || baseCurrency,
+                        )}
+                      </Typography>
+                    </div>
+                  </Card>
+                );
+              })}
             </div>
           )}
         </GlassCard>

@@ -35,6 +35,7 @@ export function usePendingJoinRequests(tripId: string, enabled = true) {
     },
     enabled: Boolean(tripId && enabled),
     retry: false,
+    staleTime: Infinity,
   });
 }
 

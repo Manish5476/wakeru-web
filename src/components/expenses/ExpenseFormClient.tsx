@@ -260,6 +260,11 @@ function ExpenseFormInner({
       ? String(expenseToEdit.location.longitude)
       : '',
   );
+  const [showCoordinates, setShowCoordinates] = useState(
+    () =>
+      expenseToEdit?.location?.latitude !== undefined ||
+      expenseToEdit?.location?.longitude !== undefined,
+  );
   const [locationName, setLocationName] = useState<string>(
     () => expenseToEdit?.location?.name ?? '',
   );
@@ -622,10 +627,9 @@ function ExpenseFormInner({
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+    <div className="mx-auto w-full max-w-7xl space-y-5">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -634,9 +638,14 @@ function ExpenseFormInner({
           >
             Cancel
           </Button>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            {mode === 'edit' ? 'Edit Expense' : 'Add Expense'}
-          </Typography>
+          <div className="min-w-0">
+            <Typography variant="h1" weight="bold" color="textPrimary">
+              {mode === 'edit' ? 'Edit Expense' : 'Add Expense'}
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Add the details, choose how to split it, then review before saving.
+            </Typography>
+          </div>
         </div>
 
         {mode === 'add' && (
@@ -651,15 +660,16 @@ function ExpenseFormInner({
               )
             }
             leftIcon={<AppIcon name="camera" size={16} />}
+            className="self-start sm:self-auto"
           >
             Scan Receipt
           </Button>
         )}
-      </div>
+      </header>
 
       {/* Stepper */}
       <Card variant="outlined" padding="md">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-3">
           {STEP_LABELS.map((label, idx) => {
             const isActive = idx === currentStep;
             const isDone = idx < currentStep;
@@ -667,13 +677,15 @@ function ExpenseFormInner({
               <React.Fragment key={label}>
                 <button
                   type="button"
+                  disabled={idx > currentStep}
+                  aria-current={isActive ? 'step' : undefined}
                   onClick={() => {
                     if (idx < currentStep) setCurrentStep(idx);
                   }}
-                  className="flex items-center gap-2 text-left"
+                  className="flex min-w-0 shrink-0 items-center gap-2 text-left disabled:cursor-default"
                 >
                   <span
-                    className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-bold"
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold"
                     style={{
                       backgroundColor: isDone
                         ? 'var(--token-semantic-colors-positive)'
@@ -698,7 +710,7 @@ function ExpenseFormInner({
                 </button>
                 {idx < STEP_LABELS.length - 1 && (
                   <div
-                    className="h-px flex-1"
+                    className="h-px min-w-2 flex-1"
                     style={{
                       backgroundColor: isDone
                         ? 'var(--token-semantic-colors-positive)'
@@ -714,50 +726,56 @@ function ExpenseFormInner({
 
       {/* Step 1: Details */}
       {currentStep === 0 && (
-        <div className="space-y-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(17rem,0.78fr)_minmax(0,1.6fr)]">
           {/* Trip Selector Banner */}
-          <Card variant="outlined" padding="md">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span
-                  className="flex h-10 w-10 items-center justify-center rounded-xl"
-                  style={{
-                    backgroundColor: 'var(--token-semantic-colors-accent-soft)',
-                    color: 'var(--token-semantic-colors-accent)',
-                  }}
-                >
-                  <AppIcon name="briefcase" size={18} />
-                </span>
-                <div>
-                  <Typography variant="caption" color="textSecondary">
-                    Adding to Trip
-                  </Typography>
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {trip?.title || 'Select a trip'}
+          <aside className="space-y-4">
+            <Card variant="outlined" padding="md">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-accent-soft)',
+                      color: 'var(--token-semantic-colors-accent)',
+                    }}
+                  >
+                    <AppIcon name="briefcase" size={18} />
+                  </span>
+                  <div className="min-w-0">
+                    <Typography variant="caption" color="textSecondary">
+                      Adding to trip
+                    </Typography>
+                    <Typography variant="body" weight="semibold" color="textPrimary" truncate>
+                      {trip?.title || 'Select a trip'}
+                    </Typography>
+                  </div>
+                </div>
+
+                {mode === 'add' && availableTrips.length > 1 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setShowTripModal(true)}
+                    rightIcon={<AppIcon name="chevron-down" size={16} />}
+                  >
+                    Change
+                  </Button>
+                )}
+              </div>
+            </Card>
+
+            <GlassCard variant="prominent" padding="lg">
+              <div className="space-y-3 text-center">
+                <div className="flex items-center justify-center gap-2">
+                  <AppIcon
+                    name="wallet"
+                    size={15}
+                    color="var(--token-semantic-colors-accent)"
+                  />
+                  <Typography variant="caption" weight="semibold" color="textSecondary">
+                    TOTAL AMOUNT · {currency}
                   </Typography>
                 </div>
-              </div>
-
-              {mode === 'add' && availableTrips.length > 1 && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShowTripModal(true)}
-                  rightIcon={<AppIcon name="chevron-down" size={16} />}
-                >
-                  Change Trip
-                </Button>
-              )}
-            </div>
-          </Card>
-
-          {/* Amount Card */}
-          <GlassCard variant="prominent" padding="lg">
-            <div className="space-y-3 text-center">
-              <Typography variant="caption" weight="semibold" color="textSecondary">
-                AMOUNT ({currency})
-              </Typography>
-              <div className="mx-auto max-w-xs">
                 <Input
                   label="Local Amount"
                   type="number"
@@ -766,31 +784,67 @@ function ExpenseFormInner({
                   placeholder="0.00"
                   value={amountLocal}
                   onChangeText={setAmountLocal}
+                  required
                   className="text-center text-2xl font-bold tabular-nums"
                 />
+                {currency !== baseCurrency && parsedAmount > 0 && (
+                  <Typography variant="caption" color="textSecondary" className="tabular-nums">
+                    ≈ {formatCurrency(parsedAmount * exchangeRate, baseCurrency)} in base currency
+                  </Typography>
+                )}
               </div>
-              {currency !== baseCurrency && parsedAmount > 0 && (
-                <Typography variant="caption" color="textSecondary" className="tabular-nums">
-                  Converted base total: {formatCurrency(parsedAmount * exchangeRate, baseCurrency)}
-                </Typography>
-              )}
-            </div>
-          </GlassCard>
+            </GlassCard>
 
-          {/* Core Fields */}
-          <Card variant="outlined" padding="md" className="space-y-4">
+            <Card variant="outlined" padding="md">
+              <div className="flex items-center gap-3">
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+                  style={{
+                    backgroundColor: 'var(--token-semantic-colors-surface-muted)',
+                    color: 'var(--token-semantic-colors-accent)',
+                  }}
+                >
+                  <AppIcon name="users" size={17} />
+                </span>
+                <div>
+                  <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                    {activeMembers.length} trip {activeMembers.length === 1 ? 'member' : 'members'}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    Configure who shares this expense in the next step.
+                  </Typography>
+                </div>
+              </div>
+            </Card>
+          </aside>
+
+          <Card variant="outlined" padding="md" className="min-w-0 space-y-5">
+            <div>
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Expense details
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Tell your group what this payment was for.
+              </Typography>
+            </div>
+
             <Input
               label="What was this for?"
               placeholder="e.g. Dinner at Fisherman's Wharf"
               value={title}
               onChangeText={setTitle}
+              required
             />
 
             <div className="space-y-2">
               <Typography variant="caption" weight="semibold" color="textSecondary">
                 Category
               </Typography>
-              <div className="flex flex-wrap gap-2">
+              <div
+                className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                role="group"
+                aria-label="Expense category"
+              >
                 {EXPENSE_CATEGORIES.map((cat) => {
                   const selected = category === cat.key;
                   return (
@@ -798,21 +852,34 @@ function ExpenseFormInner({
                       key={cat.key}
                       type="button"
                       onClick={() => setCategory(cat.key)}
-                      className="flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors"
+                      aria-pressed={selected}
+                      className="flex min-h-12 min-w-0 items-center gap-2 rounded-xl border px-2.5 text-left text-xs font-semibold transition-all hover:-translate-y-0.5"
                       style={{
                         borderColor: selected
                           ? 'var(--token-semantic-colors-accent)'
                           : 'var(--token-semantic-colors-border)',
                         backgroundColor: selected
-                          ? 'var(--token-semantic-colors-accent)'
+                          ? 'var(--token-semantic-colors-accent-soft)'
                           : 'var(--token-semantic-colors-surface)',
                         color: selected
-                          ? 'var(--token-semantic-colors-accent-on)'
+                          ? 'var(--token-semantic-colors-accent)'
                           : 'var(--token-semantic-colors-text-secondary)',
                       }}
                     >
-                      <AppIcon name={cat.icon} size={14} />
-                      <span>{cat.label}</span>
+                      <span
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg"
+                        style={{
+                          backgroundColor: selected
+                            ? 'var(--token-semantic-colors-accent)'
+                            : 'var(--token-semantic-colors-surface-muted)',
+                          color: selected
+                            ? 'var(--token-semantic-colors-accent-on)'
+                            : 'var(--token-semantic-colors-text-secondary)',
+                        }}
+                      >
+                        <AppIcon name={cat.icon} size={14} />
+                      </span>
+                      <span className="truncate">{cat.label}</span>
                     </button>
                   );
                 })}
@@ -827,6 +894,7 @@ function ExpenseFormInner({
                 <select
                   value={stopId}
                   onChange={(e) => setStopId(e.target.value)}
+                  required
                   className="w-full rounded-xl border px-3 py-2.5 text-sm"
                   style={{
                     borderColor: 'var(--token-semantic-colors-border)',
@@ -849,6 +917,7 @@ function ExpenseFormInner({
                 <select
                   value={paidBy}
                   onChange={(e) => setPaidBy(e.target.value)}
+                  required
                   className="w-full rounded-xl border px-3 py-2.5 text-sm"
                   style={{
                     borderColor: 'var(--token-semantic-colors-border)',
@@ -881,24 +950,40 @@ function ExpenseFormInner({
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Input
-                label="Latitude (Optional)"
-                type="number"
-                step="any"
-                placeholder="e.g. 21.0285"
-                value={latitude}
-                onChangeText={setLatitude}
-              />
-              <Input
-                label="Longitude (Optional)"
-                type="number"
-                step="any"
-                placeholder="e.g. 105.8542"
-                value={longitude}
-                onChangeText={setLongitude}
-              />
-            </div>
+            <details
+              open={showCoordinates}
+              onToggle={(event) => setShowCoordinates(event.currentTarget.open)}
+              className="rounded-xl border p-3"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-light)',
+                backgroundColor: 'var(--token-semantic-colors-surface)',
+              }}
+            >
+              <summary
+                className="cursor-pointer text-sm font-semibold"
+                style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+              >
+                Add precise map coordinates
+              </summary>
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Input
+                  label="Latitude (Optional)"
+                  type="number"
+                  step="any"
+                  placeholder="e.g. 21.0285"
+                  value={latitude}
+                  onChangeText={setLatitude}
+                />
+                <Input
+                  label="Longitude (Optional)"
+                  type="number"
+                  step="any"
+                  placeholder="e.g. 105.8542"
+                  value={longitude}
+                  onChangeText={setLongitude}
+                />
+              </div>
+            </details>
 
             <Input
               label="Notes (Optional)"
@@ -955,15 +1040,20 @@ function ExpenseFormInner({
                     </button>
                   ))}
               </div>
-              <div className="flex items-center gap-2">
-                <div className="flex-1">
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <div className="min-w-0 flex-1">
                   <Input
                     placeholder="Add custom tag..."
                     value={tagDraft}
                     onChangeText={setTagDraft}
                   />
                 </div>
-                <Button variant="outline" size="sm" onClick={handleAddCustomTag}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAddCustomTag}
+                  className="self-start sm:self-auto"
+                >
                   Add Tag
                 </Button>
               </div>
@@ -974,12 +1064,17 @@ function ExpenseFormInner({
 
       {/* Step 2: Split Configuration */}
       {currentStep === 1 && (
-        <div className="space-y-5">
+        <div className="mx-auto w-full max-w-6xl space-y-4">
           <Card variant="outlined" padding="md" className="space-y-3">
-            <Typography variant="caption" weight="semibold" color="textSecondary">
-              Split Method
-            </Typography>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div>
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Choose how to split
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Select a method, then adjust the members or amounts below.
+              </Typography>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
               {SPLIT_METHODS.map((item) => {
                 const selected = splitMethod === item.key;
                 return (
@@ -987,20 +1082,22 @@ function ExpenseFormInner({
                     key={item.key}
                     type="button"
                     onClick={() => setSplitMethod(item.key)}
-                    className="rounded-xl border px-3 py-2.5 text-center text-xs font-semibold transition-colors"
+                    aria-pressed={selected}
+                    className="flex min-h-11 items-center justify-center gap-2 rounded-xl border px-3 py-2.5 text-center text-xs font-semibold transition-colors"
                     style={{
                       borderColor: selected
                         ? 'var(--token-semantic-colors-accent)'
                         : 'var(--token-semantic-colors-border)',
                       backgroundColor: selected
-                        ? 'var(--token-semantic-colors-accent)'
+                        ? 'var(--token-semantic-colors-accent-soft)'
                         : 'var(--token-semantic-colors-surface)',
                       color: selected
-                        ? 'var(--token-semantic-colors-accent-on)'
+                        ? 'var(--token-semantic-colors-accent)'
                         : 'var(--token-semantic-colors-text-secondary)',
                     }}
                   >
                     {item.label}
+                    {selected ? <AppIcon name="check" size={14} /> : null}
                   </button>
                 );
               })}
@@ -1010,19 +1107,20 @@ function ExpenseFormInner({
             </Typography>
           </Card>
 
-          <Card variant="outlined" padding="md" className="space-y-3">
-            {splitMethod === 'personal' && (
-              <Typography variant="body" color="textSecondary">
+          <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12">
+            <Card variant="outlined" padding="md" className="min-w-0 space-y-3 lg:col-span-7">
+              {splitMethod === 'personal' && (
+                <Typography variant="body" color="textSecondary">
                 Recorded as a personal expense paid and owed solely by{' '}
                 <strong className="text-text-primary">
                   {activeMembers.find((m) => m.userId === paidBy)?.displayName || 'the payer'}
                 </strong>
                 .
-              </Typography>
-            )}
+                </Typography>
+              )}
 
-            {splitMethod === 'equal' && (
-              <div className="space-y-2">
+              {splitMethod === 'equal' && (
+                <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <Typography variant="caption" weight="semibold" color="textSecondary">
                     Select Members ({equalMemberIds.length}/{activeMembers.length})
@@ -1090,11 +1188,11 @@ function ExpenseFormInner({
                     </button>
                   );
                 })}
-              </div>
-            )}
+                </div>
+              )}
 
-            {splitMethod === 'percentage' && (
-              <div className="space-y-3">
+              {splitMethod === 'percentage' && (
+                <div className="space-y-3">
                 <Typography variant="caption" weight="semibold" color="textSecondary">
                   Member Percentages (Target: 100%)
                 </Typography>
@@ -1124,11 +1222,11 @@ function ExpenseFormInner({
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
+                </div>
+              )}
 
-            {splitMethod === 'exact' && (
-              <div className="space-y-3">
+              {splitMethod === 'exact' && (
+                <div className="space-y-3">
                 <Typography variant="caption" weight="semibold" color="textSecondary">
                   Exact Local Amounts (Target: {formatCurrency(parsedAmount, currency)})
                 </Typography>
@@ -1157,11 +1255,11 @@ function ExpenseFormInner({
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
+                </div>
+              )}
 
-            {splitMethod === 'shares' && (
-              <div className="space-y-3">
+              {splitMethod === 'shares' && (
+                <div className="space-y-3">
                 <Typography variant="caption" weight="semibold" color="textSecondary">
                   Share Units Per Member
                 </Typography>
@@ -1190,24 +1288,30 @@ function ExpenseFormInner({
                     </div>
                   </div>
                 ))}
-              </div>
-            )}
-          </Card>
+                </div>
+              )}
+            </Card>
 
           {previewSplits.length > 0 && (
-            <GlassCard variant="subtle" padding="md">
+            <GlassCard variant="subtle" padding="md" className="min-w-0 space-y-2 lg:col-span-5">
               <div className="space-y-2">
-                <Typography variant="caption" weight="semibold" color="textSecondary">
-                  LIVE SPLIT PREVIEW
-                </Typography>
+                <div>
+                  <Typography variant="subtitle" weight="bold" color="textPrimary">
+                    Split preview
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    {previewSplits.length} {previewSplits.length === 1 ? 'person' : 'people'} ·{' '}
+                    {splitMethod}
+                  </Typography>
+                </div>
                 {previewSplits.map((row) => (
                   <div
                     key={row.userId}
-                    className="flex items-center justify-between border-b py-2 last:border-b-0"
+                    className="flex min-w-0 items-center justify-between gap-3 border-b py-2 last:border-b-0"
                     style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                   >
-                    <div>
-                      <Typography variant="body" weight="medium" color="textPrimary">
+                    <div className="min-w-0">
+                      <Typography variant="bodySm" weight="medium" color="textPrimary" truncate>
                         {row.displayName}
                       </Typography>
                       {row.percentage !== undefined && (
@@ -1236,28 +1340,25 @@ function ExpenseFormInner({
               </div>
             </GlassCard>
           )}
+          </div>
         </div>
       )}
 
       {/* Step 3: Review & Save */}
       {currentStep === 2 && (
-        <div className="space-y-5">
-          <GlassCard variant="prominent" padding="lg">
+        <div className="mx-auto grid w-full max-w-6xl min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-12">
+          <GlassCard variant="prominent" padding="lg" className="min-w-0 space-y-4 lg:col-span-7">
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
+                <div className="min-w-0">
                   <Badge variant="default" size="sm">
                     {category.toUpperCase()}
                   </Badge>
-                  <Typography variant="h2" weight="bold" color="textPrimary" className="mt-2">
+                  <Typography variant="h2" weight="bold" color="textPrimary" className="mt-2 break-words">
                     {title}
                   </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    {trip?.title} · {selectedStop?.title || selectedStop?.city || 'General'} ·{' '}
-                    {dateStr}
-                  </Typography>
                 </div>
-                <div className="text-right tabular-nums">
+                <div className="shrink-0 text-right tabular-nums">
                   <Typography variant="h2" weight="bold" color="textPrimary">
                     {formatCurrency(parsedAmount, currency)}
                   </Typography>
@@ -1268,6 +1369,42 @@ function ExpenseFormInner({
                   )}
                 </div>
               </div>
+
+              <div
+                className="grid grid-cols-1 gap-3 border-t pt-4 sm:grid-cols-3"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <div className="min-w-0">
+                  <Typography variant="caption" color="textTertiary">
+                    TRIP &amp; STOP
+                  </Typography>
+                  <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                    {trip?.title || 'Trip'} · {selectedStop?.title || selectedStop?.city || 'General'}
+                  </Typography>
+                </div>
+                <div className="min-w-0">
+                  <Typography variant="caption" color="textTertiary">
+                    PAID BY
+                  </Typography>
+                  <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                    {activeMembers.find((member) => member.userId === paidBy)?.displayName || 'Payer'}
+                  </Typography>
+                </div>
+                <div className="min-w-0">
+                  <Typography variant="caption" color="textTertiary">
+                    DATE
+                  </Typography>
+                  <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                    {dateStr}
+                  </Typography>
+                </div>
+              </div>
+
+              {locationName ? (
+                <Typography variant="bodySm" color="textSecondary">
+                  <AppIcon name="map-pin" size={14} /> {locationName}
+                </Typography>
+              ) : null}
 
               {notes && (
                 <Typography variant="body" color="textSecondary">
@@ -1287,20 +1424,26 @@ function ExpenseFormInner({
             </div>
           </GlassCard>
 
-          <Card variant="outlined" padding="md" className="space-y-3">
-            <Typography variant="caption" weight="semibold" color="textSecondary">
-              SPLIT SUMMARY ({splitMethod.toUpperCase()})
-            </Typography>
+          <Card variant="outlined" padding="md" className="min-w-0 space-y-3 lg:col-span-5">
+            <div>
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Split summary
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                {splitMethod} split · {previewSplits.length}{' '}
+                {previewSplits.length === 1 ? 'person' : 'people'}
+              </Typography>
+            </div>
             {previewSplits.map((row) => (
               <div
                 key={row.userId}
-                className="flex items-center justify-between border-b py-2 last:border-b-0"
+                className="flex min-w-0 items-center justify-between gap-3 border-b py-2 last:border-b-0"
                 style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
               >
-                <Typography variant="body" weight="medium" color="textPrimary">
+                <Typography variant="bodySm" weight="medium" color="textPrimary" truncate>
                   {row.displayName}
                 </Typography>
-                <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                <Typography variant="bodySm" weight="bold" color="textPrimary" className="shrink-0 tabular-nums">
                   {formatCurrency(row.amountLocal, currency)}
                 </Typography>
               </div>
@@ -1310,9 +1453,10 @@ function ExpenseFormInner({
       )}
 
       {/* Footer Actions */}
-      <div className="flex items-center justify-between gap-3 pt-2">
+      <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <Button
           variant="outline"
+          className="w-full sm:w-auto"
           onClick={() => (currentStep === 0 ? router.back() : setCurrentStep((s) => s - 1))}
           leftIcon={<AppIcon name="chevron-left" size={16} />}
         >
@@ -1322,6 +1466,7 @@ function ExpenseFormInner({
         {currentStep < 2 ? (
           <Button
             variant="primary"
+            className="w-full sm:w-auto"
             onClick={handleNext}
             rightIcon={<AppIcon name="chevron-right" size={16} />}
           >
@@ -1330,6 +1475,7 @@ function ExpenseFormInner({
         ) : (
           <Button
             variant="primary"
+            className="w-full sm:w-auto"
             onClick={handleSubmit}
             isLoading={isSubmitting}
             leftIcon={<AppIcon name="check" size={16} />}
@@ -1438,7 +1584,7 @@ export function ExpenseFormClient(props: ExpenseFormClientProps) {
 
   if (isWaitingForTrip || isWaitingForEdit) {
     return (
-      <div className="mx-auto max-w-3xl space-y-4">
+      <div className="mx-auto w-full max-w-7xl space-y-4">
         <Skeleton height={48} />
         <Skeleton height={180} />
         <Skeleton height={260} />

@@ -16,16 +16,17 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
 
   if (isLoading) {
     return (
-      <Card variant="outlined" padding="lg" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-3">
         <div className="flex items-center justify-between">
           <Skeleton width={120} height={12} />
           <Skeleton width={90} height={12} />
         </div>
-        <Skeleton width={170} height={32} />
-        <div className="grid grid-cols-3 gap-3">
-          <Skeleton height={44} />
-          <Skeleton height={44} />
-          <Skeleton height={44} />
+        <Skeleton width={150} height={26} />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Skeleton height={38} />
+          <Skeleton height={38} />
+          <Skeleton height={38} />
+          <Skeleton height={38} />
         </div>
       </Card>
     );
@@ -65,8 +66,8 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
   const totalExpenses = data.totalExpenses ?? data.totalExpense ?? 0;
   const amountLent = data.amountLent ?? data.lendingTotal ?? 0;
   const amountBorrowed = data.amountBorrowed ?? data.borrowingTotal ?? 0;
-  const paidByMe = data.totalPaidByMe ?? 0;
-  const myShare = data.myShareTotal ?? 0;
+  const paidByMe = data.amountPaidByMe ?? data.totalPaidByMe ?? 0;
+  const myShare = data.myShare ?? data.myShareTotal ?? 0;
   const labelText = (data.monthLabel || data.month || 'Current Month').toUpperCase();
 
   const hasActivity =
@@ -74,7 +75,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
 
   if (!hasActivity) {
     return (
-      <Card variant="outlined" padding="lg" className="space-y-4">
+      <Card variant="outlined" padding="md" className="space-y-3">
         <div className="flex items-center justify-between">
           <Typography variant="overline" weight="bold" color="textTertiary">
             {labelText}
@@ -89,7 +90,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
           </Button>
         </div>
 
-        <div className="flex flex-col items-center justify-center py-4 space-y-3 text-center">
+        <div className="flex flex-col items-center justify-center py-2.5 space-y-2 text-center">
           <AppIcon
             name="wallet"
             size={24}
@@ -111,10 +112,10 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
     );
   }
 
-  const topPeople = (data.peopleBreakdown || []).slice(0, 5);
+  const topPeople = (data.peopleBreakdown || []).slice(0, 3);
 
   return (
-    <Card variant="outlined" padding="lg" className="space-y-4">
+    <Card variant="outlined" padding="md" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <Typography variant="overline" weight="bold" color="textTertiary">
           {labelText}
@@ -135,7 +136,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
             MONTHLY NET BALANCE
           </Typography>
           <p
-            className="text-2xl font-extrabold"
+            className="text-xl font-extrabold"
             style={{
               fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
               color: netIsPositive
@@ -153,7 +154,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
       </div>
 
       <div
-        className="grid grid-cols-2 sm:grid-cols-4 gap-3 rounded-xl border p-3"
+        className="grid grid-cols-2 gap-2 rounded-xl border p-2.5 sm:grid-cols-4"
         style={{
           backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
           borderColor: 'var(--token-semantic-colors-border-subtle)',
@@ -194,7 +195,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
       </div>
 
       {topPeople.length > 0 ? (
-        <div className="space-y-2 pt-1">
+        <div className="space-y-1.5 pt-0.5">
           <Typography variant="caption" weight="semibold" color="textTertiary">
             PEOPLE BREAKDOWN
           </Typography>
@@ -204,14 +205,14 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
               return (
                 <div
                   key={person.userId || `${person.name}-${idx}`}
-                  className="flex items-center justify-between py-2 gap-3"
+                  className="flex items-center justify-between gap-3 py-1.5"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
                       className="inline-flex items-center justify-center rounded-full border text-xs font-bold shrink-0"
                       style={{
-                        width: 'var(--token-semantic-sizes-avatar-sm)',
-                        height: 'var(--token-semantic-sizes-avatar-sm)',
+                        width: 'var(--token-semantic-sizes-avatar-xs)',
+                        height: 'var(--token-semantic-sizes-avatar-xs)',
                         backgroundColor: 'var(--token-semantic-colors-surface-elevated)',
                         borderColor: 'var(--token-semantic-colors-border-default)',
                         color: isOwed
@@ -221,13 +222,13 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
                     >
                       {person.name.charAt(0).toUpperCase()}
                     </div>
-                    <Typography variant="bodySm" weight="medium" color="textPrimary" truncate>
+                    <Typography variant="caption" weight="medium" color="textPrimary" truncate>
                       {person.name}
                     </Typography>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="flex shrink-0 items-center gap-2 text-right">
                     <Typography
-                      variant="bodySm"
+                      variant="caption"
                       weight="bold"
                       color={isOwed ? 'success' : 'danger'}
                     >

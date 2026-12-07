@@ -8,7 +8,10 @@ export interface SegmentedTabItem<K extends string = string> {
   label: string;
   count?: number | string;
   icon?: string;
+  accentColor?: string;
 }
+
+export type SegmentedTabsAppearance = 'primary' | 'neutral' | 'colorful';
 
 export interface SegmentedTabsProps<K extends string = string> {
   tabs: SegmentedTabItem<K>[];
@@ -17,6 +20,8 @@ export interface SegmentedTabsProps<K extends string = string> {
   moreLabel?: string;
   onMorePress?: () => void;
   size?: 'sm' | 'md' | 'lg';
+  compact?: boolean;
+  appearance?: SegmentedTabsAppearance;
   ariaLabel?: string;
   className?: string;
 }
@@ -32,6 +37,8 @@ function TabRail<K extends string>({
   moreLabel = 'More',
   onMorePress,
   size = 'md',
+  compact = false,
+  appearance = 'primary',
   ariaLabel = 'Tabs',
   className = '',
   stretch,
@@ -74,20 +81,44 @@ function TabRail<K extends string>({
       : size === 'sm'
         ? 'var(--token-semantic-sizes-control-md)'
         : 'var(--token-semantic-sizes-touch-target-min)';
+  const isNeutral = appearance === 'neutral';
+  const activeTabAccent =
+    appearance === 'colorful'
+      ? tabs.find((tab) => tab.key === activeKey)?.accentColor ||
+        'var(--token-semantic-colors-interaction-primary-default)'
+      : undefined;
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border p-1.5 scrollbar-none ${stretch ? 'w-full' : 'w-fit'} ${className}`}
+      className={`flex max-w-full items-center overflow-x-auto border scrollbar-none ${compact ? 'gap-0.5 p-1' : isNeutral ? 'gap-1 p-1' : 'gap-1 p-1.5'} ${isNeutral ? 'rounded-full' : 'rounded-2xl'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
       style={{
-        borderColor: 'var(--token-semantic-colors-border-subtle)',
-        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-        boxShadow: 'var(--token-semantic-shadows-card)',
+        borderColor: isNeutral
+          ? 'var(--token-semantic-colors-border-default)'
+          : activeTabAccent
+            ? `color-mix(in srgb, ${activeTabAccent} 24%, var(--token-semantic-colors-border-subtle))`
+            : 'var(--token-semantic-colors-border-subtle)',
+        background: isNeutral
+          ? 'var(--token-semantic-colors-surface-background)'
+          : activeTabAccent
+            ? `color-mix(in srgb, ${activeTabAccent} 4%, var(--token-semantic-colors-surface-sunken))`
+            : 'var(--token-semantic-colors-surface-sunken)',
+        boxShadow: isNeutral
+          ? 'inset 0 1px 0 rgba(255,255,255,0.9), var(--token-semantic-shadows-card)'
+          : activeTabAccent
+            ? `0 2px 8px color-mix(in srgb, ${activeTabAccent} 10%, transparent), var(--token-semantic-shadows-card)`
+            : 'var(--token-semantic-shadows-card)',
       }}
     >
       {tabs.map((tab, index) => {
         const isActive = tab.key === activeKey;
+        const activeColor =
+          appearance === 'neutral'
+            ? '#111111'
+            : appearance === 'colorful'
+              ? tab.accentColor || activeTabAccent
+              : 'var(--token-semantic-colors-interaction-primary-default)';
         return (
           <button
             key={String(tab.key)}
@@ -100,27 +131,33 @@ function TabRail<K extends string>({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3 font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 ${stretch ? 'flex-1' : ''} ${isActive ? 'shadow-sm' : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'}`}
+            className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap border font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 ${compact ? 'gap-1 px-2' : 'gap-2 px-3'} ${isNeutral ? 'rounded-full' : 'rounded-xl'} ${stretch ? 'flex-1' : ''} ${isActive ? 'shadow-sm' : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'}`}
             style={{
               minHeight,
               borderColor: isActive
-                ? 'var(--token-semantic-colors-interaction-primary-default)'
+                ? activeColor
                 : 'transparent',
               backgroundColor: isActive
-                ? 'var(--token-semantic-colors-interaction-primary-default)'
+                ? activeColor
                 : 'transparent',
               color: isActive
-                ? 'var(--token-semantic-colors-interaction-on-primary)'
+                ? isNeutral
+                  ? '#ffffff'
+                  : 'var(--token-semantic-colors-interaction-on-primary)'
                 : 'var(--token-semantic-colors-text-secondary)',
               fontSize:
                 size === 'lg'
                   ? 'var(--token-primitive-font-size-sm)'
                   : 'var(--token-primitive-font-size-xs)',
               outlineColor: 'var(--token-semantic-colors-focus-ring)',
-              boxShadow: isActive ? 'var(--token-semantic-shadows-raised)' : undefined,
+              boxShadow: isActive
+                ? isNeutral
+                  ? '0 1px 3px rgba(0,0,0,0.2)'
+                  : 'var(--token-semantic-shadows-raised)'
+                : undefined,
             }}
           >
-            {tab.icon ? <AppIcon name={tab.icon} size={15} /> : null}
+            {tab.icon ? <AppIcon name={tab.icon} size={compact ? 13 : 15} /> : null}
             <span>{tab.label}</span>
             {tab.count !== undefined ? (
               <span
@@ -130,7 +167,7 @@ function TabRail<K extends string>({
                     ? 'rgba(255, 255, 255, 0.18)'
                     : 'var(--token-semantic-colors-surface-overlay)',
                   color: isActive
-                    ? 'var(--token-semantic-colors-interaction-on-primary)'
+                    ? '#ffffff'
                     : 'var(--token-semantic-colors-text-tertiary)',
                   fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
                 }}

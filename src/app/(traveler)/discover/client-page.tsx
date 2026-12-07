@@ -234,7 +234,7 @@ export default function DiscoverClientPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="w-full min-w-0 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Typography variant="h1" weight="bold" color="textPrimary">
@@ -276,8 +276,8 @@ export default function DiscoverClientPage() {
       {/* Filter Card */}
       <GlassCard variant="prominent" padding="md">
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-            <div className="sm:col-span-6">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            <div className="md:col-span-6">
               <Input
                 placeholder="Search stays, restaurants, tours, or cities..."
                 value={searchQuery}
@@ -285,7 +285,7 @@ export default function DiscoverClientPage() {
               />
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="md:col-span-3">
               <select
                 value={selectedCity}
                 onChange={(e) => setSelectedCity(e.target.value)}
@@ -304,7 +304,7 @@ export default function DiscoverClientPage() {
               </select>
             </div>
 
-            <div className="sm:col-span-3">
+            <div className="md:col-span-3">
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as SortOption)}
@@ -326,7 +326,7 @@ export default function DiscoverClientPage() {
 
           {/* Bento Search Dates, Guests & Group Split Planning Bar */}
           <div
-            className="grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-4"
+            className="grid grid-cols-1 gap-3 rounded-xl border p-3 sm:grid-cols-2 xl:grid-cols-4"
             style={{
               borderColor: 'var(--token-semantic-colors-border-light)',
               backgroundColor: 'var(--token-semantic-colors-surface)',
@@ -376,18 +376,23 @@ export default function DiscoverClientPage() {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <ScrollableTabs<CategoryFilter>
-              tabs={categoryTabs}
-              activeKey={category}
-              onChange={setCategory}
-            />
-
+          <div className="grid min-w-0 grid-cols-1 items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <div className="min-w-0">
+              <ScrollableTabs<CategoryFilter>
+                tabs={categoryTabs}
+                activeKey={category}
+                onChange={setCategory}
+                size="sm"
+                compact
+                ariaLabel="Venue categories"
+              />
+            </div>
             <Button
               size="sm"
               variant={verifiedOnly ? 'primary' : 'outline'}
               onClick={() => setVerifiedOnly((v) => !v)}
               leftIcon={<AppIcon name="shield" size={14} />}
+              className="justify-self-start"
             >
               Verified Only
             </Button>
