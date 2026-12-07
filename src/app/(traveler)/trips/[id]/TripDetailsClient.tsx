@@ -64,14 +64,14 @@ type TripTabId =
   | 'Settle'
   | 'Explore';
 
-const TABS: Array<{ key: TripTabId; label: string }> = [
-  { key: 'Overview', label: 'Overview' },
-  { key: 'Planner', label: 'Planner' },
-  { key: 'Expenses', label: 'Expenses' },
-  { key: 'Stops', label: 'Stops' },
-  { key: 'Members', label: 'Members' },
-  { key: 'Settle', label: 'Settle' },
-  { key: 'Explore', label: 'Explore' },
+const TABS: Array<{ key: TripTabId; label: string; accentColor: string }> = [
+  { key: 'Overview', label: 'Overview', accentColor: '#047857' },
+  { key: 'Planner', label: 'Planner', accentColor: '#1d4ed8' },
+  { key: 'Expenses', label: 'Expenses', accentColor: '#c2410c' },
+  { key: 'Stops', label: 'Stops', accentColor: '#be123c' },
+  { key: 'Members', label: 'Members', accentColor: '#6d28d9' },
+  { key: 'Settle', label: 'Settle', accentColor: '#0f766e' },
+  { key: 'Explore', label: 'Explore', accentColor: '#0369a1' },
 ];
 
 export function TripDetailsClient({ tripId }: { tripId: string }) {
@@ -369,6 +369,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         activeKey={activeTab}
         onChange={setActiveTab}
         size="sm"
+        appearance="colorful"
         ariaLabel="Trip workspace sections"
       />
 

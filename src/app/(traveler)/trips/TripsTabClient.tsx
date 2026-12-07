@@ -28,13 +28,12 @@ type TripStatusFilter = 'all' | 'active' | 'planning' | 'completed' | 'archived'
 const FILTERS: Array<{
   key: TripStatusFilter;
   label: string;
-  icon: AppIconName;
 }> = [
-  { key: 'all', label: 'All Trips', icon: 'globe' },
-  { key: 'active', label: 'Active', icon: 'zap' },
-  { key: 'planning', label: 'Planning', icon: 'calendar' },
-  { key: 'completed', label: 'Completed', icon: 'check-circle' },
-  { key: 'archived', label: 'Archived', icon: 'layers' },
+  { key: 'all', label: 'All Trips' },
+  { key: 'active', label: 'Active' },
+  { key: 'planning', label: 'Planning' },
+  { key: 'completed', label: 'Completed' },
+  { key: 'archived', label: 'Archived' },
 ];
 
 const QUICK_ACTIONS: Array<{
@@ -273,6 +272,7 @@ export function TripsTabClient() {
               activeKey={statusFilter}
               onChange={setStatusFilter}
               size="sm"
+              compact
               ariaLabel="Filter trips by status"
             />
           </div>

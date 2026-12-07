@@ -198,7 +198,9 @@ export interface FinanceOverviewData {
   totalIncome: number;
   totalExpense: number;
   netBalance: number;
+  amountPaidByMe?: number;
   totalPaidByMe?: number;
+  myShare?: number;
   myShareTotal?: number;
   amountLent?: number;
   amountBorrowed?: number;
@@ -210,6 +212,7 @@ export interface FinanceOverviewData {
   budgetTotal?: number;
   budgetSpent?: number;
   transactionsCount?: number;
+  activePeopleCount?: number;
   peopleBreakdown?: FinanceOverviewPerson[];
 }
 

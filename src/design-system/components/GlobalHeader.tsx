@@ -75,18 +75,19 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
 
   return (
     <header
-      className="sticky top-0 w-full glass-panel-prominent border-b safe-pt safe-pl safe-pr"
+      className="sticky top-0 w-full px-2 pt-2 safe-pt safe-pl safe-pr sm:px-4"
       style={{
         zIndex: 'var(--token-semantic-z-index-dropdown)',
-        borderColor: 'var(--token-semantic-colors-border-subtle)',
       }}
     >
       <div
-        className="mx-auto flex items-center justify-between gap-2 sm:gap-3 min-w-0"
+        className="glass-panel-prominent mx-auto flex min-w-0 items-center justify-between gap-2 rounded-[22px] border sm:gap-3"
         style={{
           maxWidth: 'var(--token-semantic-sizes-wide)',
           height: 'var(--token-semantic-sizes-header-height)',
           paddingInline: 'var(--token-primitive-spacing-3)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          boxShadow: 'var(--token-semantic-shadows-raised)',
         }}
       >
         <div className="flex items-center gap-3 min-w-0">

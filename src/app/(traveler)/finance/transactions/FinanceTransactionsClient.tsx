@@ -184,8 +184,8 @@ export function FinanceTransactionsClient() {
   const hasCached = Boolean(data);
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="w-full min-w-0 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -215,57 +215,65 @@ export function FinanceTransactionsClient() {
         </Button>
       </div>
 
-      <Card variant="outlined" padding="md" className="space-y-4">
+      <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
         <Input
           placeholder="Search title, category, person, or trip..."
           value={search}
           onChangeText={setSearch}
         />
 
-        <div className="space-y-2">
-          <Typography variant="caption" weight="semibold" color="textSecondary">
-            Type
-          </Typography>
-          <ScrollableTabs<TransactionType>
-            tabs={TYPE_TABS as Array<{ key: TransactionType; label: string }>}
-            activeKey={typeFilter}
-            onChange={setTypeFilter}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Typography variant="caption" weight="semibold" color="textSecondary">
-            Period
-          </Typography>
-          <ScrollableTabs<DatePreset>
-            tabs={DATE_TABS as Array<{ key: DatePreset; label: string }>}
-            activeKey={datePreset}
-            onChange={setDatePreset}
-          />
-        </div>
-
-        {datePreset === 'custom' && (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Input
-              label="From"
-              type="date"
-              value={customStart}
-              onChangeText={setCustomStart}
-            />
-            <Input
-              label="To"
-              type="date"
-              value={customEnd}
-              onChangeText={setCustomEnd}
+        <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+          <div className="min-w-0 space-y-2">
+            <Typography variant="caption" weight="semibold" color="textSecondary">
+              Type
+            </Typography>
+            <ScrollableTabs<TransactionType>
+              tabs={TYPE_TABS as Array<{ key: TransactionType; label: string }>}
+              activeKey={typeFilter}
+              onChange={setTypeFilter}
+              size="sm"
+              compact
+              ariaLabel="Filter by transaction type"
             />
           </div>
-        )}
+
+          <div className="min-w-0 space-y-2">
+            <Typography variant="caption" weight="semibold" color="textSecondary">
+              Period
+            </Typography>
+            <ScrollableTabs<DatePreset>
+              tabs={DATE_TABS as Array<{ key: DatePreset; label: string }>}
+              activeKey={datePreset}
+              onChange={setDatePreset}
+              size="sm"
+              compact
+              ariaLabel="Filter by transaction period"
+            />
+
+            {datePreset === 'custom' && (
+              <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                <Input
+                  label="From"
+                  type="date"
+                  value={customStart}
+                  onChangeText={setCustomStart}
+                />
+                <Input
+                  label="To"
+                  type="date"
+                  value={customEnd}
+                  onChangeText={setCustomEnd}
+                />
+              </div>
+            )}
+          </div>
+        </div>
       </Card>
 
       {transactions.length > 0 && (
         <Card variant="outlined" padding="md">
-          <div className="grid grid-cols-3 gap-3 text-center tabular-nums">
-            <div>
+          <div className="grid grid-cols-1 gap-3 text-center tabular-nums sm:grid-cols-3">
+            <div className="min-w-0 py-2 sm:py-0">
               <Typography variant="caption" color="textSecondary">
                 INFLOW
               </Typography>
@@ -273,7 +281,10 @@ export function FinanceTransactionsClient() {
                 +{formatCurrency(totals.inflow, regionCurrency)}
               </Typography>
             </div>
-            <div className="border-x" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+            <div
+              className="min-w-0 border-y py-3 sm:border-x sm:border-y-0 sm:py-0"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
               <Typography variant="caption" color="textSecondary">
                 OUTFLOW
               </Typography>
@@ -281,7 +292,7 @@ export function FinanceTransactionsClient() {
                 −{formatCurrency(totals.outflow, regionCurrency)}
               </Typography>
             </div>
-            <div>
+            <div className="min-w-0 py-2 sm:py-0">
               <Typography variant="caption" color="textSecondary">
                 NET CASHFLOW
               </Typography>

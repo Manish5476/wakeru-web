@@ -113,6 +113,7 @@ export function AllTripsClient() {
             activeKey={filter}
             onChange={setFilter}
             size="sm"
+            compact
             ariaLabel="Trip status filter"
           />
         </div>

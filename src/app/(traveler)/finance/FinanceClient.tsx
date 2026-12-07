@@ -21,7 +21,7 @@ import {
   useSkipBill,
   useSyncTripExpenses,
 } from '@/hooks/useFinance';
-import { formatCurrency, formatDate, formatShortDate } from '@/lib/formatters';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
@@ -41,6 +41,7 @@ import {
   ScrollableTabs,
   SegmentedTabs,
 } from '@/design-system/components/SegmentedControl';
+import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
 
 type FinanceTabId =
@@ -182,6 +183,31 @@ export function FinanceClient() {
   const pendingDebtsCount = Number(
     dashboard?.stats?.pendingDebtsCount ?? dashboard?.debts?.length ?? 0,
   );
+  const recentTransactionItems = (dashboard?.recentTransactions ?? [])
+    .slice(0, 8)
+    .map((transaction, index) => {
+      const isIncome =
+        transaction.type === 'income' ||
+        transaction.type === 'settlement_received';
+      const category = transaction.category || 'other';
+      return {
+        id: transaction._id || `${transaction.title}-${transaction.date}-${index}`,
+        source: transaction,
+        title: transaction.title || 'Transaction',
+        date: transaction.date,
+        amount: transaction.amount || 0,
+        currency: transaction.currency || regionCurrency,
+        category: category.toLowerCase(),
+        categoryLabel: category,
+        detail: [
+          transaction.paymentMethod,
+          transaction.tripName,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        direction: isIncome ? ('credit' as const) : ('debit' as const),
+      };
+    });
 
   const showPeriodControls = PERIOD_TABS.has(activeTab);
 
@@ -330,17 +356,20 @@ export function FinanceClient() {
       </div>
 
       {/* Period & Lens Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <ScrollableTabs
-          tabs={FINANCE_TABS}
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          size="sm"
-          ariaLabel="Finance views"
-        />
+      <div className="grid min-w-0 grid-cols-1 items-center gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="min-w-0">
+          <ScrollableTabs
+            tabs={FINANCE_TABS}
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            size="sm"
+            compact
+            ariaLabel="Finance views"
+          />
+        </div>
 
         {showPeriodControls ? (
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
             <SegmentedTabs<'personal' | 'trips'>
               tabs={[
                 { key: 'personal', label: 'Personal' },
@@ -349,6 +378,7 @@ export function FinanceClient() {
               activeKey={includeTripExpenses ? 'trips' : 'personal'}
               onChange={(key) => setIncludeTripExpenses(key === 'trips')}
               size="sm"
+              compact
             />
 
             <div
@@ -422,12 +452,12 @@ export function FinanceClient() {
               weight="bold"
               color={isOver ? 'danger' : 'textPrimary'}
             >
-              {formatCurrency(spent, 'INR')}
+              {formatCurrency(spent, regionCurrency)}
             </Typography>
             <Typography variant="caption" color="textSecondary">
               {hasBudget
-                ? `of ${formatCurrency(budgetCap, 'INR')} limit`
-                : `Avg ${formatCurrency(dailyAvg, 'INR')}/day`}
+                ? `of ${formatCurrency(budgetCap, regionCurrency)} limit`
+                : `Avg ${formatCurrency(dailyAvg, regionCurrency)}/day`}
             </Typography>
             {hasBudget ? (
               <ProgressBar
@@ -457,7 +487,7 @@ export function FinanceClient() {
               }
             >
               {hasBudget
-                ? formatCurrency(isOver ? over : left, 'INR')
+                ? formatCurrency(isOver ? over : left, regionCurrency)
                 : 'Set cap'}
             </Typography>
             <Typography variant="caption" color="textSecondary">
@@ -484,7 +514,7 @@ export function FinanceClient() {
               weight="bold"
               color={income > 0 ? 'success' : 'textPrimary'}
             >
-              {income > 0 ? formatCurrency(income, 'INR') : String(txCount)}
+              {income > 0 ? formatCurrency(income, regionCurrency) : String(txCount)}
             </Typography>
             <Typography variant="caption" color="textSecondary">
               {txCount} logged entr{txCount === 1 ? 'y' : 'ies'}
@@ -562,7 +592,7 @@ export function FinanceClient() {
                 </div>
               </div>
 
-              {(dashboard?.recentTransactions ?? []).length === 0 ? (
+              {recentTransactionItems.length === 0 ? (
                 <EmptyState
                   icon="wallet"
                   title="No transactions recorded"
@@ -571,37 +601,13 @@ export function FinanceClient() {
                   onAction={() => router.push('/finance/transaction/create')}
                 />
               ) : (
-                <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                  {(dashboard?.recentTransactions ?? []).slice(0, 8).map((tx) => {
-                    const isIncome = tx.type === 'income' || tx.type === 'settlement_received';
-                    return (
-                      <button
-                        key={tx._id}
-                        type="button"
-                        onClick={() => router.push(`/finance/transaction/${tx._id}`)}
-                        className="w-full flex items-center justify-between py-3 gap-3 text-left cursor-pointer"
-                      >
-                        <div className="min-w-0">
-                          <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
-                            {tx.title}
-                          </Typography>
-                          <Typography variant="caption" color="textSecondary">
-                            {tx.category} · {tx.paymentMethod} ·{' '}
-                            {tx.date ? formatShortDate(tx.date) : ''}
-                          </Typography>
-                        </div>
-                        <Typography
-                          variant="bodySm"
-                          weight="bold"
-                          color={isIncome ? 'success' : 'textPrimary'}
-                        >
-                          {isIncome ? '+' : '-'}
-                          {formatCurrency(tx.amount, tx.currency || 'INR')}
-                        </Typography>
-                      </button>
-                    );
-                  })}
-                </div>
+                <TransactionTimeline
+                  items={recentTransactionItems}
+                  newestFirst
+                  onItemClick={(transaction) =>
+                    router.push(`/finance/transaction/${transaction._id}`)
+                  }
+                />
               )}
             </GlassCard>
           </div>
@@ -628,7 +634,7 @@ export function FinanceClient() {
                           weight="bold"
                           color={item.isOverBudget ? 'danger' : 'textPrimary'}
                         >
-                          {formatCurrency(item.spent, 'INR')}
+                          {formatCurrency(item.spent, regionCurrency)}
                         </Typography>
                       </div>
                       <ProgressBar
@@ -664,7 +670,7 @@ export function FinanceClient() {
                   percentage: c.percentOfTotal || 0,
                   color: CHART_PALETTE[idx % CHART_PALETTE.length],
                 }))}
-                totalValue={formatCurrency(spent, 'INR')}
+                totalValue={formatCurrency(spent, regionCurrency)}
                 totalLabel="Total Spend"
               />
             )}
@@ -738,7 +744,7 @@ export function FinanceClient() {
           <ProgressBar
             progress={hasBudget ? percent / 100 : 0}
             showLabel
-            label={`${formatCurrency(spent, 'INR')} spent of ${formatCurrency(budgetCap, 'INR')}`}
+            label={`${formatCurrency(spent, regionCurrency)} spent of ${formatCurrency(budgetCap, regionCurrency)}`}
             variant={isOver ? 'danger' : 'accent'}
           />
 
@@ -752,7 +758,7 @@ export function FinanceClient() {
                       {cb.category}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      {formatCurrency(cb.spent, 'INR')} / {formatCurrency(cb.amount, 'INR')}
+                      {formatCurrency(cb.spent, regionCurrency)} / {formatCurrency(cb.amount, regionCurrency)}
                     </Typography>
                   </div>
                   <ProgressBar
@@ -828,7 +834,7 @@ export function FinanceClient() {
                   </div>
                   <div className="flex items-center justify-between gap-2">
                     <Typography variant="h3" weight="bold" color="textPrimary">
-                      {formatCurrency(bill.amount, bill.currency || 'INR')}
+                      {formatCurrency(bill.amount, bill.currency || regionCurrency)}
                     </Typography>
                     {!(bill.paidThisMonth || bill.isPaid) ? (
                       <div className="flex items-center gap-2">
@@ -904,8 +910,8 @@ export function FinanceClient() {
                     <ProgressBar progress={pct} variant="accent" />
                     <div className="flex items-center justify-between gap-2">
                       <Typography variant="caption" color="textSecondary">
-                        {formatCurrency(goal.savedAmount, goal.currency || 'INR')} of{' '}
-                        {formatCurrency(goal.targetAmount, goal.currency || 'INR')}
+                        {formatCurrency(goal.savedAmount, goal.currency || regionCurrency)} of{' '}
+                        {formatCurrency(goal.targetAmount, goal.currency || regionCurrency)}
                       </Typography>
                       {!goal.isCompleted ? (
                         <Button
@@ -942,7 +948,7 @@ export function FinanceClient() {
               {debtSummary ? (
                 <Badge
                   variant="neutral"
-                  label={`Owed to you: ${formatCurrency(debtSummary.totalOwed ?? 0, 'INR')}`}
+                  label={`Owed to you: ${formatCurrency(debtSummary.totalOwed ?? 0, regionCurrency)}`}
                 />
               ) : null}
             </div>
@@ -1008,7 +1014,7 @@ export function FinanceClient() {
                         weight="bold"
                         color={type === 'lent' ? 'success' : 'danger'}
                       >
-                        {formatCurrency(remaining, 'INR')}
+                        {formatCurrency(remaining, regionCurrency)}
                       </Typography>
                       {status !== 'settled' && remaining > 0 ? (
                         <Button
