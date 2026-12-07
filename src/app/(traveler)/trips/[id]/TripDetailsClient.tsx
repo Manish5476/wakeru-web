@@ -37,6 +37,7 @@ import type { IChecklistItem, IItineraryDay } from '@/types/travelPlan.types';
 import { TripItineraryTimeline } from './TripItineraryTimeline';
 import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { TripOverviewDashboard } from './TripOverviewDashboard';
+import { TripPlanningHighlights } from './TripPlanningHighlights';
 import { TripStopCard } from './TripStopCard';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
@@ -377,6 +378,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           <TripOverviewDashboard
             tripId={tripId}
             trip={trip}
+            plannedBudget={travelPlan?.budgetOverview?.total}
             expenses={expenses}
             members={members}
             onExpenseClick={(expense) =>
@@ -472,68 +474,81 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
       ) : null}
 
       {activeTab === 'Planner' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7">
-            <TripItineraryTimeline
-              tripId={tripId}
-              tripStartDate={trip.startDate}
-              stops={stops}
-              days={itineraryDays}
-              transportDetails={travelPlan?.transportDetails ?? []}
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <TripItineraryTimeline
+                tripId={tripId}
+                tripStartDate={trip.startDate}
+                stops={stops}
+                days={itineraryDays}
+                transportDetails={travelPlan?.transportDetails ?? []}
+                baseCurrency={baseCurrency}
+              />
+            </div>
+
+            <GlassCard padding="lg" className="space-y-4 lg:col-span-5">
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Trip checklist ({checklist.length})
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  {checklist.filter((item) => item.checked).length} of {checklist.length} items complete
+                </Typography>
+              </div>
+              <form onSubmit={(e) => void handleAddChecklist(e)} className="flex gap-2">
+                <Input
+                  placeholder="Add checklist item..."
+                  value={newChecklistText}
+                  onChangeText={setNewChecklistText}
+                />
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={addChecklistMutation.isPending}
+                >
+                  Add
+                </Button>
+              </form>
+              <div className="space-y-2">
+                {checklist.map((item) => {
+                  const cid = item._id || item.id || '';
+                  return (
+                    <button
+                      key={cid || item.item}
+                      type="button"
+                      onClick={() => cid && void toggleChecklistMutation.mutateAsync(cid)}
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left"
+                      style={{ borderColor: 'var(--token-semantic-colors-border-default)' }}
+                    >
+                      <AppIcon
+                        name={item.checked ? 'check-circle' : 'circle-dot'}
+                        size={16}
+                        color={
+                          item.checked
+                            ? 'var(--token-semantic-colors-feedback-success)'
+                            : 'var(--token-semantic-colors-text-tertiary)'
+                        }
+                      />
+                      <Typography
+                        variant="bodySm"
+                        color={item.checked ? 'textTertiary' : 'textPrimary'}
+                      >
+                        {item.item}
+                      </Typography>
+                    </button>
+                  );
+                })}
+              </div>
+            </GlassCard>
+          </div>
+          {travelPlan ? (
+            <TripPlanningHighlights
+              plan={travelPlan}
               baseCurrency={baseCurrency}
             />
-          </div>
-
-          <GlassCard padding="lg" className="lg:col-span-5 space-y-4">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Trip Packing &amp; Prep Checklist ({checklist.length})
-            </Typography>
-            <form onSubmit={(e) => void handleAddChecklist(e)} className="flex gap-2">
-              <Input
-                placeholder="Add checklist item..."
-                value={newChecklistText}
-                onChangeText={setNewChecklistText}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={addChecklistMutation.isPending}
-              >
-                Add
-              </Button>
-            </form>
-            <div className="space-y-2">
-              {checklist.map((item) => {
-                const cid = item._id || item.id || '';
-                return (
-                  <button
-                    key={cid || item.item}
-                    type="button"
-                    onClick={() => cid && void toggleChecklistMutation.mutateAsync(cid)}
-                    className="w-full flex items-center gap-2.5 rounded-xl border p-2.5 text-left cursor-pointer"
-                    style={{ borderColor: 'var(--token-semantic-colors-border-default)' }}
-                  >
-                    <AppIcon
-                      name={item.checked ? 'check-circle' : 'circle-dot'}
-                      size={16}
-                      color={
-                        item.checked
-                          ? 'var(--token-semantic-colors-feedback-success)'
-                          : 'var(--token-semantic-colors-text-tertiary)'
-                      }
-                    />
-                    <Typography
-                      variant="bodySm"
-                      color={item.checked ? 'textTertiary' : 'textPrimary'}
-                    >
-                      {item.item}
-                    </Typography>
-                  </button>
-                );
-              })}
-            </div>
-          </GlassCard>
+          ) : null}
         </div>
       ) : null}
 
@@ -575,6 +590,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
               expenses={expenses}
               members={members}
               tripStartDate={trip.startDate}
+              tripEndDate={trip.endDate}
               hasNextPage={Boolean(hasMoreExpenses)}
               isFetchingNextPage={isFetchingMoreExpenses}
               onExpenseClick={(expense) =>

@@ -10,7 +10,7 @@ import { Button } from '@/design-system/components/Button';
 interface ExpenseDayGroup {
   key: string;
   label: string;
-  dayNumber: number;
+  dayNumber?: number;
   expenses: IExpense[];
 }
 
@@ -18,6 +18,7 @@ interface TripExpenseTimelineProps {
   expenses: IExpense[];
   members: ITripMember[];
   tripStartDate: string;
+  tripEndDate: string;
   hasNextPage: boolean;
   isFetchingNextPage: boolean;
   onExpenseClick: (expense: IExpense) => void;
@@ -73,7 +74,12 @@ function formatExpenseTime(value: string, locale: string, timeZone: string): str
   }
 }
 
-function getDayNumber(dateKey: string, startDateKey: string): number | undefined {
+function getDayNumber(
+  dateKey: string,
+  startDateKey: string,
+  endDateKey: string,
+): number | undefined {
+  if (dateKey < startDateKey || dateKey > endDateKey) return undefined;
   const date = new Date(`${dateKey}T00:00:00Z`);
   const start = new Date(`${startDateKey}T00:00:00Z`);
   if (Number.isNaN(date.getTime()) || Number.isNaN(start.getTime())) return undefined;
@@ -100,6 +106,7 @@ export function TripExpenseTimeline({
   expenses,
   members,
   tripStartDate,
+  tripEndDate,
   hasNextPage,
   isFetchingNextPage,
   onExpenseClick,
@@ -124,30 +131,49 @@ export function TripExpenseTimeline({
         return a.localeCompare(b);
       })
       .map(([key, items], index) => {
-        const dayNumber = getDayNumber(
-          key,
-          getLocalDateKey(tripStartDate, timeZone),
-        );
+        const startDateKey = getLocalDateKey(tripStartDate, timeZone);
+        const endDateKey = getLocalDateKey(tripEndDate, timeZone);
+        const isBeforeTrip = key !== 'undated' && key < startDateKey;
+        const isAfterTrip = key !== 'undated' && key > endDateKey;
+        const dayNumber = getDayNumber(key, startDateKey, endDateKey);
+        const dateLabel = formatGroupLabel(key, locale);
         return {
           key,
-          label: formatGroupLabel(key, locale),
-          dayNumber: dayNumber && dayNumber > 0 ? dayNumber : index + 1,
+          label: isBeforeTrip
+            ? `Before trip · ${dateLabel}`
+            : isAfterTrip
+              ? `After trip · ${dateLabel}`
+              : dateLabel,
+          dayNumber:
+            dayNumber && dayNumber > 0
+              ? dayNumber
+              : key === 'undated' || isBeforeTrip || isAfterTrip
+                ? undefined
+                : index + 1,
           expenses: items.sort((a, b) => (a.date || '').localeCompare(b.date || '')),
         };
       });
 
     return ordered;
-  }, [expenses, locale, timeZone, tripStartDate]);
+  }, [expenses, locale, timeZone, tripEndDate, tripStartDate]);
 
   return (
     <div className="w-full space-y-6">
       {groups.map((group) => (
-        <section key={group.key} aria-label={`Day ${group.dayNumber}, ${group.label}`}>
+        <section
+          key={group.key}
+          aria-label={`${group.dayNumber ? `Day ${group.dayNumber}, ` : ''}${group.label}`}
+        >
           <h3
             className="mb-3 pl-7 font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
             style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
           >
-            Day {group.dayNumber} <span aria-hidden="true">·</span> {group.label}
+            {group.dayNumber ? (
+              <>
+                Day {group.dayNumber} <span aria-hidden="true">·</span>{' '}
+              </>
+            ) : null}
+            {group.label}
           </h3>
 
           <ol className="relative space-y-2.5 before:absolute before:bottom-3 before:left-[5px] before:top-3 before:border-l before:border-dashed before:opacity-50">

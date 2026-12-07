@@ -39,6 +39,7 @@ interface TripAnalyticsPayload {
 interface TripOverviewDashboardProps {
   tripId: string;
   trip: ITrip;
+  plannedBudget?: number;
   expenses: IExpense[];
   members: ITripMember[];
   onExpenseClick: (expense: IExpense) => void;
@@ -110,6 +111,7 @@ function getExpenseDateLabel(value: string): string {
 export function TripOverviewDashboard({
   tripId,
   trip,
+  plannedBudget,
   expenses,
   members,
   onExpenseClick,
@@ -130,7 +132,7 @@ export function TripOverviewDashboard({
   const totalSpent =
     trip.totalSpentBase ?? analytics.overall?.totalSpent ??
     expenses.reduce((sum, expense) => sum + amountInBase(expense), 0);
-  const totalBudget = trip.totalBudget ?? trip.budget ?? 0;
+  const totalBudget = trip.totalBudget || trip.budget || plannedBudget || 0;
   const tripDays = getTripLength(trip.startDate, trip.endDate);
   const budgetPercent = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
 
@@ -198,7 +200,11 @@ export function TripOverviewDashboard({
   const dailyTrend = useMemo(() => {
     if (dateRange === 'all' && analytics.dailyTrend?.length) {
       return analytics.dailyTrend.slice(-7).map((item, index) => ({
-        label: `D${index + 1}`,
+        label:
+          item.label ||
+          (item.date || item._id
+            ? formatShortDate(item.date || item._id || '')
+            : `D${index + 1}`),
         value: item.totalAmount ?? item.total ?? 0,
       }));
     }
@@ -220,7 +226,10 @@ export function TripOverviewDashboard({
         const day = Number.isNaN(start.getTime()) || Number.isNaN(current.getTime())
           ? index + 1
           : Math.floor((current.getTime() - start.getTime()) / 86_400_000) + 1;
-        return { label: `D${Math.max(day, 1)}`, value };
+        return {
+          label: formatShortDate(date) || `D${Math.max(day, 1)}`,
+          value,
+        };
       });
   }, [analytics.dailyTrend, dateRange, expenses, recentExpenses, trip.startDate]);
 
