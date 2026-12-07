@@ -570,4 +570,106 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       expect(detOverflow).toBe(false);
     }
   });
+
+  test('7. Redesigned Explore Local (/discover) renders hero, category chips, venue cards, and empty state', async ({
+    page,
+    context,
+  }) => {
+    let state = {
+      loggedIn: true,
+      activeUser: 'A' as 'A' | 'B',
+      accessExpired: false,
+      refreshFails: false,
+    };
+
+    await context.addCookies([
+      { name: 'wakeru_access_token', value: 'token_user_a', url: 'http://localhost:3000' },
+    ]);
+
+    const sampleVenues = [
+      {
+        id: 'biz_beach_1',
+        vendorId: 'vnd_1',
+        businessName: 'Beachside Resort',
+        category: 'RESORT',
+        city: 'Goa',
+        country: 'India',
+        address: 'Calangute Beach Road',
+        status: 'active',
+        verificationStatus: 'VERIFIED',
+        rating: 4.8,
+        reviewCount: 1200,
+        priceMinor: 350000,
+        currency: 'INR',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+      {
+        id: 'biz_alpine_2',
+        vendorId: 'vnd_2',
+        businessName: 'Alpine Stays',
+        category: 'HOTEL',
+        city: 'Manali',
+        country: 'India',
+        address: 'Old Manali',
+        status: 'active',
+        verificationStatus: 'PENDING',
+        rating: 4.7,
+        reviewCount: 856,
+        priceMinor: 320000,
+        currency: 'INR',
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ];
+
+    await page.route('**/api/v1/**', async (route) => {
+      const url = route.request().url();
+      if (url.includes('/discover/businesses/nearby') || url.includes('/discover/businesses/destination')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: sampleVenues }),
+        });
+      }
+      if (url.includes('/master/bootstrap') || url.includes('/master/destinations')) {
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ success: true, data: {} }),
+        });
+      }
+      return makeAuthRoutes({
+        getState: () => state,
+        setState: (patch) => {
+          state = { ...state, ...patch };
+        },
+      })(route);
+    });
+
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(vp);
+      await page.goto('/discover');
+      await expect(page.getByRole('heading', { name: /Explore Local Venues & Stays/i })).toBeVisible({
+        timeout: 10000,
+      });
+      await expect(page.getByText('Beachside Resort')).toBeVisible();
+      await expect(page.getByText('Alpine Stays')).toBeVisible();
+
+      // Search non-existent venue -> empty state + Clear Filters restores list
+      const searchInput = page.getByPlaceholder(/Search stays, restaurants/i);
+      await searchInput.fill('NoSuchVenueXYZ');
+      await expect(page.getByText('No Matching Venues')).toBeVisible();
+      await page.getByRole('button', { name: /Clear Filters/i }).click();
+      await expect(page.getByText('Beachside Resort')).toBeVisible();
+
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow).toBe(false);
+    }
+  });
 });
