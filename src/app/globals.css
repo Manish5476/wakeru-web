@@ -541,6 +541,10 @@ dialog::backdrop {
   :where(button, select, input:not([type="checkbox"], [type="radio"]), [role="button"], nav a) {
     min-block-size: var(--token-semantic-sizes-touch-target-min);
   }
+
+  .segmented-tabs-compact [role="tab"] {
+    min-block-size: var(--token-semantic-sizes-touch-target-min) !important;
+  }
 }
 
 @media (width >= 768px) {

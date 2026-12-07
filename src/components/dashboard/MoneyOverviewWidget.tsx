@@ -16,7 +16,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
 
   if (isLoading) {
     return (
-      <Card variant="outlined" padding="md" className="space-y-3">
+      <Card variant="soft" padding="sm" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <Skeleton width={120} height={12} />
           <Skeleton width={90} height={12} />
@@ -38,7 +38,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
         ? 'Sign in required to view Finance'
         : 'Could not load finance data';
     return (
-      <Card variant="outlined" padding="md">
+      <Card variant="soft" padding="sm">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AppIcon
@@ -75,7 +75,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
 
   if (!hasActivity) {
     return (
-      <Card variant="outlined" padding="md" className="space-y-3">
+      <Card variant="soft" padding="sm" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <Typography variant="overline" weight="bold" color="textTertiary">
             {labelText}
@@ -115,7 +115,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
   const topPeople = (data.peopleBreakdown || []).slice(0, 3);
 
   return (
-    <Card variant="outlined" padding="md" className="space-y-3">
+    <Card variant="soft" padding="sm" className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
         <Typography variant="overline" weight="bold" color="textTertiary">
           {labelText}
@@ -154,7 +154,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
       </div>
 
       <div
-        className="grid grid-cols-2 gap-2 rounded-xl border p-2.5 sm:grid-cols-4"
+        className="grid grid-cols-2 gap-2 rounded-xl border p-2 sm:grid-cols-4"
         style={{
           backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
           borderColor: 'var(--token-semantic-colors-border-subtle)',
@@ -195,7 +195,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
       </div>
 
       {topPeople.length > 0 ? (
-        <div className="space-y-1.5 pt-0.5">
+        <div className="space-y-1 pt-0.5">
           <Typography variant="caption" weight="semibold" color="textTertiary">
             PEOPLE BREAKDOWN
           </Typography>
@@ -205,7 +205,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
               return (
                 <div
                   key={person.userId || `${person.name}-${idx}`}
-                  className="flex items-center justify-between gap-3 py-1.5"
+                  className="flex items-center justify-between gap-3 py-1"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div

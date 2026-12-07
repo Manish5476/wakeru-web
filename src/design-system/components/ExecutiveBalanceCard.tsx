@@ -39,9 +39,9 @@ export function ExecutiveBalanceCard({
 
   return (
     <>
-      <GlassCard variant="prominent" padding="lg" className={`relative overflow-hidden ${className}`}>
+      <GlassCard variant="prominent" padding="md" className={`relative overflow-hidden ${className}`}>
         <div
-          className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b"
+          className="flex flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center"
           style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
         >
           <div>
@@ -51,7 +51,7 @@ export function ExecutiveBalanceCard({
             <AmountDisplay
               amount={netBalance}
               currency={currency}
-              size="display"
+              size="xl"
               showSign={!isZero}
               color={netColor}
             />
@@ -77,9 +77,9 @@ export function ExecutiveBalanceCard({
           </Badge>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 pt-5">
+        <div className="grid grid-cols-2 gap-2 pt-3">
           <div
-            className="p-3.5 border flex items-center gap-3"
+            className="flex items-center gap-2 border p-2.5"
             style={{
               borderRadius: 'var(--token-semantic-radii-card)',
               backgroundColor: 'var(--token-semantic-colors-balance-i-owe-background)',
@@ -109,7 +109,7 @@ export function ExecutiveBalanceCard({
           </div>
 
           <div
-            className="p-3.5 border flex items-center gap-3"
+            className="flex items-center gap-2 border p-2.5"
             style={{
               borderRadius: 'var(--token-semantic-radii-card)',
               backgroundColor: 'var(--token-semantic-colors-balance-owed-to-me-background)',
@@ -140,7 +140,7 @@ export function ExecutiveBalanceCard({
         </div>
 
         <div
-          className="mt-4 pt-3 border-t flex items-center justify-between text-xs"
+          className="mt-3 flex items-center justify-between border-t pt-2 text-xs"
           style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
         >
           <button
