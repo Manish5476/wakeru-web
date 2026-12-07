@@ -8,6 +8,8 @@ import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { getUserActiveMode } from '@/lib/roleHelpers';
+import { showToast } from '@/stores/toast.store';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
 
@@ -56,7 +58,7 @@ function isNavActive(pathname: string, href: string): boolean {
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, regionCode, setRegionCode, logout } = useAuth();
+  const { user, regionCode, setRegionCode, logout, switchActiveMode } = useAuth();
   const regionSelectId = useId();
   const drawerRef = useRef<HTMLDialogElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -66,6 +68,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const allItems = ADMIN_NAV_GROUPS.flatMap((group) => group.items);
   const activePage = allItems.find((item) => isNavActive(pathname, item.href));
   const mobilePrimaryItems = allItems.filter((item) => MOBILE_PRIMARY_HREFS.includes(item.href));
+
+  const openTravelerWorkspace = async () => {
+    setMobileMenuOpen(false);
+    try {
+      if (getUserActiveMode(user) === 'vendor') {
+        await switchActiveMode('customer');
+      }
+      router.push('/dashboard');
+    } catch (error) {
+      showToast.error(
+        'Could not switch modes',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+    }
+  };
 
   useEffect(() => {
     const dlg = drawerRef.current;
@@ -256,13 +273,24 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </div>
 
               <div
-                className="mt-1 grid grid-cols-2 border-t border-subtle pt-1"
+                className="mt-1 grid grid-cols-3 border-t border-subtle pt-1"
                 style={{ gap: 'var(--token-primitive-spacing-1-5)' }}
               >
+                <button
+                  type="button"
+                  onClick={() => void openTravelerWorkspace()}
+                  className="inline-flex items-center justify-center rounded-md px-1 font-medium text-secondary hover:bg-surface-muted hover:text-primary cursor-pointer"
+                  style={{
+                    minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                    fontSize: 'var(--token-semantic-typography-caption-size)',
+                  }}
+                >
+                  Traveler
+                </button>
                 <Link
                   href="/vendor"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="inline-flex items-center justify-center rounded-md px-2 font-medium text-secondary hover:bg-surface-muted hover:text-primary"
+                  className="inline-flex items-center justify-center rounded-md px-1 font-medium text-secondary hover:bg-surface-muted hover:text-primary"
                   style={{
                     minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                     fontSize: 'var(--token-semantic-typography-caption-size)',
@@ -318,102 +346,113 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         className="admin-command-center flex h-dvh flex-col overflow-hidden"
       >
         <header
-          className="sticky top-0 flex shrink-0 items-center justify-between border-b border-subtle bg-surface-raised safe-pt safe-pl safe-pr"
+          className="sticky top-0 z-30 w-full shrink-0 px-2 pt-3 safe-pt safe-pl safe-pr sm:px-4 sm:pt-4"
           style={{
             zIndex: 'var(--token-semantic-z-index-dropdown)',
-            height: 'var(--token-semantic-sizes-header-height)',
-            paddingInline: 'var(--token-semantic-spacing-layout-page-gutter)',
-            gap: 'var(--token-primitive-spacing-2)',
           }}
         >
-          <div className="flex min-w-0 items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open admin menu"
-              className="inline-flex shrink-0 items-center justify-center rounded-lg border border-default text-secondary cursor-pointer md:hidden"
-              style={{
-                width: 'var(--token-semantic-sizes-touch-target-min)',
-                height: 'var(--token-semantic-sizes-touch-target-min)',
-              }}
-            >
-              <AppIcon name="menu" size={18} />
-            </button>
-            <Link
-              href="/admin"
-              className="inline-flex items-center truncate font-bold text-primary"
-              style={{
-                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                gap: 'var(--token-primitive-spacing-2)',
-                fontSize: 'var(--token-semantic-typography-label-size)',
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className="shrink-0 rounded-full bg-primary"
+          <div
+            className="glass-panel-prominent mx-auto flex min-w-0 items-center justify-between gap-2 rounded-[22px] border sm:gap-3"
+            style={{
+              maxWidth: 'var(--token-semantic-sizes-wide)',
+              height: 'var(--token-semantic-sizes-header-height)',
+              paddingInline: 'var(--token-primitive-spacing-3)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              boxShadow: 'var(--token-semantic-shadows-raised)',
+            }}
+          >
+            <div className="flex min-w-0 items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open admin menu"
+                className="inline-flex shrink-0 items-center justify-center rounded-lg border border-default text-secondary cursor-pointer md:hidden"
                 style={{
-                  width: 'var(--token-primitive-spacing-2)',
-                  height: 'var(--token-primitive-spacing-2)',
+                  width: 'var(--token-semantic-sizes-touch-target-min)',
+                  height: 'var(--token-semantic-sizes-touch-target-min)',
                 }}
-              />
-              <span className="truncate">{user?.name || 'Wakeru Admin'}</span>
-            </Link>
-            <span aria-hidden="true" className="hidden text-tertiary sm:inline">/</span>
-            <span
-              className="hidden truncate text-secondary sm:inline"
-              style={{ fontSize: 'var(--token-semantic-typography-caption-size)' }}
-            >
-              {activePage?.label || 'Workspace'}
-            </span>
-          </div>
+              >
+                <AppIcon name="menu" size={18} />
+              </button>
+              <Link
+                href="/admin"
+                className="inline-flex items-center truncate font-bold text-primary"
+                style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  gap: 'var(--token-primitive-spacing-2)',
+                  fontSize: 'var(--token-semantic-typography-label-size)',
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded-full bg-primary"
+                  style={{
+                    width: 'var(--token-primitive-spacing-2)',
+                    height: 'var(--token-primitive-spacing-2)',
+                  }}
+                />
+                <span className="truncate">{user?.name || 'Wakeru Admin'}</span>
+              </Link>
+              <span aria-hidden="true" className="hidden text-tertiary sm:inline">/</span>
+              <span
+                className="hidden truncate text-secondary sm:inline"
+                style={{ fontSize: 'var(--token-semantic-typography-caption-size)' }}
+              >
+                {activePage?.label || 'Workspace'}
+              </span>
+            </div>
 
-          <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
-            <label htmlFor={regionSelectId} className="sr-only">
-              Admin region
-            </label>
-            <select
-              id={regionSelectId}
-              value={regionCode}
-              onChange={async (event) => {
-                await setRegionCode(event.target.value as RegionCode);
-                router.refresh();
-              }}
-              className="rounded-lg border border-default bg-surface-raised px-2.5 font-semibold text-primary"
-              style={{
-                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                fontSize: 'var(--token-semantic-typography-caption-size)',
-              }}
-              aria-label="Admin region"
-            >
-              {REGIONS.map((region) => (
-                <option key={region} value={region}>
-                  {region}
-                </option>
-              ))}
-            </select>
-            <PwaInstallButton compact />
-            <Link
-              href="/"
-              className="hidden items-center rounded-lg border border-default px-3 font-semibold text-primary transition-colors hover:bg-surface-muted lg:inline-flex"
-              style={{
-                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                gap: 'var(--token-primitive-spacing-1-5)',
-                fontSize: 'var(--token-semantic-typography-caption-size)',
-              }}
-            >
-              <span>Public site</span>
-              <AppIcon name="external-link" size={13} />
-            </Link>
+            <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
+              <label htmlFor={regionSelectId} className="sr-only">
+                Admin region
+              </label>
+              <select
+                id={regionSelectId}
+                value={regionCode}
+                onChange={async (event) => {
+                  await setRegionCode(event.target.value as RegionCode);
+                  router.refresh();
+                }}
+                className="rounded-lg border border-default bg-surface-raised px-2.5 font-semibold text-primary"
+                style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  fontSize: 'var(--token-semantic-typography-caption-size)',
+                }}
+                aria-label="Admin region"
+              >
+                {REGIONS.map((region) => (
+                  <option key={region} value={region}>
+                    {region}
+                  </option>
+                ))}
+              </select>
+              <PwaInstallButton compact />
+              <Link
+                href="/"
+                className="hidden items-center rounded-lg border border-default px-3 font-semibold text-primary transition-colors hover:bg-surface-muted lg:inline-flex"
+                style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  gap: 'var(--token-primitive-spacing-1-5)',
+                  fontSize: 'var(--token-semantic-typography-caption-size)',
+                }}
+              >
+                <span>Public site</span>
+                <AppIcon name="external-link" size={13} />
+              </Link>
+            </div>
           </div>
         </header>
 
         <div className="flex min-h-0 flex-1">
           <aside
-            className="hidden shrink-0 flex-col border-r border-subtle bg-surface-raised md:flex"
+            className="glass-panel-prominent hidden shrink-0 flex-col rounded-2xl border md:sticky md:flex"
             style={{
               width: sidebarCollapsed
                 ? 'var(--token-semantic-sizes-sidebar-collapsed)'
                 : 'var(--token-semantic-sizes-sidebar-expanded)',
+              margin: 'var(--token-primitive-spacing-3)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              boxShadow: 'var(--token-semantic-shadows-raised)',
               transitionProperty: 'width',
               transitionDuration: 'var(--token-semantic-motion-duration-normal)',
             }}
@@ -434,9 +473,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </dialog>
 
           <main
-            className="min-w-0 flex-1 overflow-y-auto overflow-x-clip safe-pb"
+            className="min-w-0 flex-1 overflow-y-auto overflow-x-clip safe-pb px-3 py-4 sm:px-6 sm:py-6 lg:px-8"
             style={{
-              padding: 'var(--token-semantic-spacing-layout-page-gutter)',
               paddingBottom:
                 'calc(var(--token-semantic-sizes-bottom-bar-height) + var(--token-semantic-spacing-safe-bottom) + var(--token-primitive-spacing-4))',
             }}
@@ -447,7 +485,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <nav
           aria-label="Admin quick navigation"
-          className="fixed inset-x-0 bottom-0 flex items-center justify-around border-t border-subtle bg-surface-raised safe-pb safe-pl safe-pr md:hidden"
+          className="glass-panel-prominent fixed inset-x-0 bottom-0 flex items-center justify-around border-t border-subtle safe-pb safe-pl safe-pr md:hidden"
           style={{
             zIndex: 'var(--token-semantic-z-index-overlay)',
             minHeight: 'var(--token-semantic-sizes-bottom-bar-height)',
@@ -460,13 +498,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-w-0 flex-1 flex-col items-center justify-center px-1 font-medium ${
+                className={`flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-1 font-medium ${
                   active ? 'text-accent' : 'text-secondary'
                 }`}
                 style={{
                   minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                   gap: 'var(--token-primitive-spacing-0-5)',
                   fontSize: 'var(--token-semantic-typography-overline-size)',
+                  backgroundColor: active
+                    ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                    : 'transparent',
                 }}
               >
                 <AppIcon name={item.icon} size={17} />
@@ -478,7 +519,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             aria-label="More admin tools"
-            className="flex min-w-0 flex-1 flex-col items-center justify-center px-1 font-medium text-secondary cursor-pointer"
+            className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-xl px-1 font-medium text-secondary cursor-pointer"
             style={{
               minHeight: 'var(--token-semantic-sizes-touch-target-min)',
               gap: 'var(--token-primitive-spacing-0-5)',

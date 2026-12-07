@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -18,6 +18,7 @@ export interface ModeSwitchProps {
 export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps) {
   const router = useRouter();
   const { user, hasVendorAccount, switchActiveMode } = useAuth();
+  const [switchingTo, setSwitchingTo] = useState<'customer' | 'vendor' | null>(null);
   const activeMode = getUserActiveMode(user);
   const { marketplaceEnabled } = usePlatformFlags();
 
@@ -61,18 +62,27 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
 
   const isTraveler = activeMode !== 'vendor';
 
-  const handleSelect = (mode: 'customer' | 'vendor') => {
-    if ((mode === 'customer' && isTraveler) || (mode === 'vendor' && !isTraveler)) {
+  const handleSelect = async (mode: 'customer' | 'vendor') => {
+    if (
+      switchingTo ||
+      (mode === 'customer' && isTraveler) ||
+      (mode === 'vendor' && !isTraveler)
+    ) {
       return;
     }
     const targetRoute = mode === 'vendor' ? '/vendor' : '/dashboard';
-    router.push(targetRoute);
-    void switchActiveMode(mode).catch(() => {
+    setSwitchingTo(mode);
+    try {
+      await switchActiveMode(mode);
+      router.push(targetRoute);
+    } catch (error) {
       showToast.error(
-        'Sync Delayed',
-        'Could not confirm workspace mode with server yet.',
+        'Could not switch modes',
+        error instanceof Error ? error.message : 'Please try again.',
       );
-    });
+    } finally {
+      setSwitchingTo(null);
+    }
   };
 
   return (
@@ -86,7 +96,7 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
       size="sm"
       compact={compact}
       ariaLabel="Shell workspace mode"
-      className={className}
+      className={`${className} ${switchingTo ? 'pointer-events-none opacity-70' : ''}`}
     />
   );
 }

@@ -12,6 +12,7 @@ import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Typography } from '@/design-system/components/Typography';
+import { showToast } from '@/stores/toast.store';
 
 export default function VendorAccountPage() {
   const router = useRouter();
@@ -30,9 +31,16 @@ export default function VendorAccountPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => {
-              router.push('/dashboard');
-              void switchActiveMode('customer').catch(() => {});
+            onClick={async () => {
+              try {
+                await switchActiveMode('customer');
+                router.push('/dashboard');
+              } catch (error) {
+                showToast.error(
+                  'Could not switch modes',
+                  error instanceof Error ? error.message : 'Please try again.',
+                );
+              }
             }}
           >
             Traveler Mode

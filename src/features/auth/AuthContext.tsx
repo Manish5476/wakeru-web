@@ -653,20 +653,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
-      if (modeResult.success && modeResult.data?.user) {
-        const updated = {
-          ...modeResult.data.user,
-          activeMode: modeResult.data.user.activeMode || mode,
-        };
-        const confirmed = updated.activeMode;
-        writePersistedActiveMode(confirmed);
-        setUserState(updated);
-        return updated;
+      if (!modeResult.success || !modeResult.data?.user) {
+        throw new Error(
+          modeResult.error?.message ||
+            modeResult.message ||
+            'Could not change workspace mode. Please try again.',
+        );
       }
-      return user;
+
+      const updated = {
+        ...(prev ?? {}),
+        ...modeResult.data.user,
+        activeMode: mode,
+      };
+      writePersistedActiveMode(mode);
+      setUserState(updated);
+      return updated;
     } catch (err) {
+      writePersistedActiveMode(prev?.activeMode || 'customer');
       if (prev) {
-        writePersistedActiveMode(prev.activeMode || 'customer');
         setUserState(prev);
       }
       throw err;

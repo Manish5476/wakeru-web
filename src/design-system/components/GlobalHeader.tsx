@@ -34,6 +34,12 @@ const ROUTE_MAP: Record<string, RouteInfo> = {
   '/appearance': { title: 'Appearance & Theme', icon: 'palette', section: 'Settings' },
   '/profile': { title: 'Profile & Settings', icon: 'user' },
   '/notifications': { title: 'Notifications', icon: 'bell' },
+  '/vendor/bookings': { title: 'Bookings', icon: 'calendar', section: 'Business' },
+  '/vendor/businesses': { title: 'My Listings', icon: 'store', section: 'Business' },
+  '/vendor/inbox': { title: 'Inbox & Leads', icon: 'mail', section: 'Business' },
+  '/vendor/payouts': { title: 'Payouts & Tax', icon: 'credit-card', section: 'Business' },
+  '/vendor/organization': { title: 'Organization', icon: 'award', section: 'Business' },
+  '/vendor/account': { title: 'Partner Account', icon: 'user', section: 'Business' },
   '/vendor': { title: 'Partner Hub', icon: 'store', section: 'Business' },
   '/admin': { title: 'Admin Console', icon: 'shield-check', section: 'Platform' },
 };
