@@ -16,23 +16,26 @@ export interface SegmentedTabsProps<K extends string = string> {
   onChange: (key: K) => void;
   moreLabel?: string;
   onMorePress?: () => void;
-  variant?: 'pill' | 'underline' | 'elevated-pill';
   size?: 'sm' | 'md' | 'lg';
   ariaLabel?: string;
   className?: string;
 }
 
-export function ScrollableTabs<K extends string = string>({
+interface TabRailProps<K extends string> extends SegmentedTabsProps<K> {
+  stretch: boolean;
+}
+
+function TabRail<K extends string>({
   tabs,
   activeKey,
   onChange,
   moreLabel = 'More',
   onMorePress,
-  variant = 'pill',
   size = 'md',
   ariaLabel = 'Tabs',
   className = '',
-}: SegmentedTabsProps<K>) {
+  stretch,
+}: TabRailProps<K>) {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
@@ -42,94 +45,97 @@ export function ScrollableTabs<K extends string = string>({
     }
   }, [activeKey]);
 
-  const handleKeyDown = (e: React.KeyboardEvent, idx: number) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
-    e.preventDefault();
-    const nextIdx =
-      e.key === 'ArrowRight'
-        ? (idx + 1) % tabs.length
-        : (idx - 1 + tabs.length) % tabs.length;
-    const nextTab = tabs[nextIdx];
+  const handleKeyDown = (event: React.KeyboardEvent, index: number) => {
+    if (tabs.length < 2) return;
+
+    let nextIndex: number | undefined;
+    if (event.key === 'ArrowRight') {
+      nextIndex = (index + 1) % tabs.length;
+    } else if (event.key === 'ArrowLeft') {
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
+    } else if (event.key === 'Home') {
+      nextIndex = 0;
+    } else if (event.key === 'End') {
+      nextIndex = tabs.length - 1;
+    }
+    if (nextIndex === undefined) return;
+
+    event.preventDefault();
+    const nextTab = tabs[nextIndex];
     if (nextTab) {
       onChange(nextTab.key);
       tabRefs.current[String(nextTab.key)]?.focus();
     }
   };
 
-  const isUnderline = variant === 'underline';
   const minHeight =
     size === 'lg'
       ? 'var(--token-semantic-sizes-control-lg)'
-      : 'var(--token-semantic-sizes-touch-target-min)';
+      : size === 'sm'
+        ? 'var(--token-semantic-sizes-control-md)'
+        : 'var(--token-semantic-sizes-touch-target-min)';
 
   return (
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex items-center overflow-x-auto scrollbar-none flex-nowrap ${className}`}
+      className={`flex max-w-full items-center gap-1 overflow-x-auto rounded-2xl border p-1.5 scrollbar-none ${stretch ? 'w-full' : 'w-fit'} ${className}`}
       style={{
-        gap: 'var(--token-primitive-spacing-2)',
-        borderBottom: isUnderline
-          ? 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-subtle)'
-          : undefined,
+        borderColor: 'var(--token-semantic-colors-border-subtle)',
+        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+        boxShadow: 'var(--token-semantic-shadows-card)',
       }}
     >
-      {tabs.map((tab, idx) => {
+      {tabs.map((tab, index) => {
         const isActive = tab.key === activeKey;
         return (
           <button
             key={String(tab.key)}
-            ref={(el) => {
-              tabRefs.current[String(tab.key)] = el;
+            ref={(element) => {
+              tabRefs.current[String(tab.key)] = element;
             }}
             type="button"
             role="tab"
             aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
-            onKeyDown={(e) => handleKeyDown(e, idx)}
-            className="shrink-0 inline-flex items-center justify-center font-semibold cursor-pointer transition-colors whitespace-nowrap"
+            onKeyDown={(event) => handleKeyDown(event, index)}
+            className={`inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl border px-3 font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 ${stretch ? 'flex-1' : ''} ${isActive ? 'shadow-sm' : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'}`}
             style={{
               minHeight,
-              paddingInline: 'var(--token-primitive-spacing-3)',
-              gap: 'var(--token-primitive-spacing-1-5)',
+              borderColor: isActive
+                ? 'var(--token-semantic-colors-interaction-primary-default)'
+                : 'transparent',
+              backgroundColor: isActive
+                ? 'var(--token-semantic-colors-interaction-primary-default)'
+                : 'transparent',
+              color: isActive
+                ? 'var(--token-semantic-colors-interaction-on-primary)'
+                : 'var(--token-semantic-colors-text-secondary)',
               fontSize:
                 size === 'lg'
-                  ? 'var(--token-primitive-font-size-base)'
+                  ? 'var(--token-primitive-font-size-sm)'
                   : 'var(--token-primitive-font-size-xs)',
-              borderRadius: isUnderline ? 'var(--token-primitive-radius-none)' : 'var(--token-semantic-radii-pill)',
-              borderBottom:
-                isUnderline && isActive
-                  ? 'var(--token-semantic-borders-strong) solid var(--token-semantic-colors-interaction-primary-default)'
-                  : undefined,
-              border:
-                !isUnderline
-                  ? isActive
-                    ? 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-interaction-primary-default)'
-                    : 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default)'
-                  : undefined,
-              backgroundColor:
-                !isUnderline && isActive
-                  ? 'var(--token-semantic-colors-interaction-primary-default)'
-                  : !isUnderline
-                    ? 'var(--token-semantic-colors-surface-sunken)'
-                    : 'transparent',
-              color:
-                !isUnderline && isActive
-                  ? 'var(--token-semantic-colors-interaction-on-primary)'
-                  : isUnderline && isActive
-                    ? 'var(--token-semantic-colors-interaction-primary-default)'
-                    : 'var(--token-semantic-colors-text-secondary)',
+              outlineColor: 'var(--token-semantic-colors-focus-ring)',
+              boxShadow: isActive ? 'var(--token-semantic-shadows-raised)' : undefined,
             }}
           >
-            {tab.icon ? <AppIcon name={tab.icon} size={14} /> : null}
+            {tab.icon ? <AppIcon name={tab.icon} size={15} /> : null}
             <span>{tab.label}</span>
             {tab.count !== undefined ? (
               <span
-                className="text-xs opacity-80"
-                style={{ fontVariantNumeric: 'var(--token-domain-typography-currency-variant)' }}
+                className="rounded-full px-1.5 py-0.5 text-[10px] leading-none"
+                style={{
+                  backgroundColor: isActive
+                    ? 'rgba(255, 255, 255, 0.18)'
+                    : 'var(--token-semantic-colors-surface-overlay)',
+                  color: isActive
+                    ? 'var(--token-semantic-colors-interaction-on-primary)'
+                    : 'var(--token-semantic-colors-text-tertiary)',
+                  fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
+                }}
               >
-                ({tab.count})
+                {tab.count}
               </span>
             ) : null}
           </button>
@@ -140,12 +146,12 @@ export function ScrollableTabs<K extends string = string>({
         <button
           type="button"
           onClick={onMorePress}
-          className="shrink-0 inline-flex items-center justify-center font-semibold cursor-pointer"
+          className="shrink-0 rounded-xl px-3 font-semibold transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2 dark:hover:bg-white/[0.06]"
           style={{
             minHeight,
-            paddingInline: 'var(--token-primitive-spacing-3)',
             color: 'var(--token-semantic-colors-text-link)',
             fontSize: 'var(--token-primitive-font-size-xs)',
+            outlineColor: 'var(--token-semantic-colors-focus-ring)',
           }}
         >
           {moreLabel}
@@ -155,67 +161,19 @@ export function ScrollableTabs<K extends string = string>({
   );
 }
 
-export function SegmentedTabs<K extends string = string>(props: SegmentedTabsProps<K>) {
+export function ScrollableTabs<K extends string = string>(
+  props: SegmentedTabsProps<K>,
+) {
+  return <TabRail {...props} stretch={false} />;
+}
+
+export function SegmentedTabs<K extends string = string>(
+  props: SegmentedTabsProps<K>,
+) {
   if (props.tabs.length > 4 || props.onMorePress) {
     return <ScrollableTabs {...props} />;
   }
-
-  const { tabs, activeKey, onChange, size = 'md', ariaLabel = 'Segmented tabs', className = '' } = props;
-
-  return (
-    <div
-      role="tablist"
-      aria-label={ariaLabel}
-      className={`flex items-center w-full p-1 ${className}`}
-      style={{
-        gap: 'var(--token-primitive-spacing-1)',
-        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-        borderRadius: 'var(--token-semantic-radii-pill)',
-        border: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-subtle)',
-      }}
-    >
-      {tabs.map((tab) => {
-        const isActive = tab.key === activeKey;
-        return (
-          <button
-            key={String(tab.key)}
-            type="button"
-            role="tab"
-            aria-selected={isActive}
-            onClick={() => onChange(tab.key)}
-            className="flex-1 inline-flex items-center justify-center font-semibold cursor-pointer transition-colors whitespace-nowrap"
-            style={{
-              minHeight:
-                size === 'lg'
-                  ? 'var(--token-semantic-sizes-control-lg)'
-                  : size === 'sm'
-                    ? 'var(--token-semantic-sizes-control-md)'
-                    : 'var(--token-semantic-sizes-touch-target-min)',
-              paddingInline: 'var(--token-primitive-spacing-3)',
-              gap: 'var(--token-primitive-spacing-1-5)',
-              fontSize:
-                size === 'lg'
-                  ? 'var(--token-primitive-font-size-sm)'
-                  : 'var(--token-primitive-font-size-xs)',
-              borderRadius: 'var(--token-semantic-radii-pill)',
-              border: isActive
-                ? 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-strong)'
-                : 'var(--token-semantic-borders-default) solid transparent',
-              backgroundColor: isActive
-                ? 'var(--token-semantic-colors-interaction-primary-default)'
-                : 'transparent',
-              color: isActive
-                ? 'var(--token-semantic-colors-interaction-on-primary)'
-                : 'var(--token-semantic-colors-text-secondary)',
-            }}
-          >
-            {tab.icon ? <AppIcon name={tab.icon} size={14} /> : null}
-            <span>{tab.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <TabRail {...props} stretch />;
 }
 
 export function SegmentedControl({
@@ -229,7 +187,7 @@ export function SegmentedControl({
   onChange: (value: string) => void;
   className?: string;
 }) {
-  const tabs = options.map((opt) => ({ key: opt, label: opt }));
+  const tabs = options.map((option) => ({ key: option, label: option }));
   return (
     <SegmentedTabs
       tabs={tabs}

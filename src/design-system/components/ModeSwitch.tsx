@@ -8,6 +8,7 @@ import { getUserActiveMode } from '@/lib/roleHelpers';
 import { usePlatformFlags } from '@/hooks/usePlatformFlags';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from './AppIcon';
+import { ScrollableTabs } from './SegmentedControl';
 
 export interface ModeSwitchProps {
   compact?: boolean;
@@ -75,58 +76,17 @@ export function ModeSwitch({ compact = false, className = '' }: ModeSwitchProps)
   };
 
   return (
-    <div
-      role="tablist"
-      aria-label="Shell workspace mode"
-      className={`inline-flex items-center rounded-full border p-0.5 ${className}`}
-      style={{
-        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-        borderColor: 'var(--token-semantic-colors-border-default)',
-        gap: 'var(--token-primitive-spacing-1)',
-      }}
-    >
-      <button
-        type="button"
-        role="tab"
-        aria-selected={isTraveler}
-        onClick={() => handleSelect('customer')}
-        className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
-        style={{
-          minHeight: 'var(--token-semantic-sizes-control-sm)',
-          paddingInline: compact ? 'var(--token-primitive-spacing-2-5)' : 'var(--token-primitive-spacing-3)',
-          backgroundColor: isTraveler
-            ? 'var(--token-semantic-colors-interaction-primary-default)'
-            : 'transparent',
-          color: isTraveler
-            ? 'var(--token-semantic-colors-interaction-on-primary)'
-            : 'var(--token-semantic-colors-text-secondary)',
-        }}
-      >
-        <AppIcon name="plane" size={13} />
-        <span>Traveler</span>
-      </button>
-
-      <button
-        type="button"
-        role="tab"
-        aria-selected={!isTraveler}
-        onClick={() => handleSelect('vendor')}
-        className="inline-flex items-center gap-1.5 rounded-full text-xs font-semibold cursor-pointer transition-colors"
-        style={{
-          minHeight: 'var(--token-semantic-sizes-control-sm)',
-          paddingInline: compact ? 'var(--token-primitive-spacing-2-5)' : 'var(--token-primitive-spacing-3)',
-          backgroundColor: !isTraveler
-            ? 'var(--token-domain-colors-business-accent)'
-            : 'transparent',
-          color: !isTraveler
-            ? 'var(--token-domain-colors-business-on-accent)'
-            : 'var(--token-semantic-colors-text-secondary)',
-        }}
-      >
-        <AppIcon name="store" size={13} />
-        <span>Business</span>
-      </button>
-    </div>
+    <ScrollableTabs<'customer' | 'vendor'>
+      tabs={[
+        { key: 'customer', label: 'Traveler', icon: 'plane' },
+        { key: 'vendor', label: 'Business', icon: 'store' },
+      ]}
+      activeKey={isTraveler ? 'customer' : 'vendor'}
+      onChange={handleSelect}
+      size="sm"
+      ariaLabel="Shell workspace mode"
+      className={className}
+    />
   );
 }
 

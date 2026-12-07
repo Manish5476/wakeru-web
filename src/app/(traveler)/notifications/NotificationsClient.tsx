@@ -388,7 +388,6 @@ export function NotificationsClient() {
         tabs={filterTabs}
         activeKey={activeFilter}
         onChange={setActiveFilter}
-        variant="pill"
         size="sm"
         ariaLabel="Filter notifications"
       />

@@ -150,7 +150,6 @@ export function TripMapClient({ tripId }: { tripId: string }) {
         tabs={FILTER_TABS}
         activeKey={filter}
         onChange={setFilter}
-        variant="pill"
         size="sm"
         ariaLabel="Filter map pins"
       />

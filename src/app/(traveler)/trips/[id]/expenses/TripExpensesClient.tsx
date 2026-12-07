@@ -114,7 +114,6 @@ export function TripExpensesClient({ tripId }: { tripId: string }) {
           tabs={CATEGORY_TABS}
           activeKey={category}
           onChange={setCategory}
-          variant="pill"
           size="sm"
           ariaLabel="Filter trip expenses by category"
         />

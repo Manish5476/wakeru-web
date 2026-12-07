@@ -7,6 +7,7 @@ import type { IExpense } from '@/types/expense.types';
 import type { ITrip, ITripMember } from '@/types/trip.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
+import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { SimpleBarChart, SimpleDonut } from '@/components/charts/Charts';
 
 type OverviewTab = 'budget' | 'categories' | 'activity';
@@ -258,75 +259,33 @@ export function TripOverviewDashboard({
       aria-label="Trip spending overview"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-7">
-        <div
-          role="tablist"
-          aria-label="Trip overview"
-          className="inline-flex max-w-full items-center gap-1 rounded-full border p-1"
-          style={{
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-            backgroundColor: 'var(--token-semantic-colors-surface-background)',
-          }}
-        >
-          {([
-            ['budget', 'Budget'],
-            ['categories', 'Categories'],
-            ['activity', 'Activity'],
-          ] as const).map(([key, label]) => {
-            const selected = activeTab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setActiveTab(key)}
-                className="rounded-full px-3.5 py-2 text-xs font-bold transition-colors sm:px-5"
-                style={{
-                  backgroundColor: selected
-                    ? 'var(--token-domain-colors-expense-category-stay)'
-                    : 'transparent',
-                  color: selected
-                    ? 'var(--token-semantic-colors-text-on-fixed-dark)'
-                    : 'var(--token-semantic-colors-text-secondary)',
-                }}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
+        <ScrollableTabs<OverviewTab>
+          tabs={[
+            { key: 'budget', label: 'Budget' },
+            { key: 'categories', label: 'Categories' },
+            { key: 'activity', label: 'Activity' },
+          ]}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          size="sm"
+          ariaLabel="Trip overview"
+        />
 
-        <div
-          className="flex items-center gap-1 rounded-full p-1"
-          aria-label="Filter overview by date"
-        >
-          {([
-            ['all', 'All trip'],
-            ['recent', 'Last 3 days'],
-          ] as const).map(([key, label]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                if (key === 'recent') {
-                  setRecentCutoff(Date.now() - 3 * 86_400_000);
-                }
-                setDateRange(key);
-              }}
-              aria-pressed={dateRange === key}
-              className="rounded-full border px-3 py-1.5 font-mono text-[9px] uppercase tracking-[0.12em] transition-colors sm:text-[10px]"
-              style={{
-                borderColor:
-                  dateRange === key
-                    ? 'var(--token-semantic-colors-border-strong)'
-                    : 'transparent',
-                color: 'var(--token-semantic-colors-text-secondary)',
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <ScrollableTabs<DateRange>
+          tabs={[
+            { key: 'all', label: 'All trip' },
+            { key: 'recent', label: 'Last 3 days' },
+          ]}
+          activeKey={dateRange}
+          onChange={(range) => {
+            if (range === 'recent') {
+              setRecentCutoff(Date.now() - 3 * 86_400_000);
+            }
+            setDateRange(range);
+          }}
+          size="sm"
+          ariaLabel="Filter overview by date"
+        />
       </div>
 
       {analyticsError ? (

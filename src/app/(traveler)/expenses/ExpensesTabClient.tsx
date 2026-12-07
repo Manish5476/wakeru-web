@@ -343,7 +343,6 @@ export function ExpensesTabClient() {
               tabs={FILTER_TABS}
               activeKey={filterType}
               onChange={setFilterType}
-              variant="pill"
               size="sm"
               ariaLabel="Filter expenses"
             />
@@ -371,7 +370,6 @@ export function ExpensesTabClient() {
           tabs={DATE_PRESETS}
           activeKey={datePreset}
           onChange={setDatePreset}
-          variant="underline"
           size="sm"
           ariaLabel="Filter by date preset"
         />
