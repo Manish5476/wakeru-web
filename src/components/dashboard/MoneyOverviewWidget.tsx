@@ -6,7 +6,7 @@ import { useFinanceOverview } from '@/hooks/useFinance';
 import { formatCurrency } from '@/lib/formatters';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
-import { Card } from '@/design-system/components/Card';
+import { GlassCard } from '@/design-system/components/GlassCard';
 import { Skeleton } from '@/design-system/components/Feedback';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -16,7 +16,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
 
   if (isLoading) {
     return (
-      <Card variant="soft" padding="sm" className="space-y-2.5">
+      <GlassCard variant="subtle" padding="md" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <Skeleton width={120} height={12} />
           <Skeleton width={90} height={12} />
@@ -28,7 +28,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
           <Skeleton height={38} />
           <Skeleton height={38} />
         </div>
-      </Card>
+      </GlassCard>
     );
   }
 
@@ -38,7 +38,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
         ? 'Sign in required to view Finance'
         : 'Could not load finance data';
     return (
-      <Card variant="soft" padding="sm">
+      <GlassCard variant="subtle" padding="md">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <AppIcon
@@ -54,7 +54,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
             Retry
           </Button>
         </div>
-      </Card>
+      </GlassCard>
     );
   }
 
@@ -75,7 +75,7 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
 
   if (!hasActivity) {
     return (
-      <Card variant="soft" padding="sm" className="space-y-2.5">
+      <GlassCard variant="subtle" padding="md" className="space-y-2.5">
         <div className="flex items-center justify-between">
           <Typography variant="overline" weight="bold" color="textTertiary">
             {labelText}
@@ -108,14 +108,14 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
             Add Transaction
           </Button>
         </div>
-      </Card>
+      </GlassCard>
     );
   }
 
   const topPeople = (data.peopleBreakdown || []).slice(0, 3);
 
   return (
-    <Card variant="soft" padding="sm" className="space-y-2.5">
+    <GlassCard variant="subtle" padding="md" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <Typography variant="overline" weight="bold" color="textTertiary">
           {labelText}
@@ -245,6 +245,6 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
           </div>
         </div>
       ) : null}
-    </Card>
+    </GlassCard>
   );
 }

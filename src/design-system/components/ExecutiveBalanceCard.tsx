@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { formatCurrency } from '@/lib/formatters';
+import { BalanceGlobeArtwork } from '@/components/dashboard/DashboardArtwork';
 import { GlassCard } from './GlassCard';
 import { AppIcon } from './AppIcon';
 import { Badge } from './Badge';
@@ -27,6 +28,8 @@ export function ExecutiveBalanceCard({
   className = '',
 }: ExecutiveBalanceCardProps) {
   const [showCalculationModal, setShowCalculationModal] = useState(false);
+  const [hideAmounts, setHideAmounts] = useState(false);
+
   const isPositive = netBalance > 0.01;
   const isNegative = netBalance < -0.01;
   const isZero = !isPositive && !isNegative;
@@ -37,127 +40,260 @@ export function ExecutiveBalanceCard({
       ? 'var(--token-semantic-colors-balance-owed-to-me-text)'
       : 'var(--token-semantic-colors-balance-i-owe-text)';
 
+  const trendIcon = isZero
+    ? 'check-circle'
+    : isPositive
+      ? 'trending-up'
+      : 'trending-down';
+
+  const statusText = isZero
+    ? 'All group balances settled up'
+    : isPositive
+      ? 'Across all your trips'
+      : 'You owe across all trips';
+
+  const maskedPlaceholder = '•••••';
+
   return (
     <>
-      <GlassCard variant="prominent" padding="md" className={`relative overflow-hidden ${className}`}>
+      <GlassCard
+        variant="prominent"
+        padding="md"
+        className={`relative flex flex-col justify-between overflow-hidden ${className}`}
+        style={{
+          borderColor:
+            'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 24%, var(--token-semantic-colors-border-default))',
+        }}
+      >
+        {/* Subtle theme-reactive radial glow */}
         <div
-          className="flex flex-col justify-between gap-3 border-b pb-3 sm:flex-row sm:items-center"
-          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-        >
-          <div>
-            <Typography variant="overline" color="textSecondary" className="mb-1">
-              OVERALL NET BALANCE
-            </Typography>
-            <AmountDisplay
-              amount={netBalance}
-              currency={currency}
-              size="xl"
-              showSign={!isZero}
-              color={netColor}
-            />
-            <Typography variant="caption" color="textSecondary" className="mt-1 font-medium">
-              {isZero
-                ? 'All group balances settled up'
-                : isPositive
-                  ? 'You are owed in total across all trips'
-                  : 'You owe in total across all trips'}
-            </Typography>
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 82% 28%, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 14%, transparent) 0%, transparent 60%), radial-gradient(circle at 12% 10%, color-mix(in oklab, var(--token-semantic-colors-aura-cool) 24%, transparent) 0%, transparent 52%)',
+          }}
+        />
+
+        {/* Wireframe globe & flight arc artwork */}
+        <BalanceGlobeArtwork />
+
+        <div className="relative z-10 flex flex-col gap-4">
+          {/* Header Row */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                aria-hidden="true"
+                className="inline-flex items-center justify-center rounded-lg shrink-0"
+                style={{
+                  width: 'var(--token-primitive-spacing-6)',
+                  height: 'var(--token-primitive-spacing-6)',
+                  backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name="bar-chart-2" size={14} />
+              </span>
+              <Typography
+                variant="bodySm"
+                weight="semibold"
+                color="textSecondary"
+                truncate
+              >
+                Total Net Balance
+              </Typography>
+              <button
+                type="button"
+                onClick={() => setHideAmounts((prev) => !prev)}
+                aria-label={hideAmounts ? 'Show balance amounts' : 'Hide balance amounts'}
+                aria-pressed={hideAmounts}
+                title={hideAmounts ? 'Show balance' : 'Hide balance'}
+                className="inline-flex items-center justify-center rounded-lg p-1.5 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2"
+                style={{
+                  color: 'var(--token-semantic-colors-text-tertiary)',
+                  outlineColor: 'var(--token-semantic-colors-focus-ring)',
+                }}
+              >
+                <AppIcon name={hideAmounts ? 'eye' : 'eye-off'} size={15} />
+              </button>
+            </div>
+
+            <Badge
+              variant={isZero ? 'neutral' : isPositive ? 'success' : 'danger'}
+              size="sm"
+            >
+              <AppIcon
+                name={isZero ? 'check-circle' : isPositive ? 'arrow-up-right' : 'arrow-down-left'}
+                size={12}
+              />
+              <span>{isZero ? 'Settled Up' : isPositive ? 'In Credit' : 'In Debt'}</span>
+            </Badge>
           </div>
 
-          <Badge
-            variant={isZero ? 'neutral' : isPositive ? 'success' : 'danger'}
-            size="md"
-            className="self-start sm:self-center"
-          >
-            <AppIcon
-              name={isZero ? 'check-circle' : isPositive ? 'arrow-up-right' : 'arrow-down-left'}
-              size={14}
-            />
-            <span>{isZero ? 'Settled Up' : isPositive ? 'In Credit' : 'In Debt'}</span>
-          </Badge>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 pt-3">
-          <div
-            className="flex items-center gap-2 border p-2.5"
-            style={{
-              borderRadius: 'var(--token-semantic-radii-card)',
-              backgroundColor: 'var(--token-semantic-colors-balance-i-owe-background)',
-              borderColor: 'var(--token-semantic-colors-balance-i-owe-border)',
-            }}
-          >
-            <span
-              className="rounded-full shrink-0"
-              style={{
-                width: 'var(--token-primitive-spacing-2-5)',
-                height: 'var(--token-primitive-spacing-2-5)',
-                backgroundColor: 'var(--token-semantic-colors-balance-i-owe)',
-              }}
-            />
-            <div className="min-w-0">
-              <Typography variant="overline" color="textSecondary" truncate>
-                YOU OWE
-              </Typography>
+          {/* Primary Net Balance */}
+          <div className="space-y-1.5 pr-16 sm:pr-28">
+            {hideAmounts ? (
+              <p
+                className="font-extrabold tracking-tight"
+                style={{
+                  fontFamily: 'var(--token-semantic-typography-numeric-family)',
+                  fontSize: 'var(--token-primitive-font-size-4xl)',
+                  lineHeight: 'var(--token-primitive-line-height-tight)',
+                  color: netColor,
+                }}
+              >
+                {maskedPlaceholder}
+              </p>
+            ) : (
               <AmountDisplay
-                amount={totalOwed}
+                amount={netBalance}
                 currency={currency}
-                size="md"
-                variant="negative"
+                size="display"
+                showSign={!isZero}
+                color={netColor}
                 className="block truncate"
               />
+            )}
+
+            <div className="flex items-center gap-1.5">
+              <AppIcon
+                name={trendIcon}
+                size={14}
+                color={netColor}
+              />
+              <Typography variant="caption" color="textSecondary" weight="medium">
+                {statusText}
+              </Typography>
             </div>
           </div>
 
+          {/* Nested Split Container: You Owe | Owed to You */}
           <div
-            className="flex items-center gap-2 border p-2.5"
+            className="grid grid-cols-2 items-center border"
             style={{
               borderRadius: 'var(--token-semantic-radii-card)',
-              backgroundColor: 'var(--token-semantic-colors-balance-owed-to-me-background)',
-              borderColor: 'var(--token-semantic-colors-balance-owed-to-me-border)',
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-sunken) 82%, transparent)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
             }}
           >
-            <span
-              className="rounded-full shrink-0"
+            {/* Left: You Owe */}
+            <div className="flex items-center gap-2.5 p-3 min-w-0">
+              <div
+                aria-hidden="true"
+                className="inline-flex shrink-0 items-center justify-center rounded-full border"
+                style={{
+                  width: 'var(--token-semantic-sizes-control-sm)',
+                  height: 'var(--token-semantic-sizes-control-sm)',
+                  backgroundColor: 'var(--token-semantic-colors-balance-i-owe-background)',
+                  borderColor:
+                    'color-mix(in oklab, var(--token-semantic-colors-balance-i-owe) 32%, transparent)',
+                  color: 'var(--token-semantic-colors-balance-i-owe-text)',
+                }}
+              >
+                <AppIcon name="wallet" size={16} />
+              </div>
+              <div className="min-w-0">
+                <Typography variant="caption" color="textSecondary" truncate>
+                  You Owe
+                </Typography>
+                {hideAmounts ? (
+                  <p
+                    className="font-bold truncate"
+                    style={{
+                      fontFamily: 'var(--token-semantic-typography-numeric-family)',
+                      fontSize: 'var(--token-primitive-font-size-lg)',
+                      color: 'var(--token-semantic-colors-balance-i-owe-text)',
+                    }}
+                  >
+                    ••••
+                  </p>
+                ) : (
+                  <AmountDisplay
+                    amount={totalOwed}
+                    currency={currency}
+                    size="md"
+                    variant="negative"
+                    className="block truncate"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Right: Owed to You */}
+            <div
+              className="flex items-center gap-2.5 border-l p-3 min-w-0"
               style={{
-                width: 'var(--token-primitive-spacing-2-5)',
-                height: 'var(--token-primitive-spacing-2-5)',
-                backgroundColor: 'var(--token-semantic-colors-balance-owed-to-me)',
+                borderColor: 'var(--token-semantic-colors-border-subtle)',
               }}
-            />
-            <div className="min-w-0">
-              <Typography variant="overline" color="textSecondary" truncate>
-                OWED TO YOU
-              </Typography>
-              <AmountDisplay
-                amount={totalLent}
-                currency={currency}
-                size="md"
-                variant="positive"
-                className="block truncate"
-              />
+            >
+              <div
+                aria-hidden="true"
+                className="inline-flex shrink-0 items-center justify-center rounded-full border"
+                style={{
+                  width: 'var(--token-semantic-sizes-control-sm)',
+                  height: 'var(--token-semantic-sizes-control-sm)',
+                  backgroundColor:
+                    'var(--token-semantic-colors-balance-owed-to-me-background)',
+                  borderColor:
+                    'color-mix(in oklab, var(--token-semantic-colors-balance-owed-to-me) 32%, transparent)',
+                  color: 'var(--token-semantic-colors-balance-owed-to-me-text)',
+                }}
+              >
+                <AppIcon name="wallet" size={16} />
+              </div>
+              <div className="min-w-0">
+                <Typography variant="caption" color="textSecondary" truncate>
+                  Owed to You
+                </Typography>
+                {hideAmounts ? (
+                  <p
+                    className="font-bold truncate"
+                    style={{
+                      fontFamily: 'var(--token-semantic-typography-numeric-family)',
+                      fontSize: 'var(--token-primitive-font-size-lg)',
+                      color: 'var(--token-semantic-colors-balance-owed-to-me-text)',
+                    }}
+                  >
+                    ••••
+                  </p>
+                ) : (
+                  <AmountDisplay
+                    amount={totalLent}
+                    currency={currency}
+                    size="md"
+                    variant="positive"
+                    className="block truncate"
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
 
-        <div
-          className="mt-3 flex items-center justify-between border-t pt-2 text-xs"
-          style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-        >
-          <button
-            type="button"
-            onClick={onPressExplain || (() => setShowCalculationModal(true))}
-            className="inline-flex items-center gap-1.5 font-semibold cursor-pointer"
-            style={{ color: 'var(--token-semantic-colors-text-link)' }}
+          {/* Footer: Calculation explainer */}
+          <div
+            className="flex items-center justify-between gap-2 border-t pt-2.5 text-xs"
+            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
           >
-            <AppIcon name="help-circle" size={14} />
-            <span>How was this calculated?</span>
-          </button>
-          <span
-            className="text-xs font-mono"
-            style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
-          >
-            Min-Cash-Flow Alg
-          </span>
+            <button
+              type="button"
+              onClick={onPressExplain || (() => setShowCalculationModal(true))}
+              className="inline-flex items-center gap-1.5 font-semibold cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 rounded-md"
+              style={{
+                color: 'var(--token-semantic-colors-text-link)',
+                outlineColor: 'var(--token-semantic-colors-focus-ring)',
+              }}
+            >
+              <AppIcon name="help-circle" size={14} />
+              <span>How was this calculated?</span>
+            </button>
+            <span
+              className="text-xs font-mono shrink-0"
+              style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+            >
+              Min-Cash-Flow Alg
+            </span>
+          </div>
         </div>
       </GlassCard>
 

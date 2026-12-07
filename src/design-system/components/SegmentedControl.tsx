@@ -43,12 +43,24 @@ function TabRail<K extends string>({
   className = '',
   stretch,
 }: TabRailProps<K>) {
+  const listRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
+    const container = listRef.current;
     const activeEl = tabRefs.current[String(activeKey)];
-    if (activeEl && typeof activeEl.scrollIntoView === 'function') {
-      activeEl.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!container || !activeEl) return;
+    if (container.scrollWidth <= container.clientWidth) return;
+
+    const elLeft = activeEl.offsetLeft;
+    const elRight = elLeft + activeEl.offsetWidth;
+    const viewLeft = container.scrollLeft;
+    const viewRight = viewLeft + container.clientWidth;
+
+    if (elLeft < viewLeft) {
+      container.scrollLeft = elLeft;
+    } else if (elRight > viewRight) {
+      container.scrollLeft = elRight - container.clientWidth;
     }
   }, [activeKey]);
 
@@ -92,6 +104,7 @@ function TabRail<K extends string>({
 
   return (
     <div
+      ref={listRef}
       role="tablist"
       aria-label={ariaLabel}
       className={`flex max-w-full items-center overflow-x-auto border scrollbar-none ${compact ? 'segmented-tabs-compact gap-0.5 p-0.5' : isNeutral ? 'gap-1 p-1' : 'gap-1 p-1.5'} ${isNeutral ? 'rounded-full' : 'rounded-2xl'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
@@ -107,9 +120,9 @@ function TabRail<K extends string>({
             ? `color-mix(in srgb, ${activeTabAccent} 4%, var(--token-semantic-colors-surface-sunken))`
             : 'var(--token-semantic-colors-surface-sunken)',
         boxShadow: isNeutral
-          ? 'inset 0 1px 0 rgba(255,255,255,0.9), var(--token-semantic-shadows-card)'
+          ? 'var(--token-semantic-shadows-card)'
           : activeTabAccent
-            ? `0 2px 8px color-mix(in srgb, ${activeTabAccent} 10%, transparent), var(--token-semantic-shadows-card)`
+            ? `0 2px 8px color-mix(in oklab, ${activeTabAccent} 12%, transparent), var(--token-semantic-shadows-card)`
             : 'var(--token-semantic-shadows-card)',
       }}
     >
@@ -117,7 +130,7 @@ function TabRail<K extends string>({
         const isActive = tab.key === activeKey;
         const activeColor =
           appearance === 'neutral'
-            ? '#111111'
+            ? 'var(--token-semantic-colors-surface-inverse)'
             : appearance === 'colorful'
               ? tab.accentColor || activeTabAccent
               : 'var(--token-semantic-colors-interaction-primary-default)';
@@ -144,7 +157,7 @@ function TabRail<K extends string>({
                 : 'transparent',
               color: isActive
                 ? isNeutral
-                  ? '#ffffff'
+                  ? 'var(--token-semantic-colors-text-on-fixed-dark)'
                   : 'var(--token-semantic-colors-interaction-on-primary)'
                 : 'var(--token-semantic-colors-text-secondary)',
               fontSize:
@@ -153,9 +166,7 @@ function TabRail<K extends string>({
                   : 'var(--token-primitive-font-size-xs)',
               outlineColor: 'var(--token-semantic-colors-focus-ring)',
               boxShadow: isActive
-                ? isNeutral
-                  ? '0 1px 3px rgba(0,0,0,0.2)'
-                  : 'var(--token-semantic-shadows-raised)'
+                ? 'var(--token-semantic-shadows-raised)'
                 : undefined,
             }}
           >
@@ -166,10 +177,12 @@ function TabRail<K extends string>({
                 className="rounded-full px-1.5 py-0.5 text-[10px] leading-none"
                 style={{
                   backgroundColor: isActive
-                    ? 'rgba(255, 255, 255, 0.18)'
+                    ? 'color-mix(in oklab, var(--token-semantic-colors-interaction-on-primary) 16%, transparent)'
                     : 'var(--token-semantic-colors-surface-overlay)',
                   color: isActive
-                    ? '#ffffff'
+                    ? isNeutral
+                      ? 'var(--token-semantic-colors-text-on-fixed-dark)'
+                      : 'var(--token-semantic-colors-interaction-on-primary)'
                     : 'var(--token-semantic-colors-text-tertiary)',
                   fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
                 }}

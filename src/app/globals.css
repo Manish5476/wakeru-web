@@ -183,9 +183,11 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-h1, h2, h3 { text-wrap: balance; }
-p, li { text-wrap: pretty; }
-:where(a, code) { overflow-wrap: anywhere; }
+@layer base {
+  h1, h2, h3 { text-wrap: balance; }
+  p, li { text-wrap: pretty; }
+  :where(a, code) { overflow-wrap: anywhere; }
+}
 
 [data-density="compact"] main h1 {
   font-size: var(--token-semantic-typography-heading-sm-size);
