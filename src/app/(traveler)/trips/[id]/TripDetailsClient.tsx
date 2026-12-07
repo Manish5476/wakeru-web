@@ -36,14 +36,13 @@ import { showToast } from '@/stores/toast.store';
 import type { IChecklistItem, IItineraryDay } from '@/types/travelPlan.types';
 import { TripItineraryTimeline } from './TripItineraryTimeline';
 import { TripExpenseTimeline } from './TripExpenseTimeline';
+import { TripOverviewDashboard } from './TripOverviewDashboard';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
-import { ExpenseCard } from '@/design-system/components/ExpenseCard';
 import {
   EmptyState,
-  ProgressBar,
   RetryErrorState,
   Skeleton,
 } from '@/design-system/components/Feedback';
@@ -143,8 +142,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
   }
 
   const baseCurrency = trip.baseCurrency || 'INR';
-  const totalSpent = trip.totalSpentBase ?? 0;
-  const totalBudget = trip.totalBudget ?? trip.budget ?? 0;
   const inviteCodeStr =
     typeof trip.inviteCode === 'string'
       ? trip.inviteCode
@@ -376,149 +373,100 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
 
       {activeTab === 'Overview' ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <Card variant="outlined" padding="md">
-              <Typography variant="caption" color="textTertiary">
-                TOTAL SPENT
-              </Typography>
-              <Typography variant="h3" weight="bold" color="textPrimary">
-                {formatCurrency(totalSpent, baseCurrency)}
-              </Typography>
-            </Card>
-            <Card variant="outlined" padding="md">
-              <Typography variant="caption" color="textTertiary">
-                BUDGET
-              </Typography>
-              <Typography variant="h3" weight="bold" color="textPrimary">
-                {totalBudget > 0
-                  ? formatCurrency(totalBudget, baseCurrency)
-                  : 'No Limit'}
-              </Typography>
-            </Card>
-            <Card variant="outlined" padding="md">
-              <Typography variant="caption" color="textTertiary">
-                STOPS
-              </Typography>
-              <Typography variant="h3" weight="bold" color="textPrimary">
-                {stops.length}
-              </Typography>
-            </Card>
-            <Card variant="outlined" padding="md">
-              <Typography variant="caption" color="textTertiary">
-                CREW MEMBERS
-              </Typography>
-              <Typography variant="h3" weight="bold" color="textPrimary">
-                {members.length}
-              </Typography>
-            </Card>
-          </div>
+          <TripOverviewDashboard
+            tripId={tripId}
+            trip={trip}
+            expenses={expenses}
+            members={members}
+            onExpenseClick={(expense) =>
+              router.push(`/expenses/${expense._id || expense.id}`)
+            }
+            onAddExpense={() => router.push(`/trips/${tripId}/expenses/add`)}
+            onViewAllExpenses={() => router.push(`/trips/${tripId}/expenses`)}
+          />
 
-          {totalBudget > 0 ? (
-            <GlassCard padding="md" className="space-y-2">
-              <Typography variant="bodySm" weight="semibold" color="textPrimary">
-                Budget Utilization
-              </Typography>
-              <ProgressBar
-                progress={totalSpent / totalBudget}
-                showLabel
-                variant={totalSpent > totalBudget ? 'danger' : 'accent'}
+          <GlassCard
+            variant="subtle"
+            padding="lg"
+            className="space-y-4 border"
+            style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Your route
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  {stops.length} destination{stops.length === 1 ? '' : 's'} · {members.length} crew member{members.length === 1 ? '' : 's'}
+                </Typography>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push(`/trips/${tripId}/stops/add`)}
+                leftIcon={<AppIcon name="plus" size={15} />}
+              >
+                Add stop
+              </Button>
+            </div>
+            {stops.length === 0 ? (
+              <EmptyState
+                icon="map-pin"
+                title="No destinations yet"
+                description="Add a stop to start mapping your route and local budgets."
+                actionLabel="Add first stop"
+                onAction={() => router.push(`/trips/${tripId}/stops/add`)}
               />
-            </GlassCard>
-          ) : null}
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <GlassCard padding="lg" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Typography variant="subtitle" weight="bold" color="textPrimary">
-                  Recent Expenses
-                </Typography>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => router.push(`/trips/${tripId}/expenses`)}
-                >
-                  View All
-                </Button>
-              </div>
-              {expenses.length === 0 ? (
-                <EmptyState
-                  icon="receipt"
-                  title="No expenses logged yet"
-                  description="Record shared costs and let TripSplit handle conversions."
-                  actionLabel="Add Expense"
-                  onAction={() => router.push(`/trips/${tripId}/expenses/add`)}
-                />
-              ) : (
-                <div className="space-y-2.5">
-                  {expenses.slice(0, 4).map((exp) => (
-                    <ExpenseCard
-                      key={exp._id || exp.id}
-                      expense={exp}
-                      onClick={() =>
-                        router.push(`/expenses/${exp._id || exp.id}`)
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-            </GlassCard>
-
-            <GlassCard padding="lg" className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Typography variant="subtitle" weight="bold" color="textPrimary">
-                  Destination Stops
-                </Typography>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => router.push(`/trips/${tripId}/stops/add`)}
-                >
-                  Add Stop
-                </Button>
-              </div>
-              {stops.length === 0 ? (
-                <EmptyState
-                  icon="map-pin"
-                  title="No itinerary stops yet"
-                  description="Pin cities and hotels to track regional budgets and FX rates."
-                  actionLabel="Add First Stop"
-                  onAction={() => router.push(`/trips/${tripId}/stops/add`)}
-                />
-              ) : (
-                <div className="space-y-2.5">
-                  {stops.slice(0, 4).map((stop) => (
-                    <Card
-                      key={stop._id || stop.id}
-                      variant="outlined"
-                      padding="sm"
-                      interactive
-                      onPress={() =>
-                        router.push(
-                          `/trips/${tripId}/stops/${stop._id || stop.id}`,
-                        )
-                      }
-                      className="flex items-center justify-between gap-2"
+            ) : (
+              <div className="flex gap-3 overflow-x-auto pb-1">
+                {stops.map((stop, index) => (
+                  <button
+                    key={stop._id || stop.id || index}
+                    type="button"
+                    onClick={() =>
+                      router.push(
+                        `/trips/${tripId}/stops/${stop._id || stop.id}`,
+                      )
+                    }
+                    className="flex min-w-[210px] flex-1 items-center gap-3 rounded-2xl border p-3 text-left transition-transform hover:-translate-y-0.5"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-border-subtle)',
+                      backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                    }}
+                  >
+                    <span
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-lg"
+                      style={{
+                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                      }}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-lg">{stop.emoji || '📍'}</span>
-                        <div className="min-w-0">
-                          <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
-                            {stop.name}
-                          </Typography>
-                          <Typography variant="caption" color="textSecondary">
-                            {stop.currency || baseCurrency}
-                          </Typography>
-                        </div>
-                      </div>
-                      <Typography variant="bodySm" weight="bold" color="textPrimary">
-                        {formatCurrency(stop.totalSpentBase ?? 0, baseCurrency)}
-                      </Typography>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </GlassCard>
-          </div>
+                      {stop.emoji || '📍'}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span
+                        className="block truncate text-sm font-bold"
+                        style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                      >
+                        {index + 1}. {stop.city || stop.name}
+                      </span>
+                      <span
+                        className="block truncate text-xs"
+                        style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                      >
+                        {stop.country || stop.currency || baseCurrency}
+                      </span>
+                    </span>
+                    <span
+                      className="shrink-0 text-xs font-bold"
+                      style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                    >
+                      {formatCurrency(stop.totalSpentBase ?? 0, baseCurrency)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </GlassCard>
         </div>
       ) : null}
 
