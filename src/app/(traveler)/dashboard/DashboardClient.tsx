@@ -197,8 +197,8 @@ export function DashboardClient() {
   const tripsToDisplay = activeTrips.length > 0 ? activeTrips : recentlyCompleted;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-1">
           <Typography variant="caption" color="textTertiary" weight="semibold">
             {greeting.text}
@@ -259,65 +259,63 @@ export function DashboardClient() {
       ) : (
         <>
           {pendingActions.length > 0 ? (
-            <GlassCard padding="md">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {pendingActions.map((action, i) => {
-                  const isUrgent = action.priority === 'urgent';
-                  const targetRoute =
-                    action.actionType === 'view_analytics'
-                      ? '/analytics'
-                      : action.actionType === 'view_you_owe'
-                        ? '/settlements?tab=payable'
-                        : '/settlements';
-                  return (
-                    <button
-                      key={`${action.actionType}-${i}`}
-                      type="button"
-                      onClick={() => router.push(targetRoute)}
-                      className="flex items-center gap-3 rounded-xl border p-3 text-left transition-opacity hover:opacity-90 cursor-pointer"
+            <div className="flex flex-wrap gap-2">
+              {pendingActions.map((action, i) => {
+                const isUrgent = action.priority === 'urgent';
+                const targetRoute =
+                  action.actionType === 'view_analytics'
+                    ? '/analytics'
+                    : action.actionType === 'view_you_owe'
+                      ? '/settlements?tab=payable'
+                      : '/settlements';
+                return (
+                  <button
+                    key={`${action.actionType}-${i}`}
+                    type="button"
+                    onClick={() => router.push(targetRoute)}
+                    className="flex w-full max-w-full items-center gap-2.5 rounded-xl border p-2.5 text-left transition-opacity hover:opacity-90 sm:w-fit sm:max-w-lg"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-surface-elevated)',
+                      borderColor: 'var(--token-semantic-colors-border-default)',
+                    }}
+                  >
+                    <div
+                      className="inline-flex shrink-0 items-center justify-center rounded-lg p-2"
                       style={{
-                        backgroundColor: 'var(--token-semantic-colors-surface-elevated)',
-                        borderColor: 'var(--token-semantic-colors-border-default)',
+                        backgroundColor: isUrgent
+                          ? 'var(--token-semantic-colors-feedback-error-background)'
+                          : 'var(--token-semantic-colors-feedback-warning-background)',
+                        color: isUrgent
+                          ? 'var(--token-semantic-colors-feedback-danger)'
+                          : 'var(--token-semantic-colors-feedback-warning)',
                       }}
                     >
-                      <div
-                        className="inline-flex items-center justify-center rounded-lg p-2 shrink-0"
-                        style={{
-                          backgroundColor: isUrgent
-                            ? 'var(--token-semantic-colors-feedback-error-background)'
-                            : 'var(--token-semantic-colors-feedback-warning-background)',
-                          color: isUrgent
-                            ? 'var(--token-semantic-colors-feedback-danger)'
-                            : 'var(--token-semantic-colors-feedback-warning)',
-                        }}
-                      >
-                        <AppIcon
-                          name={isUrgent ? 'triangle-alert' : 'bell'}
-                          size={16}
-                        />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
-                          {action.title}
-                        </Typography>
-                        <Typography variant="caption" color="textSecondary" truncate>
-                          {action.message}
-                        </Typography>
-                      </div>
-                      {action.count && action.count > 0 ? (
-                        <Badge
-                          variant={isUrgent ? 'danger' : 'warning'}
-                          label={String(action.count)}
-                        />
-                      ) : null}
-                    </button>
-                  );
-                })}
-              </div>
-            </GlassCard>
+                      <AppIcon
+                        name={isUrgent ? 'triangle-alert' : 'bell'}
+                        size={16}
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                        {action.title}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary" truncate>
+                        {action.message}
+                      </Typography>
+                    </div>
+                    {action.count && action.count > 0 ? (
+                      <Badge
+                        variant={isUrgent ? 'danger' : 'warning'}
+                        label={String(action.count)}
+                      />
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
           ) : null}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <ExecutiveBalanceCard
                 netBalance={netBalance}
@@ -329,24 +327,24 @@ export function DashboardClient() {
               />
             </div>
 
-            <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-5">
               {QUICK_ACTION_CONFIG.map((action) => (
                 <Card
                   key={action.id}
-                  variant="outlined"
-                  padding="md"
+                  variant="soft"
+                  padding="sm"
                   interactive
                   onPress={() => router.push(action.route)}
                   className="flex items-center gap-3"
                 >
                   <div
-                    className="inline-flex items-center justify-center rounded-xl p-2.5 shrink-0"
+                    className="inline-flex shrink-0 items-center justify-center rounded-xl p-2"
                     style={{
                       backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
                       color: 'var(--token-semantic-colors-interaction-primary-default)',
                     }}
                   >
-                    <AppIcon name={action.icon} size={18} />
+                    <AppIcon name={action.icon} size={16} />
                   </div>
                   <div className="min-w-0">
                     <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
@@ -382,7 +380,7 @@ export function DashboardClient() {
                 </Button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {tripsToDisplay.slice(0, 6).map((trip) => {
                   const id = trip.tripId || trip._id || trip.id;
                   const coverUrl = getTripCoverImage(trip);
@@ -400,7 +398,7 @@ export function DashboardClient() {
                       onPress={() => id && router.push(`/trips/${id}`)}
                       className="overflow-hidden"
                     >
-                      <div className="relative h-36 w-full overflow-hidden">
+                      <div className="relative h-28 w-full overflow-hidden">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={coverUrl}
@@ -421,7 +419,7 @@ export function DashboardClient() {
                         </div>
                       </div>
 
-                      <div className="p-4 space-y-3">
+                      <div className="space-y-2 p-3">
                         <div>
                           <Typography variant="subtitle" weight="bold" color="textPrimary" truncate>
                             {trip.title}
@@ -434,7 +432,7 @@ export function DashboardClient() {
                         </div>
 
                         <div
-                          className="flex items-center justify-between pt-2 border-t"
+                          className="flex items-center justify-between border-t pt-1.5"
                           style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
                         >
                           <div>
@@ -468,20 +466,20 @@ export function DashboardClient() {
           ) : null}
 
           <GlassCard
-            padding="md"
+            padding="sm"
             pressable
             onPress={() => router.push('/discover')}
           >
             <div className="flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex min-w-0 items-center gap-2.5">
                 <div
-                  className="inline-flex items-center justify-center rounded-xl p-2.5 shrink-0"
+                  className="inline-flex shrink-0 items-center justify-center rounded-xl p-2"
                   style={{
                     backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
                     color: 'var(--token-semantic-colors-interaction-primary-default)',
                   }}
                 >
-                  <AppIcon name="compass" size={20} />
+                  <AppIcon name="compass" size={18} />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
@@ -505,7 +503,7 @@ export function DashboardClient() {
             </div>
           </GlassCard>
 
-          <section className="space-y-4">
+          <section className="space-y-3">
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <Typography variant="h3" weight="bold" color="textPrimary">
@@ -529,6 +527,7 @@ export function DashboardClient() {
                 activeKey={dashboardTab}
                 onChange={setDashboardTab}
                 size="sm"
+                compact
                 appearance="neutral"
                 ariaLabel="Dashboard sections"
               />
@@ -537,7 +536,7 @@ export function DashboardClient() {
             {dashboardTab === 'spending' ? (
               <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7">
-                  <GlassCard padding="lg" className="h-full space-y-4">
+                  <GlassCard padding="md" className="h-full space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <Typography variant="subtitle" weight="bold" color="textPrimary">
                         Monthly Spending Trend
@@ -561,7 +560,7 @@ export function DashboardClient() {
                           color:
                             'var(--token-semantic-colors-interaction-primary-default)',
                         }))}
-                        height={180}
+                        height={150}
                       />
                     ) : (
                       <EmptyState
@@ -576,7 +575,7 @@ export function DashboardClient() {
                 </div>
 
                 <div className="space-y-5 lg:col-span-5">
-                  <Card variant="outlined" padding="lg" className="space-y-4">
+                  <Card variant="soft" padding="md" className="space-y-3">
                     <Typography variant="subtitle" weight="bold" color="textPrimary">
                       Spending Breakdown
                     </Typography>

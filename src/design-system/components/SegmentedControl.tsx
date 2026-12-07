@@ -76,7 +76,9 @@ function TabRail<K extends string>({
   };
 
   const minHeight =
-    size === 'lg'
+    compact
+      ? 'var(--token-semantic-sizes-control-sm)'
+      : size === 'lg'
       ? 'var(--token-semantic-sizes-control-lg)'
       : size === 'sm'
         ? 'var(--token-semantic-sizes-control-md)'
@@ -92,7 +94,7 @@ function TabRail<K extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={`flex max-w-full items-center overflow-x-auto border scrollbar-none ${compact ? 'gap-0.5 p-1' : isNeutral ? 'gap-1 p-1' : 'gap-1 p-1.5'} ${isNeutral ? 'rounded-full' : 'rounded-2xl'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
+      className={`flex max-w-full items-center overflow-x-auto border scrollbar-none ${compact ? 'segmented-tabs-compact gap-0.5 p-0.5' : isNeutral ? 'gap-1 p-1' : 'gap-1 p-1.5'} ${isNeutral ? 'rounded-full' : 'rounded-2xl'} ${stretch ? 'w-full' : 'w-fit'} ${className}`}
       style={{
         borderColor: isNeutral
           ? 'var(--token-semantic-colors-border-default)'
@@ -131,7 +133,7 @@ function TabRail<K extends string>({
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={(event) => handleKeyDown(event, index)}
-            className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap border font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 ${compact ? 'gap-1 px-2' : 'gap-2 px-3'} ${isNeutral ? 'rounded-full' : 'rounded-xl'} ${stretch ? 'flex-1' : ''} ${isActive ? 'shadow-sm' : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'}`}
+            className={`inline-flex shrink-0 items-center justify-center whitespace-nowrap border font-semibold transition-all duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 ${compact ? 'gap-1 px-1.5' : 'gap-2 px-3'} ${isNeutral ? 'rounded-full' : 'rounded-xl'} ${stretch ? 'flex-1' : ''} ${isActive ? 'shadow-sm' : 'hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'}`}
             style={{
               minHeight,
               borderColor: isActive
@@ -157,7 +159,7 @@ function TabRail<K extends string>({
                 : undefined,
             }}
           >
-            {tab.icon ? <AppIcon name={tab.icon} size={compact ? 13 : 15} /> : null}
+            {tab.icon ? <AppIcon name={tab.icon} size={compact ? 12 : 15} /> : null}
             <span>{tab.label}</span>
             {tab.count !== undefined ? (
               <span
