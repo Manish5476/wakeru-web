@@ -527,8 +527,7 @@ export function DashboardClient() {
                 activeKey={dashboardTab}
                 onChange={setDashboardTab}
                 size="sm"
-                compact
-                appearance="neutral"
+                appearance="primary"
                 ariaLabel="Dashboard sections"
               />
             </div>
