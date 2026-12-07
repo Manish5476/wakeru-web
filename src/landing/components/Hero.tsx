@@ -190,7 +190,7 @@ export default function Hero() {
               <div className="mt-6 flex flex-wrap items-center gap-3.5">
                 <a
                   href="#get-started"
-                  className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 text-[0.92rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_14px_38px_-10px_rgb(255_90_54/0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+                  className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 text-[0.92rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_14px_38px_-10px_var(--landing-primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
                 >
                   Create Your Trip
                   <IconArrow size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
@@ -561,7 +561,7 @@ function ExpenseChip({ e }: { e: { icon: string; title: string; amt: number; by:
 //               <div className="mt-8 flex flex-wrap items-center gap-4">
 //                 <a
 //                   href="#get-started"
-//                   className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-7 py-4 font-bold text-paper transition-all duration-300 hover:-translate-y-0.5 shadow-[0_16px_44px_-12px_rgb(255_90_54/0.75)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sun"
+//                   className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-7 py-4 font-bold text-paper transition-all duration-300 hover:-translate-y-0.5 shadow-[0_16px_44px_-12px_var(--landing-primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sun"
 //                 >
 //                   Create Your Trip
 //                   <IconArrow size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />

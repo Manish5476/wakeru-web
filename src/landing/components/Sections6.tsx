@@ -83,7 +83,7 @@ export function HowItWorks() {
         <div className="relative mt-16">
           {/* route line */}
           <svg className="absolute left-0 right-0 top-[26px] w-full h-10 hidden md:block" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden>
-            <path d="M20 20 C 200 -10, 400 50, 600 20 S 1000 -10, 1180 20" fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeDasharray="8 9" className="anim-dash" strokeLinecap="round" opacity="0.65" />
+            <path d="M20 20 C 200 -10, 400 50, 600 20 S 1000 -10, 1180 20" fill="none" stroke="var(--landing-primary)" strokeWidth="2.5" strokeDasharray="8 9" className="anim-dash" strokeLinecap="round" opacity="0.65" />
             <g style={{ animation: "planePulse 2.4s ease-in-out infinite" }}>
               <path d="M1150 12 l26 8 -26 8 6 -8z" fill="#FFB350" transform="rotate(4 1160 20)" />
             </g>
@@ -93,7 +93,7 @@ export function HowItWorks() {
             {STEPS.map((s, i) => (
               <Reveal key={s.n} delay={i * 140}>
                 <li className="group relative h-full rounded-[1.4rem] border border-ink/10 bg-paper p-6 pt-8 transition-all duration-500 hover:border-coral/45 hover:-translate-y-2 hover:shadow-card">
-                  <span className="absolute -top-5 left-6 grid place-items-center h-11 w-11 rounded-full bg-coral text-ink font-mono font-semibold text-[13px] shadow-[0_10px_26px_-8px_rgb(255_90_54/0.8)] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
+                  <span className="absolute -top-5 left-6 grid place-items-center h-11 w-11 rounded-full bg-coral text-ink font-mono font-semibold text-[13px] shadow-[0_10px_26px_-8px_var(--landing-primary-shadow)] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
                     {s.n}
                   </span>
                   <span className="text-[1.7rem]">{s.icon}</span>
@@ -174,9 +174,9 @@ function PhoneScreen({ screen }: { screen: (typeof SCREENS)[number] }) {
           <p className="font-display font-bold text-[15px] text-ink">Route · Day 3</p>
           <div className="mt-3 flex-1 rounded-xl bg-[#123a5c] border border-ink/10 relative overflow-hidden min-h-[150px]">
             <svg viewBox="0 0 200 150" className="absolute inset-0 w-full h-full">
-              <path d="M20 120 C 60 90, 90 110, 120 70 S 170 40, 185 25" fill="none" stroke="#FF5A36" strokeWidth="2.5" strokeDasharray="6 6" className="anim-dash" strokeLinecap="round" />
+              <path d="M20 120 C 60 90, 90 110, 120 70 S 170 40, 185 25" fill="none" stroke="var(--landing-primary)" strokeWidth="2.5" strokeDasharray="6 6" className="anim-dash" strokeLinecap="round" />
               {[[20, 120], [120, 70], [185, 25]].map(([x, y], i) => (
-                <circle key={i} cx={x} cy={y} r="5" fill="#fcf8ee" stroke="#FF5A36" strokeWidth="2.5" />
+                <circle key={i} cx={x} cy={y} r="5" fill="#fcf8ee" stroke="var(--landing-primary)" strokeWidth="2.5" />
               ))}
             </svg>
             <span className="absolute bottom-2 left-2 rounded-md bg-cream px-2 py-1 font-mono text-[8px] text-ink/65">📍 Baga → Anjuna</span>

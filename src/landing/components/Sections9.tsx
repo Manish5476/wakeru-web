@@ -71,7 +71,7 @@ export function AIReceipt() {
               {/* receipt card */}
               <div className="relative rounded-[1.3rem] bg-paper border border-ink/10 p-5 shadow-card rotate-[-1deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
                 {scanning && (
-                  <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_rgb(255_90_54/0.7)]" style={{ animation: "scanline 1.4s ease-in-out infinite" }} aria-hidden />
+                  <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_var(--landing-primary-shadow)]" style={{ animation: "scanline 1.4s ease-in-out infinite" }} aria-hidden />
                 )}
                 <p className="text-center font-mono font-semibold text-[12px] tracking-[0.12em]">THE PALM GROVE</p>
                 <p className="text-center font-mono text-[9.5px] text-ink/50 mt-0.5">BAGA BEACH · GOA · GSTIN 30AAK···</p>
@@ -130,7 +130,7 @@ export function AIReceipt() {
 
               <button
                 onClick={startScan}
-                className="w-full rounded-xl bg-coral hover:bg-coral2 text-ink font-bold py-3.5 transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_28px_-10px_rgb(255_90_54/0.7)] flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-coral hover:bg-coral2 text-ink font-bold py-3.5 transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_28px_-10px_var(--landing-primary-shadow)] flex items-center justify-center gap-2"
               >
                 <IconCamera size={16} /> {scanning ? "Scanning…" : "Scan Receipt"}
               </button>
@@ -465,7 +465,7 @@ export function MultiCurrency() {
               {/* category breakdown */}
               <div className="space-y-3">
                 {[
-                  { cat: "Accommodation", pct: 42, color: "#FF5A36" },
+                  { cat: "Accommodation", pct: 42, color: "var(--landing-primary)" },
                   { cat: "Food", pct: 24, color: "#FFB350" },
                   { cat: "Transport", pct: 18, color: "#6AB9E9" },
                   { cat: "Activities", pct: 11, color: "#35C98E" },

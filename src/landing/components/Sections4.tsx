@@ -88,7 +88,7 @@ export function MapSection() {
                 <polyline
                   points={STOPS.map((p) => `${p.x},${p.y}`).join(" ")}
                   fill="none"
-                  stroke="#FF5A36"
+                  stroke="var(--landing-primary)"
                   strokeWidth="3.5"
                   strokeDasharray="9 9"
                   strokeLinecap="round"
@@ -98,9 +98,9 @@ export function MapSection() {
                 {/* stops */}
                 {STOPS.map((p, i) => (
                   <g key={p.id} onClick={() => setSel(i)} className="cursor-pointer" role="button" aria-label={`Select ${p.name}`}>
-                    {i === sel && <circle cx={p.x} cy={p.y} r="20" fill="#FF5A36" opacity="0.25" style={{ animation: "pingSoft 2s ease-out infinite" }} />}
-                    <circle cx={p.x} cy={p.y} r={i === sel ? 15 : 12} fill={i === sel ? "#FF5A36" : "#fcf8ee"} stroke={i === sel ? "#fcf8ee" : "#FF5A36"} strokeWidth="3" className="transition-all duration-300" />
-                    <text x={p.x} y={p.y + 4.5} textAnchor="middle" fontSize="12" fontWeight="700" fontFamily="IBM Plex Mono" fill={i === sel ? "#fcf8ee" : "#FF5A36"}>
+                    {i === sel && <circle cx={p.x} cy={p.y} r="20" fill="var(--landing-primary)" opacity="0.25" style={{ animation: "pingSoft 2s ease-out infinite" }} />}
+                    <circle cx={p.x} cy={p.y} r={i === sel ? 15 : 12} fill={i === sel ? "var(--landing-primary)" : "#fcf8ee"} stroke={i === sel ? "#fcf8ee" : "var(--landing-primary)"} strokeWidth="3" className="transition-all duration-300" />
+                    <text x={p.x} y={p.y + 4.5} textAnchor="middle" fontSize="12" fontWeight="700" fontFamily="IBM Plex Mono" fill={i === sel ? "#fcf8ee" : "var(--landing-primary)"}>
                       {p.n}
                     </text>
                     <text x={p.x + (p.x < 250 ? 22 : -22)} y={p.y + 4} textAnchor={p.x < 250 ? "start" : "end"} fontSize="12.5" fontWeight="600" fontFamily="Instrument Sans" fill={i === sel ? "#fcf8ee" : "#f5edde"} opacity={i === sel ? 1 : 0.85}>

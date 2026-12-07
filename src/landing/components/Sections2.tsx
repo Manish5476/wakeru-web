@@ -273,7 +273,7 @@ export function Splitter() {
                       key={p}
                       onClick={() => setPayer(p)}
                       className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[0.8rem] font-semibold transition-all duration-300 ${
-                        payer === p ? "bg-coral text-ink shadow-[0_8px_20px_-8px_rgb(255_90_54/0.8)]" : "bg-paper border border-ink/10 text-ink/65 hover:border-ink/10"
+                        payer === p ? "bg-coral text-ink shadow-[0_8px_20px_-8px_var(--landing-primary-shadow)]" : "bg-paper border border-ink/10 text-ink/65 hover:border-ink/10"
                       }`}
                     >
                       <Avatar name={p} size={18} /> {p}
@@ -383,7 +383,7 @@ export function Splitter() {
                             className="h-full rounded-full transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
                             style={{
                               width: `${amount ? ((shares[p] ?? 0) / amount) * 100 : 0}%`,
-                              background: p === payer ? "linear-gradient(90deg,#FFB350,#FF5A36)" : "linear-gradient(90deg,#35C98E,#6AB9E9)",
+                              background: p === payer ? "linear-gradient(90deg,#FFB350,var(--landing-primary))" : "linear-gradient(90deg,#35C98E,#6AB9E9)",
                             }}
                           />
                         </div>
@@ -791,7 +791,7 @@ export function Timeline() {
 //                       key={p}
 //                       onClick={() => setPayer(p)}
 //                       className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[0.82rem] font-semibold transition-all duration-300 ${
-//                         payer === p ? "bg-coral text-paper shadow-[0_8px_20px_-8px_rgb(255_90_54/0.8)]" : "bg-ink border border-cream/12 text-cream/65 hover:border-cream/40"
+//                         payer === p ? "bg-coral text-paper shadow-[0_8px_20px_-8px_var(--landing-primary-shadow)]" : "bg-ink border border-cream/12 text-cream/65 hover:border-cream/40"
 //                       }`}
 //                     >
 //                       <Avatar name={p} size={20} /> {p}
@@ -900,7 +900,7 @@ export function Timeline() {
 //                           className="h-full rounded-full transition-[width] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]"
 //                           style={{
 //                             width: `${amount ? ((shares[p] ?? 0) / amount) * 100 : 0}%`,
-//                             background: p === payer ? "linear-gradient(90deg,#FFB350,#FF5A36)" : "linear-gradient(90deg,#35C98E,#6AB9E9)",
+//                             background: p === payer ? "linear-gradient(90deg,#FFB350,var(--landing-primary))" : "linear-gradient(90deg,#35C98E,#6AB9E9)",
 //                           }}
 //                         />
 //                       </div>

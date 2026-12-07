@@ -5,7 +5,7 @@ import { IconArrow, IconCheck, IconCamera, IconWallet, IconReceipt, IconSpark } 
 
 /* ================= FINANCE ================= */
 const CATS = [
-  { name: "Accommodation", pct: 42, color: "#FF5A36", amt: 28740 },
+  { name: "Accommodation", pct: 42, color: "var(--landing-primary)", amt: 28740 },
   { name: "Food", pct: 24, color: "#FFB350", amt: 16420 },
   { name: "Transport", pct: 18, color: "#6AB9E9", amt: 12315 },
   { name: "Activities", pct: 11, color: "#35C98E", amt: 7527 },
@@ -349,7 +349,7 @@ export function Receipts() {
               <div className="relative rounded-lg bg-paper text-ink px-6 pt-7 pb-9 shadow-card rotate-[-2deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
                 <div className="absolute inset-x-0 top-0 h-3" style={{ background: "radial-gradient(circle at 8px -2px, #0c1420 5px, transparent 5.5px)", backgroundSize: "16px 12px" }} aria-hidden />
                 {phase === "scan" && (
-                  <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_rgb(255_90_54/0.7)]" style={{ animation: "scanline 1.7s ease-in-out infinite" }} aria-hidden />
+                  <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_var(--landing-primary-shadow)]" style={{ animation: "scanline 1.7s ease-in-out infinite" }} aria-hidden />
                 )}
                 <p className="text-center font-mono font-semibold text-[13px] tracking-[0.12em]">THE PALM GROVE</p>
                 <p className="text-center font-mono text-[10px] text-ink/55 mt-1">BAGA BEACH ROAD · GOA · GSTIN 30AAK···</p>
@@ -374,7 +374,7 @@ export function Receipts() {
                   <>
                     <button
                       onClick={() => setPhase("scan")}
-                      className="inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-5 py-3 text-[0.88rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_28px_-10px_rgb(255_90_54/0.8)]"
+                      className="inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-5 py-3 text-[0.88rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_10px_28px_-10px_var(--landing-primary-shadow)]"
                     >
                       <IconCamera size={16} /> Scan receipt
                     </button>
