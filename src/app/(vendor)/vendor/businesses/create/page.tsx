@@ -170,16 +170,20 @@ export default function VendorBusinessCreatePage() {
   };
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-4 pb-6">
+    <form
+      onSubmit={handleSubmit}
+      className="mx-auto grid max-w-6xl gap-4 pb-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
+    >
       <PageHeader
         eyebrow="New Listing"
         title="Register Business"
         subtitle="Create a venue listing to publish services, offers, and receive bookings."
         backLabel="Vendor Hub"
         onBack={() => router.back()}
+        className="lg:col-span-2"
       />
 
-      <Card variant="outlined" padding="md" className="space-y-3">
+      <Card variant="soft" padding="md" className="space-y-3">
         <Typography variant="h3" weight="bold" color="textPrimary">
           1. Identity &amp; Category
         </Typography>
@@ -228,7 +232,7 @@ export default function VendorBusinessCreatePage() {
         </div>
       </Card>
 
-      <Card variant="outlined" padding="md" className="space-y-3">
+      <Card variant="soft" padding="md" className="space-y-3">
         <Typography variant="h3" weight="bold" color="textPrimary">
           2. Location &amp; Contact
         </Typography>
@@ -352,7 +356,7 @@ export default function VendorBusinessCreatePage() {
         </div>
       </Card>
 
-      <div className="flex flex-wrap justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2 lg:col-span-2">
         <Button type="button" variant="outline" size="sm" onClick={() => router.back()}>
           Cancel
         </Button>

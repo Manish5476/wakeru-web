@@ -153,7 +153,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
   }, [raw, trip?.totalSpentBase, trip?.budget]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 pt-2 sm:pt-3">
       <div className="flex items-center gap-3">
         <Button
           variant="ghost"
@@ -202,7 +202,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
       ) : (
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 tabular-nums">
-            <Card variant="outlined" padding="md">
+            <Card variant="soft" padding="md">
               <Typography variant="caption" color="textTertiary">
                 BUDGET HEALTH SCORE
               </Typography>
@@ -225,7 +225,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
               </div>
             </Card>
 
-            <Card variant="outlined" padding="md">
+            <Card variant="soft" padding="md">
               <Typography variant="caption" color="textTertiary">
                 TOTAL SPENT
               </Typography>
@@ -234,7 +234,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
               </Typography>
             </Card>
 
-            <Card variant="outlined" padding="md">
+            <Card variant="soft" padding="md">
               <Typography variant="caption" color="textTertiary">
                 ESTIMATED FINAL COST
               </Typography>
@@ -247,7 +247,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
               </Typography>
             </Card>
 
-            <Card variant="outlined" padding="md">
+            <Card variant="soft" padding="md">
               <Typography variant="caption" color="textTertiary">
                 DAILY AVERAGE ({normalized.topCategory})
               </Typography>
@@ -287,7 +287,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
               </Typography>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {normalized.members.map((m, i) => (
-                  <Card key={m.userId || i} variant="outlined" padding="sm">
+                  <Card key={m.userId || i} variant="soft" padding="sm">
                     <div className="flex items-center justify-between">
                       <Typography variant="bodySm" weight="semibold" color="textPrimary">
                         {m.displayName || 'Traveler'}
@@ -309,7 +309,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
               </Typography>
               <div className="space-y-2.5">
                 {normalized.recommendations.map((rec, i) => (
-                  <Card key={i} variant="outlined" padding="sm" className="space-y-1">
+                  <Card key={i} variant="soft" padding="sm" className="space-y-1">
                     <div className="flex items-center gap-2">
                       <Badge
                         variant={
@@ -345,7 +345,7 @@ export function TripInsightsClient({ tripId }: { tripId: string }) {
               </Typography>
               <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                 {normalized.funFacts.map((fact, idx) => (
-                  <Card key={idx} variant="outlined" padding="sm">
+                  <Card key={idx} variant="soft" padding="sm">
                     <Typography variant="bodySm" color="textPrimary">
                       {fact}
                     </Typography>

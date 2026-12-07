@@ -158,16 +158,18 @@ export function PwaInstallButton({
         style={{
           minHeight: 'var(--token-semantic-sizes-touch-target-min)',
           paddingInline: compact
-            ? 'var(--token-primitive-spacing-2-5)'
+            ? 'var(--token-primitive-spacing-2)'
             : 'var(--token-primitive-spacing-3-5)',
-          gap: 'var(--token-primitive-spacing-1-5)',
+          gap: compact
+            ? 'var(--token-primitive-spacing-1)'
+            : 'var(--token-primitive-spacing-1-5)',
           fontSize: 'var(--token-semantic-typography-xs-size)',
           backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
           borderColor: 'var(--token-semantic-colors-border-strong)',
           color: 'var(--token-semantic-colors-interaction-primary-default)',
         }}
       >
-        <AppIcon name="download" size={15} />
+        <AppIcon name="download" size={compact ? 14 : 15} />
         <span>{isBusy ? 'Installing...' : compact ? 'Install' : 'Install App'}</span>
       </button>
       <span role="status" className="sr-only">

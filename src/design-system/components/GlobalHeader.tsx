@@ -75,7 +75,7 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
 
   return (
     <header
-      className="sticky top-0 w-full px-2 pt-2 safe-pt safe-pl safe-pr sm:px-4"
+      className="sticky top-0 w-full px-2 pt-3 safe-pt safe-pl safe-pr sm:px-4 sm:pt-4"
       style={{
         zIndex: 'var(--token-semantic-z-index-dropdown)',
       }}
