@@ -1,0 +1,483 @@
+'use client';
+
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import type { DashboardTripPreview } from '@/api/dashboard';
+import type { ITrip } from '@/types/trip.types';
+import { formatCurrency, formatDateRange } from '@/lib/formatters';
+import { getTripCoverImage } from '@/lib/tripImage';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Skeleton } from '@/design-system/components/Feedback';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { AvatarGroup } from '@/design-system/components/Primitives';
+import { Typography } from '@/design-system/components/Typography';
+
+export interface TripCarouselProps {
+  trips: Array<ITrip & DashboardTripPreview>;
+  isActiveList: boolean;
+  baseCurrency: string;
+  isLoading?: boolean;
+  isError?: boolean;
+  onRetry?: () => void;
+  onOpenTrip: (id: string) => void;
+  onOpenFinance: () => void;
+  onCreateTrip: () => void;
+  onSeeAll: () => void;
+}
+
+export function TripCarousel({
+  trips,
+  isActiveList,
+  baseCurrency,
+  isLoading = false,
+  isError = false,
+  onRetry,
+  onOpenTrip,
+  onOpenFinance,
+  onCreateTrip,
+  onSeeAll,
+}: TripCarouselProps) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const count = trips.length;
+  const hasMultiple = count > 1;
+  const clampedActiveIndex = Math.min(activeIndex, Math.max(0, count - 1));
+
+  const scrollToIndex = useCallback(
+    (index: number) => {
+      const container = trackRef.current;
+      const target = cardRefs.current[index];
+      if (!container || !target) return;
+
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      container.scrollTo({
+        left: target.offsetLeft - container.offsetLeft,
+        behavior: prefersReduced ? 'auto' : 'smooth',
+      });
+      setActiveIndex(index);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const container = trackRef.current;
+    if (!container || !hasMultiple) return;
+
+    let rafId = 0;
+    const handleScroll = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        const scrollLeft = container.scrollLeft;
+        let closestIdx = 0;
+        let minDistance = Infinity;
+        for (let i = 0; i < count; i += 1) {
+          const el = cardRefs.current[i];
+          if (!el) continue;
+          const dist = Math.abs(el.offsetLeft - container.offsetLeft - scrollLeft);
+          if (dist < minDistance) {
+            minDistance = dist;
+            closestIdx = i;
+          }
+        }
+        setActiveIndex(closestIdx);
+      });
+    };
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      cancelAnimationFrame(rafId);
+      container.removeEventListener('scroll', handleScroll);
+    };
+  }, [count, hasMultiple]);
+
+  const sectionTitle =
+    count > 1
+      ? isActiveList
+        ? 'Active Trips'
+        : 'Recent Trips'
+      : isActiveList
+        ? 'Upcoming Trip'
+        : 'Recent Trip';
+
+  return (
+    <section aria-labelledby="upcoming-trips-heading" className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          <AppIcon
+            name="briefcase"
+            size={16}
+            color="var(--token-semantic-colors-interaction-primary-default)"
+          />
+          <Typography
+            id="upcoming-trips-heading"
+            variant="title"
+            weight="bold"
+            color="textPrimary"
+            truncate
+          >
+            {sectionTitle}
+          </Typography>
+          {count > 0 ? (
+            <Badge variant="neutral" size="sm" label={String(count)} />
+          ) : null}
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {hasMultiple ? (
+            <div className="hidden sm:flex items-center gap-1 mr-1">
+              <button
+                type="button"
+                onClick={() => scrollToIndex(Math.max(0, clampedActiveIndex - 1))}
+                disabled={clampedActiveIndex === 0}
+                aria-label="Previous trip"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border transition-opacity cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name="chevron-left" size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  scrollToIndex(Math.min(count - 1, clampedActiveIndex + 1))
+                }
+                disabled={clampedActiveIndex >= count - 1}
+                aria-label="Next trip"
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border transition-opacity cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name="chevron-right" size={14} />
+              </button>
+            </div>
+          ) : null}
+
+          <button
+            type="button"
+            onClick={onSeeAll}
+            className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer rounded-lg px-1.5 py-1 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+            style={{
+              color: 'var(--token-semantic-colors-text-link)',
+              outlineColor: 'var(--token-semantic-colors-focus-ring)',
+            }}
+          >
+            <span>See All</span>
+            <AppIcon name="arrow-right" size={14} />
+          </button>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <Skeleton height={132} />
+      ) : isError ? (
+        <GlassCard variant="subtle" padding="md">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <AppIcon
+                name="circle-alert"
+                size={18}
+                color="var(--token-semantic-colors-feedback-danger)"
+              />
+              <Typography variant="bodySm" color="textSecondary" truncate>
+                Could not load trips right now.
+              </Typography>
+            </div>
+            {onRetry ? (
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+            ) : null}
+          </div>
+        </GlassCard>
+      ) : count === 0 ? (
+        <GlassCard variant="subtle" padding="md">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <div className="flex items-center gap-3">
+              <div
+                aria-hidden="true"
+                className="inline-flex shrink-0 items-center justify-center rounded-full"
+                style={{
+                  width: 'var(--token-semantic-sizes-avatar-md)',
+                  height: 'var(--token-semantic-sizes-avatar-md)',
+                  backgroundColor:
+                    'var(--token-semantic-colors-interaction-primary-soft)',
+                  color:
+                    'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name="map" size={18} />
+              </div>
+              <div>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  No active trips yet
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Create a trip to organize itineraries, split expenses, and track balances.
+                </Typography>
+              </div>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={onCreateTrip}
+              leftIcon={<AppIcon name="plus" size={15} />}
+            >
+              Create Trip
+            </Button>
+          </div>
+        </GlassCard>
+      ) : (
+        <div className="space-y-2">
+          <div
+            ref={trackRef}
+            role={hasMultiple ? 'region' : undefined}
+            aria-roledescription={hasMultiple ? 'carousel' : undefined}
+            aria-label={hasMultiple ? 'Trips carousel' : undefined}
+            tabIndex={hasMultiple ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (!hasMultiple) return;
+              if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                scrollToIndex(Math.min(count - 1, clampedActiveIndex + 1));
+              } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                scrollToIndex(Math.max(0, clampedActiveIndex - 1));
+              }
+            }}
+            className={
+              hasMultiple
+                ? 'flex snap-x snap-mandatory gap-3 overflow-x-auto scrollbar-none pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 rounded-2xl'
+                : 'w-full'
+            }
+            style={{
+              overscrollBehaviorX: hasMultiple ? 'contain' : undefined,
+              outlineColor: 'var(--token-semantic-colors-focus-ring)',
+            }}
+          >
+            {trips.map((trip, index) => {
+              const id = trip.tripId || trip._id || trip.id;
+              const coverUrl = getTripCoverImage(trip);
+              const dateRange = formatDateRange(trip.startDate, trip.endDate);
+              const avatars = (trip.memberPreviews || [])
+                .map((m) => m.photoURL || m.avatar || '')
+                .filter(Boolean);
+              const isEnded = !isActiveList || (trip.daysLeft ?? 1) <= 0;
+              const statusLabel = isEnded
+                ? 'Completed'
+                : trip.daysLeft === 0
+                  ? 'Last day'
+                  : 'Active';
+              const memberSummary = trip.destination
+                ? trip.destination
+                : `${trip.memberCount || 1} traveler${(trip.memberCount || 1) === 1 ? '' : 's'}`;
+
+              return (
+                <div
+                  key={id || `${trip.title}-${index}`}
+                  ref={(el) => {
+                    cardRefs.current[index] = el;
+                  }}
+                  className={
+                    hasMultiple
+                      ? 'w-[86%] shrink-0 snap-start sm:w-[72%] md:w-[64%] lg:w-[52%] xl:w-[46%]'
+                      : 'w-full'
+                  }
+                >
+                  <GlassCard
+                    variant="medium"
+                    padding="none"
+                    pressable
+                    onPress={() => id && onOpenTrip(id)}
+                    className="flex h-full flex-col justify-between overflow-hidden"
+                    style={{
+                      borderColor:
+                        index === clampedActiveIndex
+                          ? 'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 24%, var(--token-semantic-colors-border-default))'
+                          : 'var(--token-semantic-colors-border-default)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-3 p-3 sm:gap-3.5 sm:p-3.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <div
+                          className="relative aspect-[16/10] w-20 shrink-0 overflow-hidden rounded-xl border sm:w-28"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                          }}
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={coverUrl}
+                            alt={trip.title}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <Typography
+                              variant="subtitle"
+                              weight="bold"
+                              color="textPrimary"
+                              truncate
+                            >
+                              {trip.title}
+                            </Typography>
+                            <Badge
+                              variant={isEnded ? 'neutral' : 'success'}
+                              size="sm"
+                              className="shrink-0"
+                            >
+                              <span>{statusLabel}</span>
+                              {!isEnded ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-block h-1.5 w-1.5 rounded-full"
+                                  style={{
+                                    backgroundColor:
+                                      'var(--token-semantic-colors-feedback-success)',
+                                  }}
+                                />
+                              ) : null}
+                            </Badge>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <AppIcon
+                              name="users"
+                              size={13}
+                              color="var(--token-semantic-colors-text-tertiary)"
+                              className="shrink-0"
+                            />
+                            <Typography variant="caption" color="textSecondary" truncate>
+                              {memberSummary}
+                            </Typography>
+                            {avatars.length > 0 ? (
+                              <AvatarGroup urls={avatars} max={3} size="xs" />
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1 text-right">
+                        <div>
+                          <Typography
+                            variant="caption"
+                            color="textTertiary"
+                            className="hidden sm:block"
+                          >
+                            Spent
+                          </Typography>
+                          <p
+                            className="text-sm font-extrabold sm:text-base"
+                            style={{
+                              fontFamily:
+                                'var(--token-semantic-typography-numeric-family)',
+                              fontVariantNumeric:
+                                'var(--token-semantic-typography-currency-variant)',
+                              color:
+                                'var(--token-semantic-colors-balance-owed-to-me-text)',
+                            }}
+                          >
+                            {formatCurrency(
+                              trip.totalSpent || 0,
+                              trip.baseCurrency || baseCurrency,
+                            )}
+                          </p>
+                        </div>
+                        <AppIcon
+                          name="chevron-right"
+                          size={15}
+                          color="var(--token-semantic-colors-text-tertiary)"
+                        />
+                      </div>
+                    </div>
+
+                    <div
+                      className="flex items-center justify-between gap-2 border-t px-3 py-2 sm:px-3.5"
+                      style={{
+                        borderColor: 'var(--token-semantic-colors-border-subtle)',
+                        backgroundColor:
+                          'color-mix(in oklab, var(--token-semantic-colors-surface-sunken) 55%, transparent)',
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <AppIcon
+                          name="calendar"
+                          size={13}
+                          color="var(--token-semantic-colors-text-tertiary)"
+                          className="shrink-0"
+                        />
+                        <Typography variant="caption" color="textSecondary" truncate>
+                          {dateRange || 'Flexible dates'}
+                        </Typography>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onOpenFinance();
+                        }}
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold cursor-pointer rounded-md px-1 py-0.5 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+                        style={{
+                          color: 'var(--token-semantic-colors-text-link)',
+                          outlineColor: 'var(--token-semantic-colors-focus-ring)',
+                        }}
+                      >
+                        <AppIcon name="bar-chart-2" size={13} />
+                        <span>Finance Overview</span>
+                      </button>
+                    </div>
+                  </GlassCard>
+                </div>
+              );
+            })}
+          </div>
+
+          {hasMultiple ? (
+            <div
+              className="flex items-center justify-center gap-1.5 pt-0.5"
+              role="tablist"
+              aria-label="Trip slides"
+            >
+              {trips.map((trip, index) => {
+                const isActive = index === clampedActiveIndex;
+                return (
+                  <button
+                    key={`dot-${trip.tripId || trip._id || index}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`View trip ${index + 1} of ${count}: ${trip.title}`}
+                    onClick={() => scrollToIndex(index)}
+                    className="h-1.5 rounded-full transition-all cursor-pointer"
+                    style={{
+                      width: isActive ? '20px' : '6px',
+                      backgroundColor: isActive
+                        ? 'var(--token-semantic-colors-interaction-primary-default)'
+                        : 'var(--token-semantic-colors-border-strong)',
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ) : null}
+        </div>
+      )}
+    </section>
+  );
+}
+export default TripCarousel;

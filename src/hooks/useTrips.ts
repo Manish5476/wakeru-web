@@ -5,6 +5,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { tripsApi, type TripsQueryParams } from '@/api/trips';
+import { useAuth } from '@/features/auth/AuthContext';
 import { showToast } from '@/stores/toast.store';
 import type { IStop, ITrip } from '@/types/trip.types';
 import { queryKeys } from './queryKeys';
@@ -46,8 +47,11 @@ export function useMyTrips(filters?: {
   searchUser?: string;
   dateRange?: string;
 }) {
+  const { isAuthenticated, isInitialized } = useAuth();
+
   return useInfiniteQuery({
     queryKey: queryKeys.trips.list(filters),
+    enabled: isInitialized && isAuthenticated,
     queryFn: async ({ pageParam = 1 }): Promise<PaginatedTripsPayload> => {
       const params: TripsQueryParams = {
         ...filters,
@@ -79,8 +83,11 @@ export function useMyTrips(filters?: {
 }
 
 export function useLatestTrip() {
+  const { isAuthenticated, isInitialized } = useAuth();
+
   return useQuery({
     queryKey: queryKeys.trips.latest,
+    enabled: isInitialized && isAuthenticated,
     queryFn: async () => {
       const response = await tripsApi.getMyTrips({ limit: 1 });
       return response.data?.trips?.[0] || null;
@@ -90,13 +97,15 @@ export function useLatestTrip() {
 }
 
 export function useTrip(tripId: string) {
+  const { isAuthenticated, isInitialized } = useAuth();
+
   return useQuery({
     queryKey: queryKeys.trips.detail(tripId),
     queryFn: async () => {
       const response = await tripsApi.getTrip(tripId);
       return response.data?.trip ?? null;
     },
-    enabled: Boolean(tripId),
+    enabled: isInitialized && isAuthenticated && Boolean(tripId),
     staleTime: Infinity,
   });
 }

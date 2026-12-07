@@ -21,6 +21,7 @@ interface WishlistState {
   toggleFavorite: (id: string) => boolean;
   isFavorite: (id: string) => boolean;
   setFavorites: (ids: string[]) => void;
+  clearFavorites: () => void;
 }
 
 export const useWishlistStore = create<WishlistState>((set, get) => ({
@@ -50,5 +51,15 @@ export const useWishlistStore = create<WishlistState>((set, get) => ({
       }
     }
     set({ favoriteIds: clean });
+  },
+  clearFavorites: () => {
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.removeItem(WISHLIST_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    set({ favoriteIds: [] });
   },
 }));

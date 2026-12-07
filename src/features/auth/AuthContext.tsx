@@ -5,8 +5,10 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { onAuthStateChanged } from 'firebase/auth';
 import type { IUser, UserActiveMode } from '@/types/user.types';
 import { authApi } from '@/api/auth';
@@ -15,7 +17,9 @@ import {
   apiClient,
   APIError,
   getRegionCode,
+  setLogoutInFlight,
   setRegionCode as setClientRegionCode,
+  subscribeSessionExpired,
   type RegionCode,
 } from '@/api/client';
 import {
@@ -37,8 +41,10 @@ import {
   resolveStartupActiveMode,
   writePersistedActiveMode,
 } from '@/lib/roleHelpers';
-import { useThemeStore, type ThemeMode } from '@/stores/theme.store';
+import { clearClientSessionData } from '@/lib/sessionCleanup';
+import { useThemeStore, cancelThemePreferenceSync, type ThemeMode } from '@/stores/theme.store';
 import { useRegionStore } from '@/stores/region.store';
+import { useWishlistStore } from '@/stores/wishlist.store';
 
 export interface PendingTwoFactorState {
   token: string;
@@ -230,6 +236,9 @@ function syncPreferencesFromBackend() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
+  const authEpochRef = useRef(0);
+  const lastUserIdRef = useRef<string | null>(null);
   const [user, setUserState] = useState<IUser | null>(null);
   const [vendor, setVendor] = useState<VendorContextData | null>(null);
   const [hasVendorAccount, setHasVendorAccount] = useState(false);
@@ -254,9 +263,32 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
   }, []);
 
+  const teardownLocalSession = useCallback(() => {
+    authEpochRef.current += 1;
+    lastUserIdRef.current = null;
+    setUserState(null);
+    setVendor(null);
+    setHasVendorAccount(false);
+    setPendingFirebaseUid(undefined);
+    setPending2fa(null);
+    cancelThemePreferenceSync();
+    useWishlistStore.getState().clearFavorites();
+    clearClientSessionData();
+    void queryClient.cancelQueries();
+    queryClient.clear();
+  }, [queryClient]);
+
   const applyAuthenticatedPayload = useCallback(
     (payload: Record<string, unknown>, firebaseUid?: string) => {
       const resolvedUser = normalizeBackendUser(payload.user, firebaseUid);
+      if (lastUserIdRef.current && lastUserIdRef.current !== resolvedUser._id) {
+        cancelThemePreferenceSync();
+        useWishlistStore.getState().clearFavorites();
+        clearClientSessionData();
+        void queryClient.cancelQueries();
+        queryClient.clear();
+      }
+      lastUserIdRef.current = resolvedUser._id;
       setUserState(resolvedUser);
       setVendor(normalizeVendor(payload.vendor));
       setHasVendorAccount(Boolean(payload.hasVendorAccount || payload.vendor));
@@ -281,7 +313,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       syncPreferencesFromBackend();
       return resolvedUser;
     },
-    [],
+    [queryClient],
   );
 
   const loadAuthPayload = useCallback(async () => {
@@ -290,24 +322,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const initAuth = useCallback(
     async (isActive: () => boolean = () => true) => {
+      const startEpoch = authEpochRef.current;
       try {
         const payload = await loadAuthPayload();
-        if (!isActive()) return;
+        if (!isActive() || startEpoch !== authEpochRef.current) return;
 
         if (!payload.user) {
-          setUserState(null);
-          setVendor(null);
-          setHasVendorAccount(false);
+          teardownLocalSession();
           return;
         }
 
         applyAuthenticatedPayload(payload);
       } catch (authError) {
-        if (!isActive()) return;
+        if (!isActive() || startEpoch !== authEpochRef.current) return;
         if (authError instanceof APIError && authError.status === 401) {
-          setUserState(null);
-          setVendor(null);
-          setHasVendorAccount(false);
+          teardownLocalSession();
           return;
         }
         setError(
@@ -316,14 +345,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             : 'Unable to load the current session.',
         );
       } finally {
-        if (isActive()) {
+        if (isActive() && startEpoch === authEpochRef.current) {
           setLoading(false);
           setIsInitialized(true);
         }
       }
     },
-    [applyAuthenticatedPayload, loadAuthPayload],
+    [applyAuthenticatedPayload, loadAuthPayload, teardownLocalSession],
   );
+
+  useEffect(() => {
+    return subscribeSessionExpired(() => {
+      teardownLocalSession();
+      setLoading(false);
+      setIsInitialized(true);
+    });
+  }, [teardownLocalSession]);
 
   useEffect(() => {
     let cancelled = false;
@@ -586,33 +623,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = async () => {
     let logoutError: unknown;
+    setLogoutInFlight(true);
+    teardownLocalSession();
     try {
-      await authApi.logout();
-    } catch (caughtError) {
-      logoutError = caughtError;
-    }
-    clearPersistedActiveMode();
-    if (isFirebaseConfigured()) {
       try {
-        await firebaseSignOut();
+        await authApi.logout();
       } catch (caughtError) {
-        logoutError ||= caughtError;
+        logoutError = caughtError;
       }
+      clearPersistedActiveMode();
+      if (isFirebaseConfigured()) {
+        try {
+          await firebaseSignOut();
+        } catch (caughtError) {
+          logoutError ||= caughtError;
+        }
+      }
+    } finally {
+      teardownLocalSession();
+      setLogoutInFlight(false);
     }
-    setUserState(null);
-    setVendor(null);
-    setHasVendorAccount(false);
-    setPendingFirebaseUid(undefined);
     if (logoutError) throw logoutError;
   };
 
   const logoutAll = async () => {
-    await Promise.allSettled([authApi.logoutAll(), firebaseSignOut()]);
-    clearPersistedActiveMode();
-    setUserState(null);
-    setVendor(null);
-    setHasVendorAccount(false);
-    setPendingFirebaseUid(undefined);
+    setLogoutInFlight(true);
+    teardownLocalSession();
+    try {
+      await Promise.allSettled([authApi.logoutAll(), firebaseSignOut()]);
+    } finally {
+      teardownLocalSession();
+      setLogoutInFlight(false);
+    }
   };
 
   const refreshUser = async () => {

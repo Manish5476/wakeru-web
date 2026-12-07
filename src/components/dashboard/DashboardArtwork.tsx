@@ -379,7 +379,7 @@ export function BalanceGlobeArtwork({ className = '' }: { className?: string }) 
         </g>
 
         {/* Small stylized airplane along upper orbital arc */}
-        <g transform="translate(124, 34) rotate(22)">
+        <g transform="translate(102, 52) rotate(22)">
           <path
             d="M 10 0 L 12 7 L 19 10 L 19 12 L 12 11 L 12 16 L 15 18 L 15 19.5 L 10 18 L 5 19.5 L 5 18 L 8 16 L 8 11 L 1 12 L 1 10 L 8 7 Z"
             fill="var(--token-semantic-colors-interaction-primary-default)"

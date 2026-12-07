@@ -1,38 +1,77 @@
 import { NextRequest } from 'next/server';
 import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
   clearAllSessionCookieHeaders,
   getSessionTokensFromRequest,
   VENDOR_TOKEN_COOKIE,
   buildCookieHeader,
 } from '@/server/auth';
-import { callWakeruUpstream, getUpstreamPayload, isRecord } from '@/server/wakeruApiClient';
+import {
+  callWakeruUpstream,
+  getUpstreamPayload,
+  isRecord,
+  refreshSessionTokens,
+} from '@/server/wakeruApiClient';
 import { jsonError } from '@/server/response';
 
 export async function GET(req: NextRequest) {
-  const { accessToken, refreshToken, vendorToken, regionCode } =
+  const { accessToken: initialAccessToken, refreshToken, vendorToken, regionCode } =
     getSessionTokensFromRequest(req);
 
-  if (!accessToken && !vendorToken) {
+  if (!initialAccessToken && !vendorToken && !refreshToken) {
     return jsonError('UNAUTHORIZED', 'Not authenticated', 401);
   }
 
   const resHeaders = new Headers({
     'Content-Type': 'application/json',
+    'Cache-Control': 'no-store, no-cache, must-revalidate, private',
     'X-Region-Code': regionCode,
   });
+
+  let accessToken = initialAccessToken;
+  let activeRefreshToken = refreshToken;
+
+  if (!accessToken && !vendorToken && refreshToken) {
+    const refreshed = await refreshSessionTokens(refreshToken, regionCode);
+    if (refreshed.tokens) {
+      accessToken = refreshed.tokens.accessToken;
+      activeRefreshToken = refreshed.tokens.refreshToken || refreshToken;
+      resHeaders.append('Set-Cookie', buildCookieHeader(ACCESS_TOKEN_COOKIE, accessToken));
+      if (refreshed.tokens.refreshToken) {
+        resHeaders.append(
+          'Set-Cookie',
+          buildCookieHeader(REFRESH_TOKEN_COOKIE, refreshed.tokens.refreshToken, 30 * 24 * 60 * 60),
+        );
+      }
+    } else {
+      if (refreshed.status === 401) {
+        for (const c of clearAllSessionCookieHeaders()) {
+          resHeaders.append('Set-Cookie', c);
+        }
+      }
+      return new Response(
+        JSON.stringify({
+          success: false,
+          error: { code: 'UNAUTHORIZED', message: 'Session expired' },
+        }),
+        { status: 401, headers: resHeaders },
+      );
+    }
+  }
 
   if (accessToken) {
     const [meRes, vsRes] = await Promise.all([
       callWakeruUpstream('/auth/me', {
         method: 'GET',
         accessToken,
-        refreshToken,
+        refreshToken: activeRefreshToken,
         regionCode,
       }),
       callWakeruUpstream('/vendor/session', {
         method: 'GET',
         accessToken,
-        refreshToken,
+        refreshToken: activeRefreshToken,
         regionCode,
       }).catch(() => null),
     ]);

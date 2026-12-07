@@ -113,6 +113,29 @@ const MAX_TRANSIENT_RETRIES = 2;
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
 
 let refreshPromise: Promise<boolean> | null = null;
+let logoutInFlight = false;
+const sessionExpiredListeners = new Set<() => void>();
+
+export function setLogoutInFlight(inFlight: boolean): void {
+  logoutInFlight = inFlight;
+}
+
+export function subscribeSessionExpired(listener: () => void): () => void {
+  sessionExpiredListeners.add(listener);
+  return () => {
+    sessionExpiredListeners.delete(listener);
+  };
+}
+
+function emitSessionExpired(): void {
+  for (const listener of sessionExpiredListeners) {
+    try {
+      listener();
+    } catch {
+      // Ignore listener errors
+    }
+  }
+}
 
 async function refreshBffSession(): Promise<boolean> {
   if (refreshPromise) {
@@ -155,6 +178,7 @@ function isRetryableMethod(method: string, headers: Headers): boolean {
 }
 
 function shouldAttemptAuthRefresh(endpoint: string): boolean {
+  if (logoutInFlight) return false;
   const clean = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   if (clean.startsWith('/auth/')) return false;
   if (clean.startsWith('/vendor/') || clean.startsWith('/admin/')) return false;
@@ -362,6 +386,13 @@ export async function fetchClient<T>(
       if (refreshed) {
         continue;
       }
+      emitSessionExpired();
+    } else if (
+      response.status === 401 &&
+      hasRetried401 &&
+      shouldAttemptAuthRefresh(endpoint)
+    ) {
+      emitSessionExpired();
     }
 
     if (

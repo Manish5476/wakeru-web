@@ -3,7 +3,7 @@
 import React, { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { formatCurrency, formatDateRange } from '@/lib/formatters';
+import { formatCurrency } from '@/lib/formatters';
 import { SimpleBarChart } from '@/components/charts/Charts';
 import {
   ExploreSkylineArtwork,
@@ -12,12 +12,12 @@ import {
 import { JoinedTripBanner } from '@/components/dashboard/JoinedTripBanner';
 import { MoneyOverviewWidget } from '@/components/dashboard/MoneyOverviewWidget';
 import { NewUserDashboard } from '@/components/dashboard/NewUserDashboard';
+import { TripCarousel } from '@/components/dashboard/TripCarousel';
 import { BalanceBreakdownModal } from '@/components/finance/BalanceBreakdownModal';
 import { useAuth } from '@/features/auth/AuthContext';
 import { queryKeys } from '@/hooks/queryKeys';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useUserJourneyState } from '@/hooks/useUserJourneyState';
-import { getTripCoverImage } from '@/lib/tripImage';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -29,8 +29,7 @@ import {
   Skeleton,
 } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
-import { ModeSwitch } from '@/design-system/components/ModeSwitch';
-import { Avatar, AvatarGroup } from '@/design-system/components/Primitives';
+import { Avatar } from '@/design-system/components/Primitives';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
@@ -116,7 +115,7 @@ export function DashboardClient() {
 
   const journey = useUserJourneyState();
   const greeting = isHydrated ? getGreeting() : { text: 'Welcome back' };
-  const { data, isPending, isLoading, refetch } = useDashboard();
+  const { data, isPending, isLoading, isError, refetch } = useDashboard();
 
   const balances = data?.balances;
   const monthlyTrend = data?.monthlyTrend ?? [];
@@ -191,32 +190,30 @@ export function DashboardClient() {
             <Skeleton height={86} />
           </div>
         </div>
-        <Skeleton height={140} />
+        <Skeleton height={132} />
         <Skeleton height={100} />
       </div>
     );
   }
 
   const tripsToDisplay = activeTrips.length > 0 ? activeTrips : recentlyCompleted;
-  const featuredTrip = tripsToDisplay[0];
-  const secondaryTrips = tripsToDisplay.slice(1, 7);
 
   return (
     <div className="space-y-5">
-      {/* Atmospheric Hero Greeting & Controls */}
+      {/* Atmospheric Greeting & Quick Utility Bar */}
       <section
         className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
-            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 86%, transparent)',
+            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
           borderColor: 'var(--token-semantic-colors-border-subtle)',
           boxShadow: 'var(--token-semantic-shadows-card)',
         }}
       >
         <HeroHorizonBackdrop />
 
-        <div className="relative z-10 space-y-4">
+        <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-xl space-y-1">
             <Typography
               variant="bodySm"
@@ -252,32 +249,28 @@ export function DashboardClient() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <ModeSwitch compact />
-
-            <div className="flex items-center gap-2">
-              <Button
-                variant="glass"
-                size="sm"
-                onClick={() => router.push('/trips')}
-                aria-label="Search trips"
-                leftIcon={<AppIcon name="search" size={15} />}
-                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-              >
-                Search
-              </Button>
-              <Button
-                variant="glass"
-                size="sm"
-                loading={refreshing}
-                onClick={() => void handleRefresh()}
-                aria-label="Refresh dashboard"
-                leftIcon={<AppIcon name="refresh-cw" size={15} />}
-                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-              >
-                Refresh
-              </Button>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => router.push('/trips')}
+              aria-label="Search trips"
+              leftIcon={<AppIcon name="search" size={15} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Search
+            </Button>
+            <Button
+              variant="glass"
+              size="sm"
+              loading={refreshing}
+              onClick={() => void handleRefresh()}
+              aria-label="Refresh dashboard"
+              leftIcon={<AppIcon name="refresh-cw" size={15} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Refresh
+            </Button>
           </div>
         </div>
       </section>
@@ -376,7 +369,21 @@ export function DashboardClient() {
             </div>
           ) : null}
 
-          {/* Hero Bento: Net Balance Card (7 cols) + Quick Actions 2x2 Grid (5 cols) */}
+          {/* Compact Horizontal Swipeable Trip Carousel */}
+          <TripCarousel
+            trips={tripsToDisplay.slice(0, 8)}
+            isActiveList={activeTrips.length > 0}
+            baseCurrency={baseCurrency}
+            isLoading={isPending && !hasCachedSummary}
+            isError={isError && !data}
+            onRetry={() => void refetch()}
+            onOpenTrip={(id) => router.push(`/trips/${id}`)}
+            onOpenFinance={() => router.push('/finance')}
+            onCreateTrip={() => router.push('/trips/create')}
+            onSeeAll={() => router.push('/trips')}
+          />
+
+          {/* Financial Summary (7 cols) + Quick Actions 2x2 Grid (5 cols) */}
           <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <ExecutiveBalanceCard
@@ -478,446 +485,10 @@ export function DashboardClient() {
             </section>
           </div>
 
-          {/* Upcoming / Active Trips Section */}
-          <section aria-labelledby="upcoming-trips-heading" className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <AppIcon
-                  name="briefcase"
-                  size={16}
-                  color="var(--token-semantic-colors-interaction-primary-default)"
-                />
-                <Typography
-                  id="upcoming-trips-heading"
-                  variant="title"
-                  weight="bold"
-                  color="textPrimary"
-                >
-                  {activeTrips.length > 1
-                    ? 'Active Trips'
-                    : activeTrips.length === 1
-                      ? 'Upcoming Trip'
-                      : recentlyCompleted.length > 0
-                        ? 'Recent Trip'
-                        : 'Upcoming Trip'}
-                </Typography>
-                {tripsToDisplay.length > 0 ? (
-                  <Badge variant="neutral" size="sm" label={String(tripsToDisplay.length)} />
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => router.push('/trips')}
-                className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer rounded-lg px-1.5 py-1 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
-                style={{
-                  color: 'var(--token-semantic-colors-text-link)',
-                  outlineColor: 'var(--token-semantic-colors-focus-ring)',
-                }}
-              >
-                <span>See All</span>
-                <AppIcon name="arrow-right" size={14} />
-              </button>
-            </div>
-
-            {featuredTrip ? (
-              <div className="space-y-3">
-                {(() => {
-                  const id = featuredTrip.tripId || featuredTrip._id || featuredTrip.id;
-                  const coverUrl = getTripCoverImage(featuredTrip);
-                  const dateRange = formatDateRange(
-                    featuredTrip.startDate,
-                    featuredTrip.endDate,
-                  );
-                  const avatars = (featuredTrip.memberPreviews || [])
-                    .map((m) => m.photoURL || m.avatar || '')
-                    .filter(Boolean);
-                  const isEnded =
-                    activeTrips.length === 0 || (featuredTrip.daysLeft ?? 1) <= 0;
-                  const statusLabel = isEnded
-                    ? 'Completed'
-                    : featuredTrip.daysLeft === 0
-                      ? 'Last day'
-                      : 'Active';
-                  const memberSummary = featuredTrip.destination
-                    ? featuredTrip.destination
-                    : `${featuredTrip.memberCount || 1} traveler${(featuredTrip.memberCount || 1) === 1 ? '' : 's'}`;
-
-                  return (
-                    <GlassCard
-                      variant="medium"
-                      padding="none"
-                      pressable
-                      onPress={() => id && router.push(`/trips/${id}`)}
-                      className="overflow-hidden"
-                      style={{
-                        borderColor:
-                          'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 22%, var(--token-semantic-colors-border-default))',
-                      }}
-                    >
-                      <div className="flex items-center justify-between gap-3 p-3 sm:gap-4 sm:p-4">
-                        <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
-                          <div
-                            className="relative aspect-[16/10] w-24 shrink-0 overflow-hidden rounded-xl border sm:w-32"
-                            style={{
-                              borderColor: 'var(--token-semantic-colors-border-subtle)',
-                            }}
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={coverUrl}
-                              alt={featuredTrip.title}
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-
-                          <div className="min-w-0 flex-1 space-y-1.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <Typography
-                                variant="title"
-                                weight="bold"
-                                color="textPrimary"
-                                truncate
-                              >
-                                {featuredTrip.title}
-                              </Typography>
-                              <Badge
-                                variant={isEnded ? 'neutral' : 'success'}
-                                size="sm"
-                              >
-                                <span>{statusLabel}</span>
-                                {!isEnded ? (
-                                  <span
-                                    aria-hidden="true"
-                                    className="inline-block h-1.5 w-1.5 rounded-full"
-                                    style={{
-                                      backgroundColor:
-                                        'var(--token-semantic-colors-feedback-success)',
-                                    }}
-                                  />
-                                ) : null}
-                              </Badge>
-                            </div>
-
-                            <div className="flex items-center gap-2 min-w-0">
-                              <AppIcon
-                                name="users"
-                                size={14}
-                                color="var(--token-semantic-colors-text-tertiary)"
-                                className="shrink-0"
-                              />
-                              <Typography
-                                variant="caption"
-                                color="textSecondary"
-                                truncate
-                              >
-                                {memberSummary}
-                              </Typography>
-                              {avatars.length > 0 ? (
-                                <AvatarGroup urls={avatars} max={3} size="xs" />
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-1.5 text-right">
-                          <div>
-                            <Typography
-                              variant="caption"
-                              color="textTertiary"
-                              className="hidden sm:block"
-                            >
-                              Total Spent
-                            </Typography>
-                            <p
-                              className="text-base font-extrabold sm:text-lg"
-                              style={{
-                                fontFamily:
-                                  'var(--token-semantic-typography-numeric-family)',
-                                fontVariantNumeric:
-                                  'var(--token-semantic-typography-currency-variant)',
-                                color:
-                                  'var(--token-semantic-colors-balance-owed-to-me-text)',
-                              }}
-                            >
-                              {formatCurrency(
-                                featuredTrip.totalSpent || 0,
-                                featuredTrip.baseCurrency || baseCurrency,
-                              )}
-                            </p>
-                          </div>
-                          <AppIcon
-                            name="chevron-right"
-                            size={16}
-                            color="var(--token-semantic-colors-text-tertiary)"
-                          />
-                        </div>
-                      </div>
-
-                      <div
-                        className="flex flex-wrap items-center justify-between gap-3 border-t px-3 py-2 sm:px-4"
-                        style={{
-                          borderColor: 'var(--token-semantic-colors-border-subtle)',
-                          backgroundColor:
-                            'color-mix(in oklab, var(--token-semantic-colors-surface-sunken) 55%, transparent)',
-                        }}
-                      >
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <AppIcon
-                            name="calendar"
-                            size={14}
-                            color="var(--token-semantic-colors-text-tertiary)"
-                          />
-                          <Typography variant="caption" color="textSecondary" truncate>
-                            {dateRange || 'Flexible dates'}
-                          </Typography>
-                        </div>
-
-                        <div className="flex items-center gap-3">
-                          {!isEnded && typeof featuredTrip.daysLeft === 'number' ? (
-                            <span
-                              className="hidden text-xs font-medium sm:inline"
-                              style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
-                            >
-                              {featuredTrip.daysLeft}d remaining
-                            </span>
-                          ) : null}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              router.push('/finance');
-                            }}
-                            className="inline-flex items-center gap-1.5 text-xs font-semibold cursor-pointer rounded-md px-1 py-0.5 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
-                            style={{
-                              color: 'var(--token-semantic-colors-text-link)',
-                              outlineColor: 'var(--token-semantic-colors-focus-ring)',
-                            }}
-                          >
-                            <AppIcon name="bar-chart-2" size={14} />
-                            <span>Finance Overview</span>
-                          </button>
-                        </div>
-                      </div>
-                    </GlassCard>
-                  );
-                })()}
-
-                {secondaryTrips.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {secondaryTrips.map((trip) => {
-                      const id = trip.tripId || trip._id || trip.id;
-                      const coverUrl = getTripCoverImage(trip);
-                      const dateRange = formatDateRange(trip.startDate, trip.endDate);
-                      const avatars = (trip.memberPreviews || [])
-                        .map((m) => m.photoURL || m.avatar || '')
-                        .filter(Boolean);
-                      const isEnded =
-                        activeTrips.length === 0 || (trip.daysLeft ?? 1) <= 0;
-
-                      return (
-                        <GlassCard
-                          key={id || trip.title}
-                          padding="none"
-                          pressable
-                          onPress={() => id && router.push(`/trips/${id}`)}
-                          className="overflow-hidden"
-                        >
-                          <div className="relative aspect-[16/9] w-full overflow-hidden">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={coverUrl}
-                              alt={trip.title}
-                              className="h-full w-full object-cover"
-                            />
-                            <div className="absolute top-3 right-3">
-                              <Badge
-                                variant={isEnded ? 'neutral' : 'success'}
-                                size="sm"
-                                label={
-                                  isEnded
-                                    ? 'Completed'
-                                    : trip.daysLeft === 0
-                                      ? 'Last day'
-                                      : `${trip.daysLeft ?? 0}d left`
-                                }
-                              />
-                            </div>
-                          </div>
-
-                          <div className="space-y-2 p-3">
-                            <div>
-                              <Typography
-                                variant="subtitle"
-                                weight="bold"
-                                color="textPrimary"
-                                truncate
-                              >
-                                {trip.title}
-                              </Typography>
-                              {dateRange ? (
-                                <Typography variant="caption" color="textSecondary">
-                                  {dateRange}
-                                </Typography>
-                              ) : null}
-                            </div>
-
-                            <div
-                              className="flex items-center justify-between border-t pt-2"
-                              style={{
-                                borderColor: 'var(--token-semantic-colors-border-subtle)',
-                              }}
-                            >
-                              <div>
-                                <Typography variant="caption" color="textTertiary">
-                                  SPENT
-                                </Typography>
-                                <Typography
-                                  variant="bodySm"
-                                  weight="bold"
-                                  color="textPrimary"
-                                >
-                                  {formatCurrency(
-                                    trip.totalSpent || 0,
-                                    trip.baseCurrency || baseCurrency,
-                                  )}
-                                </Typography>
-                              </div>
-
-                              <div className="text-right">
-                                <Typography variant="caption" color="textTertiary">
-                                  CREW
-                                </Typography>
-                                {avatars.length > 0 ? (
-                                  <AvatarGroup urls={avatars} max={3} size="sm" />
-                                ) : (
-                                  <Typography
-                                    variant="bodySm"
-                                    weight="bold"
-                                    color="textPrimary"
-                                  >
-                                    {trip.memberCount || 1}
-                                  </Typography>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </GlassCard>
-                      );
-                    })}
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <GlassCard variant="subtle" padding="md">
-                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-                  <div className="flex items-center gap-3">
-                    <div
-                      aria-hidden="true"
-                      className="inline-flex shrink-0 items-center justify-center rounded-full"
-                      style={{
-                        width: 'var(--token-semantic-sizes-avatar-md)',
-                        height: 'var(--token-semantic-sizes-avatar-md)',
-                        backgroundColor:
-                          'var(--token-semantic-colors-interaction-primary-soft)',
-                        color:
-                          'var(--token-semantic-colors-interaction-primary-default)',
-                      }}
-                    >
-                      <AppIcon name="map" size={18} />
-                    </div>
-                    <div>
-                      <Typography variant="subtitle" weight="bold" color="textPrimary">
-                        No active trips yet
-                      </Typography>
-                      <Typography variant="caption" color="textSecondary">
-                        Plan your next getaway to split expenses and track group balances.
-                      </Typography>
-                    </div>
-                  </div>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    onClick={() => router.push('/trips/create')}
-                    leftIcon={<AppIcon name="plus" size={15} />}
-                  >
-                    New Trip
-                  </Button>
-                </div>
-              </GlassCard>
-            )}
-          </section>
-
-          {/* Travel More, Spend Smarter Promo Banner */}
-          <GlassCard
-            variant="medium"
-            padding="md"
-            pressable
-            onPress={() => router.push('/discover')}
-            className="relative overflow-hidden"
-            style={{
-              background:
-                'linear-gradient(120deg, var(--token-semantic-colors-surface-raised) 0%, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 14%, var(--token-semantic-colors-surface-overlay)) 100%)',
-              borderColor:
-                'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 24%, var(--token-semantic-colors-border-default))',
-            }}
-          >
-            <ExploreSkylineArtwork />
-
-            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 flex-1 items-center gap-3">
-                <div
-                  aria-hidden="true"
-                  className="inline-flex shrink-0 items-center justify-center rounded-full border"
-                  style={{
-                    width: 'var(--token-semantic-sizes-avatar-md)',
-                    height: 'var(--token-semantic-sizes-avatar-md)',
-                    backgroundColor:
-                      'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 16%, transparent)',
-                    borderColor:
-                      'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 28%, transparent)',
-                    color:
-                      'var(--token-semantic-colors-interaction-primary-default)',
-                  }}
-                >
-                  <AppIcon name="plane" size={19} />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Typography
-                      variant="subtitle"
-                      weight="bold"
-                      color="textPrimary"
-                    >
-                      Travel More, Spend Smarter
-                    </Typography>
-                    <Badge variant="verified" size="sm" label="Verified" />
-                  </div>
-                  <Typography variant="caption" color="textSecondary" truncate>
-                    {activeTrips[0]?.destination
-                      ? `Curated stays, dining & experiences in ${activeTrips[0].destination}`
-                      : 'Your perfect travel companion — stays, dining & local gems'}
-                  </Typography>
-                </div>
-              </div>
-
-              <span
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm"
-                style={{
-                  backgroundColor:
-                    'var(--token-semantic-colors-interaction-primary-default)',
-                  color: 'var(--token-semantic-colors-interaction-on-primary)',
-                }}
-              >
-                <span>Explore</span>
-                <AppIcon name="arrow-right" size={14} />
-              </span>
-            </div>
-          </GlassCard>
-
           {/* Monthly Finance Overview */}
           <MoneyOverviewWidget />
 
-          {/* Insights & Spending Analytics Tabs */}
+          {/* Insights, Recent Activity & Spending Analytics Tabs */}
           <section className="space-y-3">
             <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
               <div>
@@ -1171,6 +742,73 @@ export function DashboardClient() {
               </div>
             ) : null}
           </section>
+
+          {/* Travel More, Spend Smarter Promo Banner */}
+          <GlassCard
+            variant="medium"
+            padding="md"
+            pressable
+            onPress={() => router.push('/discover')}
+            className="relative overflow-hidden"
+            style={{
+              background:
+                'linear-gradient(120deg, var(--token-semantic-colors-surface-raised) 0%, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 14%, var(--token-semantic-colors-surface-overlay)) 100%)',
+              borderColor:
+                'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 24%, var(--token-semantic-colors-border-default))',
+            }}
+          >
+            <ExploreSkylineArtwork />
+
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div
+                  aria-hidden="true"
+                  className="inline-flex shrink-0 items-center justify-center rounded-full border"
+                  style={{
+                    width: 'var(--token-semantic-sizes-avatar-md)',
+                    height: 'var(--token-semantic-sizes-avatar-md)',
+                    backgroundColor:
+                      'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 16%, transparent)',
+                    borderColor:
+                      'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 28%, transparent)',
+                    color:
+                      'var(--token-semantic-colors-interaction-primary-default)',
+                  }}
+                >
+                  <AppIcon name="plane" size={19} />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Typography
+                      variant="subtitle"
+                      weight="bold"
+                      color="textPrimary"
+                    >
+                      Travel More, Spend Smarter
+                    </Typography>
+                    <Badge variant="verified" size="sm" label="Verified" />
+                  </div>
+                  <Typography variant="caption" color="textSecondary" truncate>
+                    {activeTrips[0]?.destination
+                      ? `Curated stays, dining & experiences in ${activeTrips[0].destination}`
+                      : 'Your perfect travel companion — stays, dining & local gems'}
+                  </Typography>
+                </div>
+              </div>
+
+              <span
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow-sm"
+                style={{
+                  backgroundColor:
+                    'var(--token-semantic-colors-interaction-primary-default)',
+                  color: 'var(--token-semantic-colors-interaction-on-primary)',
+                }}
+              >
+                <span>Explore</span>
+                <AppIcon name="arrow-right" size={14} />
+              </span>
+            </div>
+          </GlassCard>
         </>
       )}
 

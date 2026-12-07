@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { authApi } from '@/api/auth';
 import { useAuth } from '@/features/auth/AuthContext';
+import { clearClientSessionData } from '@/lib/sessionCleanup';
+import { cancelThemePreferenceSync } from '@/stores/theme.store';
+import { useWishlistStore } from '@/stores/wishlist.store';
 import type { IUser } from '@/types/user.types';
 import { queryKeys } from './queryKeys';
 
@@ -98,6 +101,10 @@ export function useDeleteAccount() {
     },
     onSuccess: () => {
       setUser(null);
+      cancelThemePreferenceSync();
+      useWishlistStore.getState().clearFavorites();
+      clearClientSessionData();
+      void queryClient.cancelQueries();
       queryClient.clear();
     },
   });

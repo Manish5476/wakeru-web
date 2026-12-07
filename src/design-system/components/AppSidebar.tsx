@@ -7,6 +7,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useUnreadCount } from '@/hooks/useNotifications';
 import { usePlatformFlags } from '@/hooks/usePlatformFlags';
 import { getUserActiveMode, isAdminUser } from '@/lib/roleHelpers';
+import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from './AppIcon';
 import { ModeSwitch } from './ModeSwitch';
 import { Avatar } from './Primitives';
@@ -392,9 +393,10 @@ export function AppSidebar({
 
         {/* Bottom User Card */}
         <div
-          className="border-t pt-3 mt-2"
+          className="border-t pt-3 mt-2 space-y-2"
           style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
         >
+          {showLabels ? <PwaInstallButton className="w-full" /> : null}
           {isAuthenticated ? (
             <div
               className="flex items-center justify-between rounded-xl border p-2"
@@ -436,7 +438,7 @@ export function AppSidebar({
                 <button
                   type="button"
                   onClick={() => {
-                    void logout().then(() => router.push('/login'));
+                    void logout().then(() => router.replace('/login'));
                   }}
                   aria-label="Sign out"
                   title="Sign out"

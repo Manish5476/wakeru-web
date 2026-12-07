@@ -130,7 +130,7 @@ export default function Hero() {
     .join(" ");
 
   return (
-    <section id="top" className="relative flex min-h-[100svh] flex-col justify-between overflow-hidden bg-cream text-ink noise">
+    <section id="top" className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-cream text-ink noise">
       {/* Destination photography stays soft behind the light editorial layout. */}
       <div ref={bgRef} className="pointer-events-none absolute -inset-y-10 inset-x-0 overflow-hidden will-change-transform">
         <Image src="/heroImg.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover" />
@@ -139,7 +139,7 @@ export default function Hero() {
       </div>
 
       {/* main above-the-fold container */}
-      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pt-8 pb-6 sm:px-8 lg:pt-12">
+      <div className="relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 pt-24 pb-8 sm:px-8 sm:pt-28 lg:pt-28">
         <div className="grid lg:grid-cols-[1.06fr_0.94fr] gap-10 lg:gap-10 items-center">
           {/* left: compact editorial message */}
           <div>

@@ -5,10 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUnreadCount } from '@/hooks/useNotifications';
-import { isAdminUser } from '@/lib/roleHelpers';
-import { PwaInstallButton } from '@/components/pwa/PwaSupport';
+import { isAdminUser, getUserActiveMode } from '@/lib/roleHelpers';
 import { AppIcon, type AppIconName } from './AppIcon';
-import { ModeSwitch } from './ModeSwitch';
 import { Avatar } from './Primitives';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 
@@ -60,7 +58,7 @@ export interface GlobalHeaderProps {
 export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, hasVendorAccount, logout, switchActiveMode } = useAuth();
   const { data: unreadCount = 0 } = useUnreadCount();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
 
@@ -77,6 +75,8 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
 
   const routeInfo = getRouteInfo(pathname);
   const showAdmin = isAdminUser(user);
+  const activeMode = getUserActiveMode(user);
+  const isBusinessMode = activeMode === 'vendor' || pathname.startsWith('/vendor');
   const displayName = user?.displayName || user?.name || user?.email || 'Traveler';
 
   return (
@@ -143,9 +143,23 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
           </div>
         </div>
 
-        <div className="hidden lg:flex items-center gap-3">
+        <div className="hidden lg:flex items-center gap-2.5">
           <SyncStatusIndicator />
-          <ModeSwitch compact />
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold"
+            style={{
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+              color: 'var(--token-semantic-colors-text-secondary)',
+            }}
+          >
+            <AppIcon
+              name={isBusinessMode ? 'briefcase' : 'plane'}
+              size={12}
+              color="var(--token-semantic-colors-interaction-primary-default)"
+            />
+            <span>{isBusinessMode ? 'Business' : 'Traveler'}</span>
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -165,7 +179,6 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
               <AppIcon name="plus" size={18} />
             </button>
           ) : null}
-          <PwaInstallButton compact />
           <Link
             href="/notifications"
             aria-label="Notifications"
@@ -263,11 +276,28 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
                     className="border-t mt-1 pt-1"
                     style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
                   >
+                    {hasVendorAccount ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setUserDropdownOpen(false);
+                          const nextMode = isBusinessMode ? 'customer' : 'vendor';
+                          void switchActiveMode(nextMode).then(() =>
+                            router.push(nextMode === 'vendor' ? '/vendor' : '/dashboard'),
+                          );
+                        }}
+                        className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-semibold cursor-pointer"
+                        style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+                      >
+                        <AppIcon name={isBusinessMode ? 'plane' : 'store'} size={14} />
+                        <span>Switch to {isBusinessMode ? 'Traveler' : 'Business'}</span>
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onClick={() => {
                         setUserDropdownOpen(false);
-                        void logout().then(() => router.push('/login'));
+                        void logout().then(() => router.replace('/login'));
                       }}
                       className="w-full text-left flex items-center gap-2 px-4 py-2 text-xs font-bold cursor-pointer"
                       style={{ color: 'var(--token-semantic-colors-feedback-error-text)' }}

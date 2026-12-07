@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname, useRouter } from 'next/navigation';
 import type { UserRole } from '@/server/types';
 import type { IUser } from '@/types/user.types';
 import { useAuth } from './AuthContext';
@@ -57,11 +58,20 @@ export function RoleGuard({
   allowedRoles,
   portalName,
 }: RoleGuardProps) {
-  const { user, hasVendorAccount, loading, switchToVendorSession } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { user, hasVendorAccount, loading, isInitialized, switchToVendorSession } = useAuth();
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
 
-  if (loading) {
+  useEffect(() => {
+    if (isInitialized && !loading && !user) {
+      const nextParam = pathname ? `?next=${encodeURIComponent(pathname)}` : '';
+      router.replace(`/login${nextParam}`);
+    }
+  }, [isInitialized, loading, user, pathname, router]);
+
+  if (loading || !isInitialized) {
     return (
       <div className="min-h-dvh flex items-center justify-center p-6 text-sm text-semantic-text-secondary">
         Verifying {portalName} session...
@@ -85,11 +95,6 @@ export function RoleGuard({
             <Link href="/login" className="block">
               <Button variant="primary" className="w-full text-xs">
                 Sign In
-              </Button>
-            </Link>
-            <Link href="/trips" className="block">
-              <Button variant="outline" className="w-full text-xs">
-                Return to Traveler Hub
               </Button>
             </Link>
           </CardContent>

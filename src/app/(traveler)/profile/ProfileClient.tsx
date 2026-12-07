@@ -16,6 +16,7 @@ import {
   useRegionStore,
 } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
+import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -501,6 +502,9 @@ export function ProfileClient() {
                 sub="App details & release information"
                 onPress={() => setShowAboutModal(true)}
               />
+              <div className="py-2.5">
+                <PwaInstallButton className="w-full" />
+              </div>
               <MenuRow
                 icon="log-out"
                 title="Sign Out"

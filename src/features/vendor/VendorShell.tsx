@@ -291,7 +291,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={async () => {
                       await logout();
-                      router.push('/login');
+                      router.replace('/login');
                     }}
                     className="inline-flex items-center px-1.5 font-semibold hover:underline cursor-pointer"
                     style={{
@@ -368,7 +368,6 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
               >
                 <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
               </button>
-              <PwaInstallButton compact />
               <button
                 type="button"
                 onClick={() => void openTravelerMode()}
@@ -514,12 +513,14 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
               </Link>
             ))}
 
+            <PwaInstallButton className="w-full" />
+
             <button
               type="button"
               onClick={async () => {
                 setMoreSheetOpen(false);
                 await logout();
-                router.push('/login');
+                router.replace('/login');
               }}
               className="flex items-center justify-center rounded-lg border px-3 font-semibold cursor-pointer"
               style={{
