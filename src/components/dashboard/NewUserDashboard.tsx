@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import type { ChecklistItem } from '@/hooks/useUserJourneyState';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -42,49 +43,82 @@ export function NewUserDashboard({
 
   return (
     <div className="space-y-6">
-      <Card variant="outlined" padding="xl" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Badge variant="secondary" label="WELCOME TO TRIPSPLIT" />
-          {hasTrips && onDismiss ? (
-            <Button variant="ghost" size="sm" onClick={onDismiss}>
-              Switch to Full Dashboard
-            </Button>
-          ) : null}
-        </div>
+      <Card variant="outlined" padding="none">
+        <div className="grid md:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.9fr)]">
+          <div className="flex flex-col justify-center gap-4 p-5 sm:p-7 lg:p-8">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <Badge variant="secondary" label="WELCOME TO TRIPSPLIT" />
+              {hasTrips && onDismiss ? (
+                <Button variant="ghost" size="sm" onClick={onDismiss}>
+                  Switch to Full Dashboard
+                </Button>
+              ) : null}
+            </div>
 
-        <Typography variant="h1" weight="bold" color="textPrimary">
-          Welcome, {firstName}
-        </Typography>
+            <div>
+              <Typography variant="h1" weight="bold" color="textPrimary">
+                Welcome, {firstName}
+              </Typography>
+              <Typography variant="bodySm" color="textSecondary">
+                Plan your next escape, bring your crew, and keep every shared cost in one place.
+              </Typography>
+            </div>
 
-        <Typography variant="bodySm" color="textSecondary">
-          Split expenses. Manage your money. Travel without the confusion. Everything you spend with friends stays organized in one place.
-        </Typography>
+            <div className="space-y-2.5 pt-1">
+              <Button
+                variant="primary"
+                size="lg"
+                fullWidth
+                onClick={() => router.push('/trips/create')}
+                leftIcon={<AppIcon name="map" size={18} />}
+                rightIcon={<AppIcon name="arrow-right" size={16} />}
+              >
+                Create a Trip
+              </Button>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Button
+                  variant="outline"
+                  onClick={() => router.push('/trips/join')}
+                  leftIcon={<AppIcon name="user-plus" size={16} />}
+                  fullWidth
+                >
+                  Join with Code
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => router.push('/finance')}
+                  leftIcon={<AppIcon name="wallet" size={16} />}
+                  fullWidth
+                >
+                  Track Budget
+                </Button>
+              </div>
+            </div>
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
-          <Button
-            variant="primary"
-            size="lg"
-            onClick={() => router.push('/trips/create')}
-            leftIcon={<AppIcon name="map" size={18} />}
-          >
-            Create a Trip
-          </Button>
-          <Button
-            variant="outline"
-            size="lg"
-            onClick={() => router.push('/trips/join')}
-            leftIcon={<AppIcon name="user-plus" size={18} />}
-          >
-            Join with Code
-          </Button>
-          <Button
-            variant="secondary"
-            size="lg"
-            onClick={() => router.push('/finance')}
-            leftIcon={<AppIcon name="wallet" size={18} />}
-          >
-            Track Personal Budget
-          </Button>
+          <div className="relative min-h-52 overflow-hidden md:min-h-[300px]">
+            <Image
+              src="/heroImg.png"
+              alt="Friends watching the sunset together on a mountain trip"
+              fill
+              sizes="(max-width: 768px) 100vw, 40vw"
+              className="object-cover"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(0deg, rgb(13 23 39 / 65%) 0%, transparent 65%), linear-gradient(90deg, var(--token-semantic-colors-surface-raised) 0%, transparent 34%)',
+              }}
+            />
+            <div className="absolute bottom-4 left-4 right-4 flex items-center gap-2 text-sm font-semibold text-white sm:bottom-5 sm:left-5">
+              <span className="grid h-8 w-8 place-items-center rounded-full bg-white/20 backdrop-blur">
+                <AppIcon name="map-pin" size={15} />
+              </span>
+              <span>Make memories, not spreadsheets</span>
+            </div>
+          </div>
         </div>
       </Card>
 

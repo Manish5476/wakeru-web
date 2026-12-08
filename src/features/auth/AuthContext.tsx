@@ -659,6 +659,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refreshUser = async () => {
     setLoading(true);
+    setError(null);
     await initAuth();
   };
 
