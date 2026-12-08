@@ -6,6 +6,7 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useInfiniteMyExpenses } from '@/hooks/useExpenses';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { getExpenseSplitPresentation } from '@/lib/money';
 import { TripExpenseTimeline } from '../trips/[id]/TripExpenseTimeline';
 import type { IExpense } from '@/types/expense.types';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
@@ -592,14 +593,16 @@ export function ExpensesTabClient() {
                     SPLIT BREAKDOWN ({selectedExpense.splits.length})
                   </Typography>
                   {selectedExpense.splits.map((s, idx) => (
-                    <div key={idx} className="flex justify-between text-xs">
+                    <div key={s.userId || idx} className="flex justify-between text-xs">
                       <span className="text-text-primary">
-                        {s.userName || `Participant ${idx + 1}`}
+                        {getExpenseSplitPresentation(s, idx).name}
                       </span>
                       <span className="font-semibold tabular-nums">
                         {formatCurrency(
-                          s.amount,
-                          selectedExpense.currency || baseCurrency,
+                          getExpenseSplitPresentation(s, idx).amount,
+                          selectedExpense.localCurrency ||
+                            selectedExpense.currency ||
+                            baseCurrency,
                         )}
                       </span>
                     </div>

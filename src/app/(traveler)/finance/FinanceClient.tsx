@@ -22,6 +22,7 @@ import {
   useSyncTripExpenses,
 } from '@/hooks/useFinance';
 import { formatCurrency, formatDate } from '@/lib/formatters';
+import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
@@ -307,53 +308,76 @@ export function FinanceClient() {
 
   return (
     <div className="space-y-6">
-      {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Regular Expenses
-          </Typography>
-          <Typography variant="bodySm" color="textSecondary">
-            Track monthly spending, budgets, bills, savings goals, and IOUs.
-          </Typography>
-        </div>
+      <section
+        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        style={{
+          borderRadius: 'var(--token-semantic-radii-card)',
+          backgroundColor:
+            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          boxShadow: 'var(--token-semantic-shadows-card)',
+        }}
+      >
+        <HeroHorizonBackdrop />
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            loading={isFetching}
-            onClick={() => void refetch()}
-            leftIcon={<AppIcon name="refresh-cw" size={16} />}
-          >
-            Refresh
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push('/finance/transactions')}
-            leftIcon={<AppIcon name="file-text" size={16} />}
-          >
-            Transactions
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push('/finance/timeline')}
-            leftIcon={<AppIcon name="clock" size={16} />}
-          >
-            Timeline
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => router.push('/finance/add')}
-            leftIcon={<AppIcon name="plus" size={16} />}
-          >
-            Log Expense
-          </Button>
+        <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div className="max-w-xl space-y-1">
+            <Typography
+              variant="caption"
+              weight="bold"
+              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            >
+              PERSONAL FINANCE
+            </Typography>
+            <Typography variant="h1" weight="bold" color="textPrimary">
+              Regular Expenses
+            </Typography>
+            <Typography variant="bodySm" color="textSecondary">
+              Track monthly spending, budgets, bills, savings goals, and IOUs.
+            </Typography>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              loading={isFetching}
+              onClick={() => void refetch()}
+              leftIcon={<AppIcon name="refresh-cw" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/finance/transactions')}
+              leftIcon={<AppIcon name="file-text" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Transactions
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/finance/timeline')}
+              leftIcon={<AppIcon name="clock" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Timeline
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push('/finance/add')}
+              leftIcon={<AppIcon name="plus" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Log Expense
+            </Button>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Period & Lens Controls */}
       <div className="grid min-w-0 grid-cols-1 items-center gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
@@ -430,7 +454,7 @@ export function FinanceClient() {
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <Card
-            variant="outlined"
+            variant="medium"
             padding="md"
             interactive
             onPress={() => setActiveTab('Analytics')}
@@ -468,7 +492,7 @@ export function FinanceClient() {
           </Card>
 
           <Card
-            variant="outlined"
+            variant="medium"
             padding="md"
             interactive
             onPress={() =>
@@ -500,7 +524,7 @@ export function FinanceClient() {
           </Card>
 
           <Card
-            variant="outlined"
+            variant="medium"
             padding="md"
             interactive
             onPress={() => setActiveTab('Analytics')}
@@ -522,7 +546,7 @@ export function FinanceClient() {
           </Card>
 
           <Card
-            variant="outlined"
+            variant="medium"
             padding="md"
             interactive
             onPress={() => setActiveTab('Debts')}

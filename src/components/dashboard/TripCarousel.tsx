@@ -463,14 +463,19 @@ export function TripCarousel({
                     aria-selected={isActive}
                     aria-label={`View trip ${index + 1} of ${count}: ${trip.title}`}
                     onClick={() => scrollToIndex(index)}
-                    className="h-1.5 rounded-full transition-all cursor-pointer"
-                    style={{
-                      width: isActive ? '20px' : '6px',
-                      backgroundColor: isActive
-                        ? 'var(--token-semantic-colors-interaction-primary-default)'
-                        : 'var(--token-semantic-colors-border-strong)',
-                    }}
-                  />
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 rounded-full transition-all"
+                      style={{
+                        width: isActive ? '20px' : '6px',
+                        backgroundColor: isActive
+                          ? 'var(--token-semantic-colors-interaction-primary-default)'
+                          : 'var(--token-semantic-colors-border-strong)',
+                      }}
+                    />
+                  </button>
                 );
               })}
             </div>

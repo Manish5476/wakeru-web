@@ -98,6 +98,7 @@ const TRAVELER_SECTIONS: NavSection[] = [
 export interface AppSidebarProps {
   collapsed: boolean;
   onToggleCollapsed: () => void;
+  mobileOnly?: boolean;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 }
@@ -105,6 +106,7 @@ export interface AppSidebarProps {
 export function AppSidebar({
   collapsed,
   onToggleCollapsed,
+  mobileOnly = false,
   mobileOpen = false,
   onMobileClose,
 }: AppSidebarProps) {
@@ -133,7 +135,7 @@ export function AppSidebar({
     }
   }, [mobileOpen]);
 
-  const isBusinessMode = activeMode === 'vendor';
+  const isBusinessMode = activeMode === 'vendor' || pathname.startsWith('/vendor');
   const showAdmin = isAdminUser(user);
   const primaryItems = isBusinessMode ? BUSINESS_PRIMARY : TRAVELER_PRIMARY;
 
@@ -491,7 +493,11 @@ export function AppSidebar({
   return (
     <>
       <aside
-        className="hidden md:block fixed top-3 left-3 bottom-3 glass-panel overflow-hidden transition-all"
+        className={
+          mobileOnly
+            ? 'hidden'
+            : 'hidden md:block fixed top-3 left-3 bottom-3 glass-panel overflow-hidden transition-all'
+        }
         style={{
           zIndex: 'var(--token-semantic-z-index-overlay)',
           borderRadius: 'var(--token-semantic-radii-card)',
@@ -512,10 +518,19 @@ export function AppSidebar({
         onClose={() => {
           if (mobileOpen) onMobileClose?.();
         }}
-        className="md:hidden m-0 mr-auto h-dvh max-h-dvh w-72 max-w-full p-0 safe-pt safe-pb open:flex open:flex-col"
+        className="md:hidden fixed m-0 p-0 safe-pt safe-pb open:flex open:flex-col"
         style={{
+          insetBlock: 'var(--token-primitive-spacing-3)',
+          insetInlineStart: 'var(--token-primitive-spacing-3)',
+          insetInlineEnd: 'auto',
+          width: 'min(18rem, calc(100vw - var(--token-primitive-spacing-6)))',
+          maxWidth: 'none',
+          maxHeight: 'none',
+          height: 'auto',
+          border: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-subtle)',
+          borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-          borderRight: 'var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default)',
+          boxShadow: 'var(--token-semantic-shadows-trip-card)',
           overscrollBehavior: 'contain',
         }}
       >

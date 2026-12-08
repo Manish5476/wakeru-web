@@ -246,7 +246,7 @@ export function TripOverviewDashboard({
       }}
       aria-label="Trip spending overview"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3.5 sm:px-7">
+      <div className="chip-scroll-strip flex-nowrap justify-start gap-2 border-b px-4 py-3.5 sm:px-7">
         <ScrollableTabs<OverviewTab>
           tabs={[
             { key: 'budget', label: 'Budget' },
@@ -256,8 +256,9 @@ export function TripOverviewDashboard({
           activeKey={activeTab}
           onChange={setActiveTab}
           size="sm"
-          appearance="neutral"
+          appearance="primary"
           ariaLabel="Trip overview"
+          className="shrink-0"
         />
 
         <ScrollableTabs<DateRange>
@@ -273,8 +274,9 @@ export function TripOverviewDashboard({
             setDateRange(range);
           }}
           size="sm"
-          appearance="neutral"
+          appearance="primary"
           ariaLabel="Filter overview by date"
+          className="shrink-0"
         />
       </div>
 

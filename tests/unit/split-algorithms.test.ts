@@ -4,6 +4,7 @@ import {
   calculateExpenseSplitsMinor,
   calculateItemizedSplits,
   createMoney,
+  getExpenseSplitPresentation,
   simplifyDebtsNative,
   splitByPercentage,
   splitByShares,
@@ -28,6 +29,24 @@ test('native money conversions preserve integer minor-unit behavior', () => {
   assert.equal(toMinorUnits('1.500', 'KWD'), 1500);
   assert.equal(toMajorUnits(125050, 'INR'), 1250.5);
   assert.deepEqual(createMoney('50.00', 'usd'), { amountMinor: 5000, currency: 'USD' });
+});
+
+test('expense split presentation reads backend local amounts and display names', () => {
+  assert.deepEqual(
+    getExpenseSplitPresentation(
+      { displayName: 'Bhavesh', amountLocal: 2500, amountBase: 2500 },
+      0,
+    ),
+    { name: 'Bhavesh', amount: 2500 },
+  );
+  assert.deepEqual(
+    getExpenseSplitPresentation({ userName: 'Manish', amount: 1800 }, 1),
+    { name: 'Manish', amount: 1800 },
+  );
+  assert.deepEqual(getExpenseSplitPresentation({}, 1), {
+    name: 'Participant 2',
+    amount: 0,
+  });
 });
 
 test('native equal split vector allocates the remainder to the first participant', () => {
