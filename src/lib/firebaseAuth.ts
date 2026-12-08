@@ -21,6 +21,7 @@ export interface FirebaseSignInResult {
   idToken: string;
   email: string;
   firebaseUid: string;
+  displayName?: string;
 }
 
 function isAuthConfigAvailable(): boolean {
@@ -110,6 +111,7 @@ export async function firebaseSignInWithGoogle(): Promise<FirebaseSignInResult> 
       idToken: await credential.user.getIdToken(),
       email: credential.user.email || '',
       firebaseUid: credential.user.uid,
+      displayName: credential.user.displayName || undefined,
     };
   } catch (error) {
     throw normalizeFirebaseAuthError(error, 'Google sign-in failed.');
