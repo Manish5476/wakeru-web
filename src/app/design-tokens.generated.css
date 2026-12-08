@@ -1034,6 +1034,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-sea);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
   --token-semantic-typography-display-family: var(--token-primitive-font-family-display);
   --token-semantic-typography-display-weight: var(--token-primitive-font-weight-extrabold);
   --token-semantic-typography-display-size: var(--token-primitive-font-size-display-lg);
@@ -1730,6 +1732,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-dark);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-dark);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-dark);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-dark-primary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
   }
 }
 
@@ -1919,6 +1923,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-sea);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 [data-theme="dark"] {
@@ -2107,6 +2113,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-dark);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-dark);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-dark);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-dark-primary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 [data-theme="midnight"] {
@@ -2295,6 +2303,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-dark);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-dark);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-dark);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-midnight-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-theme-midnight-info);
 }
 
 [data-theme="ocean"] {
@@ -2483,6 +2493,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-ocean-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 [data-theme="sunset"] {
@@ -2671,6 +2683,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-sunset-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-sun);
 }
 
 [data-theme="forest"] {
@@ -2859,6 +2873,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-forest-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-sea);
 }
 
 [data-theme="monochrome"] {
@@ -3047,6 +3063,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-monochrome-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-slate-400);
 }
 
 [data-theme="rose"] {
@@ -3235,6 +3253,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-rose-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-coral-light);
 }
 
 [data-theme="gold"] {
@@ -3423,6 +3443,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-gold-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-gold-light);
 }
 
 [data-theme="aurora"] {
@@ -3611,6 +3633,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-aurora-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 [data-theme="obsidian"] {
@@ -3799,6 +3823,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-dark);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-dark);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-dark);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-obsidian-primary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-gold-light);
 }
 
 [data-theme="emerald"] {
@@ -3987,6 +4013,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-dark);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-dark);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-dark);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-emerald-primary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-theme-emerald-info);
 }
 
 [data-theme="amethyst"] {
@@ -4175,6 +4203,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-dark);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-dark);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-dark);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-amethyst-primary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-theme-amethyst-info);
 }
 
 [data-theme="titanium"] {
@@ -4363,6 +4393,8 @@
   --token-semantic-colors-expense-category-health-background: var(--token-primitive-colors-cat-health-bg-light);
   --token-semantic-colors-expense-category-general-background: var(--token-primitive-colors-cat-general-bg-light);
   --token-semantic-colors-expense-category-other-background: var(--token-primitive-colors-cat-other-bg-light);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-theme-titanium-secondary);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-sky);
 }
 
 [data-density="compact"] {
@@ -4464,6 +4496,8 @@
   --token-components-colors-input-focus: var(--token-primitive-colors-shell-admin-brand);
   --token-components-colors-card-background: var(--token-primitive-colors-shell-admin-surface);
   --token-components-colors-card-border: var(--token-primitive-colors-shell-admin-border-subtle);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-shell-admin-brand);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 .vendor-portal-theme {
@@ -4513,6 +4547,8 @@
   --token-components-colors-input-focus: var(--token-primitive-colors-shell-vendor-light-brand);
   --token-components-colors-card-background: var(--token-primitive-colors-shell-vendor-light-surface);
   --token-components-colors-card-border: var(--token-primitive-colors-shell-vendor-light-border-subtle);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-shell-vendor-light-brand);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 .vendor-portal-theme[data-vendor-theme="dark"] {
@@ -4560,6 +4596,8 @@
   --token-components-colors-input-focus: var(--token-primitive-colors-shell-vendor-dark-brand);
   --token-components-colors-card-background: var(--token-primitive-colors-shell-vendor-dark-surface);
   --token-components-colors-card-border: var(--token-primitive-colors-shell-vendor-dark-border-subtle);
+  --token-semantic-colors-pattern-primary: var(--token-primitive-colors-shell-vendor-dark-brand);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
 }
 
 @theme {
@@ -4756,6 +4794,8 @@
   --color-expense-category-health-background: var(--token-semantic-colors-expense-category-health-background);
   --color-expense-category-general-background: var(--token-semantic-colors-expense-category-general-background);
   --color-expense-category-other-background: var(--token-semantic-colors-expense-category-other-background);
+  --color-pattern-primary: var(--token-semantic-colors-pattern-primary);
+  --color-pattern-secondary: var(--token-semantic-colors-pattern-secondary);
   --font-display-family: var(--token-semantic-typography-display-family);
   --font-weight-display-weight: var(--token-semantic-typography-display-weight);
   --text-display-size: var(--token-semantic-typography-display-size);

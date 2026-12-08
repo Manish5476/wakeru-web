@@ -22,6 +22,7 @@ import {
 } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
+import { CardPattern } from '@/landing/lib/ui';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -51,11 +52,11 @@ function MenuRow({
     <button
       type="button"
       onClick={onPress}
-      className="w-full flex items-center justify-between gap-3 py-3 text-left transition-opacity hover:opacity-80 cursor-pointer"
+      className="w-full flex items-center justify-between gap-3 rounded-2xl px-3 -mx-3 py-3 text-left transition-colors duration-200 hover:bg-[color-mix(in_oklab,var(--token-semantic-colors-interaction-primary-default)_10%,transparent)] cursor-pointer"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
-          className="inline-flex items-center justify-center rounded-xl p-2 shrink-0"
+          className="inline-flex items-center justify-center rounded-2xl p-2.5 shrink-0"
           style={{
             backgroundColor: destructive
               ? 'var(--token-semantic-colors-feedback-error-background)'
@@ -184,31 +185,48 @@ export function ProfileClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
+      <GlassCard
+        padding="lg"
+        variant="prominent"
+        className="relative overflow-hidden rounded-[1.75rem] flex flex-wrap items-center justify-between gap-4"
+      >
+        <CardPattern kind="sun" className="opacity-65" />
+        <div className="relative z-10 space-y-1">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.16em]"
+            style={{
+              backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+              color: 'var(--token-semantic-colors-interaction-primary-default)',
+            }}
+          >
+            <AppIcon name="user" size={11} />
+            <span>Account Workspace</span>
+          </span>
           <Typography variant="h1" weight="bold" color="textPrimary">
             Account &amp; Profile
           </Typography>
           <Typography variant="bodySm" color="textSecondary">
-            Manage your traveler identity and settings
+            Manage your traveler identity, workspace mode, security, and preferences
           </Typography>
         </div>
 
         <Button
-          variant="outline"
+          variant="primary"
           size="sm"
+          className="relative z-10"
           onClick={() => router.push('/profile/edit')}
           leftIcon={<AppIcon name="edit" size={16} />}
         >
           Edit Profile
         </Button>
-      </div>
+      </GlassCard>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Hero Card, Mode Switcher, Subscription, UPI */}
         <div className="lg:col-span-5 space-y-5">
-          <GlassCard padding="lg" variant="prominent" pattern="hero" patternDensity="subtle" className="space-y-5">
-            <div className="flex items-center gap-4">
+          <GlassCard padding="lg" variant="prominent" className="relative overflow-hidden rounded-[1.6rem] space-y-5">
+            <CardPattern kind="waves" className="opacity-60" />
+            <div className="relative z-10 flex items-center gap-4">
               <Avatar
                 url={avatarUrl}
                 fallback={displayName.charAt(0).toUpperCase()}
@@ -246,11 +264,15 @@ export function ProfileClient() {
               </div>
             </div>
 
-            <div
-              className="grid grid-cols-3 gap-2 pt-4 border-t text-center"
-              style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
-            >
-              <div>
+            <div className="relative z-10 grid grid-cols-3 gap-2.5 pt-2 text-center">
+              <div
+                className="rounded-2xl px-2.5 py-3 border"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  backgroundColor:
+                    'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 6%, var(--token-semantic-colors-surface-sunken))',
+                }}
+              >
                 <Typography variant="subtitle" weight="bold" color="textPrimary">
                   {stats?.activeTrips ?? 0}
                 </Typography>
@@ -259,8 +281,12 @@ export function ProfileClient() {
                 </Typography>
               </div>
               <div
-                className="border-x px-2"
-                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+                className="rounded-2xl px-2.5 py-3 border"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  backgroundColor:
+                    'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 6%, var(--token-semantic-colors-surface-sunken))',
+                }}
               >
                 <Typography variant="subtitle" weight="bold" color="textPrimary">
                   {formatCurrency(stats?.thisMonth?.total ?? 0, 'INR')}
@@ -269,7 +295,14 @@ export function ProfileClient() {
                   THIS MONTH
                 </Typography>
               </div>
-              <div>
+              <div
+                className="rounded-2xl px-2.5 py-3 border"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  backgroundColor:
+                    'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 6%, var(--token-semantic-colors-surface-sunken))',
+                }}
+              >
                 <Typography variant="subtitle" weight="bold" color="textPrimary">
                   {typeof (userStats as { totalExpenses?: number } | undefined)?.totalExpenses === 'number'
                     ? (userStats as { totalExpenses: number }).totalExpenses
@@ -294,7 +327,7 @@ export function ProfileClient() {
 
             {linkedAccounts ? (
               <div
-                className="flex flex-wrap items-center gap-1.5 border-t pt-3"
+                className="relative z-10 flex flex-wrap items-center gap-1.5 border-t pt-3"
                 style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
               >
                 <Typography variant="caption" color="textTertiary">
@@ -317,8 +350,9 @@ export function ProfileClient() {
             ) : null}
           </GlassCard>
 
-          <GlassCard padding="lg" className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
+          <GlassCard padding="lg" className="relative overflow-hidden rounded-[1.6rem] space-y-4">
+            <CardPattern kind="dunes" className="opacity-50" />
+            <div className="relative z-10 flex items-center justify-between gap-2">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Account Mode &amp; Roles
               </Typography>
@@ -329,9 +363,10 @@ export function ProfileClient() {
               </div>
             </div>
 
-            <ModeSwitch />
+            <div className="relative z-10 space-y-3">
+              <ModeSwitch />
 
-            {hasVendorRole && activeMode !== 'vendor' ? (
+              {hasVendorRole && activeMode !== 'vendor' ? (
               <Button
                 variant="outline"
                 size="sm"
@@ -354,20 +389,22 @@ export function ProfileClient() {
             ) : null}
 
             {isAdmin ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                fullWidth
-                onClick={() => router.push('/admin')}
-                leftIcon={<AppIcon name="shield-check" size={16} />}
-              >
-                Open Admin Console
-              </Button>
-            ) : null}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  fullWidth
+                  onClick={() => router.push('/admin')}
+                  leftIcon={<AppIcon name="shield-check" size={16} />}
+                >
+                  Open Admin Console
+                </Button>
+              ) : null}
+            </div>
           </GlassCard>
 
-          <GlassCard padding="lg" className="space-y-4">
-            <div className="flex items-center justify-between gap-2">
+          <GlassCard padding="lg" className="relative overflow-hidden rounded-[1.6rem] space-y-4">
+            <CardPattern kind="rings" className="opacity-50" />
+            <div className="relative z-10 flex items-center justify-between gap-2">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Membership &amp; Plan
               </Typography>
@@ -415,8 +452,9 @@ export function ProfileClient() {
             </div>
           </GlassCard>
 
-          <GlassCard padding="lg" className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          <GlassCard padding="lg" className="relative overflow-hidden rounded-[1.6rem] space-y-3">
+            <CardPattern kind="sun" flip className="opacity-45" />
+            <div className="relative z-10 flex items-center justify-between gap-2">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Banking &amp; UPI
               </Typography>
@@ -445,11 +483,12 @@ export function ProfileClient() {
 
         {/* Right Column: Settings & Account Directory */}
         <div className="lg:col-span-7 space-y-5">
-          <GlassCard padding="lg" className="space-y-2">
-            <Typography variant="overline" weight="bold" color="textTertiary">
+          <GlassCard padding="lg" className="relative overflow-hidden rounded-[1.6rem] space-y-2">
+            <CardPattern kind="waves" flip className="opacity-40" />
+            <Typography variant="overline" weight="bold" color="textTertiary" className="relative z-10">
               WORKSPACE &amp; DISCOVERY
             </Typography>
-            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+            <div className="relative z-10 divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
               <MenuRow
                 icon="bar-chart-2"
                 title="Traveler Dashboard & Analytics"
@@ -483,11 +522,12 @@ export function ProfileClient() {
             </div>
           </GlassCard>
 
-          <GlassCard padding="lg" className="space-y-2">
-            <Typography variant="overline" weight="bold" color="textTertiary">
+          <GlassCard padding="lg" className="relative overflow-hidden rounded-[1.6rem] space-y-2">
+            <CardPattern kind="rings" flip className="opacity-40" />
+            <Typography variant="overline" weight="bold" color="textTertiary" className="relative z-10">
               SECURITY &amp; PRIVACY
             </Typography>
-            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+            <div className="relative z-10 divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
               <MenuRow
                 icon="lock"
                 title="Privacy & Data Preferences"
@@ -520,11 +560,12 @@ export function ProfileClient() {
             </div>
           </GlassCard>
 
-          <GlassCard padding="lg" className="space-y-2">
-            <Typography variant="overline" weight="bold" color="textTertiary">
+          <GlassCard padding="lg" className="relative overflow-hidden rounded-[1.6rem] space-y-2">
+            <CardPattern kind="dunes" className="opacity-40" />
+            <Typography variant="overline" weight="bold" color="textTertiary" className="relative z-10">
               SUPPORT &amp; ACCOUNT
             </Typography>
-            <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+            <div className="relative z-10 divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
               <MenuRow
                 icon="star"
                 title="My Reviews"

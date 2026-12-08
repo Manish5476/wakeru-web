@@ -19,8 +19,10 @@ html {
   --admin-accent: var(--landing-accent-primary, #087f70);
   --admin-accent-hover: var(--landing-accent-hover, #066758);
   --admin-accent-soft: color-mix(in oklab, var(--admin-accent) 12%, transparent);
+  --landing-primary: var(--admin-accent);
 
   color-scheme: light;
+  color: #0f172a;
   overflow-x: clip;
   font-family: var(--token-semantic-typography-body-family);
   background:
@@ -28,10 +30,11 @@ html {
     radial-gradient(ellipse 68% 52% at 88% 18%, rgb(186 230 253 / 36%) 0%, transparent 68%),
     radial-gradient(ellipse 80% 55% at 50% 95%, color-mix(in oklab, var(--admin-accent) 10%, transparent) 0%, transparent 72%),
     linear-gradient(165deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%);
-  color: #0f172a;
   scrollbar-color: rgb(148 163 184 / 45%) #f1f5f9;
   scrollbar-width: thin;
 
+  --token-semantic-colors-surface: #fff;
+  --token-semantic-colors-surface-muted: #e2e8f0;
   --token-semantic-colors-surface-canvas: #f8fafc;
   --token-semantic-colors-surface-background: #f8fafc;
   --token-semantic-colors-surface-raised: #fff;
@@ -117,15 +120,19 @@ html {
   --token-semantic-shadows-card: 0 10px 28px -14px rgb(15 23 42 / 12%), inset 0 1px 0 rgb(255 255 255 / 90%);
   --token-semantic-shadows-raised: 0 16px 38px -18px rgb(15 23 42 / 14%), inset 0 1px 0 rgb(255 255 255 / 92%);
   --token-semantic-shadows-trip-card: 0 22px 48px -22px rgb(15 23 42 / 16%), inset 0 1px 0 rgb(255 255 255 / 94%);
-  --pattern-glow-primary: color-mix(in oklab, var(--admin-accent) 14%, transparent);
-  --pattern-glow-secondary: rgb(56 189 248 / 14%);
-  --pattern-fill-core: color-mix(in oklab, var(--admin-accent) 16%, transparent);
-  --pattern-fill-mid: color-mix(in oklab, var(--admin-accent) 9%, transparent);
-  --pattern-fill-outer: rgb(56 189 248 / 7%);
-  --pattern-stroke-solid: color-mix(in oklab, var(--admin-accent) 42%, rgb(56 189 248 / 24%));
-  --pattern-stroke-dashed: color-mix(in oklab, var(--admin-accent) 34%, transparent);
-  --pattern-stroke-hairline: rgb(56 189 248 / 24%);
-  --pattern-grid-dot: color-mix(in oklab, var(--admin-accent) 16%, transparent);
+  --token-semantic-colors-pattern-primary: var(--admin-accent);
+  --token-semantic-colors-pattern-secondary: var(--token-primitive-colors-aqua);
+  --pattern-glow-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 14%, transparent);
+  --pattern-glow-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent);
+  --pattern-fill-core: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 16%, transparent);
+  --pattern-fill-mid: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 9%, transparent);
+  --pattern-fill-outer: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 7%, transparent);
+  --pattern-stroke-solid: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 42%, color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 24%, transparent));
+  --pattern-stroke-dashed: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 34%, transparent);
+  --pattern-stroke-hairline: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 24%, transparent);
+  --pattern-dot-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 46%, transparent);
+  --pattern-dot-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 40%, transparent);
+  --pattern-grid-dot: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 16%, transparent);
 }
 
 [data-density="compact"] .compact-title {
@@ -814,91 +821,86 @@ dialog::backdrop {
   }
 }
 
-/* Global Decorative Background Pattern System (Geometric Orbit) */
+/* Global Decorative Background Pattern System (Geometric Orbit — driven by Wakeru design tokens) */
 :root {
-  --pattern-mint-light: oklch(76% 0.11 168deg);
-  --pattern-aqua-light: oklch(80% 0.085 196deg);
-  --pattern-mint-dark: oklch(68% 0.095 184deg);
-  --pattern-aqua-dark: oklch(64% 0.085 212deg);
-  --pattern-glow-primary: color-mix(in oklab, var(--pattern-mint-light) 14%, transparent);
-  --pattern-glow-secondary: color-mix(in oklab, var(--pattern-aqua-light) 14%, transparent);
-  --pattern-fill-core: color-mix(in oklab, var(--pattern-mint-light) 17%, transparent);
-  --pattern-fill-mid: color-mix(in oklab, var(--pattern-mint-light) 10%, transparent);
-  --pattern-fill-outer: color-mix(in oklab, var(--pattern-aqua-light) 7%, transparent);
-  --pattern-stroke-solid: color-mix(in oklab, var(--pattern-mint-light) 44%, var(--pattern-aqua-light) 22%);
-  --pattern-stroke-dashed: color-mix(in oklab, var(--pattern-mint-light) 38%, transparent);
-  --pattern-stroke-hairline: color-mix(in oklab, var(--pattern-aqua-light) 28%, transparent);
-  --pattern-dot-primary: color-mix(in oklab, var(--pattern-mint-light) 48%, transparent);
-  --pattern-dot-secondary: color-mix(in oklab, var(--pattern-aqua-light) 42%, transparent);
-  --pattern-grid-dot: color-mix(in oklab, var(--pattern-mint-light) 18%, transparent);
+  --pattern-glow-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 14%, transparent);
+  --pattern-glow-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent);
+  --pattern-fill-core: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 17%, transparent);
+  --pattern-fill-mid: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 10%, transparent);
+  --pattern-fill-outer: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 7%, transparent);
+  --pattern-stroke-solid: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 44%, color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 22%, transparent));
+  --pattern-stroke-dashed: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 38%, transparent);
+  --pattern-stroke-hairline: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 28%, transparent);
+  --pattern-dot-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 48%, transparent);
+  --pattern-dot-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 42%, transparent);
+  --pattern-grid-dot: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 18%, transparent);
 }
 
 [data-theme="dark"],
 [data-theme="midnight"],
-[data-theme="monochrome"],
-[data-theme="gold"],
 [data-theme="obsidian"],
 [data-theme="emerald"],
 [data-theme="amethyst"],
-[data-theme="titanium"] {
-  --pattern-glow-primary: color-mix(in oklab, var(--pattern-mint-dark) 8%, transparent);
-  --pattern-glow-secondary: color-mix(in oklab, var(--pattern-aqua-dark) 9%, transparent);
-  --pattern-fill-core: color-mix(in oklab, var(--pattern-mint-dark) 10%, transparent);
-  --pattern-fill-mid: color-mix(in oklab, var(--pattern-mint-dark) 6%, transparent);
-  --pattern-fill-outer: color-mix(in oklab, var(--pattern-aqua-dark) 4%, transparent);
-  --pattern-stroke-solid: color-mix(in oklab, var(--pattern-mint-dark) 26%, var(--pattern-aqua-dark) 14%);
-  --pattern-stroke-dashed: color-mix(in oklab, var(--pattern-aqua-dark) 24%, transparent);
-  --pattern-stroke-hairline: color-mix(in oklab, var(--pattern-aqua-dark) 18%, transparent);
-  --pattern-dot-primary: color-mix(in oklab, var(--pattern-mint-dark) 36%, transparent);
-  --pattern-dot-secondary: color-mix(in oklab, var(--pattern-aqua-dark) 30%, transparent);
-  --pattern-grid-dot: color-mix(in oklab, var(--pattern-aqua-dark) 14%, transparent);
+.vendor-portal-theme[data-vendor-theme="dark"] {
+  --pattern-glow-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 8%, transparent);
+  --pattern-glow-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 9%, transparent);
+  --pattern-fill-core: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 10%, transparent);
+  --pattern-fill-mid: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 6%, transparent);
+  --pattern-fill-outer: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 4%, transparent);
+  --pattern-stroke-solid: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 26%, color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent));
+  --pattern-stroke-dashed: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 24%, transparent);
+  --pattern-stroke-hairline: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 18%, transparent);
+  --pattern-dot-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 36%, transparent);
+  --pattern-dot-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 30%, transparent);
+  --pattern-grid-dot: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent);
 }
 
 @supports (color: light-dark(white, black)) {
-  :root {
+  :root,
+  [data-theme] {
     --pattern-glow-primary: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 14%, transparent),
-      color-mix(in oklab, var(--pattern-mint-dark) 8%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 14%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 8%, transparent)
     );
     --pattern-glow-secondary: light-dark(
-      color-mix(in oklab, var(--pattern-aqua-light) 14%, transparent),
-      color-mix(in oklab, var(--pattern-aqua-dark) 9%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 9%, transparent)
     );
     --pattern-fill-core: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 17%, transparent),
-      color-mix(in oklab, var(--pattern-mint-dark) 10%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 17%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 10%, transparent)
     );
     --pattern-fill-mid: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 10%, transparent),
-      color-mix(in oklab, var(--pattern-mint-dark) 6%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 10%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 6%, transparent)
     );
     --pattern-fill-outer: light-dark(
-      color-mix(in oklab, var(--pattern-aqua-light) 7%, transparent),
-      color-mix(in oklab, var(--pattern-aqua-dark) 4%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 7%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 4%, transparent)
     );
     --pattern-stroke-solid: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 44%, var(--pattern-aqua-light) 22%),
-      color-mix(in oklab, var(--pattern-mint-dark) 26%, var(--pattern-aqua-dark) 14%)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 44%, color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 22%, transparent)),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 26%, color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent))
     );
     --pattern-stroke-dashed: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 38%, transparent),
-      color-mix(in oklab, var(--pattern-aqua-dark) 24%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 38%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 24%, transparent)
     );
     --pattern-stroke-hairline: light-dark(
-      color-mix(in oklab, var(--pattern-aqua-light) 28%, transparent),
-      color-mix(in oklab, var(--pattern-aqua-dark) 18%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 28%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 18%, transparent)
     );
     --pattern-dot-primary: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 48%, transparent),
-      color-mix(in oklab, var(--pattern-mint-dark) 36%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 48%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 36%, transparent)
     );
     --pattern-dot-secondary: light-dark(
-      color-mix(in oklab, var(--pattern-aqua-light) 42%, transparent),
-      color-mix(in oklab, var(--pattern-aqua-dark) 30%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 42%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 30%, transparent)
     );
     --pattern-grid-dot: light-dark(
-      color-mix(in oklab, var(--pattern-mint-light) 18%, transparent),
-      color-mix(in oklab, var(--pattern-aqua-dark) 14%, transparent)
+      color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 18%, transparent),
+      color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent)
     );
   }
 }

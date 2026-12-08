@@ -298,6 +298,51 @@ test('Global Background Pattern architecture, accessibility, rollback, and surfa
 
   // Theme adaptation & high-contrast handling in globals.css
   assert.ok(globalsCssSrc.includes('--pattern-fill-core'));
+  assert.ok(globalsCssSrc.includes('--token-semantic-colors-pattern-primary'));
+  assert.ok(globalsCssSrc.includes('--token-semantic-colors-pattern-secondary'));
   assert.ok(globalsCssSrc.includes('light-dark('));
   assert.ok(globalsCssSrc.includes('@media (forced-colors: active)'));
+
+  // All 14 presets match TripSplitNative light/dark polarity and design tokens
+  const tokensJson = JSON.parse(readRel('src/design-system/tokens/tokens.json')) as {
+    themePresets: Record<string, { colorScheme: string }>;
+    semantic: { colors: Record<string, { themes?: Record<string, string> }> };
+  };
+  const { THEME_PRESET_META } = loadTsWithAliases<
+    typeof import('../../src/stores/theme.store.ts')
+  >('src/stores/theme.store.ts');
+  const layoutSrc = readRel('src/app/layout.tsx');
+
+  const expectedDarkPresets = ['dark', 'midnight', 'obsidian', 'emerald', 'amethyst'];
+  for (const [presetKey, cfg] of Object.entries(tokensJson.themePresets)) {
+    const isDark = cfg.colorScheme === 'dark';
+    assert.equal(
+      THEME_PRESET_META[presetKey as keyof typeof THEME_PRESET_META].isDark,
+      isDark,
+      `THEME_PRESET_META.${presetKey}.isDark must match tokens.json colorScheme`,
+    );
+    assert.ok(
+      tokensJson.semantic.colors['pattern.primary']?.themes?.[presetKey],
+      `tokens.json missing pattern.primary for ${presetKey}`,
+    );
+    assert.ok(
+      tokensJson.semantic.colors['pattern.secondary']?.themes?.[presetKey],
+      `tokens.json missing pattern.secondary for ${presetKey}`,
+    );
+  }
+  const darkListMatch = layoutSrc.match(/darkPresetsList\s*=\s*\[([\s\S]*?)\];/);
+  assert.ok(darkListMatch, 'layout.tsx must define darkPresetsList');
+  for (const lightPreset of ['monochrome', 'gold', 'titanium']) {
+    assert.equal(
+      darkListMatch[1].includes(`'${lightPreset}'`),
+      false,
+      `Light preset "${lightPreset}" must not be in darkPresetsList`,
+    );
+  }
+  for (const darkPreset of expectedDarkPresets) {
+    assert.ok(
+      darkListMatch[1].includes(`'${darkPreset}'`),
+      `Dark preset "${darkPreset}" must be in darkPresetsList`,
+    );
+  }
 });

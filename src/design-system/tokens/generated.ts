@@ -1032,6 +1032,8 @@ export const tokenNames = [
   "--token-semantic-colors-expense-category-health-background",
   "--token-semantic-colors-expense-category-general-background",
   "--token-semantic-colors-expense-category-other-background",
+  "--token-semantic-colors-pattern-primary",
+  "--token-semantic-colors-pattern-secondary",
   "--token-semantic-typography-display-family",
   "--token-semantic-typography-display-weight",
   "--token-semantic-typography-display-size",

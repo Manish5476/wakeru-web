@@ -50,12 +50,9 @@ const sansFont = Inter({
 const darkPresetsList = [
   'dark',
   'midnight',
-  'monochrome',
-  'gold',
   'obsidian',
   'emerald',
   'amethyst',
-  'titanium',
 ];
 
 const landingAccentInitData = Object.fromEntries(

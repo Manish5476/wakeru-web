@@ -1,6 +1,17 @@
+import type { TokenName } from '@/design-system/tokens/generated';
 import type { PatternDensity, PatternSurfaceVariant } from './PatternConfig';
 
+export const PATTERN_DESIGN_TOKENS: {
+  primary: TokenName;
+  secondary: TokenName;
+} = {
+  primary: '--token-semantic-colors-pattern-primary',
+  secondary: '--token-semantic-colors-pattern-secondary',
+};
+
 export const PATTERN_CSS_VARS = {
+  primaryAccent: `var(${PATTERN_DESIGN_TOKENS.primary})`,
+  secondaryAccent: `var(${PATTERN_DESIGN_TOKENS.secondary})`,
   glowPrimary: 'var(--pattern-glow-primary)',
   glowSecondary: 'var(--pattern-glow-secondary)',
   fillCore: 'var(--pattern-fill-core)',
