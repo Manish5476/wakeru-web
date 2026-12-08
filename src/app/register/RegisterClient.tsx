@@ -34,7 +34,7 @@ const REGISTER_FEATURES = [
 
 export function RegisterClient() {
   const router = useRouter();
-  const { register, loginWithGoogle, error, clearError } = useAuth();
+  const { register, registerWithGoogle, error, clearError } = useAuth();
 
   const regionCode = useRegionStore((s) => s.regionCode);
   const [name, setName] = useState('');
@@ -107,7 +107,7 @@ export function RegisterClient() {
   const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
     try {
-      const outcome = await loginWithGoogle();
+      const outcome = await registerWithGoogle();
       if (outcome?.requires2FA) {
         router.push('/two-factor');
         return;

@@ -85,6 +85,7 @@ interface AuthContextValue {
   clearError: () => void;
   login: (email: string, password?: string) => Promise<LoginStepResult | void>;
   loginWithGoogle: () => Promise<LoginStepResult | void>;
+  registerWithGoogle: () => Promise<LoginStepResult | void>;
   verifyTwoFactor: (
     pending2faToken: string,
     code: string,
@@ -410,6 +411,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   };
 
+  const registerGoogleAccount = async (
+    firebaseResult: Awaited<ReturnType<typeof firebaseSignInWithGoogle>>,
+  ) => {
+    const name =
+      firebaseResult.displayName?.trim() ||
+      firebaseResult.email.split('@')[0] ||
+      'Google user';
+    await authApi.register(firebaseResult.idToken, {
+      name,
+      displayName: name,
+    });
+    return completeFirebaseLogin(
+      firebaseResult.idToken,
+      firebaseResult.firebaseUid,
+    );
+  };
+
   const login = async (
     email: string,
     password?: string,
@@ -451,12 +469,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setError(null);
     try {
       const firebaseResult = await firebaseSignInWithGoogle();
-      return await completeFirebaseLogin(
-        firebaseResult.idToken,
-        firebaseResult.firebaseUid,
-      );
+      try {
+        return await completeFirebaseLogin(
+          firebaseResult.idToken,
+          firebaseResult.firebaseUid,
+        );
+      } catch (loginError) {
+        if (!(loginError instanceof APIError) || loginError.status !== 404) {
+          throw loginError;
+        }
+        return await registerGoogleAccount(firebaseResult);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
+      setError(msg);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const registerWithGoogle = async (): Promise<LoginStepResult | void> => {
+    setLoading(true);
+    setError(null);
+    try {
+      const firebaseResult = await firebaseSignInWithGoogle();
+      return await registerGoogleAccount(firebaseResult);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Google registration failed.';
       setError(msg);
       throw err;
     } finally {
@@ -803,6 +843,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         clearError,
         login,
         loginWithGoogle,
+        registerWithGoogle,
         verifyTwoFactor,
         cancelPendingTwoFactor,
         register,
