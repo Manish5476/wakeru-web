@@ -522,6 +522,7 @@ export function ExpensesTabClient() {
         <TripExpenseTimeline
           expenses={filteredExpenses}
           newestFirst
+          scrollFocusEffect
           hasNextPage={Boolean(hasNextPage)}
           isFetchingNextPage={isFetchingNextPage}
           onExpenseClick={setSelectedExpense}

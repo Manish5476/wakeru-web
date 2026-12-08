@@ -280,9 +280,7 @@ export function TripCarousel({
                 : trip.daysLeft === 0
                   ? 'Last day'
                   : 'Active';
-              const memberSummary = trip.destination
-                ? trip.destination
-                : `${trip.memberCount || 1} traveler${(trip.memberCount || 1) === 1 ? '' : 's'}`;
+              const memberSummary = `${trip.memberCount || 1} traveler${(trip.memberCount || 1) === 1 ? '' : 's'}`;
 
               return (
                 <div
@@ -301,7 +299,7 @@ export function TripCarousel({
                     padding="none"
                     pressable
                     onPress={() => id && onOpenTrip(id)}
-                    className="flex h-full flex-col justify-between overflow-hidden"
+                    className="group flex h-full flex-col overflow-hidden"
                     style={{
                       borderColor:
                         index === clampedActiveIndex
@@ -309,136 +307,118 @@ export function TripCarousel({
                           : 'var(--token-semantic-colors-border-default)',
                     }}
                   >
-                    <div className="flex items-center justify-between gap-3 p-3 sm:gap-3.5 sm:p-3.5">
-                      <div className="flex min-w-0 flex-1 items-center gap-3">
-                        <div
-                          className="relative aspect-[16/10] w-20 shrink-0 overflow-hidden rounded-xl border sm:w-28"
+                    <div className="relative h-40 shrink-0 overflow-hidden sm:h-48">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                          src={coverUrl}
+                          alt=""
+                          aria-hidden="true"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                      />
+                      <div
+                          className="absolute inset-0"
                           style={{
-                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            background:
+                              'linear-gradient(180deg, rgba(10,18,24,0.42) 0%, transparent 42%, rgba(10,18,24,0.62) 100%)',
                           }}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={coverUrl}
-                            alt={trip.title}
-                            className="h-full w-full object-cover"
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <Typography
-                              variant="subtitle"
-                              weight="bold"
-                              color="textPrimary"
-                              truncate
+                      />
+                      <div className="absolute inset-x-3 top-3 flex items-center justify-between gap-2 sm:inset-x-4 sm:top-4">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className="max-w-[65%] truncate rounded-full border px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md sm:text-xs"
+                              style={{
+                                borderColor: 'rgba(255,255,255,0.28)',
+                                backgroundColor: 'rgba(15,23,30,0.3)',
+                                color: '#fff',
+                              }}
                             >
-                              {trip.title}
-                            </Typography>
-                            <Badge
-                              variant={isEnded ? 'neutral' : 'success'}
-                              size="sm"
-                              className="shrink-0"
+                              {trip.destination || 'Trip'}
+                            </span>
+                            <span
+                              className="shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md sm:text-xs"
+                              style={{
+                                borderColor: 'rgba(255,255,255,0.28)',
+                                backgroundColor: 'rgba(15,23,30,0.3)',
+                                color: '#fff',
+                              }}
                             >
-                              <span>{statusLabel}</span>
-                              {!isEnded ? (
-                                <span
-                                  aria-hidden="true"
-                                  className="inline-block h-1.5 w-1.5 rounded-full"
-                                  style={{
-                                    backgroundColor:
-                                      'var(--token-semantic-colors-feedback-success)',
-                                  }}
-                                />
-                              ) : null}
-                            </Badge>
+                              {statusLabel}
+                            </span>
                           </div>
+                          {avatars.length > 0 ? (
+                            <span className="rounded-full border border-white/30 bg-black/20 p-1 backdrop-blur-md">
+                              <AvatarGroup urls={avatars} max={3} size="xs" />
+                            </span>
+                          ) : null}
+                      </div>
+                      <div className="absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4">
+                          <Typography
+                            variant="h2"
+                            weight="bold"
+                            color="textInverse"
+                            truncate
+                          >
+                            {trip.title}
+                          </Typography>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <AppIcon name="users" size={13} color="#fff" />
+                            <Typography variant="caption" color="textInverse" truncate>
+                              {memberSummary}
+                            </Typography>
+                          </div>
+                      </div>
+                    </div>
 
-                          <div className="flex items-center gap-1.5 min-w-0">
+                    <div className="flex flex-1 items-center justify-between gap-3 px-3 py-3 sm:px-4 sm:py-3.5">
+                      <div className="min-w-0 space-y-1">
+                          <div className="flex items-center gap-1.5">
                             <AppIcon
-                              name="users"
+                              name="calendar"
                               size={13}
                               color="var(--token-semantic-colors-text-tertiary)"
                               className="shrink-0"
                             />
                             <Typography variant="caption" color="textSecondary" truncate>
-                              {memberSummary}
+                              {dateRange || 'Flexible dates'}
                             </Typography>
-                            {avatars.length > 0 ? (
-                              <AvatarGroup urls={avatars} max={3} size="xs" />
-                            ) : null}
                           </div>
-                        </div>
+                          <div className="flex items-baseline gap-1.5">
+                            <Typography variant="overline" color="textTertiary">
+                              Spent
+                            </Typography>
+                            <p
+                              className="text-base font-extrabold tracking-tight sm:text-lg"
+                              style={{
+                                fontFamily:
+                                  'var(--token-semantic-typography-numeric-family)',
+                                fontVariantNumeric:
+                                  'var(--token-semantic-typography-currency-variant)',
+                                color:
+                                  'var(--token-semantic-colors-balance-owed-to-me-text)',
+                              }}
+                            >
+                              {formatCurrency(
+                                trip.totalSpent || 0,
+                                trip.baseCurrency || baseCurrency,
+                              )}
+                            </p>
+                          </div>
                       </div>
-
-                      <div className="flex shrink-0 items-center gap-1 text-right">
-                        <div>
-                          <Typography
-                            variant="caption"
-                            color="textTertiary"
-                            className="hidden sm:block"
-                          >
-                            Spent
-                          </Typography>
-                          <p
-                            className="text-sm font-extrabold sm:text-base"
-                            style={{
-                              fontFamily:
-                                'var(--token-semantic-typography-numeric-family)',
-                              fontVariantNumeric:
-                                'var(--token-semantic-typography-currency-variant)',
-                              color:
-                                'var(--token-semantic-colors-balance-owed-to-me-text)',
-                            }}
-                          >
-                            {formatCurrency(
-                              trip.totalSpent || 0,
-                              trip.baseCurrency || baseCurrency,
-                            )}
-                          </p>
-                        </div>
-                        <AppIcon
-                          name="chevron-right"
-                          size={15}
-                          color="var(--token-semantic-colors-text-tertiary)"
-                        />
-                      </div>
-                    </div>
-
-                    <div
-                      className="flex items-center justify-between gap-2 border-t px-3 py-2 sm:px-3.5"
-                      style={{
-                        borderColor: 'var(--token-semantic-colors-border-subtle)',
-                        backgroundColor:
-                          'color-mix(in oklab, var(--token-semantic-colors-surface-sunken) 55%, transparent)',
-                      }}
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <AppIcon
-                          name="calendar"
-                          size={13}
-                          color="var(--token-semantic-colors-text-tertiary)"
-                          className="shrink-0"
-                        />
-                        <Typography variant="caption" color="textSecondary" truncate>
-                          {dateRange || 'Flexible dates'}
-                        </Typography>
-                      </div>
-
                       <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onOpenFinance();
-                        }}
-                        className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold cursor-pointer rounded-md px-1 py-0.5 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
-                        style={{
-                          color: 'var(--token-semantic-colors-text-link)',
-                          outlineColor: 'var(--token-semantic-colors-focus-ring)',
-                        }}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenFinance();
+                          }}
+                          aria-label={`Open finance overview for ${trip.title}`}
+                          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors hover:bg-black/[0.04] focus-visible:outline-2 focus-visible:outline-offset-2"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-default)',
+                            color: 'var(--token-semantic-colors-text-link)',
+                            outlineColor: 'var(--token-semantic-colors-focus-ring)',
+                          }}
                       >
-                        <AppIcon name="bar-chart-2" size={13} />
-                        <span>Finance Overview</span>
+                          <AppIcon name="bar-chart-2" size={16} />
                       </button>
                     </div>
                   </GlassCard>

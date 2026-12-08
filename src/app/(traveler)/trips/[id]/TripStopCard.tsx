@@ -29,30 +29,95 @@ export function TripStopCard({
         outlineColor: 'var(--token-semantic-colors-focus-ring)',
       }}
     >
-      <div className="flex items-start justify-between gap-3">
+      <div
+        aria-hidden="true"
+        className="relative -mx-4 -mt-4 mb-4 h-24 overflow-hidden sm:-mx-5 sm:-mt-5 sm:mb-5"
+        style={{
+          backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+          backgroundImage:
+            'radial-gradient(circle at 84% 22%, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 13%, transparent) 0 2px, transparent 2.5px), radial-gradient(circle at 84% 22%, transparent 0 34px, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 10%, transparent) 35px 36px, transparent 37px), repeating-linear-gradient(135deg, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 5%, transparent) 0 1px, transparent 1px 13px)',
+        }}
+      >
+        <svg
+          viewBox="0 0 360 100"
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full"
+        >
+          <path
+            d="M-20 78 C 40 78, 42 23, 105 35 S 184 91, 235 58 S 297 12, 380 28"
+            fill="none"
+            stroke="var(--token-semantic-colors-interaction-primary-default)"
+            strokeOpacity="0.22"
+            strokeWidth="1.5"
+            strokeDasharray="4 7"
+          />
+          <circle
+            cx="105"
+            cy="35"
+            r="4"
+            fill="var(--token-semantic-colors-interaction-primary-default)"
+            fillOpacity="0.35"
+          />
+          <circle
+            cx="235"
+            cy="58"
+            r="4"
+            fill="var(--token-semantic-colors-interaction-primary-default)"
+            fillOpacity="0.35"
+          />
+        </svg>
+        <div className="absolute inset-x-4 top-3 flex items-center justify-between">
+          <span
+            className="rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] backdrop-blur-sm"
+            style={{
+              borderColor:
+                'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 18%, transparent)',
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 78%, transparent)',
+              color: 'var(--token-semantic-colors-text-secondary)',
+            }}
+          >
+            Stop {String(index + 1).padStart(2, '0')}
+          </span>
+          <span
+            className="rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] backdrop-blur-sm"
+            style={{
+              borderColor:
+                'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 18%, transparent)',
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 78%, transparent)',
+              color: 'var(--token-semantic-colors-text-secondary)',
+            }}
+          >
+            {stop.countryCode || stop.currency || baseCurrency}
+          </span>
+        </div>
         <span
-          className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-2xl transition-transform duration-200 group-hover:scale-105"
+          className="absolute bottom-3 left-4 grid h-12 w-12 place-items-center rounded-2xl border text-2xl shadow-sm transition-transform duration-200 group-hover:scale-105"
           style={{
-            backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+            borderColor:
+              'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 18%, transparent)',
+            backgroundColor:
+              'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
           }}
         >
           {stop.emoji || '📍'}
         </span>
         <span
-          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em]"
+          className="absolute bottom-4 right-4 inline-flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-sm transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
           style={{
-            borderColor: 'var(--token-semantic-colors-border-subtle)',
-            color: 'var(--token-semantic-colors-text-secondary)',
+            borderColor:
+              'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 18%, transparent)',
+            backgroundColor:
+              'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 78%, transparent)',
           }}
         >
-          Stop {String(index + 1).padStart(2, '0')}
-          {stop.countryCode ? ` · ${stop.countryCode}` : ''}
+          <AppIcon
+            name="arrow-up-right"
+            size={17}
+            color="var(--token-semantic-colors-interaction-primary-default)"
+          />
         </span>
-        <AppIcon
-          name="arrow-up-right"
-          size={17}
-          color="var(--token-semantic-colors-text-tertiary)"
-        />
       </div>
 
       <div className="mt-4">
