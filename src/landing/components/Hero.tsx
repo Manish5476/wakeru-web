@@ -143,8 +143,8 @@ export default function Hero() {
         <div className="grid lg:grid-cols-[1.06fr_0.94fr] gap-10 lg:gap-10 items-center">
           {/* left: compact editorial message */}
           <div>
-            <Reveal delay={50}>
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-ink/10 bg-paper/80 backdrop-blur-md px-3.5 py-1.5">
+            <Reveal immediate delay={0}>
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-ink/10 bg-paper/90 backdrop-blur-md px-3.5 py-1.5">
                 <IconTicket size={14} className="text-coral" />
                 <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/65">
                   Boarding · Group travel, sorted
@@ -154,6 +154,7 @@ export default function Hero() {
             </Reveal>
 
             <MaskLines
+              immediate
               as="h1"
               stagger={100}
               className="mt-4 font-display font-bold text-ink tracking-[-0.025em] text-[clamp(2.2rem,4.5vw,3.65rem)] leading-[1.03]"
@@ -166,14 +167,14 @@ export default function Hero() {
               ]}
             />
 
-            <Reveal delay={260}>
+            <Reveal immediate delay={0}>
               <p className="mt-4 max-w-lg text-[0.98rem] leading-relaxed text-ink/70">
                 Plan the days, track shared costs, and settle up without the spreadsheet shuffle. TripSplit keeps your
                 whole crew on the same page — from the first idea to the final receipt.
               </p>
             </Reveal>
 
-            <Reveal delay={320}>
+            <Reveal immediate delay={0}>
               <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2" aria-label="TripSplit benefits">
                 {BENEFITS.map(({ label, icon: Icon }) => (
                   <li key={label} className="inline-flex items-center gap-2 text-[0.8rem] font-medium text-ink/70">
@@ -186,7 +187,7 @@ export default function Hero() {
               </ul>
             </Reveal>
 
-            <Reveal delay={380}>
+            <Reveal immediate delay={0}>
               <div className="mt-6 flex flex-wrap items-center gap-3.5">
                 <a
                   href="/dashboard"
@@ -325,8 +326,8 @@ export default function Hero() {
         </div>
 
         {/* compact one-app strip */}
-        <Reveal delay={120} y={16}>
-          <div className="mt-8 lg:mt-9 rounded-2xl border border-ink/10 bg-paper/85 backdrop-blur-md px-5 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <Reveal immediate delay={0}>
+          <div className="mt-8 lg:mt-9 rounded-2xl border border-ink/10 bg-paper/95 backdrop-blur-md px-5 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <p className="font-display font-bold text-ink text-[0.95rem] whitespace-nowrap">
               One app for the <span className="text-coral">entire</span> trip.
             </p>

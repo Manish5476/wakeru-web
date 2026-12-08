@@ -46,24 +46,27 @@ export function Reveal({
   children,
   delay = 0,
   y = 26,
+  immediate = false,
   className = "",
   style,
 }: {
   children: ReactNode;
   delay?: number;
   y?: number;
+  immediate?: boolean;
   className?: string;
   style?: CSSProperties;
 }) {
   const { ref, on } = useInView<HTMLDivElement>(0.14);
+  const shown = immediate || on;
   return (
     <div
       ref={ref}
       className={`landing-reveal ${className}`}
       style={{
         ...style,
-        opacity: on ? 1 : 0,
-        transform: on ? "none" : `translateY(${y}px)`,
+        opacity: shown ? 1 : 0,
+        transform: shown ? "none" : `translateY(${y}px)`,
         transition: `opacity 0.6s ease ${delay}ms, transform 0.7s cubic-bezier(0.16,1,0.3,1) ${delay}ms`,
       }}
     >
@@ -78,15 +81,18 @@ export function MaskLines({
   className = "",
   as: Tag = "h2",
   stagger = 110,
+  immediate = false,
 }: {
   lines: ReactNode[];
   className?: string;
   as?: "h1" | "h2" | "h3" | "p";
   stagger?: number;
+  immediate?: boolean;
 }) {
   const { ref, on } = useInView<HTMLDivElement>(0.3);
+  const shown = immediate || on;
   return (
-    <div ref={ref} className={`${on ? "mask-on" : ""} ${className}`}>
+    <div ref={ref} className={`${shown ? "mask-on" : ""} ${className}`}>
       <Tag className="contents">
         {lines.map((l, i) => (
           <span key={i} className="mask-line">

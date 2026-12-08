@@ -263,8 +263,8 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       }),
     );
 
-    await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: /Alice/i })).toBeVisible({ timeout: 10000 });
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: /Alice/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Alice Goa Retreat')).toBeVisible();
 
     // Seed User A localStorage cache to verify teardown
@@ -296,8 +296,8 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
     await context.addCookies([
       { name: 'wakeru_access_token', value: 'token_user_b', url: 'http://localhost:3000' },
     ]);
-    await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: /Bob/i })).toBeVisible({ timeout: 10000 });
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: /Bob/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText('Bob Kyoto Trek')).toBeVisible();
     await expect(page.getByText('Alice Goa Retreat')).toHaveCount(0);
   });
@@ -327,8 +327,8 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       }),
     );
 
-    await page.goto('/dashboard');
-    await expect(page.getByRole('heading', { name: /Alice/i })).toBeVisible({ timeout: 10000 });
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { level: 1, name: /Alice/i })).toBeVisible({ timeout: 10000 });
 
     // Simulate expired access & failing refresh on Refresh click
     state.accessExpired = true;

@@ -73,8 +73,8 @@ export function AIReceipt() {
                 {scanning && (
                   <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_var(--landing-primary-shadow)]" style={{ animation: "scanline 1.4s ease-in-out infinite" }} aria-hidden />
                 )}
-                <p className="text-center font-mono font-semibold text-[12px] tracking-[0.12em]">THE PALM GROVE</p>
-                <p className="text-center font-mono text-[9.5px] text-ink/50 mt-0.5">BAGA BEACH · GOA · GSTIN 30AAK···</p>
+                <p className="text-center font-mono font-semibold text-[12px] tracking-[0.12em]">SAMPLE BISTRO RECEIPT</p>
+                <p className="text-center font-mono text-[9.5px] text-ink/50 mt-0.5">INTERACTIVE LINE-ITEM PARSER DEMO</p>
                 <div className="my-3 border-t border-dashed border-ink/25" />
                 <div className="font-mono text-[11px] space-y-1.5">
                   {LINE_ITEMS.map((l) => (
@@ -183,27 +183,27 @@ export function WhatsAppSettlement() {
           <Reveal delay={150}>
             <div className="relative mx-auto max-w-sm">
               <div className="anim-float" style={{ ["--rot" as string]: "-1.2deg" }}>
-                <div className="rounded-[1.4rem] bg-[#0b141a] border border-ink/10 p-5 shadow-card">
+                <div className="rounded-[1.4rem] bg-white border border-slate-200 p-5 shadow-card">
                   {/* WhatsApp header */}
-                  <div className="flex items-center gap-3 pb-3 border-b border-ink/10">
-                    <span className="grid place-items-center h-9 w-9 rounded-full bg-sea/20 text-ink font-bold text-sm">G</span>
+                  <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
+                    <span className="grid place-items-center h-9 w-9 rounded-full bg-emerald-100 text-emerald-800 font-bold text-sm">G</span>
                     <div>
-                      <p className="font-semibold text-[0.9rem] text-ink">Goa Crew 🌴</p>
-                      <p className="font-mono text-[9.5px] text-ink/65">4 members · online</p>
+                      <p className="font-semibold text-[0.9rem] text-ink">Trip Group Chat</p>
+                      <p className="font-mono text-[9.5px] text-ink/55">4 members · Sample summary</p>
                     </div>
                   </div>
 
                   {/* message bubble */}
-                  <div className="mt-4 rounded-xl bg-[#005c4b] p-4 max-w-[90%] ml-auto shadow-lift">
-                    <pre className="font-mono text-[11px] text-ink/65 whitespace-pre-wrap leading-relaxed">{ledger}</pre>
-                    <p className="mt-2 text-right font-mono text-[9px] text-ink/65">12:42 PM ✓✓</p>
+                  <div className="mt-4 rounded-xl bg-emerald-50 border border-emerald-200 p-4 max-w-[92%] ml-auto shadow-lift">
+                    <pre className="font-mono text-[11px] text-ink whitespace-pre-wrap leading-relaxed">{ledger}</pre>
+                    <p className="mt-2 text-right font-mono text-[9px] text-ink/60">Preview ✓✓</p>
                   </div>
 
                   {/* action buttons */}
                   <div className="mt-4 flex gap-2">
                     <button
                       onClick={() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }}
-                      className={`flex-1 rounded-lg py-2.5 font-bold text-[0.82rem] transition-all duration-300 ${copied ? "bg-sea text-ink" : "bg-paper text-ink hover:bg-paper"}`}
+                      className={`flex-1 rounded-lg border py-2.5 font-bold text-[0.82rem] transition-all duration-300 ${copied ? "bg-coral text-white border-coral" : "bg-cream border-slate-200 text-ink hover:bg-slate-100"}`}
                     >
                       {copied ? "✓ Copied" : "📋 Copy"}
                     </button>
@@ -211,9 +211,9 @@ export function WhatsAppSettlement() {
                       href={`https://wa.me/?text=${encodeURIComponent(ledger)}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="flex-1 rounded-lg bg-sea text-ink font-bold text-[0.82rem] py-2.5 text-center hover:bg-sea/90 transition-colors"
+                      className="flex-1 rounded-lg bg-coral text-white font-bold text-[0.82rem] py-2.5 text-center hover:bg-coral2 transition-colors"
                     >
-                      💬 Share on WhatsApp
+                      💬 Share Format
                     </a>
                   </div>
                 </div>
@@ -233,32 +233,32 @@ export function WhatsAppSettlement() {
 const EXPEDITION = [
   {
     day: "Day 1",
-    date: "Aug 16",
+    date: "Arrival",
     segments: [
-      { time: "🌅 Morning", activity: "Sunrise walk at Baga Beach", detail: "5:30 AM · optional" },
-      { time: "☀️ Afternoon", activity: "Check-in + lunch at Ritz Classic", detail: "Fish thali · ₹1,840" },
-      { time: "🌇 Sunset", activity: "Clifftop sundowner at Thalassa", detail: "Reserved 6:30 PM" },
-      { time: "🌙 Stay", activity: "Villa Serenidad · 4-BR", detail: "PIN: 482196" },
+      { time: "🌅 Morning", activity: "Coastal beach walk", detail: "Morning route · shared stop" },
+      { time: "☀️ Afternoon", activity: "Check-in & local lunch", detail: "Group meal · split equally" },
+      { time: "🌇 Sunset", activity: "Clifftop sunset lookout", detail: "Evening stop · pinned on map" },
+      { time: "🌙 Stay", activity: "Boutique Group Stay", detail: "Smart pass active on confirm" },
     ],
   },
   {
     day: "Day 2",
-    date: "Aug 17",
+    date: "Explore",
     segments: [
-      { time: "🌅 Morning", activity: "Scuba diving at Grande Island", detail: "PADI certified · ₹4,200" },
-      { time: "☀️ Afternoon", activity: "Beach club at Curlies", detail: "Sunbeds reserved" },
-      { time: "🌇 Sunset", activity: "Catamaran cruise", detail: "₹3,600 · split 6 ways" },
-      { time: "🌙 Stay", activity: "Villa Serenidad · 4-BR", detail: "PIN: 482196" },
+      { time: "🌅 Morning", activity: "Guided island activity", detail: "Time-slot · group package" },
+      { time: "☀️ Afternoon", activity: "Coastal café & chill", detail: "Shared tab · receipt scanned" },
+      { time: "🌇 Sunset", activity: "Sunset boat cruise", detail: "Split 6 ways" },
+      { time: "🌙 Stay", activity: "Boutique Group Stay", detail: "Smart pass active on confirm" },
     ],
   },
   {
     day: "Day 3",
-    date: "Aug 18",
+    date: "Wrap-up",
     segments: [
-      { time: "🌅 Morning", activity: "Yoga session at Anjuna", detail: "7:00 AM · ₹800" },
-      { time: "☀️ Afternoon", activity: "Flea market + lunch", detail: "Shopping budget: ₹5,000" },
-      { time: "🌇 Sunset", activity: "Chapora Fort hike", detail: "Free · sunset view" },
-      { time: "🌙 Stay", activity: "Villa Serenidad · 4-BR", detail: "PIN: 482196" },
+      { time: "🌅 Morning", activity: "Sunrise yoga & coffee", detail: "Morning segment" },
+      { time: "☀️ Afternoon", activity: "Local market walk", detail: "Tracked in trip budget" },
+      { time: "🌇 Sunset", activity: "Fort overlook hike", detail: "Free · shared photo spot" },
+      { time: "🌙 Stay", activity: "Final settlement check", detail: "Zero balance before departure" },
     ],
   },
 ];
@@ -495,10 +495,10 @@ export function MultiCurrency() {
    ═══════════════════════════════════════════════════════════════ */
 
 const VENUES = [
-  { name: "Villa Serenidad", cat: "🏨 Stays", price: 24000, rating: 4.8, capacity: 8, amenities: ["Pool", "Wi-Fi", "Chef", "AC"] },
-  { name: "Thalassa", cat: "🍽️ Dining", price: 3500, rating: 4.6, capacity: 40, amenities: ["Sunset view", "Seafood", "Bar"] },
-  { name: "Scuba Shack", cat: "🏄 Adventures", price: 4200, rating: 4.9, capacity: 6, amenities: ["PADI", "Equipment", "Photos"] },
-  { name: "Curlies Beach Club", cat: "🍹 Nightlife", price: 2800, rating: 4.4, capacity: 100, amenities: ["Sunbeds", "Live music", "Bar"] },
+  { name: "Coastal Boutique Villa", cat: "🏨 Stays", price: 24000, label: "Sample stay", capacity: 8, amenities: ["Pool", "Wi-Fi", "Chef", "AC"] },
+  { name: "Seaside Kitchen & Terrace", cat: "🍽️ Dining", price: 3500, label: "Sample dining", capacity: 40, amenities: ["Terrace", "Seafood", "Group Tables"] },
+  { name: "Guided Coastal Dive Charter", cat: "🏄 Adventures", price: 4200, label: "Sample charter", capacity: 6, amenities: ["Equipment", "Guide", "Slot Booking"] },
+  { name: "Lakeside Sunset Lounge", cat: "🛋️ Lounges", price: 2800, label: "Sample lounge", capacity: 60, amenities: ["Group Passes", "Direct Split", "Seating"] },
 ];
 
 export function DiscoverDirectory() {
@@ -512,14 +512,13 @@ export function DiscoverDirectory() {
   };
 
   return (
-    <section id="discover" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
-      <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
+    <section id="discover" className="relative bg-paper text-ink border-t border-slate-200 overflow-hidden">
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
           kicker="Discover directory"
-          title={[<>Find. Compare.</>, <><span className="underline-stroke">Book.</span></>]}
-          copy="Fuzzy search across verified stays, dining, and adventures — then compare up to 4 venues side-by-side on price, capacity, ratings, and amenities."
+          title={[<>Find. Compare.</>, <><span className="underline-stroke">Plan together.</span></>]}
+          copy="Search local stays, dining, and experiences — then compare up to 4 options side-by-side in an interactive matrix (sample layout below)."
         />
 
         <div className="mt-14 space-y-6">
@@ -530,11 +529,11 @@ export function DiscoverDirectory() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search venues, cities, categories…"
-                className="flex-1 rounded-full bg-paper border border-ink/12 px-6 py-3.5 font-body text-[0.95rem] text-ink outline-none focus:border-coral/60 transition-colors shadow-lift"
+                placeholder="Try typing Villa, Dining, Dive..."
+                className="flex-1 rounded-full bg-paper border border-slate-200 px-6 py-3.5 font-body text-[0.95rem] text-ink outline-none focus:border-coral/60 transition-colors shadow-lift"
               />
-              <button className="rounded-full bg-paper text-ink px-6 py-3.5 font-bold text-[0.9rem] hover:bg-cream transition-colors shadow-lift">
-                🔍 Search
+              <button className="rounded-full bg-cream border border-slate-200 text-ink px-6 py-3.5 font-bold text-[0.9rem] hover:bg-slate-100 transition-colors shadow-lift">
+                🔍 Filter Sample
               </button>
             </div>
           </Reveal>
@@ -547,25 +546,24 @@ export function DiscoverDirectory() {
                 <Reveal key={v.name} delay={i * 80}>
                   <button
                     onClick={() => toggle(i)}
-                    className={`w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-paper text-ink border-coral/50 shadow-card" : "bg-paper border-ink/10 hover:border-coral/40"}`}
+                    className={`w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-paper text-ink border-coral shadow-card" : "bg-paper border-slate-200 hover:border-coral/40"}`}
                   >
                     <div className="flex items-center justify-between mb-3">
-                      <span className={`rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider font-semibold ${isSelected ? "bg-coral/15 text-coral" : "bg-cream2 text-ink/60"}`}>{v.cat}</span>
-                      {isSelected && <IconCheck size={14} className="text-ink" />}
+                      <span className={`rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider font-semibold ${isSelected ? "bg-coral/15 text-coral" : "bg-cream border border-slate-200 text-ink/70"}`}>{v.cat}</span>
+                      {isSelected && <IconCheck size={14} className="text-coral" />}
                     </div>
-                    <h3 className={`font-display font-bold text-[1.05rem] ${isSelected ? "text-ink" : "text-ink"}`}>{v.name}</h3>
+                    <h3 className="font-display font-bold text-[1.05rem] text-ink">{v.name}</h3>
                     <div className="mt-2 flex items-center gap-2">
-                      <span className={`font-display font-bold text-[1.1rem] tabular-nums ${isSelected ? "text-ink" : "text-ink"}`}>₹{v.price.toLocaleString()}</span>
-                      <span className={`font-mono text-[10px] ${isSelected ? "text-ink/65" : "text-ink/40"}`}>/ person</span>
+                      <span className="font-display font-bold text-[1.1rem] tabular-nums text-ink">₹{v.price.toLocaleString()}</span>
+                      <span className="font-mono text-[10px] text-ink/55">/ sample unit</span>
                     </div>
                     <div className="mt-2 flex items-center gap-2">
-                      <span className="text-amber-500">⭐</span>
-                      <span className={`font-semibold text-[0.85rem] ${isSelected ? "text-ink/65" : "text-ink/70"}`}>{v.rating}</span>
-                      <span className={`font-mono text-[10px] ${isSelected ? "text-ink/65" : "text-ink/40"}`}>· {v.capacity} pax</span>
+                      <span className="font-mono text-[10px] text-coral font-semibold">{v.label}</span>
+                      <span className="font-mono text-[10px] text-ink/50">· up to {v.capacity} pax</span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {v.amenities.map((a) => (
-                        <span key={a} className={`rounded-full px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider ${isSelected ? "bg-paper text-ink/65" : "bg-cream2 text-ink/50"}`}>{a}</span>
+                        <span key={a} className="rounded-full bg-cream border border-slate-200 px-2 py-0.5 font-mono text-[8.5px] uppercase tracking-wider text-ink/70">{a}</span>
                       ))}
                     </div>
                   </button>
@@ -577,33 +575,33 @@ export function DiscoverDirectory() {
           {/* comparison matrix */}
           {selected.length >= 2 && (
             <Reveal delay={200}>
-              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card anim-pop">
+              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 border border-slate-200 shadow-card anim-pop">
                 <div className="flex items-center justify-between mb-5">
                   <h3 className="font-display font-bold text-[1.15rem] text-ink">Side-by-side comparison</h3>
-                  <span className="font-mono text-[10px] text-ink/65">{selected.length} venues selected</span>
+                  <span className="font-mono text-[10px] text-ink/65">{selected.length} samples selected</span>
                 </div>
                 <div className="overflow-x-auto scrollbar-none">
                   <table className="w-full min-w-[500px]">
                     <thead>
-                      <tr className="border-b border-ink/10">
+                      <tr className="border-b border-slate-200">
                         <th className="text-left font-mono text-[10px] uppercase tracking-wider text-ink/65 pb-3 pr-4">Feature</th>
                         {selected.map((i) => (
                           <th key={i} className="text-left font-display font-bold text-[0.9rem] text-ink pb-3 pr-4">{VENUES[i].name}</th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-cream/8">
+                    <tbody className="divide-y divide-slate-200">
                       {[
-                        { label: "Price / person", render: (v: typeof VENUES[0]) => `₹${v.price.toLocaleString()}` },
-                        { label: "Rating", render: (v: typeof VENUES[0]) => `⭐ ${v.rating}` },
-                        { label: "Capacity", render: (v: typeof VENUES[0]) => `${v.capacity} pax` },
+                        { label: "Sample rate", render: (v: typeof VENUES[0]) => `₹${v.price.toLocaleString()}` },
+                        { label: "Template", render: (v: typeof VENUES[0]) => v.label },
+                        { label: "Capacity", render: (v: typeof VENUES[0]) => `Up to ${v.capacity} pax` },
                         { label: "Category", render: (v: typeof VENUES[0]) => v.cat },
                         { label: "Amenities", render: (v: typeof VENUES[0]) => v.amenities.join(", ") },
                       ].map((row) => (
                         <tr key={row.label}>
                           <td className="font-mono text-[10px] uppercase tracking-wider text-ink/65 py-3 pr-4">{row.label}</td>
                           {selected.map((i) => (
-                            <td key={i} className="font-semibold text-[0.85rem] text-ink/65 py-3 pr-4">{row.render(VENUES[i])}</td>
+                            <td key={i} className="font-semibold text-[0.85rem] text-ink/75 py-3 pr-4">{row.render(VENUES[i])}</td>
                           ))}
                         </tr>
                       ))}
