@@ -1,7 +1,7 @@
 'use client';
 import { useState } from "react";
 import Image from "next/image";
-import { SectionHead, Reveal, inr, MaskLines, BtnLink, CardPattern, type CardPatternKind } from "../lib/ui";
+import { SectionHead, Reveal, inr, MaskLines, BtnLink, CardPattern, AmbientMist, type CardPatternKind } from "../lib/ui";
 import { IconArrow, IconTrophy, IconSpark, IconMedal, IconPin, IconCompass } from "../lib/icons";
 import { IMG } from "../lib/images";
 
@@ -15,7 +15,8 @@ export function Insights() {
   const [hover, setHover] = useState(5);
 
   return (
-    <section id="insights" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="insights" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
@@ -28,7 +29,7 @@ export function Insights() {
           {/* callout + stats */}
           <div className="space-y-4">
             <Reveal>
-              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden border border-slate-200">
+              <div className="landing-glass rounded-[1.5rem] text-ink p-6 sm:p-8 relative overflow-hidden">
                 <CardPattern kind="sun" />
                 <span className="relative z-10 font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Sample insights comparison</span>
                 <p className="relative z-10 mt-3 font-display font-bold text-[clamp(1.4rem,2.6vw,1.9rem)] leading-snug text-ink">
@@ -45,7 +46,7 @@ export function Insights() {
                 { k: "Seasonal peaks", v: "Monthly Trend", note: "Interactive spend chart", icon: "📊", pattern: "sun" },
               ] as Array<{ k: string; v: string; note: string; icon: string; pattern: CardPatternKind }>).map((s, i) => (
                 <Reveal key={s.k} delay={i * 110}>
-                  <div className="relative overflow-hidden h-full rounded-2xl bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/50">
+                  <div className="landing-glass-inner relative overflow-hidden h-full rounded-2xl p-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/50">
                     <CardPattern kind={s.pattern} />
                     <div className="relative z-10 flex items-center justify-between">
                       <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/50">{s.k}</p>
@@ -61,7 +62,7 @@ export function Insights() {
 
           {/* chart */}
           <Reveal delay={160}>
-            <div className="h-full rounded-[1.5rem] bg-paper border border-ink/10 p-6 sm:p-7 shadow-lift flex flex-col">
+            <div className="landing-glass h-full rounded-[1.5rem] p-6 sm:p-7 flex flex-col">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.15rem]">Spend by month</h3>
                 <span className="font-mono text-[10.5px] uppercase tracking-wider text-ink/45">last 8 months</span>
@@ -111,7 +112,8 @@ export function Achievements() {
   const [state, setState] = useState(ACH.map((a) => a.unlocked));
 
   return (
-    <section id="achievements" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="achievements" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -132,12 +134,12 @@ export function Achievements() {
                     <button
                       onClick={() => ready && !on && setState(state.map((s, k) => (k === i ? true : s)))}
                       disabled={!ready && !on}
-                      className={`relative w-full text-left rounded-[1.3rem] border p-5 transition-all duration-500 overflow-hidden h-full ${
+                      className={`relative w-full text-left rounded-[1.3rem] p-5 transition-all duration-500 overflow-hidden h-full ${
                         on
-                          ? "border-sun/45 bg-gradient-to-b from-cream to-paper shadow-[0_18px_44px_-18px_rgb(255_179_80/0.35)]"
+                          ? "landing-glass border-sun/45 shadow-[0_18px_44px_-18px_rgb(255_179_80/0.35)]"
                           : ready
-                          ? "border-dashed border-coral/50 bg-paper hover:-translate-y-1 cursor-pointer"
-                          : "border-ink/10 bg-paper opacity-70"
+                          ? "landing-glass border-dashed border-coral/50 hover:-translate-y-1 cursor-pointer"
+                          : "landing-glass opacity-75"
                       }`}
                     >
                       {on && (
@@ -178,7 +180,7 @@ export function Achievements() {
 
           {/* leaderboard */}
           <Reveal delay={200}>
-            <div className="rounded-[1.5rem] border border-slate-200 bg-paper p-6 sm:p-7">
+            <div className="landing-glass rounded-[1.5rem] p-6 sm:p-7">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.2rem] text-ink">How leaderboard scores work</h3>
                 <span className="font-mono text-[10px] uppercase tracking-wider text-ink/55">Sample preview</span>
@@ -221,7 +223,8 @@ const STORY = [
 
 export function Story() {
   return (
-    <section id="story" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="story" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 pt-16 lg:pt-22 pb-10">
         <SectionHead
           dark={false}
@@ -294,14 +297,8 @@ const YEAR_DIMENSIONS: { title: string; subtitle: string; icon: string; pattern:
 
 export function YearReview() {
   return (
-    <section
-      id="year"
-      className="relative text-ink border-t border-slate-200 overflow-hidden"
-      style={{
-        background:
-          'linear-gradient(180deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 5%, #f8fafc) 50%, #ffffff 100%)',
-      }}
-    >
+    <section id="year" className="relative landing-section-mist text-ink border-t border-slate-200 overflow-hidden">
+      <AmbientMist />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16 text-center">
         <Reveal>
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
@@ -317,7 +314,7 @@ export function YearReview() {
         <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 max-w-6xl mx-auto">
           {YEAR_DIMENSIONS.map((s, i) => (
             <Reveal key={s.title} delay={i * 75}>
-              <div className="relative overflow-hidden group h-full rounded-2xl border border-slate-200 bg-paper px-4 py-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-lift">
+              <div className="landing-glass relative overflow-hidden group h-full rounded-2xl px-4 py-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40">
                 <CardPattern kind={s.pattern} />
                 <span className="relative z-10 text-[1.45rem] inline-block transition-transform duration-500 group-hover:scale-110">{s.icon}</span>
                 <p className="relative z-10 mt-2.5 font-display font-bold text-[1rem] text-ink leading-tight">{s.title}</p>

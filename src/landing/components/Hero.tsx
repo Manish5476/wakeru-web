@@ -258,14 +258,7 @@ export default function Hero() {
 
             {/* main light frosted preview card */}
             <Reveal immediate delay={0}>
-              <div
-                className="relative rounded-[1.5rem] border backdrop-blur-2xl overflow-hidden shadow-[0_28px_72px_-24px_rgb(15_23_42/0.22)]"
-                style={{
-                  borderColor: 'color-mix(in oklab, var(--landing-primary) 22%, #e2e8f0)',
-                  background:
-                    'linear-gradient(155deg, rgba(255,255,255,0.95) 0%, color-mix(in oklab, var(--landing-primary) 5%, rgba(248,250,252,0.92)) 100%)',
-                }}
-              >
+              <div className="landing-glass relative rounded-[1.5rem] overflow-hidden">
                 <CardPattern kind="sun" className="opacity-70" />
                 <div className="h-1 bg-gradient-to-r from-coral via-sea to-coral2" />
                 <div className="relative z-10 p-5 sm:p-5.5">
@@ -291,9 +284,8 @@ export default function Hero() {
                           role="tab"
                           aria-selected={i === di}
                           onClick={() => setDi(i)}
-                          className={`rounded-full px-2.5 py-1 text-[0.72rem] font-semibold transition-all duration-300 cursor-pointer ${
-                            i === di ? "bg-coral text-white shadow-sm" : "text-ink/60 hover:text-ink"
-                          }`}
+                          className={`rounded-full px-2.5 py-1 text-[0.72rem] font-semibold transition-all duration-300 cursor-pointer ${i === di ? "bg-coral text-white shadow-sm" : "text-ink/60 hover:text-ink"
+                            }`}
                         >
                           {dest.emoji} <span className="hidden xl:inline">{dest.name.split(" ")[0]}</span>
                         </button>
@@ -302,10 +294,10 @@ export default function Hero() {
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-white/90 border border-slate-200 p-3.5 shadow-sm">
+                    <div className="landing-glass-inner rounded-xl p-3.5">
                       <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/55">Sample group total</p>
                       <p className="mt-1 font-display font-bold text-[1.45rem] text-ink tabular-nums tracking-tight leading-none">
-                        <CountUp key={d.id + "t"} to={d.total} prefix="₹" duration={900} />
+                        <CountUp immediate key={d.id + "t"} to={d.total} prefix="₹" duration={900} />
                       </p>
                       <svg viewBox="0 0 120 30" className="mt-2 w-full h-5" aria-hidden>
                         <polyline
@@ -317,11 +309,11 @@ export default function Hero() {
                         />
                       </svg>
                     </div>
-                    <div className="rounded-xl bg-white/90 border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
+                    <div className="landing-glass-inner rounded-xl p-3.5 flex flex-col justify-between">
                       <div>
                         <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/55">Per traveler</p>
                         <p className="mt-1 font-display font-bold text-[1.45rem] text-coral tabular-nums tracking-tight leading-none">
-                          <CountUp key={d.id + "p"} to={d.per} prefix="₹" duration={1050} />
+                          <CountUp immediate key={d.id + "p"} to={d.per} prefix="₹" duration={1050} />
                         </p>
                       </div>
                       <div className="mt-2.5 flex -space-x-1.5">
@@ -333,7 +325,7 @@ export default function Hero() {
                   </div>
 
                   {/* group balance */}
-                  <div className="mt-3 rounded-xl bg-white/90 border border-slate-200 p-3.5 shadow-sm">
+                  <div className="mt-3 landing-glass-inner rounded-xl p-3.5">
                     <div className="flex items-center justify-between">
                       <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/55">Auto-simplified balances</p>
                       <Dot className="bg-coral" />
@@ -347,7 +339,7 @@ export default function Hero() {
                           </span>
                           <span className={`font-mono text-[0.82rem] font-bold tabular-nums ${b.up ? "text-coral" : "text-ink/70"}`}>
                             {b.up ? "+" : "−"}
-                            <CountUp key={d.id + b.name} to={b.amt} prefix="₹" duration={850 + i * 90} />
+                            <CountUp immediate key={d.id + b.name} to={b.amt} prefix="₹" duration={850 + i * 90} />
                           </span>
                         </li>
                       ))}
@@ -368,13 +360,7 @@ export default function Hero() {
 
         {/* compact one-app strip */}
         <Reveal immediate delay={0}>
-          <div
-            className="mt-8 lg:mt-9 rounded-2xl border backdrop-blur-xl px-5 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-[0_18px_46px_-18px_rgb(15_23_42/0.18)]"
-            style={{
-              borderColor: 'color-mix(in oklab, var(--landing-primary) 20%, #e2e8f0)',
-              background: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, color-mix(in oklab, var(--landing-primary) 7%, rgba(255,255,255,0.9)) 100%)',
-            }}
-          >
+          <div className="landing-glass mt-8 lg:mt-9 rounded-2xl px-5 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <p className="font-display font-bold text-ink text-[0.95rem] whitespace-nowrap">
               One app for the <span className="text-coral">entire</span> trip.
             </p>
@@ -412,12 +398,7 @@ export default function Hero() {
 
 function ExpenseChip({ e }: { e: { icon: string; title: string; amt: number; by: string } }) {
   return (
-    <div
-      className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 backdrop-blur-xl px-3.5 py-2.5 shadow-[0_14px_34px_-12px_rgb(15_23_42/0.18)] min-w-[175px]"
-      style={{
-        background: 'linear-gradient(135deg, rgba(255,255,255,0.96), color-mix(in oklab, var(--landing-primary) 6%, #ffffff))',
-      }}
-    >
+    <div className="landing-glass flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 min-w-[175px]">
       <span className="grid place-items-center h-8 w-8 rounded-lg bg-cream border border-slate-200 text-[1rem]">{e.icon}</span>
       <span>
         <span className="block text-[0.8rem] font-semibold text-ink leading-tight">

@@ -3,7 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useMySettlements } from '@/hooks/useSettlements';
+import { useLedgerBalances, useMySettlements } from '@/hooks/useSettlements';
 import { formatCurrency, getInitials } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -58,6 +58,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
   );
 
   const { data, isLoading, isError, refetch } = useMySettlements();
+  const { data: ledgerBalances } = useLedgerBalances();
 
   const identitySet = useMemo(
     () =>
@@ -227,6 +228,63 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
           </div>
         </div>
       </GlassCard>
+
+      {/* Authoritative Ledger Summary (API-288) */}
+      {ledgerBalances && (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Typography variant="subtitle" weight="bold" color="textPrimary">
+              Cross-Trip Ledger Balances ({ledgerBalances.baseCurrency || regionCurrency})
+            </Typography>
+            <Badge
+              variant={
+                ledgerBalances.status === 'settled'
+                  ? 'success'
+                  : ledgerBalances.status === 'in_credit'
+                    ? 'info'
+                    : 'warning'
+              }
+              size="sm"
+            >
+              {ledgerBalances.status.replace('_', ' ').toUpperCase()}
+            </Badge>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                TOTAL TRIP SPEND
+              </Typography>
+              <Typography variant="bodySm" weight="bold" color="textPrimary">
+                {formatCurrency(ledgerBalances.totalTripSpend, ledgerBalances.baseCurrency || regionCurrency)}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                YOUR SHARE
+              </Typography>
+              <Typography variant="bodySm" weight="bold" color="textPrimary">
+                {formatCurrency(ledgerBalances.myShare, ledgerBalances.baseCurrency || regionCurrency)}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                NET RECEIVABLE
+              </Typography>
+              <Typography variant="bodySm" weight="bold" color="success">
+                {formatCurrency(ledgerBalances.netReceivable, ledgerBalances.baseCurrency || regionCurrency)}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                NET PAYABLE
+              </Typography>
+              <Typography variant="bodySm" weight="bold" color="danger">
+                {formatCurrency(ledgerBalances.netPayable, ledgerBalances.baseCurrency || regionCurrency)}
+              </Typography>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* Segmented Control */}
       <SegmentedTabs<TabType>

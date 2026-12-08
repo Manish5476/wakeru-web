@@ -292,6 +292,18 @@ export function useClearAllNotifications() {
   });
 }
 
+export function useDeleteNotifications() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => notificationsApi.deleteAll(),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
+  });
+}
+
 export function useNotificationStats() {
   const { isAuthenticated, isInitialized } = useAuth();
 
@@ -303,7 +315,15 @@ export function useNotificationStats() {
     retry: false,
     queryFn: async () => {
       const response = await notificationsApi.getNotificationStats();
-      return response.data?.stats || null;
+      const raw = response.data as
+        | { stats?: Record<string, unknown> }
+        | Record<string, unknown>
+        | undefined;
+      if (!raw) return null;
+      return ('stats' in raw && raw.stats ? raw.stats : raw) as Record<
+        string,
+        unknown
+      >;
     },
   });
 }

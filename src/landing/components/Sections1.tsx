@@ -1,5 +1,5 @@
 'use client';
-import { SectionHead, Reveal, MaskLines, Avatar, WaveBands, CardPattern, type CardPatternKind, useInView, inr } from "../lib/ui";
+import { SectionHead, Reveal, MaskLines, Avatar, WaveBands, CardPattern, AmbientMist, type CardPatternKind, useInView, inr } from "../lib/ui";
 import { IconSplit, IconRoute, IconWallet, IconUsers, IconChart, IconTrophy, IconBell, IconCompass, IconCamera } from "../lib/icons";
 
 /* ================= PROBLEM ================= */
@@ -14,7 +14,8 @@ const MESSAGES = [
 
 export function Problem() {
   return (
-    <section id="problem" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="problem" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 dots-light opacity-60" aria-hidden />
       {/* scribble route */}
       <svg className="absolute -right-24 top-12 w-[380px] text-coral/25 hidden lg:block" viewBox="0 0 400 300" fill="none" aria-hidden>
@@ -38,8 +39,8 @@ export function Problem() {
               {MESSAGES.map((m, i) => (
                 <Reveal key={i} delay={i * 90} y={24}>
                   <div
-                    className={`rounded-2xl border px-4 py-3 shadow-lift transition-all duration-300 rotate-(--rot) hover:rotate-0 hover:-translate-y-1 ${
-                      m.side === "left" ? "bg-paper border-ink/8 rounded-bl-md" : "bg-paper text-ink border-transparent rounded-br-md sm:translate-y-3"
+                    className={`landing-glass rounded-2xl px-4 py-3 transition-all duration-300 rotate-(--rot) hover:rotate-0 hover:-translate-y-1 ${
+                      m.side === "left" ? "rounded-bl-md" : "rounded-br-md sm:translate-y-3"
                     }`}
                     style={{ ["--rot" as string]: m.rot }}
                   >
@@ -65,7 +66,8 @@ export function Problem() {
           {/* the mess visual */}
           <div className="relative">
             <Reveal delay={180} y={30}>
-              <div className="relative rounded-[1.4rem] bg-paper border border-ink/10 shadow-card p-5 sm:p-6 rotate-[1.4deg] transition-transform duration-500 hover:rotate-0">
+              <div className="landing-glass relative overflow-hidden rounded-[1.4rem] p-5 sm:p-6 rotate-[1.4deg] transition-transform duration-500 hover:rotate-0">
+                <CardPattern kind="dunes" className="opacity-60" />
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">expense-split-final-FINAL(2).xlsx</p>
                 <div className="mt-3.5 space-y-2">
                   {[
@@ -244,7 +246,7 @@ function DiscoverPreview() {
         { emoji: "🏄", name: "Local Tours", meta: "Slot booking" },
         { emoji: "🛵", name: "Rentals", meta: "Crew ready" },
       ].map((v) => (
-        <div key={v.name} className="rounded-lg bg-paper border border-slate-200 px-2.5 py-1.5">
+        <div key={v.name} className="landing-glass-inner rounded-lg px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-1">
             <span className="text-xs">{v.emoji}</span>
             <span className="font-mono text-[0.62rem] text-ink/55">{v.meta}</span>
@@ -300,14 +302,8 @@ const MODULES: {
 
 export function ValueModules() {
   return (
-    <section
-      id="features"
-      className="relative text-ink border-t border-ink/8 overflow-hidden"
-      style={{
-        background:
-          'linear-gradient(180deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 4%, #f8fafc) 55%, #ffffff 100%)',
-      }}
-    >
+    <section id="features" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -319,8 +315,8 @@ export function ValueModules() {
         <div className="mt-10 grid lg:grid-cols-6 gap-4">
           {MODULES.map((m, i) => (
             <Reveal key={m.title} delay={(i % 3) * 90} className={m.span}>
-              <article className="group relative h-full flex flex-col justify-between rounded-[1.35rem] border border-ink/10 bg-paper p-5 sm:p-6 overflow-hidden transition-all duration-500 hover:border-coral/40 hover:-translate-y-1 hover:shadow-card">
-                <CardPattern kind={m.pattern} flip={m.flip} />
+              <article className="landing-glass group relative h-full flex flex-col justify-between rounded-[1.35rem] p-5 sm:p-6 overflow-hidden transition-all duration-500 hover:border-coral/40 hover:-translate-y-1">
+                <CardPattern kind={m.pattern} flip={m.flip} className="opacity-70" />
                 <div className="relative z-10">
                   <div className="flex items-center gap-3">
                     <span className="grid place-items-center h-10 w-10 rounded-xl bg-coral/12 text-coral border border-coral/20 transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
@@ -341,7 +337,7 @@ export function ValueModules() {
   );
 }
   // 'use client';
-  // import { SectionHead, Reveal, MaskLines, Avatar, WaveBands, CardPattern, type CardPatternKind, useInView, inr } from "../lib/ui";
+  // import { SectionHead, Reveal, MaskLines, Avatar, WaveBands, CardPattern, AmbientMist, type CardPatternKind, useInView, inr } from "../lib/ui";
   // import { IconSplit, IconRoute, IconWallet, IconUsers, IconChart, IconTrophy, IconBell, IconCompass, IconCamera } from "../lib/icons";
 
   // /* ================= PROBLEM ================= */

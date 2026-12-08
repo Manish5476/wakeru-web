@@ -2,7 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCancelBookingRequest, useTravelerBookings } from '@/hooks/useLocal';
+import {
+  useCancelBookingRequest,
+  useTravelerBookings,
+  useTravelerConversations,
+} from '@/hooks/useLocal';
 import { formatCurrency, formatDateRange, formatDateTime } from '@/lib/formatters';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { showConfirmDialog } from '@/stores/dialog.store';
@@ -150,6 +154,7 @@ export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState<FilterTab>('ALL');
   const [selectedBooking, setSelectedBooking] = useState<BookingRequest | null>(null);
   const { data: bookings = [], isLoading, isError, refetch } = useTravelerBookings();
+  const { data: conversations = [] } = useTravelerConversations();
   const cancelMutation = useCancelBookingRequest();
 
   const filteredBookings = useMemo(
@@ -434,6 +439,52 @@ export default function BookingsPage() {
           </div>
         )}
       </section>
+
+      {conversations.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Host Conversations ({conversations.length})
+            </Typography>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {conversations.slice(0, 6).map((conv) => (
+              <Card key={conv.id} variant="outlined" padding="md">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
+                      {conv.business?.businessName || 'Host Inquiry'}
+                    </Typography>
+                    {conv.lastMessagePreview ? (
+                      <Typography variant="caption" color="textSecondary" truncate>
+                        {conv.lastMessagePreview}
+                      </Typography>
+                    ) : null}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {conv.unreadByTraveler > 0 && (
+                      <Badge variant="info" size="sm" label={`${conv.unreadByTraveler} new`} />
+                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        router.push(
+                          conv.bookingRequestId
+                            ? `/bookings/${conv.bookingRequestId}`
+                            : `/discover/business/${conv.businessId}`,
+                        )
+                      }
+                    >
+                      Open
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Modal
         isOpen={Boolean(selectedBooking)}

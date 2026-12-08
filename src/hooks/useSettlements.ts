@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ledgerApi } from '@/api/ledger';
 import { settlementsApi } from '@/api/settlements';
 import { showToast } from '@/stores/toast.store';
 import { queryKeys } from './queryKeys';
@@ -481,5 +482,27 @@ export function useExportSettlement() {
     onError: (err) => {
       showToast.fromError(err, 'Export Settlement Failed');
     },
+  });
+}
+
+export function useLedgerBalances(tripId?: string) {
+  return useQuery({
+    queryKey: ['ledger', 'balances', tripId ?? 'all'],
+    queryFn: async () => {
+      const response = await ledgerApi.getBalances(tripId);
+      return response.data ?? null;
+    },
+    staleTime: 15 * 1000,
+  });
+}
+
+export function useLedgerBreakdown() {
+  return useQuery({
+    queryKey: ['ledger', 'breakdown'],
+    queryFn: async () => {
+      const response = await ledgerApi.getBreakdown();
+      return response.data ?? null;
+    },
+    staleTime: 15 * 1000,
   });
 }

@@ -8,6 +8,7 @@ import {
   validateContract,
 } from './schemas';
 import type {
+  BusinessService,
   DiscoverFiltersPayload,
   MasterBootstrapPayload,
   MasterCategory,
@@ -378,10 +379,40 @@ export const masterAdminApi = {
 };
 
 export const localServicesApi = {
-  getServiceTypes: (category: string) =>
+  getServiceTypes: (category?: string) =>
     apiClient.get<{ success: boolean; data: string[] }>('/services/types', {
-      params: { category },
+      params: category ? { category } : undefined,
     }),
+
+  getPublicBusinessServices: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessService[] }>(
+      `/services/businesses/${businessId}`,
+    ),
+
+  getBusinessServicesByType: (businessId: string, type: string) =>
+    apiClient.get<{ success: boolean; data: BusinessService[] }>(
+      `/services/businesses/${businessId}/type/${encodeURIComponent(type)}`,
+    ),
+
+  createBusinessService: (businessId: string, data: Partial<BusinessService>) =>
+    apiClient.post<{ success: boolean; data: BusinessService }>(
+      `/services/businesses/${businessId}`,
+      data,
+    ),
+
+  manageBusinessServices: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessService[] }>(
+      `/services/businesses/${businessId}/manage`,
+    ),
+
+  updateService: (serviceId: string, data: Partial<BusinessService>) =>
+    apiClient.put<{ success: boolean; data: BusinessService }>(
+      `/services/${serviceId}`,
+      data,
+    ),
+
+  deleteService: (serviceId: string) =>
+    apiClient.delete<{ success: boolean }>(`/services/${serviceId}`),
 };
 
 export const masterApi = localMasterApi;

@@ -67,6 +67,9 @@ export const remindersApi = {
         data.month instanceof Date ? data.month.toISOString() : data.month,
     }),
 
+  complete: (reminderId: string): Promise<ApiResponse<{ reminder: ReminderItem }>> =>
+    apiClient.patch(`/reminders/${reminderId}/complete`),
+
   pause: (reminderId: string): Promise<ApiResponse<{ reminder: ReminderItem }>> =>
     apiClient.patch(`/reminders/${reminderId}/pause`),
 

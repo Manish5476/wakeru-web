@@ -5,14 +5,23 @@ import { useRouter } from 'next/navigation';
 import { useDebounce } from '@/hooks/useDebounce';
 import {
   useAcceptFriendRequest,
+  useBlockFriend,
+  useCheckFriendship,
   useDeclineFriendRequest,
+  useFriendDetails,
   useFriendSuggestions,
   useFriends,
+  useMuteFriend,
+  useMyTripInvites,
   usePendingRequests,
   useRemoveFriend,
+  useRespondToTripInvite,
   useSearchFriendUsers,
   useSendFriendRequest,
+  useSendTripInvite,
 } from '@/hooks/useFriends';
+import { useMyTrips } from '@/hooks/useTrips';
+import { showToast } from '@/stores/toast.store';
 import { usePersonProfile } from '@/hooks/usePerson';
 import { formatCurrency, getInitials } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
@@ -27,7 +36,7 @@ import { Modal } from '@/design-system/components/Modal';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
-type FriendsTab = 'friends' | 'requests' | 'discover';
+type FriendsTab = 'friends' | 'requests' | 'trip_invites' | 'discover';
 
 interface FriendEntry {
   _id?: string;
@@ -57,6 +66,10 @@ export function FriendsClient() {
     null,
   );
   const [requestMessage, setRequestMessage] = useState<string>('');
+  const [mutedIds, setMutedIds] = useState<Record<string, boolean>>({});
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [inviteTripId, setInviteTripId] = useState('');
+  const [inviteMessage, setInviteMessage] = useState('');
 
   const debouncedSearch = useDebounce(searchQuery, 350);
 
@@ -64,6 +77,12 @@ export function FriendsClient() {
     activeTab === 'friends' && debouncedSearch ? debouncedSearch : undefined,
   );
   const { data: requestsRaw, isLoading: requestsLoading } = usePendingRequests();
+  const { data: tripInvites = [], isLoading: tripInvitesLoading } = useMyTripInvites();
+  const { data: tripsPages } = useMyTrips();
+  const myTrips = useMemo(
+    () => tripsPages?.pages.flatMap((p) => p?.trips ?? []) ?? [],
+    [tripsPages],
+  );
   const { data: suggestionsRaw } = useFriendSuggestions({
     enabled: activeTab === 'discover',
   });
@@ -75,6 +94,10 @@ export function FriendsClient() {
   const acceptRequest = useAcceptFriendRequest();
   const declineRequest = useDeclineFriendRequest();
   const removeFriend = useRemoveFriend();
+  const blockFriend = useBlockFriend();
+  const muteFriend = useMuteFriend();
+  const sendTripInvite = useSendTripInvite();
+  const respondToTripInvite = useRespondToTripInvite();
 
   const friends = useMemo<FriendEntry[]>(
     () => (Array.isArray(friendsRaw) ? (friendsRaw as FriendEntry[]) : []),
@@ -94,6 +117,13 @@ export function FriendsClient() {
     selectedUserId || friends[0]?.userId || friends[0]?._id || '';
 
   const { data: selectedPersonRaw } = usePersonProfile(effectiveSelectedId);
+  const { data: friendshipCheck } = useCheckFriendship(effectiveSelectedId);
+  const { data: friendDetailsRaw } = useFriendDetails(effectiveSelectedId);
+  const friendDetails = friendDetailsRaw as
+    | { recentSharedTrips?: Array<{ _id?: string; title?: string }>; isMuted?: boolean }
+    | null
+    | undefined;
+  const isMuted = mutedIds[effectiveSelectedId] ?? Boolean(friendDetails?.isMuted);
   const selectedPerson = selectedPersonRaw as
     | {
         user?: { displayName?: string; email?: string; bio?: string };
@@ -131,6 +161,56 @@ export function FriendsClient() {
     });
   };
 
+  const handleBlockFriend = (friendId: string, name: string) => {
+    showConfirmDialog({
+      title: `Block ${name}?`,
+      message: `Block ${name} from sending requests or invitations to you?`,
+      confirmLabel: 'Block User',
+      destructive: true,
+      onConfirm: () => {
+        blockFriend.mutate(friendId, {
+          onSuccess: () => {
+            if (selectedUserId === friendId) setSelectedUserId('');
+          },
+        });
+      },
+    });
+  };
+
+  const handleToggleMute = (friendId: string) => {
+    const nextMute = !isMuted;
+    muteFriend.mutate(
+      { friendUserId: friendId, mute: nextMute },
+      {
+        onSuccess: () => {
+          setMutedIds((prev) => ({ ...prev, [friendId]: nextMute }));
+        },
+      },
+    );
+  };
+
+  const handleSendTripInvite = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!effectiveSelectedId || !inviteTripId) {
+      showToast.warning('Select Trip', 'Choose a trip to invite your friend into.');
+      return;
+    }
+    sendTripInvite.mutate(
+      {
+        tripId: inviteTripId,
+        friendUids: [effectiveSelectedId],
+        message: inviteMessage.trim() || undefined,
+      },
+      {
+        onSuccess: () => {
+          setInviteModalOpen(false);
+          setInviteTripId('');
+          setInviteMessage('');
+        },
+      },
+    );
+  };
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -160,6 +240,7 @@ export function FriendsClient() {
             tabs={[
               { key: 'friends', label: `Friends (${friends.length})` },
               { key: 'requests', label: `Requests (${requests.length})` },
+              { key: 'trip_invites', label: `Trip Invites (${tripInvites.length})` },
               { key: 'discover', label: 'Find People' },
             ]}
             activeKey={activeTab}
@@ -297,6 +378,94 @@ export function FriendsClient() {
             )
           )}
 
+          {activeTab === 'trip_invites' && (
+            tripInvitesLoading && tripInvites.length === 0 ? (
+              <Skeleton height={120} />
+            ) : tripInvites.length === 0 ? (
+              <Card variant="outlined" padding="lg">
+                <EmptyState
+                  icon="mail"
+                  title="No Trip Invites"
+                  description="Direct trip invitations from your friends will appear here."
+                />
+              </Card>
+            ) : (
+              <div className="space-y-2.5">
+                {tripInvites.map((inv, idx) => {
+                  const invTripId = String(inv.tripId || '');
+                  const inviterUid = String(inv.inviterUid || inv.fromUserId || '');
+                  const tripTitle = String(inv.tripTitle || inv.title || 'Trip Invitation');
+                  const inviterName = String(inv.inviterName || inv.fromName || 'Friend');
+                  return (
+                    <Card
+                      key={`${invTripId}-${inviterUid}-${idx}`}
+                      variant="outlined"
+                      padding="md"
+                      className="space-y-2.5"
+                    >
+                      <div>
+                        <Typography variant="body" weight="bold" color="textPrimary">
+                          {tripTitle}
+                        </Typography>
+                        <Typography variant="caption" color="textSecondary">
+                          Invited by {inviterName}
+                        </Typography>
+                        {typeof inv.message === 'string' && inv.message ? (
+                          <Typography variant="caption" color="textSecondary">
+                            &ldquo;{inv.message}&rdquo;
+                          </Typography>
+                        ) : null}
+                      </div>
+                      {invTripId && inviterUid ? (
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              respondToTripInvite.mutate({
+                                tripId: invTripId,
+                                inviterUid,
+                                response: 'declined',
+                              })
+                            }
+                          >
+                            Decline
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() =>
+                              respondToTripInvite.mutate({
+                                tripId: invTripId,
+                                inviterUid,
+                                response: 'maybe',
+                              })
+                            }
+                          >
+                            Maybe
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() =>
+                              respondToTripInvite.mutate({
+                                tripId: invTripId,
+                                inviterUid,
+                                response: 'going',
+                              })
+                            }
+                          >
+                            Going
+                          </Button>
+                        </div>
+                      ) : null}
+                    </Card>
+                  );
+                })}
+              </div>
+            )
+          )}
+
           {activeTab === 'discover' && (
             <div className="space-y-3">
               {searchLoading && debouncedSearch.length >= 2 && <Skeleton height={88} />}
@@ -379,13 +548,41 @@ export function FriendsClient() {
                     </div>
                   </div>
 
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       variant="primary"
                       size="sm"
                       onClick={() => router.push(`/person/${effectiveSelectedId}`)}
                     >
                       Open Full Ledger
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setInviteModalOpen(true)}
+                    >
+                      Invite to Trip
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      isLoading={muteFriend.isPending}
+                      onClick={() => handleToggleMute(effectiveSelectedId)}
+                    >
+                      {isMuted ? 'Unmute' : 'Mute'}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      isLoading={blockFriend.isPending}
+                      onClick={() =>
+                        handleBlockFriend(
+                          effectiveSelectedId,
+                          selectedPerson?.user?.displayName || 'Companion',
+                        )
+                      }
+                    >
+                      Block
                     </Button>
                     <Button
                       variant="danger"
@@ -401,6 +598,25 @@ export function FriendsClient() {
                     </Button>
                   </div>
                 </div>
+
+                {(friendshipCheck?.areFriends || friendshipCheck?.isFriend) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="success" size="sm">
+                      Verified Friend
+                    </Badge>
+                    {isMuted && (
+                      <Badge variant="warning" size="sm">
+                        Muted
+                      </Badge>
+                    )}
+                    {Array.isArray(friendDetails?.recentSharedTrips) &&
+                      friendDetails.recentSharedTrips.length > 0 && (
+                        <Badge variant="neutral" size="sm">
+                          {friendDetails.recentSharedTrips.length} recent trip(s)
+                        </Badge>
+                      )}
+                  </div>
+                )}
 
                 {selectedPerson?.stats && (
                   <div className="grid grid-cols-3 gap-3 tabular-nums">
@@ -464,6 +680,52 @@ export function FriendsClient() {
             </Button>
             <Button type="submit" variant="primary" isLoading={sendRequest.isPending}>
               Send Request
+            </Button>
+          </div>
+        </form>
+      </Modal>
+      {/* Send Trip Invite Modal */}
+      <Modal
+        isOpen={inviteModalOpen}
+        onClose={() => setInviteModalOpen(false)}
+        title={`Invite ${selectedPerson?.user?.displayName || 'Friend'} to Trip`}
+        description="Send an instant trip RSVP invite to your friend."
+      >
+        <form onSubmit={handleSendTripInvite} className="space-y-4">
+          <div className="space-y-1.5">
+            <label className="block text-xs font-semibold text-text-secondary">
+              Select Trip *
+            </label>
+            <select
+              value={inviteTripId}
+              onChange={(e) => setInviteTripId(e.target.value)}
+              className="w-full rounded-xl border px-3 py-2 text-sm"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                backgroundColor: 'var(--token-semantic-colors-surface-base)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              <option value="">Choose a trip...</option>
+              {myTrips.map((tr) => (
+                <option key={tr._id || tr.id} value={tr._id || tr.id}>
+                  {tr.title}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Input
+            label="Message (Optional)"
+            placeholder="Join us for this weekend getaway!"
+            value={inviteMessage}
+            onChangeText={setInviteMessage}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setInviteModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isLoading={sendTripInvite.isPending}>
+              Send Trip Invite
             </Button>
           </div>
         </form>

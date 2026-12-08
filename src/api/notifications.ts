@@ -61,6 +61,10 @@ export const notificationsApi = {
     return apiClient.delete('/notifications/clear-all');
   },
 
+  deleteAll: async (): Promise<ApiResponse<void>> => {
+    return apiClient.delete('/notifications');
+  },
+
   deleteOld: async (days = 30): Promise<ApiResponse<void>> => {
     return apiClient.post('/notifications/delete-old', { days });
   },

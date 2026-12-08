@@ -1,6 +1,6 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, inr, Avatar, CardPattern, type CardPatternKind } from "../lib/ui";
+import { SectionHead, Reveal, inr, Avatar, CardPattern, AmbientMist, type CardPatternKind } from "../lib/ui";
 import {
   IconCheck, IconArrow, IconPin, IconShield, IconLock, IconTicket,
 } from "../lib/icons";
@@ -53,7 +53,8 @@ export function VendorCommerce() {
   const [declineOpen, setDeclineOpen] = useState(false);
 
   return (
-    <section id="vendor" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="vendor" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-[1fr_1fr] gap-14 items-start">
@@ -69,7 +70,7 @@ export function VendorCommerce() {
             <Reveal delay={200}>
               <div className="mt-8 grid grid-cols-2 gap-3">
                 {CATEGORIES.map((c, idx) => (
-                  <div key={c.name} className="relative overflow-hidden rounded-xl bg-paper border border-slate-200 px-4 py-3.5 shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/40">
+                  <div key={c.name} className="landing-glass relative overflow-hidden rounded-xl px-4 py-3.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/40">
                     <CardPattern kind={(["waves", "sun", "dunes", "rings", "waves"] as CardPatternKind[])[idx % 5]} className="opacity-65" />
                     <div className="relative z-10 flex items-center gap-2.5">
                       <span className="text-[1.2rem]">{c.emoji}</span>
@@ -95,7 +96,7 @@ export function VendorCommerce() {
           {/* right — live dashboard */}
           <div className="space-y-5">
             <Reveal>
-              <div className="relative overflow-hidden rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card border border-slate-200">
+              <div className="landing-glass relative overflow-hidden rounded-[1.5rem] text-ink p-6 sm:p-7">
                 <CardPattern kind="dunes" className="opacity-60" />
                 <div className="relative z-10">
                 <div className="flex items-center justify-between">
@@ -268,7 +269,8 @@ export function SmartKey() {
   const [copied, setCopied] = useState(false);
 
   return (
-    <section id="smartkey" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="smartkey" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
@@ -300,7 +302,7 @@ export function SmartKey() {
           <Reveal delay={150}>
             <div className="relative mx-auto max-w-sm">
               <div className="anim-float" style={{ ["--rot" as string]: "-1.5deg" }}>
-                <div className="relative overflow-hidden rounded-[1.6rem] p-6 sm:p-7 shadow-card transition-all duration-700 bg-paper border border-slate-200">
+                <div className="landing-glass relative overflow-hidden rounded-[1.6rem] p-6 sm:p-7 transition-all duration-700">
                   <CardPattern kind="sun" />
                   <div className="relative z-10 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -385,7 +387,8 @@ const AUDIT_SCHEMA = [
 
 export function AdminConsole() {
   return (
-    <section id="admin" className="relative bg-cream text-ink border-t border-slate-200 overflow-hidden">
+    <section id="admin" className="relative landing-section-mist text-ink border-t border-slate-200 overflow-hidden">
+      <AmbientMist />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
@@ -397,7 +400,7 @@ export function AdminConsole() {
         <div className="mt-12 grid lg:grid-cols-3 gap-5">
           {/* Verification workflow */}
           <Reveal>
-            <div className="relative overflow-hidden rounded-[1.4rem] bg-paper text-ink p-6 shadow-lift border border-slate-200 h-full">
+            <div className="landing-glass relative overflow-hidden rounded-[1.4rem] text-ink p-6 h-full">
               <CardPattern kind="waves" className="opacity-65" />
               <p className="relative z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Host onboarding lifecycle</p>
               <div className="mt-4 space-y-4">
@@ -421,7 +424,7 @@ export function AdminConsole() {
 
           {/* Governance controls */}
           <Reveal delay={120}>
-            <div className="relative overflow-hidden rounded-[1.4rem] bg-paper border border-slate-200 p-6 shadow-lift h-full">
+            <div className="landing-glass relative overflow-hidden rounded-[1.4rem] p-6 h-full">
               <CardPattern kind="rings" className="opacity-65" />
               <p className="relative z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/55">Operations modules</p>
               <ul className="mt-4 space-y-2.5">
@@ -441,7 +444,7 @@ export function AdminConsole() {
 
           {/* Audit log schema */}
           <Reveal delay={240}>
-            <div className="relative overflow-hidden rounded-[1.4rem] bg-paper text-ink p-6 shadow-lift border border-slate-200 h-full">
+            <div className="landing-glass relative overflow-hidden rounded-[1.4rem] text-ink p-6 h-full">
               <CardPattern kind="dunes" className="opacity-65" />
               <div className="relative z-10 flex items-center justify-between">
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/55">Immutable audit events</p>
@@ -520,7 +523,8 @@ const COMPARISON = [
 
 export function DirectBooking() {
   return (
-    <section id="book" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="book" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-[1fr_1fr] gap-14 items-start">
@@ -534,7 +538,7 @@ export function DirectBooking() {
             />
 
             <Reveal delay={200}>
-              <div className="mt-8 rounded-[1.3rem] bg-paper text-ink p-6 shadow-lift border border-slate-200">
+              <div className="landing-glass mt-8 rounded-[1.3rem] text-ink p-6">
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Direct Host Model vs. Typical Aggregators</p>
                 <div className="mt-4 space-y-0">
                   {COMPARISON.map((row, i) => (
@@ -567,7 +571,7 @@ export function DirectBooking() {
           <div className="space-y-4">
             {BOOKABLE.map((v, i) => (
               <Reveal key={v.name} delay={i * 100}>
-                <article className="relative overflow-hidden group rounded-[1.3rem] bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-card">
+                <article className="landing-glass relative overflow-hidden group rounded-[1.3rem] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40">
                   <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} className="opacity-65" />
                   <div className="relative z-10 flex items-start gap-4">
                     <span className="grid place-items-center h-14 w-14 rounded-xl bg-cream border border-slate-200 text-[1.8rem] shrink-0">{v.emoji}</span>

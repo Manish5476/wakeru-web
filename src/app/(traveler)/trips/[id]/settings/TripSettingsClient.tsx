@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
+import { usePublishTripBlueprint } from '@/hooks/useCommunity';
 import {
   useArchiveTrip,
   useDeleteTripPermanent,
@@ -26,6 +27,7 @@ import { Card } from '@/design-system/components/Card';
 import { Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
 import { Avatar, Switch } from '@/design-system/components/Primitives';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
@@ -108,6 +110,41 @@ function TripSettingsInner({
   const deleteMutation = useDeleteTripPermanent();
   const updateRoleMutation = useUpdateMemberRole();
   const removeMemberMutation = useRemoveMember();
+  const publishBlueprintMutation = usePublishTripBlueprint(tripId);
+
+  const [publishModalOpen, setPublishModalOpen] = useState(false);
+  const [bpTitle, setBpTitle] = useState(trip.title || '');
+  const [bpSummary, setBpSummary] = useState(trip.description || '');
+  const [bpVisibility, setBpVisibility] = useState<'PUBLIC_COMMUNITY' | 'PRIVATE_LINK'>(
+    'PUBLIC_COMMUNITY',
+  );
+  const [bpTagsRaw, setBpTagsRaw] = useState('');
+
+  const handlePublishBlueprint = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const tags = bpTagsRaw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .slice(0, 8);
+    try {
+      const bp = await publishBlueprintMutation.mutateAsync({
+        title: bpTitle.trim() || undefined,
+        summary: bpSummary.trim() || undefined,
+        visibility: bpVisibility,
+        tags: tags.length > 0 ? tags : undefined,
+      });
+      setPublishModalOpen(false);
+      showToast.success('Blueprint Published', 'Your trip itinerary is live in Community Blueprints.');
+      if (bp?.slug) {
+        router.push(`/community/${bp.slug}`);
+      } else {
+        router.push('/community');
+      }
+    } catch (err) {
+      showToast.fromError(err, 'Publish Failed');
+    }
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -370,6 +407,33 @@ function TripSettingsInner({
         </GlassCard>
       ) : null}
 
+      {isAdmin ? (
+        <GlassCard padding="lg" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Share as Community Blueprint
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Turn this trip into a sanitized, cloneable itinerary template for friends or the community.
+              </Typography>
+            </div>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setBpTitle(trip.title || '');
+                setBpSummary(trip.description || '');
+                setPublishModalOpen(true);
+              }}
+              leftIcon={<AppIcon name="share-2" size={15} />}
+            >
+              Publish Blueprint
+            </Button>
+          </div>
+        </GlassCard>
+      ) : null}
+
       <GlassCard padding="lg" className="space-y-4">
         <Typography variant="subtitle" weight="bold" color="danger">
           Danger Zone
@@ -396,6 +460,60 @@ function TripSettingsInner({
           ) : null}
         </div>
       </GlassCard>
+
+      <Modal
+        isOpen={publishModalOpen}
+        onClose={() => setPublishModalOpen(false)}
+        title="Publish Trip as Blueprint"
+        description="Personal receipts and private chats are automatically stripped before sharing."
+      >
+        <form onSubmit={(e) => void handlePublishBlueprint(e)} className="space-y-4">
+          <Input
+            label="Blueprint Title"
+            value={bpTitle}
+            onChangeText={setBpTitle}
+            placeholder="e.g. 4-Day Meghalaya Waterfall Loop"
+          />
+          <Input
+            label="Summary"
+            value={bpSummary}
+            onChangeText={setBpSummary}
+            placeholder="Highlights, pace, and best season"
+          />
+          <div className="space-y-1.5">
+            <Typography variant="caption" weight="semibold" color="textSecondary">
+              Visibility
+            </Typography>
+            <SegmentedTabs<'PUBLIC_COMMUNITY' | 'PRIVATE_LINK'>
+              tabs={[
+                { key: 'PUBLIC_COMMUNITY', label: 'Public Community' },
+                { key: 'PRIVATE_LINK', label: 'Private Link' },
+              ]}
+              activeKey={bpVisibility}
+              onChange={setBpVisibility}
+              size="sm"
+            />
+          </div>
+          <Input
+            label="Tags (Comma-separated)"
+            value={bpTagsRaw}
+            onChangeText={setBpTagsRaw}
+            placeholder="weekend, hills, budget"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setPublishModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={publishBlueprintMutation.isPending}
+            >
+              Publish Blueprint
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

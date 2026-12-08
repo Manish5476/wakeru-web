@@ -18,8 +18,12 @@ import {
 import {
   useClearAllNotifications,
   useDeleteNotification,
+  useDeleteNotifications,
+  useDeleteOldNotifications,
   useMarkAllAsRead,
   useMarkAsRead,
+  useMarkAsReadByType,
+  useNotificationStats,
   useNotifications,
 } from '@/hooks/useNotifications';
 import { showConfirmDialog } from '@/stores/dialog.store';
@@ -112,11 +116,17 @@ export function NotificationsClient() {
 
   const { data, isLoading, isError, error, refetch, isFetching } =
     useNotifications({ limit: 50 });
+  const { data: statsData } = useNotificationStats();
   const { mutate: markAsRead } = useMarkAsRead();
   const { mutate: markAllAsRead, isPending: isMarkingAllRead } = useMarkAllAsRead();
+  const { mutate: markAsReadByType, isPending: isMarkingByType } =
+    useMarkAsReadByType();
   const { mutate: deleteNotification } = useDeleteNotification();
   const { mutate: clearAllNotifications, isPending: isClearingAll } =
     useClearAllNotifications();
+  const { mutate: deleteAllNotificationsRoot } = useDeleteNotifications();
+  const { mutate: deleteOldNotifications, isPending: isDeletingOld } =
+    useDeleteOldNotifications();
   const { mutate: acceptInvitation } = useAcceptInvitation();
   const { mutate: declineInvitation } = useDeclineInvitation();
   const { mutate: acceptFriendRequest } = useAcceptFriendRequest();
@@ -331,9 +341,40 @@ export function NotificationsClient() {
       message: 'Delete all notifications from your feed?',
       confirmLabel: 'Clear All',
       destructive: true,
-      onConfirm: () => clearAllNotifications(),
+      onConfirm: () => {
+        clearAllNotifications(undefined, {
+          onError: () => deleteAllNotificationsRoot(),
+        });
+      },
     });
   };
+
+  const handleMarkFirstTypeRead = () => {
+    const firstUnread = filtered.find((item) => !item.isRead && item.type);
+    if (!firstUnread) return;
+    markAsReadByType(firstUnread.type, {
+      onSuccess: () =>
+        showToast.success('Marked Read', `Marked ${firstUnread.type} alerts as read.`),
+      onError: (err) => showToast.fromError(err, 'Failed to mark type as read'),
+    });
+  };
+
+  const handleDeleteOld = () => {
+    showConfirmDialog({
+      title: 'Clean Old Notifications?',
+      message: 'Remove notifications older than 30 days to keep your feed tidy?',
+      confirmLabel: 'Clean 30d+ Alerts',
+      onConfirm: () => {
+        deleteOldNotifications(30, {
+          onSuccess: () => showToast.success('Cleaned', 'Removed notifications older than 30 days.'),
+          onError: (err) => showToast.fromError(err, 'Cleanup failed'),
+        });
+      },
+    });
+  };
+
+  const statsTotal = Number(statsData?.total ?? notifications.length);
+  const statsUnread = Number(statsData?.unread ?? unreadCount);
 
   return (
     <div className="space-y-6">
@@ -342,11 +383,14 @@ export function NotificationsClient() {
           <Typography variant="h1" weight="bold" color="textPrimary">
             Notifications
           </Typography>
-          <Typography variant="bodySm" color="textSecondary">
-            {unreadCount > 0
-              ? `${unreadCount} unread update${unreadCount === 1 ? '' : 's'}`
-              : 'You are all caught up'}
-          </Typography>
+          <div className="flex flex-wrap items-center gap-2">
+            <Typography variant="bodySm" color="textSecondary">
+              {statsUnread > 0
+                ? `${statsUnread} unread update${statsUnread === 1 ? '' : 's'}`
+                : 'You are all caught up'}
+            </Typography>
+            <Badge variant="neutral" size="sm" label={`${statsTotal} total`} />
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -359,6 +403,16 @@ export function NotificationsClient() {
           >
             Refresh
           </Button>
+          {filtered.some((n) => !n.isRead && n.type) ? (
+            <Button
+              variant="outline"
+              size="sm"
+              loading={isMarkingByType}
+              onClick={handleMarkFirstTypeRead}
+            >
+              Mark Group Read
+            </Button>
+          ) : null}
           {unreadCount > 0 ? (
             <Button
               variant="secondary"
@@ -371,15 +425,25 @@ export function NotificationsClient() {
             </Button>
           ) : null}
           {notifications.length > 0 ? (
-            <Button
-              variant="outline"
-              size="sm"
-              loading={isClearingAll}
-              onClick={handleClearAll}
-              leftIcon={<AppIcon name="trash-2" size={16} />}
-            >
-              Clear All
-            </Button>
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                loading={isDeletingOld}
+                onClick={handleDeleteOld}
+              >
+                Clean Old (30d)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                loading={isClearingAll}
+                onClick={handleClearAll}
+                leftIcon={<AppIcon name="trash-2" size={16} />}
+              >
+                Clear All
+              </Button>
+            </>
           ) : null}
         </div>
       </div>

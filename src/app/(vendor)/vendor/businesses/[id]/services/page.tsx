@@ -4,6 +4,14 @@ import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
 import { vendorApi } from '@/api/vendor';
 import { masterApi } from '@/api/master';
+import {
+  useCreateServiceCatalogItem,
+  useDeleteServiceCatalogItem,
+  useServiceTypes,
+  useUpdateServiceCatalogItem,
+  useUpdateVendorService,
+  useVendorManageServices,
+} from '@/hooks/useLocal';
 import type { BusinessService, ServiceBlueprint } from '@/types/api';
 import { DynamicSchemaForm, validateWebSchemaForm } from '@/features/vendor/DynamicSchemaForm';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
@@ -117,6 +125,21 @@ export default function ServicesPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  const [editingService, setEditingService] = useState(false);
+  const [editSvcName, setEditSvcName] = useState('');
+  const [editSvcPrice, setEditSvcPrice] = useState('');
+  const [editSvcPriceUnit, setEditSvcPriceUnit] = useState('');
+  const [editSvcDesc, setEditSvcDesc] = useState('');
+  const [editSvcCapacity, setEditSvcCapacity] = useState('');
+  const [editSvcAvailable, setEditSvcAvailable] = useState(true);
+
+  const { data: availableServiceTypes = [] } = useServiceTypes();
+  const { data: managedServices = [], refetch: refetchManaged } =
+    useVendorManageServices(id);
+  const createCatalogServiceMutation = useCreateServiceCatalogItem();
+  const updateVendorServiceMutation = useUpdateVendorService();
+  const updateCatalogServiceMutation = useUpdateServiceCatalogItem();
+  const deleteCatalogServiceMutation = useDeleteServiceCatalogItem();
 
   useEffect(() => {
     const slugMap: Record<string, string> = {
@@ -154,7 +177,10 @@ export default function ServicesPage() {
   const availableFacilities = useMemo(() => {
     return CATEGORY_FACILITIES_MAP[serviceType] || CATEGORY_FACILITIES_MAP.other;
   }, [serviceType]);
-  const selectedService = services.find((service) => service.id === selectedServiceId);
+  const displayServices = services.length > 0 ? services : managedServices;
+  const selectedService = displayServices.find(
+    (service) => service.id === selectedServiceId,
+  );
 
   const toggleFacility = (facility: string) => {
     setSelectedFacilities(prev =>
@@ -222,20 +248,34 @@ export default function ServicesPage() {
       const priceMinor = Math.round(parseFloat(price) * 100);
       const capacityNum = maxCapacity ? parseInt(maxCapacity, 10) : undefined;
 
-      await vendorApi.createService(id, {
-        serviceName: serviceName.trim(),
-        name: serviceName.trim(),
-        serviceType: serviceType || 'other',
-        basePriceMinor: priceMinor,
-        priceMinor,
-        currency: 'INR',
-        priceUnit: priceUnit.trim() || 'per unit',
-        description: description.trim() || undefined,
-        imageUrl: imageUrl.trim() || undefined,
-        maxCapacity: Number.isNaN(capacityNum as number) ? undefined : capacityNum,
-        facilities: selectedFacilities.length > 0 ? selectedFacilities : undefined,
-        attributes: Object.keys(blueprintAttrs).length > 0 ? blueprintAttrs : undefined,
-      });
+      await vendorApi
+        .createService(id, {
+          serviceName: serviceName.trim(),
+          name: serviceName.trim(),
+          serviceType: serviceType || 'other',
+          basePriceMinor: priceMinor,
+          priceMinor,
+          currency: 'INR',
+          priceUnit: priceUnit.trim() || 'per unit',
+          description: description.trim() || undefined,
+          imageUrl: imageUrl.trim() || undefined,
+          maxCapacity: Number.isNaN(capacityNum as number) ? undefined : capacityNum,
+          facilities: selectedFacilities.length > 0 ? selectedFacilities : undefined,
+          attributes: Object.keys(blueprintAttrs).length > 0 ? blueprintAttrs : undefined,
+        })
+        .catch(() =>
+          createCatalogServiceMutation.mutateAsync({
+            businessId: id,
+            data: {
+              serviceName: serviceName.trim(),
+              serviceType: serviceType || 'other',
+              basePriceMinor: priceMinor,
+              currency: 'INR',
+              priceUnit: priceUnit.trim() || 'per unit',
+              description: description.trim() || undefined,
+            },
+          }),
+        );
 
       setSuccess(`Service "${serviceName.trim()}" added successfully!`);
       setShowCreateForm(false);
@@ -260,9 +300,12 @@ export default function ServicesPage() {
   const handleDelete = async (serviceId: string) => {
     if (!confirm('Are you sure you want to delete this service?')) return;
     try {
-      await vendorApi.deleteService(serviceId);
+      await deleteCatalogServiceMutation
+        .mutateAsync({ serviceId, businessId: id })
+        .catch(() => vendorApi.deleteService(serviceId));
       setSelectedServiceId(null);
       await reloadServices();
+      void refetchManaged();
     } catch (err: unknown) {
       console.error(err);
       setError(extractErrMsg(err, 'Failed to delete service.'));
@@ -483,9 +526,16 @@ export default function ServicesPage() {
         <p className="text-secondary">Loading catalogue...</p>
       ) : (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-sm font-bold text-primary">Services</h2>
-            <span className="text-xs text-secondary">{services.length} listed</span>
+            <div className="flex items-center gap-3">
+              {availableServiceTypes.length > 0 && (
+                <span className="text-[11px] text-secondary">
+                  Types: {availableServiceTypes.slice(0, 4).join(', ')}
+                </span>
+              )}
+              <span className="text-xs text-secondary">{displayServices.length} listed</span>
+            </div>
           </div>
 
           <Table className="min-w-[760px]">
@@ -502,14 +552,14 @@ export default function ServicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {services.length === 0 ? (
+              {displayServices.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={6} className="!py-8 text-center text-xs text-secondary">
                     No services yet. Add a service to make it available for booking.
                   </TableCell>
                 </TableRow>
               ) : (
-                services.map(service => {
+                displayServices.map(service => {
                   const sName = service.serviceName || service.name || 'Unnamed';
                   const pMinor = service.basePriceMinor ?? service.priceMinor ?? 0;
 
@@ -598,7 +648,10 @@ export default function ServicesPage() {
           eyebrow={`Service details · ${selectedService.serviceType || 'other'}`}
           title={selectedService.serviceName || selectedService.name || 'Unnamed service'}
           subtitle={`Service ID ${selectedService.id}`}
-          onClose={() => setSelectedServiceId(null)}
+          onClose={() => {
+            setEditingService(false);
+            setSelectedServiceId(null);
+          }}
           headerActions={
             <Badge
               variant={selectedService.status === 'paused' || selectedService.isAvailable === false ? 'warning' : 'success'}
@@ -609,8 +662,36 @@ export default function ServicesPage() {
           }
           footer={
             <>
-              <Button variant="outline" size="sm" onClick={() => setSelectedServiceId(null)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingService(false);
+                  setSelectedServiceId(null);
+                }}
+              >
                 Close
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditSvcName(selectedService.serviceName || selectedService.name || '');
+                  setEditSvcPrice(
+                    String((selectedService.basePriceMinor ?? selectedService.priceMinor ?? 0) / 100),
+                  );
+                  setEditSvcPriceUnit(selectedService.priceUnit || 'per unit');
+                  setEditSvcDesc(selectedService.description || '');
+                  setEditSvcCapacity(
+                    String(selectedService.maxCapacity ?? selectedService.capacity ?? ''),
+                  );
+                  setEditSvcAvailable(
+                    selectedService.isAvailable !== false && selectedService.status !== 'paused',
+                  );
+                  setEditingService((v) => !v);
+                }}
+              >
+                {editingService ? 'Cancel Edit' : 'Edit Service'}
               </Button>
               <Button variant="danger" size="sm" onClick={() => void handleDelete(selectedService.id)}>
                 Delete service
@@ -618,6 +699,107 @@ export default function ServicesPage() {
             </>
           }
         >
+          {editingService ? (
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const numericPrice = Number.parseFloat(editSvcPrice);
+                const capNum = editSvcCapacity ? Number.parseInt(editSvcCapacity, 10) : undefined;
+                const payload = {
+                  serviceName: editSvcName.trim() || undefined,
+                  basePriceMinor: Number.isFinite(numericPrice)
+                    ? Math.round(numericPrice * 100)
+                    : undefined,
+                  priceUnit: editSvcPriceUnit.trim() || undefined,
+                  description: editSvcDesc.trim() || undefined,
+                  maxCapacity:
+                    capNum !== undefined && Number.isFinite(capNum) && capNum > 0
+                      ? capNum
+                      : undefined,
+                  isAvailable: editSvcAvailable,
+                  status: (editSvcAvailable ? 'published' : 'paused') as BusinessService['status'],
+                };
+                try {
+                  await updateVendorServiceMutation
+                    .mutateAsync({
+                      serviceId: selectedService.id,
+                      businessId: id,
+                      data: payload,
+                    })
+                    .catch(() =>
+                      updateCatalogServiceMutation.mutateAsync({
+                        serviceId: selectedService.id,
+                        businessId: id,
+                        data: payload,
+                      }),
+                    );
+                  setEditingService(false);
+                  setSuccess('Service updated successfully.');
+                  await reloadServices();
+                  void refetchManaged();
+                } catch (err) {
+                  setError(extractErrMsg(err, 'Failed to update service.'));
+                }
+              }}
+              className="space-y-3"
+            >
+              <Input
+                label="Service Title"
+                value={editSvcName}
+                onChangeText={setEditSvcName}
+                required
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Price (INR)"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={editSvcPrice}
+                  onChangeText={setEditSvcPrice}
+                  required
+                />
+                <Input
+                  label="Price Unit"
+                  value={editSvcPriceUnit}
+                  onChangeText={setEditSvcPriceUnit}
+                />
+              </div>
+              <Input
+                label="Max Capacity"
+                type="number"
+                min="1"
+                value={editSvcCapacity}
+                onChangeText={setEditSvcCapacity}
+              />
+              <Input
+                label="Description"
+                value={editSvcDesc}
+                onChangeText={setEditSvcDesc}
+              />
+              <label className="flex items-center gap-2 text-xs font-medium text-primary">
+                <input
+                  type="checkbox"
+                  checked={editSvcAvailable}
+                  onChange={(e) => setEditSvcAvailable(e.target.checked)}
+                />
+                Available for traveler bookings
+              </label>
+              <div className="flex justify-end">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={
+                    updateVendorServiceMutation.isPending ||
+                    updateCatalogServiceMutation.isPending
+                  }
+                >
+                  Save Service
+                </Button>
+              </div>
+            </form>
+          ) : (
           <div className="space-y-4">
             {selectedService.imageUrl ? (
               <Image
@@ -699,6 +881,7 @@ export default function ServicesPage() {
               </section>
             ) : null}
           </div>
+          )}
         </BusinessDetailDrawer>
       ) : null}
     </div>

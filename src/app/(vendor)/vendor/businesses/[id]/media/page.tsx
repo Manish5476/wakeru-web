@@ -4,6 +4,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Image from 'next/image';
 import { useParams, useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
+import {
+  useReorderVendorMedia,
+  useSetMediaCover,
+  useUpdateMediaOrder,
+} from '@/hooks/useLocal';
 import type { BusinessMedia } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
@@ -35,6 +40,10 @@ export default function BusinessMediaPage() {
   const [altText, setAltText] = useState('');
   const [isCover, setIsCover] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const updateMediaOrderMutation = useUpdateMediaOrder();
+  const setMediaCoverMutation = useSetMediaCover();
+  const reorderMediaMutation = useReorderVendorMedia();
 
   const reloadMedia = useCallback(async () => {
     setLoading(true);
@@ -114,11 +123,34 @@ export default function BusinessMediaPage() {
 
   const handleSetCover = async (mediaId: string) => {
     try {
-      await vendorApi.setCoverMedia(id, mediaId);
+      await setMediaCoverMutation.mutateAsync({ mediaId, businessId: id });
       await reloadMedia();
     } catch (err: unknown) {
       console.error(err);
       setError(extractErrMessage(err, 'Failed to set cover photo.'));
+    }
+  };
+
+  const handleMoveMedia = async (index: number, direction: -1 | 1) => {
+    const targetIdx = index + direction;
+    if (targetIdx < 0 || targetIdx >= media.length) return;
+    const reordered = [...media];
+    const [moved] = reordered.splice(index, 1);
+    reordered.splice(targetIdx, 0, moved);
+    setMedia(reordered);
+
+    const updates = reordered.map((m, idx) => ({ id: m.id, sortOrder: idx }));
+    try {
+      await reorderMediaMutation.mutateAsync({ businessId: id, updates });
+      await updateMediaOrderMutation.mutateAsync({
+        mediaId: moved.id,
+        order: targetIdx,
+        businessId: id,
+      });
+    } catch (err: unknown) {
+      console.error(err);
+      setError(extractErrMessage(err, 'Failed to reorder media.'));
+      await reloadMedia();
     }
   };
 
@@ -231,7 +263,7 @@ export default function BusinessMediaPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {media.map((item) => {
+              {media.map((item, idx) => {
                 const isItemCover = item.mediaType === 'cover' || item.isCover;
                 return (
                   <div
@@ -274,11 +306,30 @@ export default function BusinessMediaPage() {
                         </p>
                       </div>
 
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={idx === 0 || reorderMediaMutation.isPending}
+                          onClick={() => void handleMoveMedia(idx, -1)}
+                          className="text-xs px-2 py-1"
+                        >
+                          Up
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={idx === media.length - 1 || reorderMediaMutation.isPending}
+                          onClick={() => void handleMoveMedia(idx, 1)}
+                          className="text-xs px-2 py-1"
+                        >
+                          Down
+                        </Button>
                         {!isItemCover && (
                           <Button
                             size="sm"
                             variant="secondary"
+                            loading={setMediaCoverMutation.isPending}
                             onClick={() => handleSetCover(item.id)}
                             className="text-xs px-2 py-1"
                           >

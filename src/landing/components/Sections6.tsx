@@ -1,6 +1,6 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, Avatar, inr, CountUp, CardPattern, type CardPatternKind } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, inr, CountUp, CardPattern, AmbientMist, type CardPatternKind } from "../lib/ui";
 import { IconCheck, IconCross, IconArrow, IconLock, IconUserCtl, IconShield, IconDevice, IconEye, IconDownload, IconPlane } from "../lib/icons";
 
 /* ================= COMPARISON ================= */
@@ -9,7 +9,8 @@ const TRIPSPLIT_DOES = ["Plan trips", "Track expenses", "Split intelligently", "
 
 export function Comparison() {
   return (
-    <section id="compare" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="compare" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -21,7 +22,7 @@ export function Comparison() {
 
         <div className="mt-14 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
           <Reveal>
-            <div className="h-full rounded-[1.5rem] bg-paper border border-slate-200 p-7 shadow-lift opacity-95 relative overflow-hidden rotate-[-0.6deg]">
+            <div className="landing-glass h-full rounded-[1.5rem] p-7 relative overflow-hidden rotate-[-0.6deg]">
               <CardPattern kind="rings" className="opacity-65" />
               <div className="relative z-10">
                 <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/40">Typical expense apps</p>
@@ -41,7 +42,7 @@ export function Comparison() {
             </div>
           </Reveal>
           <Reveal delay={150}>
-            <div className="h-full rounded-[1.5rem] bg-paper text-ink p-7 shadow-card relative overflow-hidden border border-coral/35 rotate-[0.6deg] transition-transform duration-500 hover:rotate-0">
+            <div className="landing-glass h-full rounded-[1.5rem] text-ink p-7 relative overflow-hidden border-coral/35 rotate-[0.6deg] transition-transform duration-500 hover:rotate-0">
               <CardPattern kind="sun" />
               <div className="relative z-10">
                 <span className="stamp absolute right-0 top-0 text-ink text-[9px] px-3 py-2 uppercase">All-in-one</span>
@@ -77,7 +78,8 @@ const STEPS = [
 
 export function HowItWorks() {
   return (
-    <section id="how" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="how" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -98,7 +100,7 @@ export function HowItWorks() {
           <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {STEPS.map((s, i) => (
               <Reveal key={s.n} delay={i * 140}>
-                <li className="group relative h-full rounded-[1.4rem] border border-slate-200 bg-paper p-6 pt-8 transition-all duration-500 hover:border-coral/45 hover:-translate-y-2 hover:shadow-card overflow-hidden">
+                <li className="landing-glass group relative h-full rounded-[1.4rem] p-6 pt-8 transition-all duration-500 hover:border-coral/45 hover:-translate-y-2 overflow-hidden">
                   <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} />
                   <span className="relative z-10 mb-3 inline-grid place-items-center h-10 w-10 rounded-full bg-coral text-white font-mono font-semibold text-[13px] shadow-[0_10px_26px_-8px_var(--landing-primary-shadow)] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
                     {s.n}
@@ -218,7 +220,8 @@ export function Mobile() {
   const [screen, setScreen] = useState<(typeof SCREENS)[number]>("Dashboard");
 
   return (
-    <section id="mobile" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="mobile" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
           <div className="order-2 lg:order-1">
@@ -301,7 +304,8 @@ const TRUST = [
 
 export function Security() {
   return (
-    <section id="security" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="security" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-20">
         <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-12 items-center">
@@ -328,7 +332,7 @@ export function Security() {
           <div className="grid sm:grid-cols-2 gap-4">
             {TRUST.map((t, i) => (
               <Reveal key={t.title} delay={i * 100} className={i === 4 ? "sm:col-span-2" : ""}>
-                <div className="relative overflow-hidden group h-full flex items-start gap-4 rounded-2xl border border-slate-200 bg-paper p-5 transition-all duration-300 hover:border-coral/45 hover:-translate-y-1">
+                <div className="landing-glass relative overflow-hidden group h-full flex items-start gap-4 rounded-2xl p-5 transition-all duration-300 hover:border-coral/45 hover:-translate-y-1">
                   <CardPattern kind={(["rings", "dunes", "waves", "sun", "waves"] as CardPatternKind[])[i % 5]} className="opacity-70" />
                   <span className="relative z-10 grid place-items-center h-11 w-11 rounded-xl bg-sea/12 text-ink border border-sea/25 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6 shrink-0">
                     {t.icon}

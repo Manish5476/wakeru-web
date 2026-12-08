@@ -1,6 +1,6 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, Avatar, CardPattern, inr, Dot } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, CardPattern, AmbientMist, inr, Dot } from "../lib/ui";
 import { IconPin, IconLink, IconCheck, IconBell, IconCalendar, IconUsers } from "../lib/icons";
 
 /* ================= MAP ================= */
@@ -27,7 +27,8 @@ export function MapSection() {
   const s = STOPS[sel];
 
   return (
-    <section id="explore" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="explore" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
@@ -117,7 +118,7 @@ export function MapSection() {
               </svg>
 
               {/* selected stop card */}
-              <div key={s.id} className="anim-pop absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[320px] rounded-2xl bg-cream backdrop-blur-xl border border-ink/10 p-4 text-ink shadow-card">
+              <div key={s.id} className="landing-glass anim-pop absolute bottom-4 left-4 right-4 sm:right-auto sm:w-[320px] rounded-2xl p-4 text-ink">
                 <div className="flex items-center justify-between">
                   <p className="font-display font-bold text-[1.1rem] text-ink flex items-center gap-2">
                     <IconPin size={15} className="text-coral" /> {s.name}
@@ -177,7 +178,8 @@ export function Friends() {
   const crew = ["Nehal", "Rahul", "Sarah", "Arjun", "Priya"];
 
   return (
-    <section id="friends" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="friends" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 dots-light opacity-70" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -189,7 +191,7 @@ export function Friends() {
         <div className="mt-14 grid lg:grid-cols-[0.95fr_1.05fr] gap-6">
           {/* crew card */}
           <Reveal>
-            <div className="relative overflow-hidden h-full rounded-[1.5rem] border border-slate-200 bg-paper p-6 sm:p-8">
+            <div className="landing-glass relative overflow-hidden h-full rounded-[1.5rem] p-6 sm:p-8">
               <CardPattern kind="rings" />
               <div className="relative z-10 flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.3rem] text-ink flex items-center gap-2.5">
@@ -239,7 +241,7 @@ export function Friends() {
 
           {/* activity */}
           <Reveal delay={140}>
-            <div className="relative overflow-hidden h-full rounded-[1.5rem] border border-slate-200 bg-paper p-6 sm:p-8">
+            <div className="landing-glass relative overflow-hidden h-full rounded-[1.5rem] p-6 sm:p-8">
               <CardPattern kind="dunes" flip />
               <h3 className="relative z-10 font-display font-bold text-[1.3rem] text-ink">Trip activity</h3>
               <ul className="relative z-10 mt-6">
@@ -280,7 +282,8 @@ export function Reminders() {
   const labels = ["Payment reminders", "Debt nudges (friendly ones)", "Weekly trip digest"];
 
   return (
-    <section id="reminders" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="reminders" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
@@ -303,7 +306,7 @@ export function Reminders() {
                     }}
                     role="switch"
                     aria-checked={toggles[i]}
-                    className="w-full flex items-center justify-between rounded-2xl bg-paper border border-ink/10 px-5 py-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-lift text-left"
+                    className="landing-glass w-full flex items-center justify-between rounded-2xl px-5 py-4 transition-all duration-300 hover:-translate-y-0.5 text-left"
                   >
                     <span className="font-semibold text-[0.95rem]">{l}</span>
                     <span className={`relative h-7 w-12 rounded-full transition-colors duration-300 ${toggles[i] ? "bg-sea" : "bg-ink/15"}`}>
@@ -319,7 +322,7 @@ export function Reminders() {
           {/* notifications */}
           <div className="relative max-w-md mx-auto w-full">
             <Reveal delay={100}>
-              <div className="relative overflow-hidden anim-float rounded-[1.4rem] bg-paper text-ink p-5 shadow-card border border-slate-200" style={{ ["--rot" as string]: "-1.2deg" }}>
+              <div className="landing-glass relative overflow-hidden anim-float rounded-[1.4rem] text-ink p-5" style={{ ["--rot" as string]: "-1.2deg" }}>
                 <CardPattern kind="sun" />
                 <div className="relative z-10 flex items-center gap-3">
                   <span className="grid place-items-center h-11 w-11 rounded-xl bg-coral/15 text-coral"><IconBell size={20} /></span>
@@ -342,7 +345,7 @@ export function Reminders() {
               </div>
             </Reveal>
             <Reveal delay={220}>
-              <div className="anim-float mt-4 ml-8 rounded-[1.4rem] bg-paper border border-ink/10 p-5 shadow-lift" style={{ ["--rot" as string]: "1.4deg", animationDelay: "1.2s" }}>
+              <div className="landing-glass anim-float mt-4 ml-8 rounded-[1.4rem] p-5" style={{ ["--rot" as string]: "1.4deg", animationDelay: "1.2s" }}>
                 <div className="flex items-center gap-3">
                   <span className="grid place-items-center h-11 w-11 rounded-xl bg-sun/15 text-[1.2rem]">🏨</span>
                   <div>
@@ -353,7 +356,7 @@ export function Reminders() {
               </div>
             </Reveal>
             <Reveal delay={330}>
-              <div className="anim-float mt-4 rounded-[1.4rem] bg-paper border border-ink/10 p-5 shadow-lift w-[88%]" style={{ ["--rot" as string]: "-0.8deg", animationDelay: "2s" }}>
+              <div className="landing-glass anim-float mt-4 rounded-[1.4rem] p-5 w-[88%]" style={{ ["--rot" as string]: "-0.8deg", animationDelay: "2s" }}>
                 <div className="flex items-center gap-3">
                   <span className="grid place-items-center h-11 w-11 rounded-xl bg-sea/15 text-[1.2rem]">🏖️</span>
                   <div>

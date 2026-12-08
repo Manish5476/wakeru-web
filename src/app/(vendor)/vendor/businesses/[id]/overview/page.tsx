@@ -1,8 +1,13 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { vendorApi } from '@/api/vendor';
+import {
+  useBusinessFreshness,
+  useBusinessVerification,
+  useVendorCompleteness,
+  useVendorOverview,
+} from '@/hooks/useLocal';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
@@ -18,6 +23,16 @@ interface BusinessOverviewData {
   reservationCount?: number;
   leadCount?: number;
   rating?: number;
+  completenessScore?: number;
+  counts?: {
+    services?: number;
+    media?: number;
+    offers?: number;
+    reviews?: number;
+    leads?: number;
+    bookingRequests?: number;
+    campaigns?: number;
+  };
   metrics?: {
     bookings?: number;
     reservations?: number;
@@ -28,13 +43,7 @@ interface BusinessOverviewData {
 interface CompletenessData {
   score?: number;
   completenessScore?: number;
-}
-
-function unwrapObject<T>(val: unknown): T {
-  if (val && typeof val === 'object' && 'data' in val && (val as { data?: unknown }).data) {
-    return (val as { data: T }).data;
-  }
-  return (val as T) || ({} as T);
+  missingFields?: string[];
 }
 
 export default function OverviewPage() {
@@ -42,40 +51,42 @@ export default function OverviewPage() {
   const id = params.id as string;
   const router = useRouter();
 
-  const [overview, setOverview] = useState<BusinessOverviewData | null>(null);
-  const [completeness, setCompleteness] = useState<CompletenessData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: overviewRaw, isLoading } = useVendorOverview(id);
+  const { data: completenessRaw } = useVendorCompleteness(id);
+  const { data: verification } = useBusinessVerification(id);
+  const { data: freshness } = useBusinessFreshness(id);
 
-  useEffect(() => {
-    if (!id) return;
-    let active = true;
-    const fetchData = async () => {
-      try {
-        const [overviewRes, completenessRes] = await Promise.all([
-          vendorApi.getBusinessOverview(id).catch(() => ({})),
-          vendorApi.checkCompleteness(id).catch(() => ({})),
-        ]);
-        if (!active) return;
-        setOverview(unwrapObject<BusinessOverviewData>(overviewRes));
-        setCompleteness(unwrapObject<CompletenessData>(completenessRes));
-      } catch (error) {
-        console.error('Error fetching overview:', error);
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-    void fetchData();
-    return () => {
-      active = false;
-    };
-  }, [id]);
+  const overview = (overviewRaw || {}) as BusinessOverviewData;
+  const completeness = (completenessRaw || {}) as CompletenessData;
 
-  if (loading) {
+  if (isLoading && !overviewRaw) {
     return <div className="p-8 text-center text-secondary">Loading business overview...</div>;
   }
 
-  const score = completeness?.score ?? completeness?.completenessScore ?? 0;
-  const isVerified = overview?.verificationStatus === 'VERIFIED';
+  const score =
+    completeness.score ??
+    completeness.completenessScore ??
+    overview.completenessScore ??
+    0;
+  const verifStatus = String(
+    (verification as { status?: string; verificationStatus?: string } | null)
+      ?.verificationStatus ||
+      (verification as { status?: string } | null)?.status ||
+      overview.verificationStatus ||
+      'PENDING',
+  );
+  const isVerified = verifStatus.toUpperCase() === 'VERIFIED';
+  const servicesCount = overview.counts?.services ?? 0;
+  const mediaCount = overview.counts?.media ?? 0;
+  const bookingCount =
+    overview.bookingCount ??
+    overview.counts?.bookingRequests ??
+    overview.metrics?.bookings ??
+    0;
+  const leadsCount =
+    overview.leadCount ?? overview.counts?.leads ?? overview.metrics?.leads ?? 0;
+  const reviewsCount = overview.counts?.reviews ?? 0;
+  const offersCount = overview.counts?.offers ?? 0;
 
   return (
     <div className="p-8 max-w-5xl mx-auto space-y-6">
@@ -115,9 +126,33 @@ export default function OverviewPage() {
           </div>
         </div>
         <Badge variant={isVerified ? 'default' : 'secondary'}>
-          {overview?.verificationStatus || 'PENDING'}
+          {verifStatus}
         </Badge>
       </div>
+
+      {freshness && (
+        <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h3 className="text-sm font-bold text-primary">Listing Freshness</h3>
+            <p className="text-xs text-secondary">
+              {freshness.needsUpdate
+                ? 'Update pricing or availability to keep traveler search ranking high.'
+                : 'Pricing, availability, and verification checks are all up to date.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Badge variant={freshness.priceFresh ? 'success' : 'warning'} size="sm">
+              {freshness.priceFresh ? 'Prices Fresh' : 'Prices Stale'}
+            </Badge>
+            <Badge variant={freshness.availabilityFresh ? 'success' : 'warning'} size="sm">
+              {freshness.availabilityFresh ? 'Availability Fresh' : 'Availability Stale'}
+            </Badge>
+            <Badge variant={freshness.verificationFresh ? 'success' : 'neutral'} size="sm">
+              {freshness.verificationFresh ? 'KYC Current' : 'KYC Pending'}
+            </Badge>
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Card className="md:col-span-1">
@@ -139,21 +174,23 @@ export default function OverviewPage() {
 
             <div className="space-y-2 text-xs pt-2">
               <div className="flex items-center gap-2">
-                <span>{overview?.hasServices ? '✓' : '○'}</span>
-                <span>Services Catalogue Added</span>
+                <span>{overview.hasServices || servicesCount > 0 ? '✓' : '○'}</span>
+                <span>Services Catalogue Added ({servicesCount})</span>
               </div>
               <div className="flex items-center gap-2">
-                <span>{overview?.hasMedia ? '✓' : '○'}</span>
-                <span>Cover &amp; Gallery Photos</span>
+                <span>{overview.hasMedia || mediaCount > 0 ? '✓' : '○'}</span>
+                <span>Cover &amp; Gallery Photos ({mediaCount})</span>
               </div>
               <div className="flex items-center gap-2">
-                <span>{overview?.hasContact ? '✓' : '○'}</span>
-                <span>WhatsApp / Phone Provided</span>
+                <span>{offersCount > 0 || overview.hasContact ? '✓' : '○'}</span>
+                <span>Offers &amp; Contact Ready ({offersCount})</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span>{overview?.hasCoords ? '✓' : '○'}</span>
-                <span>GPS Location Pinned</span>
-              </div>
+              {Array.isArray(completeness.missingFields) &&
+                completeness.missingFields.length > 0 && (
+                  <p className="text-xs text-warning pt-1">
+                    Missing: {completeness.missingFields.join(', ')}
+                  </p>
+                )}
             </div>
           </CardContent>
         </Card>
@@ -163,7 +200,7 @@ export default function OverviewPage() {
             <CardContent className="p-6">
               <span className="text-sm font-medium text-secondary">Booking Requests</span>
               <p className="text-2xl font-bold mt-1 text-primary">
-                {overview?.bookingCount ?? overview?.metrics?.bookings ?? 0}
+                {bookingCount}
               </p>
               <button
                 type="button"
@@ -179,7 +216,7 @@ export default function OverviewPage() {
             <CardContent className="p-6">
               <span className="text-sm font-medium text-secondary">Active Reservations</span>
               <p className="text-2xl font-bold mt-1 text-primary">
-                {overview?.reservationCount ?? overview?.metrics?.reservations ?? 0}
+                {overview.reservationCount ?? overview.metrics?.reservations ?? 0}
               </p>
               <button
                 type="button"
@@ -195,7 +232,7 @@ export default function OverviewPage() {
             <CardContent className="p-6">
               <span className="text-sm font-medium text-secondary">Traveler Inquiries</span>
               <p className="text-2xl font-bold mt-1 text-primary">
-                {overview?.leadCount ?? overview?.metrics?.leads ?? 0}
+                {leadsCount}
               </p>
               <button
                 type="button"
@@ -209,9 +246,9 @@ export default function OverviewPage() {
 
           <Card>
             <CardContent className="p-6">
-              <span className="text-sm font-medium text-secondary">Average Rating</span>
+              <span className="text-sm font-medium text-secondary">Reviews &amp; Rating</span>
               <p className="text-2xl font-bold mt-1 text-primary">
-                {overview?.rating ? `${overview.rating.toFixed(1)} ★` : 'No reviews yet'}
+                {overview.rating ? `${overview.rating.toFixed(1)} ★` : `${reviewsCount} reviews`}
               </p>
               <button
                 type="button"

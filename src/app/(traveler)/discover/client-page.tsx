@@ -4,9 +4,11 @@ import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   useDestinationBusinesses,
+  useEligibleCampaigns,
   useMasterBootstrap,
   useMasterDestinations,
   useNearbyBusinesses,
+  useRecordAdEvent,
 } from '@/hooks/useLocal';
 import { useTranslation } from '@/lib/i18n';
 import { formatCurrency } from '@/lib/formatters';
@@ -137,6 +139,12 @@ export default function DiscoverClientPage() {
 
   const favoriteIds = useWishlistStore((s) => s.favoriteIds);
   const toggleFavorite = useWishlistStore((s) => s.toggleFavorite);
+
+  const { data: eligibleCampaigns = [] } = useEligibleCampaigns(
+    category === 'ALL' ? undefined : category,
+    selectedCity === 'ALL' ? undefined : selectedCity,
+  );
+  const recordAdEvent = useRecordAdEvent();
 
   const { data: destinationsRaw } = useMasterDestinations();
   const { activeBusinessCategories } = useMasterBootstrap(regionCode);
@@ -921,6 +929,58 @@ export default function DiscoverClientPage() {
               </Button>
             </div>
           </div>
+
+          {eligibleCampaigns.length > 0 && (
+            <div className="space-y-2.5">
+              <div className="flex items-center gap-2">
+                <Badge variant="info" size="sm" label="Sponsored" />
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  Featured Partner Promotions
+                </Typography>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {eligibleCampaigns.slice(0, 3).map((camp, idx) => {
+                  const campaignId = String(camp._id || camp.id || camp.campaignId || idx);
+                  const bizId = String(camp.businessId || '');
+                  const title = String(camp.title || camp.headline || camp.businessName || 'Featured Partner');
+                  const subtitle = String(camp.tagline || camp.description || camp.city || 'Limited-time travel offer');
+                  return (
+                    <GlassCard
+                      key={campaignId}
+                      variant="subtle"
+                      padding="md"
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <Typography variant="bodySm" weight="bold" color="textPrimary" truncate>
+                          {title}
+                        </Typography>
+                        <Typography variant="caption" color="textSecondary" truncate>
+                          {subtitle}
+                        </Typography>
+                      </div>
+                      {bizId ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            recordAdEvent.mutate({
+                              campaignId,
+                              type: 'click',
+                              meta: { businessId: bizId, placement: 'discovery_page' },
+                            });
+                            router.push(buildBusinessUrl(bizId));
+                          }}
+                        >
+                          View
+                        </Button>
+                      ) : null}
+                    </GlassCard>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

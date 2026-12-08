@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from "react";
-import { SectionHead, Reveal, Avatar, CountUp, CardPattern, inr } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, CountUp, CardPattern, AmbientMist, inr } from "../lib/ui";
 import { IconArrow, IconCheck, IconCamera, IconWallet, IconReceipt, IconSpark } from "../lib/icons";
 
 /* ================= FINANCE ================= */
@@ -28,7 +28,8 @@ export function Finance() {
   const C = 2 * Math.PI * R;
 
   return (
-    <section id="finance" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="finance" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -38,7 +39,7 @@ export function Finance() {
         />
 
         <Reveal delay={150}>
-          <div className="mt-12 rounded-[1.6rem] border border-slate-200 bg-paper overflow-hidden shadow-card relative">
+          <div className="landing-glass mt-12 rounded-[1.6rem] overflow-hidden relative">
             <CardPattern kind="dunes" className="opacity-70" />
             {/* tabs */}
             <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
@@ -96,7 +97,7 @@ export function Finance() {
                         { k: "Top category", v: "🏨 Stay", note: "42% of spend" },
                         { k: "Biggest expense", v: "₹36,000", note: "Hotel, by Arjun" },
                       ].map((s) => (
-                        <div key={s.k} className="rounded-xl bg-paper border border-ink/10 p-4 transition-colors hover:border-coral/40">
+                        <div key={s.k} className="landing-glass-inner rounded-xl p-4 transition-colors hover:border-coral/40">
                           <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/65">{s.k}</p>
                           <p className="mt-1 font-display font-bold text-[1.15rem] text-ink">{s.v}</p>
                           <p className="text-[0.72rem] text-ink/65 mt-0.5">{s.note}</p>
@@ -105,7 +106,7 @@ export function Finance() {
                     </div>
                   </div>
                   {/* trend */}
-                  <div className="rounded-2xl bg-paper border border-ink/10 p-5">
+                  <div className="landing-glass-inner rounded-2xl p-5">
                     <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Daily spend · {range.toLowerCase()}</p>
                     <div className="mt-5 flex items-end gap-2.5 h-40">
                       {[62, 38, 84, 55, 96, 71, 44].map((h, i) => (
@@ -216,7 +217,8 @@ export function Settlement() {
   const allDone = settled.every(Boolean);
 
   return (
-    <section id="settle" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="settle" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -229,7 +231,7 @@ export function Settlement() {
         <div className="mt-14 grid lg:grid-cols-2 gap-6">
           {/* balances */}
           <Reveal>
-            <div className="h-full rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden border border-slate-200">
+            <div className="landing-glass h-full rounded-[1.5rem] text-ink p-6 sm:p-8 relative overflow-hidden">
               <CardPattern kind="sun" />
               <div className="relative z-10">
                 <h3 className="font-display font-bold text-[1.35rem] text-ink flex items-center gap-2.5">
@@ -271,7 +273,7 @@ export function Settlement() {
 
           {/* simplified transfers */}
           <Reveal delay={150}>
-            <div className="relative overflow-hidden h-full rounded-[1.5rem] bg-paper border border-slate-200 p-6 sm:p-8 shadow-lift">
+            <div className="landing-glass relative overflow-hidden h-full rounded-[1.5rem] p-6 sm:p-8">
               <CardPattern kind="rings" flip />
               <div className="relative z-10 flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.35rem]">Simplified settlement</h3>
@@ -337,7 +339,8 @@ export function Receipts() {
   }, [phase]);
 
   return (
-    <section id="receipts" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="receipts" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -350,7 +353,7 @@ export function Receipts() {
           {/* receipt */}
           <Reveal>
             <div className="relative mx-auto w-[290px]">
-              <div className="relative rounded-lg bg-paper text-ink px-6 pt-7 pb-9 shadow-card rotate-[-2deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
+              <div className="landing-glass relative rounded-lg text-ink px-6 pt-7 pb-9 rotate-[-2deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
                 <div className="absolute inset-x-0 top-0 h-3" style={{ background: "radial-gradient(circle at 8px -2px, #e2e8f0 5px, transparent 5.5px)", backgroundSize: "16px 12px" }} aria-hidden />
                 {phase === "scan" && (
                   <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_var(--landing-primary-shadow)]" style={{ animation: "scanline 1.7s ease-in-out infinite" }} aria-hidden />
@@ -428,7 +431,7 @@ export function Receipts() {
                   )}
                 </div>
               ) : (
-                <div className="anim-pop rounded-[1.5rem] border border-sea/35 bg-paper p-6 sm:p-7 shadow-card">
+                <div className="landing-glass anim-pop rounded-[1.5rem] border-sea/35 p-6 sm:p-7">
                   <div className="flex items-center justify-between">
                     <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink flex items-center gap-2"><IconCheck size={13} /> Expense created</p>
                     <span className="font-mono text-[10px] text-ink/65">auto-filed</span>

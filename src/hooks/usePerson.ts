@@ -113,6 +113,19 @@ export function useSettlementOptions(userId: string) {
   });
 }
 
+export function usePersonDetail(userId: string) {
+  return useQuery({
+    queryKey: ['person', 'detail', userId],
+    queryFn: async () => {
+      const response = await personApi.getPersonDetail(userId);
+      return response.data;
+    },
+    enabled: Boolean(userId),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+}
+
 export function usePersonFullDetail(userId: string) {
   return useQuery({
     queryKey: ['person', 'full', userId],

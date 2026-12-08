@@ -10,6 +10,7 @@ import { useDebouncedValue } from '@/hooks/useDebounce';
 import {
   useActivateBusinessMode,
   useAllVendorBookingRequests,
+  useRegisterVendor,
   useUpdateBookingRequestStatus,
   useVendorBusinessesSummary,
   useVendorDashboardSummary,
@@ -33,6 +34,7 @@ import {
 } from '@/design-system/components/CompactShellPrimitives';
 import { Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
 import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -69,6 +71,10 @@ export default function VendorDashboardPage() {
   const [businessSearch, setBusinessSearch] = useState('');
   const [page, setPage] = useState(1);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
+  const [showRegisterForm, setShowRegisterForm] = useState(false);
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [regPhone, setRegPhone] = useState('');
 
   const debouncedSearch = useDebouncedValue(businessSearch.trim(), 300);
 
@@ -101,6 +107,7 @@ export default function VendorDashboardPage() {
   });
 
   const activateBusinessMode = useActivateBusinessMode();
+  const registerVendor = useRegisterVendor();
   const updateStatus = useUpdateBookingRequestStatus();
 
   const businesses = useMemo(() => bizPage?.items ?? [], [bizPage?.items]);
@@ -148,20 +155,86 @@ export default function VendorDashboardPage() {
               List stays, restaurants, transport fleets, or guided experiences and accept bookings
               directly from TripSplit itineraries.
             </Typography>
-            <Button
-              variant="primary"
-              isLoading={activateBusinessMode.isPending}
-              onClick={() =>
-                activateBusinessMode.mutate(undefined, {
-                  onSuccess: () => {
-                    showToast.success('Activated', 'Partner account activated.');
-                    void refetchSession();
-                  },
-                })
-              }
-            >
-              Activate Vendor Account
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                variant="primary"
+                isLoading={activateBusinessMode.isPending}
+                onClick={() =>
+                  activateBusinessMode.mutate(undefined, {
+                    onSuccess: () => {
+                      showToast.success('Activated', 'Partner account activated.');
+                      void refetchSession();
+                    },
+                  })
+                }
+              >
+                Activate Vendor Account
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setShowRegisterForm((v) => !v)}
+              >
+                {showRegisterForm ? 'Hide Registration Form' : 'Register Partner Login'}
+              </Button>
+            </div>
+            {showRegisterForm && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!regEmail.trim() || regPassword.length < 8) {
+                    showToast.warning('Check Fields', 'Enter a valid email and password (min 8 chars).');
+                    return;
+                  }
+                  registerVendor.mutate(
+                    {
+                      email: regEmail.trim(),
+                      password: regPassword,
+                      phone: regPhone.trim() || undefined,
+                    },
+                    {
+                      onSuccess: () => {
+                        showToast.success('Registered', 'Vendor partner account created.');
+                        setShowRegisterForm(false);
+                        void refetchSession();
+                      },
+                      onError: (err) => showToast.fromError(err, 'Registration Failed'),
+                    },
+                  );
+                }}
+                className="space-y-3 border-t pt-4 text-left"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <Input
+                  label="Partner Email *"
+                  type="email"
+                  value={regEmail}
+                  onChangeText={setRegEmail}
+                  required
+                />
+                <Input
+                  label="Password (min 8 chars) *"
+                  type="password"
+                  value={regPassword}
+                  onChangeText={setRegPassword}
+                  required
+                />
+                <Input
+                  label="Contact Phone (Optional)"
+                  value={regPhone}
+                  onChangeText={setRegPhone}
+                  placeholder="+91 9876543210"
+                />
+                <div className="flex justify-end">
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    isLoading={registerVendor.isPending}
+                  >
+                    Create Partner Account
+                  </Button>
+                </div>
+              </form>
+            )}
           </div>
         </GlassCard>
       </div>

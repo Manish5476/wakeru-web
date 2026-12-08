@@ -789,11 +789,9 @@ export function useServiceTypes(category?: string) {
   return useQuery({
     queryKey: queryKeys.local.serviceTypes(category || 'all'),
     queryFn: async () => {
-      if (!category) return [];
       const res = await localServicesApi.getServiceTypes(category);
-      return res.data || [];
+      return extractArray<string>(res?.data);
     },
-    enabled: Boolean(category),
     staleTime: MASTER_STALE_TIME_MS,
   });
 }
@@ -2201,6 +2199,293 @@ export function useUpsertVendorTimeSlots() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.local.serviceTimeSlots(vars.serviceId),
       });
+    },
+  });
+}
+
+export function useEligibleCampaigns(
+  category?: string,
+  city?: string,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.eligibleCampaigns({ category, city }),
+    queryFn: async () => {
+      const res = await localDiscoverApi.getEligibleCampaigns(category, city);
+      return extractArray<Record<string, unknown>>(res?.data);
+    },
+    enabled,
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+}
+
+export function useRecordAdEvent() {
+  return useMutation({
+    mutationFn: ({
+      campaignId,
+      type,
+      meta,
+    }: {
+      campaignId: string;
+      type: 'impression' | 'click' | 'view' | 'business_view';
+      meta?: Parameters<typeof localDiscoverApi.recordAdEvent>[2];
+    }) => localDiscoverApi.recordAdEvent(campaignId, type, meta),
+  });
+}
+
+export function useReportReview() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reviewId, reason }: { reviewId: string; reason: string }) =>
+      localDiscoverApi.reportReview(reviewId, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['local', 'reviews'] });
+    },
+  });
+}
+
+export function useRegisterVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: { email: string; password: string; phone?: string }) =>
+      localVendorApi.register(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useUpdateVendorProfile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (data: Partial<VendorProfile>) =>
+      localVendorApi.updateProfile(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useBusinessVerification(businessId?: string) {
+  return useQuery({
+    queryKey: ['local', 'vendor', 'verification', businessId],
+    queryFn: async () => {
+      if (!businessId) return null;
+      const res = await localVendorApi.getVerification(businessId);
+      return res?.data ?? null;
+    },
+    enabled: Boolean(businessId),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useBusinessFreshness(businessId?: string) {
+  return useQuery({
+    queryKey: ['local', 'vendor', 'freshness', businessId],
+    queryFn: async () => {
+      if (!businessId) return null;
+      const res = await localVendorApi.getFreshness(businessId);
+      return res?.data ?? null;
+    },
+    enabled: Boolean(businessId),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useUpdateMediaOrder() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      mediaId,
+      order,
+    }: {
+      mediaId: string;
+      order: number;
+      businessId?: string;
+    }) => localVendorApi.updateMediaOrder(mediaId, order),
+    onSuccess: (_res, vars) => {
+      if (vars.businessId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.local.vendorMedia(vars.businessId),
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useSetMediaCover() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ mediaId }: { mediaId: string; businessId?: string }) =>
+      localVendorApi.setMediaCover(mediaId),
+    onSuccess: (_res, vars) => {
+      if (vars.businessId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.local.vendorMedia(vars.businessId),
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useVendorOfferDetail(offerId?: string | null) {
+  return useQuery({
+    queryKey: ['local', 'vendor', 'offer', offerId],
+    queryFn: async () => {
+      if (!offerId) return null;
+      const res = await localVendorApi.getOfferDetail(offerId);
+      return res?.data ?? null;
+    },
+    enabled: Boolean(offerId),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useUpdateVendorOffer() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      offerId,
+      data,
+    }: {
+      offerId: string;
+      businessId?: string;
+      data: Partial<BusinessOffer>;
+    }) => localVendorApi.updateOffer(offerId, data),
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'offer', vars.offerId],
+      });
+      if (vars.businessId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.local.vendorOffers(vars.businessId),
+        });
+      }
+      void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useVendorReservationDetail(reservationId?: string | null) {
+  return useQuery({
+    queryKey: ['local', 'vendor', 'reservation', reservationId],
+    queryFn: async () => {
+      if (!reservationId) return null;
+      const res = await localVendorApi.getReservationDetail(reservationId);
+      return res?.data ?? null;
+    },
+    enabled: Boolean(reservationId),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function usePublicBusinessServices(businessId?: string) {
+  return useQuery({
+    queryKey: ['local', 'services', 'public', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await localServicesApi.getPublicBusinessServices(businessId);
+      return extractArray<BusinessService>(res?.data);
+    },
+    enabled: Boolean(businessId),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function usePublicBusinessServicesByType(
+  businessId?: string,
+  type?: string,
+) {
+  return useQuery({
+    queryKey: ['local', 'services', 'public', businessId, 'type', type],
+    queryFn: async () => {
+      if (!businessId || !type) return [];
+      const res = await localServicesApi.getBusinessServicesByType(
+        businessId,
+        type,
+      );
+      return extractArray<BusinessService>(res?.data);
+    },
+    enabled: Boolean(businessId && type),
+    staleTime: 60 * 1000,
+  });
+}
+
+export function useVendorManageServices(businessId?: string) {
+  return useQuery({
+    queryKey: ['local', 'services', 'manage', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = await localServicesApi.manageBusinessServices(businessId);
+      return extractArray<BusinessService>(res?.data);
+    },
+    enabled: Boolean(businessId),
+    staleTime: 30 * 1000,
+  });
+}
+
+export function useCreateServiceCatalogItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      data,
+    }: {
+      businessId: string;
+      data: Partial<BusinessService>;
+    }) => localServicesApi.createBusinessService(businessId, data),
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'services'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorServices(vars.businessId),
+      });
+    },
+  });
+}
+
+export function useUpdateServiceCatalogItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      data,
+    }: {
+      serviceId: string;
+      businessId?: string;
+      data: Partial<BusinessService>;
+    }) => localServicesApi.updateService(serviceId, data),
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'services'],
+      });
+      if (vars.businessId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.local.vendorServices(vars.businessId),
+        });
+      }
+    },
+  });
+}
+
+export function useDeleteServiceCatalogItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ serviceId }: { serviceId: string; businessId?: string }) =>
+      localServicesApi.deleteService(serviceId),
+    onSuccess: (_res, vars) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'services'],
+      });
+      if (vars.businessId) {
+        void queryClient.invalidateQueries({
+          queryKey: queryKeys.local.vendorServices(vars.businessId),
+        });
+      }
     },
   });
 }

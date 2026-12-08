@@ -3,6 +3,10 @@
 import React, { useCallback, useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
+import {
+  useUpdateVendorOffer,
+  useVendorOfferDetail,
+} from '@/hooks/useLocal';
 import type { BusinessOffer } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
@@ -41,7 +45,17 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
   const [discountValue, setDiscountValue] = useState('15');
   const [isCreating, setIsCreating] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const selectedOffer = offers.find((offer) => offer.id === selectedOfferId);
+  const [editingOffer, setEditingOffer] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editDiscountType, setEditDiscountType] = useState('PERCENTAGE');
+  const [editDiscountValue, setEditDiscountValue] = useState('');
+
+  const { data: fetchedOfferDetail } = useVendorOfferDetail(selectedOfferId);
+  const updateOfferMutation = useUpdateVendorOffer();
+
+  const selectedOffer =
+    fetchedOfferDetail || offers.find((offer) => offer.id === selectedOfferId);
 
   const reloadOffers = useCallback(async () => {
     setLoading(true);
@@ -250,10 +264,14 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
                   key={offer.id}
                   tabIndex={0}
                   aria-selected={selectedOfferId === offer.id}
-                  onClick={() => setSelectedOfferId(offer.id)}
+                  onClick={() => {
+                    setEditingOffer(false);
+                    setSelectedOfferId(offer.id);
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault();
+                      setEditingOffer(false);
                       setSelectedOfferId(offer.id);
                     }
                   }}
@@ -303,7 +321,10 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
           eyebrow="Offer details"
           title={selectedOffer.title}
           subtitle={`Created ${selectedOffer.createdAt ? formatDate(selectedOffer.createdAt) : 'date unavailable'}`}
-          onClose={() => setSelectedOfferId(null)}
+          onClose={() => {
+            setEditingOffer(false);
+            setSelectedOfferId(null);
+          }}
           headerActions={
             <Badge variant={selectedOffer.status === 'active' ? 'success' : selectedOffer.status === 'expired' ? 'danger' : 'neutral'}>
               {selectedOffer.status}
@@ -311,8 +332,28 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
           }
           footer={
             <>
-              <Button variant="outline" size="sm" onClick={() => setSelectedOfferId(null)}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingOffer(false);
+                  setSelectedOfferId(null);
+                }}
+              >
                 Close
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditTitle(selectedOffer.title || '');
+                  setEditDescription(selectedOffer.description || '');
+                  setEditDiscountType(selectedOffer.discountType || 'PERCENTAGE');
+                  setEditDiscountValue(String(selectedOffer.discountValue ?? ''));
+                  setEditingOffer((v) => !v);
+                }}
+              >
+                {editingOffer ? 'Cancel Edit' : 'Edit Offer'}
               </Button>
               <Button
                 size="sm"
@@ -327,6 +368,71 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
             </>
           }
         >
+          {editingOffer ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateOfferMutation.mutate(
+                  {
+                    offerId: selectedOffer.id,
+                    businessId: id,
+                    data: {
+                      title: editTitle.trim(),
+                      description: editDescription.trim(),
+                      discountType: editDiscountType,
+                      discountValue: Number(editDiscountValue) || 0,
+                    },
+                  },
+                  {
+                    onSuccess: () => {
+                      setEditingOffer(false);
+                      void reloadOffers();
+                      showToast.success('Offer Updated', 'Changes saved to promotion.');
+                    },
+                    onError: (err) => showToast.fromError(err, 'Offer Update Failed'),
+                  },
+                );
+              }}
+              className="space-y-3"
+            >
+              <Input label="Offer Headline" value={editTitle} onChangeText={setEditTitle} required />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-secondary mb-1">Type</label>
+                  <select
+                    value={editDiscountType}
+                    onChange={(e) => setEditDiscountType(e.target.value)}
+                    className="w-full h-10 rounded-control border border-default bg-surface px-3 text-xs"
+                  >
+                    <option value="PERCENTAGE">Percentage (%)</option>
+                    <option value="FIXED_AMOUNT">Fixed Amount (₹)</option>
+                  </select>
+                </div>
+                <Input
+                  label="Discount Value"
+                  type="number"
+                  value={editDiscountValue}
+                  onChangeText={setEditDiscountValue}
+                  required
+                />
+              </div>
+              <Input
+                label="Description"
+                value={editDescription}
+                onChangeText={setEditDescription}
+              />
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  loading={updateOfferMutation.isPending}
+                >
+                  Save Offer
+                </Button>
+              </div>
+            </form>
+          ) : (
           <div className="space-y-4">
             <div className="rounded-xl border p-4" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
               <p className="text-[10px] font-bold uppercase tracking-wider text-tertiary">Discount</p>
@@ -364,6 +470,7 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
               </div>
             </dl>
           </div>
+          )}
         </BusinessDetailDrawer>
       ) : null}
     </div>

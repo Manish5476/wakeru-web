@@ -11,10 +11,14 @@ import {
   useCreateBookingRequest,
   useCreateReview,
   useCreateServiceHold,
+  usePublicBusinessServices,
+  usePublicBusinessServicesByType,
   useRecordInteraction,
   useReleaseServiceHold,
   useReportBusiness,
+  useReportReview,
   useReviewsSummary,
+  useServiceAvailability,
   useServiceBlueprint,
   useServiceTimeSlots,
   useStartTravelerConversation,
@@ -41,12 +45,34 @@ export default function BusinessDetailClientPage() {
   const { user } = useAuth();
   const businessId = typeof params.id === 'string' ? params.id : '';
 
+  const [selectedService, setSelectedService] = useState<BusinessService | null>(null);
+
+  const [serviceTypeFilter, setServiceTypeFilter] = useState<string>('ALL');
+
   const { data: business, isLoading, isError, refetch } = useBusinessDetail(businessId);
   const { data: services = [] } = useBusinessServices(businessId);
   const { data: offers = [] } = useBusinessOffers(businessId);
   const { data: reviews = [] } = useBusinessReviews(businessId);
   const { data: reviewSummary } = useReviewsSummary(businessId);
+  const { data: catalogServices = [] } = usePublicBusinessServices(businessId);
+  const { data: typedServices = [] } = usePublicBusinessServicesByType(
+    businessId,
+    serviceTypeFilter !== 'ALL' ? serviceTypeFilter : undefined,
+  );
   const { data: tripsPages } = useMyTrips();
+
+  const resolvedServices = useMemo(() => {
+    if (serviceTypeFilter !== 'ALL') return typedServices;
+    return catalogServices.length > 0 ? catalogServices : services;
+  }, [serviceTypeFilter, typedServices, catalogServices, services]);
+
+  const serviceTypeOptions = useMemo(() => {
+    const base = catalogServices.length > 0 ? catalogServices : services;
+    const types = Array.from(
+      new Set(base.map((s) => String(s.serviceType || '').trim()).filter(Boolean)),
+    );
+    return types;
+  }, [catalogServices, services]);
 
   const createBooking = useCreateBookingRequest();
   const createReview = useCreateReview();
@@ -55,13 +81,13 @@ export default function BusinessDetailClientPage() {
   const startConversation = useStartTravelerConversation();
   const createHold = useCreateServiceHold();
   const releaseHold = useReleaseServiceHold();
+  const reportReviewMutation = useReportReview();
 
   const trips = useMemo(
     () => tripsPages?.pages.flatMap((p) => p?.trips || []) ?? [],
     [tripsPages],
   );
 
-  const [selectedService, setSelectedService] = useState<BusinessService | null>(null);
   const [bookingModalOpen, setBookingModalOpen] = useState(false);
   const [checkIn, setCheckIn] = useState(
     () => searchParams.get('checkIn') || new Date().toISOString().slice(0, 10),
@@ -85,6 +111,21 @@ export default function BusinessDetailClientPage() {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [reportReason, setReportReason] = useState('Inaccurate listing info');
   const [reportDetails, setReportDetails] = useState('');
+  const [reportReviewTargetId, setReportReviewTargetId] = useState<string | null>(null);
+  const [reportReviewReason, setReportReviewReason] = useState('Spam or misleading review');
+
+  const { data: availabilityData, isFetching: checkingAvailability } =
+    useServiceAvailability(
+      businessId,
+      bookingModalOpen && checkIn
+        ? {
+            serviceId: selectedService?.id,
+            checkIn,
+            checkOut: checkOut || undefined,
+            unitsNeeded: 1,
+          }
+        : undefined,
+    );
 
   const { data: serviceBlueprint } = useServiceBlueprint(
     selectedService?.serviceType || undefined,
@@ -554,24 +595,40 @@ export default function BusinessDetailClientPage() {
 
       {/* Services / Rooms */}
       <Card variant="outlined" padding="md" className="space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <Typography variant="h3" weight="bold" color="textPrimary">
-            Bookable Services ({services.length})
+            Bookable Services ({resolvedServices.length})
           </Typography>
-          {!isOwnerPreview && (
-            <Button variant="primary" size="sm" onClick={() => handleOpenBooking(null)}>
-              Request Custom Booking
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {serviceTypeOptions.length > 1 && (
+              <div className="flex flex-wrap gap-1">
+                {['ALL', ...serviceTypeOptions].map((st) => (
+                  <Button
+                    key={st}
+                    size="sm"
+                    variant={serviceTypeFilter === st ? 'primary' : 'outline'}
+                    onClick={() => setServiceTypeFilter(st)}
+                  >
+                    {st === 'ALL' ? 'All' : st.replace(/_/g, ' ')}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {!isOwnerPreview && (
+              <Button variant="primary" size="sm" onClick={() => handleOpenBooking(null)}>
+                Request Custom Booking
+              </Button>
+            )}
+          </div>
         </div>
 
-        {services.length === 0 ? (
+        {resolvedServices.length === 0 ? (
           <Typography variant="caption" color="textSecondary">
             Send a custom booking inquiry using the button above.
           </Typography>
         ) : (
           <div className="space-y-3">
-            {services.map((svc) => {
+            {resolvedServices.map((svc) => {
               const priceMajor =
                 (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100;
               return (
@@ -658,9 +715,21 @@ export default function BusinessDetailClientPage() {
                   <Typography variant="body" weight="semibold" color="textPrimary">
                     {rev.title || 'Verified Stay Review'}
                   </Typography>
-                  <Badge variant="success" size="sm">
-                    {rev.rating} / 5 ★
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant="success" size="sm">
+                      {rev.rating} / 5 ★
+                    </Badge>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setReportReviewReason('Spam or misleading review');
+                        setReportReviewTargetId(rev.id);
+                      }}
+                    >
+                      Report
+                    </Button>
+                  </div>
                 </div>
                 {rev.comment && (
                   <Typography variant="body" color="textSecondary" className="mt-1">
@@ -744,6 +813,34 @@ export default function BusinessDetailClientPage() {
           )}
 
           <Input label="Guests" type="number" min="1" value={guests} onChangeText={setGuests} />
+
+          {checkIn && (
+            <div
+              className="flex items-center justify-between rounded-xl border px-3 py-2 text-xs"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
+              <Typography variant="caption" color="textSecondary">
+                Live Availability Check
+              </Typography>
+              {checkingAvailability ? (
+                <Badge variant="neutral" size="sm" label="Checking..." />
+              ) : availabilityData ? (
+                <Badge
+                  variant={availabilityData.available === false ? 'danger' : 'success'}
+                  size="sm"
+                  label={
+                    availabilityData.available === false
+                      ? 'Limited / Unavailable'
+                      : typeof availabilityData.availableUnits === 'number'
+                        ? `${availabilityData.availableUnits} units available`
+                        : 'Available'
+                  }
+                />
+              ) : (
+                <Badge variant="neutral" size="sm" label="On request" />
+              )}
+            </div>
+          )}
 
           {/* Inventory Hold Bar */}
           {selectedService?.id && (
@@ -921,6 +1018,57 @@ export default function BusinessDetailClientPage() {
             </Button>
             <Button type="submit" variant="danger" isLoading={reportBusiness.isPending}>
               Submit Report
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Report Review Modal */}
+      <Modal
+        isOpen={Boolean(reportReviewTargetId)}
+        onClose={() => setReportReviewTargetId(null)}
+        title="Report Review"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!reportReviewTargetId) return;
+            reportReviewMutation.mutate(
+              {
+                reviewId: reportReviewTargetId,
+                reason: reportReviewReason.trim() || 'Inappropriate content',
+              },
+              {
+                onSuccess: () => {
+                  setReportReviewTargetId(null);
+                  showToast.success('Reported', 'Review flagged for moderation.');
+                },
+                onError: (err) => showToast.fromError(err, 'Report Failed'),
+              },
+            );
+          }}
+          className="space-y-4"
+        >
+          <Input
+            label="Reason"
+            value={reportReviewReason}
+            onChangeText={setReportReviewReason}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setReportReviewTargetId(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              isLoading={reportReviewMutation.isPending}
+            >
+              Flag Review
             </Button>
           </div>
         </form>

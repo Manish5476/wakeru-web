@@ -1,7 +1,7 @@
 'use client';
 import { useState } from "react";
 import Image from "next/image";
-import { SectionHead, Reveal, MaskLines, WaveBands, CardPattern, type CardPatternKind } from "../lib/ui";
+import { SectionHead, Reveal, MaskLines, WaveBands, CardPattern, AmbientMist, type CardPatternKind } from "../lib/ui";
 import {
   IconArrow, IconCheck, IconRoute, IconReceipt, IconSplit, IconWallet, IconChart, IconUsers,
   IconCamera, IconMap, IconCompass, IconBell, IconTrophy, IconMedal, IconPin, IconSpark,
@@ -47,7 +47,8 @@ const CREW_SCENARIOS: Array<{
 
 export function Testimonials() {
   return (
-    <section id="stories" className="relative bg-cream text-ink border-t border-slate-200 overflow-hidden">
+    <section id="stories" className="relative landing-section-mist text-ink border-t border-slate-200 overflow-hidden">
+      <AmbientMist flip />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="Built for real workflows"
@@ -56,7 +57,7 @@ export function Testimonials() {
         <div className="mt-12 grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
           {CREW_SCENARIOS.map((s, i) => (
             <Reveal key={s.tag} delay={i * 120}>
-              <article className="relative h-full rounded-2xl border border-slate-200 bg-paper text-ink p-6 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 flex flex-col justify-between overflow-hidden">
+              <article className="landing-glass relative h-full rounded-2xl text-ink p-6 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 flex flex-col justify-between overflow-hidden">
                 <CardPattern kind={s.pattern} />
                 <div className="relative z-10">
                   <div className="flex items-center justify-between gap-2">
@@ -109,7 +110,8 @@ const FEATURES: { icon: React.ReactNode; title: string; copy: string }[] = [
 
 export function FeatureGrid() {
   return (
-    <section id="all-features" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="all-features" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
@@ -119,7 +121,7 @@ export function FeatureGrid() {
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {FEATURES.map((f, i) => (
             <Reveal key={f.title} delay={(i % 3) * 90}>
-              <div className="relative overflow-hidden group flex items-start gap-4 rounded-2xl bg-paper border border-slate-200 p-5 transition-all duration-300 hover:border-coral/50 hover:-translate-y-1 hover:shadow-lift h-full">
+              <div className="landing-glass relative overflow-hidden group flex items-start gap-4 rounded-2xl p-5 transition-all duration-300 hover:border-coral/50 hover:-translate-y-1 h-full">
                 <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} className="opacity-55" />
                 <span className="relative z-10 grid place-items-center h-10 w-10 rounded-xl bg-cream border border-slate-200 text-coral transition-all duration-500 group-hover:bg-coral group-hover:text-white group-hover:-rotate-6 shrink-0">
                   {f.icon}
@@ -140,7 +142,8 @@ export function FeatureGrid() {
 /* ================= PRICING ================= */
 export function Pricing() {
   return (
-    <section id="pricing" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="pricing" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 dots-light opacity-60" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -153,7 +156,7 @@ export function Pricing() {
         <div className="mt-14 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
           {/* free */}
           <Reveal>
-            <div className="relative h-full rounded-[1.5rem] border border-slate-200 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden">
+            <div className="landing-glass relative h-full rounded-[1.5rem] p-7 sm:p-8 flex flex-col overflow-hidden">
               <CardPattern kind="rings" />
               <div className="relative z-10 flex flex-1 flex-col">
                 <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/65">Drifter</p>
@@ -182,7 +185,7 @@ export function Pricing() {
           </Reveal>
           {/* plus */}
           <Reveal delay={140}>
-            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_20px_50px_-24px_var(--landing-primary-shadow)]">
+            <div className="landing-glass relative h-full rounded-[1.5rem] border-coral/40 p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_20px_50px_-24px_var(--landing-primary-shadow)]">
               <CardPattern kind="sun" />
               <div className="relative z-10 flex flex-1 flex-col">
                 <span className="rounded-full bg-cream border border-slate-200 self-end text-ink font-mono text-[9px] px-3 py-1 uppercase font-semibold mb-1">Hosts &amp; Teams</span>
@@ -252,7 +255,8 @@ const FAQS = [
 export function Faq() {
   const [open, setOpen] = useState(0);
   return (
-    <section id="faq" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="faq" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-4xl px-5 sm:px-8 py-16 lg:py-22">
         <SectionHead
@@ -264,7 +268,7 @@ export function Faq() {
         <div className="mt-12 space-y-3">
           {FAQS.map((f, i) => (
             <Reveal key={f.q} delay={Math.min(i * 50, 300)}>
-              <div className={`rounded-2xl border transition-all duration-300 ${open === i ? "bg-paper border-coral/40 shadow-lift" : "bg-paper/60 border-ink/10 hover:border-ink/30"}`}>
+              <div className={`rounded-2xl transition-all duration-300 ${open === i ? "landing-glass border-coral/40" : "landing-glass-inner hover:border-ink/30"}`}>
                 <button
                   onClick={() => setOpen(open === i ? -1 : i)}
                   aria-expanded={open === i}

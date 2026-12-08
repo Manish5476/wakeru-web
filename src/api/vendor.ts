@@ -86,6 +86,12 @@ export const localVendorApi = {
       };
     }>('/vendor/session'),
 
+  register: (data: { email: string; password: string; phone?: string }) =>
+    apiClient.post<{
+      success: boolean;
+      data: { vendor: VendorProfile; token?: string; refreshToken?: string };
+    }>('/vendor/register', data),
+
   activateBusinessMode: (phone?: string) =>
     apiClient.post<{
       success: boolean;
@@ -162,6 +168,18 @@ export const localVendorApi = {
       `/vendor/businesses/${id}/overview`,
     ),
 
+  getFreshness: (id: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        priceFresh: boolean;
+        availabilityFresh: boolean;
+        verificationFresh: boolean;
+        needsUpdate: boolean;
+        warnings?: string[];
+      };
+    }>(`/vendor/businesses/${id}/freshness`),
+
   getCompleteness: (id: string) =>
     apiClient.get<{
       success: boolean;
@@ -218,14 +236,36 @@ export const localVendorApi = {
       { mediaId },
     ),
 
+  updateMediaOrder: (mediaId: string, order: number) =>
+    apiClient.patch<{ success: boolean; data: BusinessMedia }>(
+      `/vendor/media/${mediaId}/order`,
+      { order },
+    ),
+
+  setMediaCover: (mediaId: string) =>
+    apiClient.patch<{ success: boolean; data: BusinessMedia }>(
+      `/vendor/media/${mediaId}/cover`,
+    ),
+
   getOffers: (businessId: string) =>
     apiClient.get<{ success: boolean; data: BusinessOffer[] }>(
       `/vendor/businesses/${businessId}/offers`,
     ),
 
+  getOfferDetail: (offerId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessOffer }>(
+      `/vendor/offers/${offerId}`,
+    ),
+
   createOffer: (businessId: string, data: Partial<BusinessOffer>) =>
     apiClient.post<{ success: boolean; data: BusinessOffer }>(
       `/vendor/businesses/${businessId}/offers`,
+      data,
+    ),
+
+  updateOffer: (offerId: string, data: Partial<BusinessOffer>) =>
+    apiClient.put<{ success: boolean; data: BusinessOffer }>(
+      `/vendor/offers/${offerId}`,
       data,
     ),
 
@@ -369,6 +409,11 @@ export const localVendorApi = {
   completeReservation: (reservationId: string) =>
     apiClient.patch<{ success: boolean; data: Reservation }>(
       `/vendor/reservations/${reservationId}/complete`,
+    ),
+
+  getReservationDetail: (reservationId: string) =>
+    apiClient.get<{ success: boolean; data: Reservation }>(
+      `/vendor/reservations/${reservationId}`,
     ),
 
   getReviews: (businessId: string) =>

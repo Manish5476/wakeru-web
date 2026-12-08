@@ -111,6 +111,7 @@ export function CountUp({
   suffix = "",
   duration = 1500,
   decimals = 0,
+  immediate = false,
   className = "",
 }: {
   to: number;
@@ -118,13 +119,15 @@ export function CountUp({
   suffix?: string;
   duration?: number;
   decimals?: number;
+  immediate?: boolean;
   className?: string;
 }) {
   const { ref, on } = useInView<HTMLSpanElement>(0.4);
   const reduced = usePrefersReduced();
-  const [val, setVal] = useState(0);
+  const [val, setVal] = useState(immediate ? to : 0);
   const raf = useRef(0);
   useEffect(() => {
+    if (immediate) return;
     if (!on || reduced) return;
     const t0 = performance.now();
     const tick = (t: number) => {
@@ -134,8 +137,8 @@ export function CountUp({
     };
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
-  }, [on, to, duration, reduced]);
-  const effectiveVal = on && reduced ? to : val;
+  }, [on, to, duration, reduced, immediate]);
+  const effectiveVal = immediate || (on && reduced) ? to : val;
   const display = decimals
     ? effectiveVal.toFixed(decimals)
     : Math.round(effectiveVal).toLocaleString("en-IN");
@@ -246,6 +249,34 @@ export function Avatar({
 
 /* ---------- layered theme-token card & section patterns ---------- */
 export type CardPatternKind = "waves" | "sun" | "dunes" | "rings";
+
+export function AmbientMist({ flip = false }: { flip?: boolean }) {
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden select-none">
+      <div
+        className={`absolute -top-24 ${flip ? "right-[-10%]" : "left-[-10%]"} h-[360px] w-[55%] rounded-full blur-3xl`}
+        style={{
+          background:
+            "radial-gradient(circle, color-mix(in oklab, var(--landing-primary) 16%, transparent) 0%, transparent 72%)",
+        }}
+      />
+      <div
+        className={`absolute top-[25%] ${flip ? "left-[-8%]" : "right-[-8%]"} h-[380px] w-[52%] rounded-full blur-3xl`}
+        style={{
+          background:
+            "radial-gradient(circle, rgb(186 230 253 / 0.42) 0%, transparent 72%)",
+        }}
+      />
+      <div
+        className="absolute -bottom-24 left-[20%] h-[320px] w-[60%] rounded-full blur-3xl"
+        style={{
+          background:
+            "radial-gradient(circle, color-mix(in oklab, var(--landing-primary) 12%, transparent) 0%, transparent 72%)",
+        }}
+      />
+    </div>
+  );
+}
 
 export function WaveBands({
   variant = "card",

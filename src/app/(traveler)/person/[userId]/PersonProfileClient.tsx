@@ -13,6 +13,8 @@ import { isAdminUser } from '@/lib/roleHelpers';
 import { showToast } from '@/stores/toast.store';
 import {
   usePersonActivity,
+  usePersonDetail,
+  usePersonFullDetail,
   usePersonProfile,
   useSettlementOptions,
   useSharedExpenses,
@@ -95,6 +97,8 @@ export function PersonProfileClient({ userId }: { userId: string }) {
     isError: profileError,
     refetch: refetchProfile,
   } = usePersonProfile(userId);
+  const { data: fullDetailRaw } = usePersonFullDetail(userId);
+  const { data: personDetailRaw } = usePersonDetail(userId);
   const { data: publicProfile } = usePublicProfile(userId);
   const { data: tripsPages } = useSharedTrips(userId);
   const { data: expensesPages } = useSharedExpenses(userId);
@@ -106,7 +110,9 @@ export function PersonProfileClient({ userId }: { userId: string }) {
   const acceptFriendReq = useAcceptFriendRequest();
   const upgradeRoleMutation = useUpgradeRole();
 
-  const profile = profileRaw as PersonProfileShape | undefined;
+  const fullDetail = fullDetailRaw as PersonProfileShape | undefined;
+  const baseDetail = personDetailRaw as PersonProfileShape | undefined;
+  const profile = (profileRaw as PersonProfileShape | undefined) || fullDetail || baseDetail;
   const person = profile?.user;
   const displayName =
     person?.displayName || publicProfile?.displayName || 'Traveler';

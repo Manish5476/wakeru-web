@@ -82,7 +82,7 @@ export const friendsApi = {
 
   checkFriendship: (
     friendUserId: string,
-  ): Promise<ApiResponse<{ isFriend: boolean; status?: string }>> => {
+  ): Promise<ApiResponse<{ areFriends?: boolean; isFriend?: boolean; status?: string }>> => {
     if (!friendUserId || friendUserId === 'undefined') {
       throw new Error('friendUserId is required');
     }

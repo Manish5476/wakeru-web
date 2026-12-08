@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from "react";
-import { SectionHead, Reveal, Avatar, CardPattern, inr } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, CardPattern, AmbientMist, inr } from "../lib/ui";
 import { IconCalendar, IconArrow, IconCheck, IconCross, IconPlane } from "../lib/icons";
 
 /* ================= TRIP PLANNER ================= */
@@ -86,7 +86,8 @@ export function Planner() {
   const t = TRIPS[ti];
 
   return (
-    <section id="planner" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="planner" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-10 items-start">
@@ -113,7 +114,7 @@ export function Planner() {
               </div>
             </Reveal>
             <Reveal delay={240}>
-              <div className="relative overflow-hidden mt-5 rounded-2xl bg-paper border border-ink/10 p-4.5 shadow-lift">
+              <div className="landing-glass relative overflow-hidden mt-5 rounded-2xl p-4.5">
                 <CardPattern kind="dunes" />
                 <div className="relative z-10 flex items-center justify-between">
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Sample Route</p>
@@ -144,7 +145,7 @@ export function Planner() {
                     <button
                       onClick={() => setOpenDay(openDay === di ? -1 : di)}
                       aria-expanded={openDay === di}
-                      className="w-full text-left rounded-2xl bg-paper border border-ink/10 shadow-lift p-4 sm:p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/50"
+                      className="landing-glass-inner w-full text-left rounded-2xl p-4 sm:p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/50"
                     >
                       <div className="flex items-center gap-2.5">
                         <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-coral bg-coral/10 rounded-full px-2.5 py-1">{day.label}</span>
@@ -221,7 +222,8 @@ export function Splitter() {
   const total = Object.values(shares).reduce((s, v) => s + v, 0);
 
   return (
-    <section id="split" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="split" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -233,7 +235,7 @@ export function Splitter() {
         <div className="mt-10 grid lg:grid-cols-2 gap-5 items-stretch">
           {/* input panel */}
           <Reveal>
-            <div className="h-full rounded-[1.4rem] border border-ink/10 bg-paper p-5 sm:p-6">
+            <div className="landing-glass h-full rounded-[1.4rem] p-5 sm:p-6">
               <div className="flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.2rem] text-ink">🍜 Sample Group Dinner</h3>
                 <span className="rounded-full bg-cream border border-slate-200 text-ink font-mono text-[9px] px-2.5 py-1 uppercase font-semibold">Interactive Demo</span>
@@ -362,7 +364,7 @@ export function Splitter() {
 
           {/* result panel */}
           <Reveal delay={120}>
-            <div className="h-full flex flex-col justify-between rounded-[1.4rem] border border-coral/25 bg-paper p-5 sm:p-6 relative overflow-hidden">
+            <div className="landing-glass h-full flex flex-col justify-between rounded-[1.4rem] border-coral/25 p-5 sm:p-6 relative overflow-hidden">
               <CardPattern kind="sun" />
               <div className="relative z-10">
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Everyone&apos;s share · updates live</p>
@@ -440,7 +442,8 @@ export function Timeline() {
   const list = TXNS.filter((t) => cat === "All" || t.cat === cat);
 
   return (
-    <section id="timeline" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="timeline" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-[0.85fr_1.15fr] gap-10">
           <div className="lg:sticky lg:top-24 self-start">
@@ -468,7 +471,7 @@ export function Timeline() {
               </div>
             </Reveal>
             <Reveal delay={240}>
-              <div className="relative overflow-hidden mt-6 rounded-2xl bg-paper text-ink p-4.5 shadow-card rotate-[-1.2deg] transition-transform duration-500 hover:rotate-0 border border-slate-200">
+              <div className="landing-glass relative overflow-hidden mt-6 rounded-2xl text-ink p-4.5 rotate-[-1.2deg] transition-transform duration-500 hover:rotate-0">
                 <CardPattern kind="waves" />
                 <p className="relative z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Live total · {cat === "All" ? "all categories" : cat}</p>
                 <p className="relative z-10 mt-1 font-display font-bold text-[1.75rem] text-ink tabular-nums">{inr(list.reduce((s, t) => s + t.amt, 0))}</p>
@@ -490,7 +493,7 @@ export function Timeline() {
                     <div className="anim-pop relative flex items-center gap-3.5 pl-7" style={{ animationDelay: `${i * 60}ms` }}>
                       <span className="absolute left-0 top-1/2 -translate-y-1/2 h-[15px] w-[15px] rounded-full bg-paper border-[3px] border-coral" />
                       <span className="hidden sm:inline-block font-mono text-[11px] text-ink/50 w-[70px] shrink-0 tabular-nums">{t.time}</span>
-                      <div className="flex-1 flex items-center gap-3 rounded-2xl bg-paper border border-ink/8 shadow-lift px-3.5 py-2.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/45">
+                      <div className="landing-glass-inner flex-1 flex items-center gap-3 rounded-2xl px-3.5 py-2.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/45">
                         <span className="grid place-items-center h-10 w-10 rounded-xl bg-cream text-[1.15rem] shrink-0">{t.icon}</span>
                         <span className="flex-1 min-w-0">
                           <span className="block font-semibold text-[0.9rem] leading-tight truncate">{t.title}</span>
@@ -523,7 +526,7 @@ export function Timeline() {
 }
 // 'use client';
 // import { useMemo, useState } from "react";
-// import { SectionHead, Reveal, Avatar, CardPattern, inr } from "../lib/ui";
+// import { SectionHead, Reveal, Avatar, CardPattern, AmbientMist, inr } from "../lib/ui";
 // import { IconCalendar, IconArrow, IconCheck, IconCross, IconPlane } from "../lib/icons";
 
 // /* ================= TRIP PLANNER ================= */

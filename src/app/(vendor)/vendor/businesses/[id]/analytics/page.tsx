@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState, use } from 'react';
+import React, { use, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { vendorApi } from '@/api/vendor';
+import { useVendorAnalytics } from '@/hooks/useLocal';
 import { formatCurrency } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
@@ -46,37 +46,14 @@ export default function BusinessAnalyticsPage({
   const regionCurrency = useRegionStore((s) => s.currency);
 
   const [timeframe, setTimeframe] = useState<Timeframe>('30d');
-  const [data, setData] = useState<AnalyticsPayload | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!id) return;
-    let active = true;
-    vendorApi
-      .getAnalytics(id, timeframe)
-      .then((res) => {
-        if (!active) return;
-        const payload =
-          res && typeof res === 'object' && 'data' in res
-            ? (res as { data: AnalyticsPayload }).data
-            : (res as AnalyticsPayload | null);
-        setData(payload || {});
-        setErrorMsg(null);
-      })
-      .catch((err: unknown) => {
-        if (!active) return;
-        setErrorMsg(
-          err instanceof Error ? err.message : 'Unable to load analytics metrics.',
-        );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id, timeframe]);
+  const {
+    data: rawData,
+    isLoading: loading,
+    error,
+  } = useVendorAnalytics(id, timeframe);
+  const data = (rawData || {}) as AnalyticsPayload;
+  const errorMsg =
+    error instanceof Error ? error.message : error ? 'Unable to load analytics metrics.' : null;
 
   const views = Math.max(0, Number(data?.views ?? 0));
   const visitors = Math.max(0, Number(data?.uniqueVisitors ?? 0));
@@ -120,10 +97,7 @@ export default function BusinessAnalyticsPage({
             <button
               key={tf}
               type="button"
-              onClick={() => {
-                setLoading(true);
-                setTimeframe(tf);
-              }}
+              onClick={() => setTimeframe(tf)}
               className={`rounded px-3 py-1 text-xs font-semibold transition-all ${
                 timeframe === tf
                   ? 'bg-primary text-inverse shadow-xs'

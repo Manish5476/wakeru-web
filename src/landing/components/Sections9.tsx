@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo } from "react";
-import { SectionHead, Reveal, inr, Avatar, CardPattern, type CardPatternKind } from "../lib/ui";
+import { SectionHead, Reveal, inr, Avatar, CardPattern, AmbientMist, type CardPatternKind } from "../lib/ui";
 import { IconCheck, IconCamera } from "../lib/icons";
 
 /* ═══════════════════════════════════════════════════════════════
@@ -41,7 +41,8 @@ export function AIReceipt() {
   const total = subtotal + gst + tip;
 
   return (
-    <section id="ai-receipt" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="ai-receipt" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
@@ -69,7 +70,7 @@ export function AIReceipt() {
           <Reveal delay={150}>
             <div className="space-y-4">
               {/* receipt card */}
-              <div className="relative rounded-[1.3rem] bg-paper border border-ink/10 p-5 shadow-card rotate-[-1deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
+              <div className="landing-glass relative rounded-[1.3rem] p-5 rotate-[-1deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
                 {scanning && (
                   <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_var(--landing-primary-shadow)]" style={{ animation: "scanline 1.4s ease-in-out infinite" }} aria-hidden />
                 )}
@@ -104,7 +105,7 @@ export function AIReceipt() {
 
               {/* line-item assignment */}
               {stage >= 3 && (
-                <div className="anim-pop rounded-[1.3rem] bg-paper text-ink p-5 shadow-card">
+                <div className="landing-glass anim-pop rounded-[1.3rem] text-ink p-5">
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Line-item assignment</p>
                   <ul className="mt-3 space-y-2.5">
                     {LINE_ITEMS.map((l) => (
@@ -160,7 +161,8 @@ export function WhatsAppSettlement() {
 ✅ All group debts settled via TripSplit!`;
 
   return (
-    <section id="whatsapp-settle" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="whatsapp-settle" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
@@ -183,7 +185,7 @@ export function WhatsAppSettlement() {
           <Reveal delay={150}>
             <div className="relative mx-auto max-w-sm">
               <div className="anim-float" style={{ ["--rot" as string]: "-1.2deg" }}>
-                <div className="relative overflow-hidden rounded-[1.4rem] bg-white border border-slate-200 p-5 shadow-card">
+                <div className="landing-glass relative overflow-hidden rounded-[1.4rem] p-5">
                   <CardPattern kind="rings" className="opacity-70" />
                   {/* WhatsApp header */}
                   <div className="relative z-10 flex items-center gap-3 pb-3 border-b border-slate-200">
@@ -275,7 +277,8 @@ export function ExpeditionSchedule() {
   const [day, setDay] = useState(0);
 
   return (
-    <section id="expedition" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="expedition" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist />
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -288,7 +291,7 @@ export function ExpeditionSchedule() {
         <div className="mt-14 grid lg:grid-cols-[1.1fr_0.9fr] gap-6">
           {/* expedition timeline */}
           <Reveal>
-            <div className="relative overflow-hidden rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card border border-slate-200">
+            <div className="landing-glass relative overflow-hidden rounded-[1.5rem] text-ink p-6 sm:p-7">
               <CardPattern kind="waves" className="opacity-65" />
               <div className="relative z-10 flex items-center justify-between mb-5">
                 <h3 className="font-display font-bold text-[1.2rem] text-ink">Goa Coastal Retreat</h3>
@@ -326,7 +329,7 @@ export function ExpeditionSchedule() {
 
           {/* packing checklist */}
           <Reveal delay={150}>
-            <div className="relative overflow-hidden rounded-[1.5rem] bg-paper border border-slate-200 p-6 sm:p-7 shadow-lift">
+            <div className="landing-glass relative overflow-hidden rounded-[1.5rem] p-6 sm:p-7">
               <CardPattern kind="sun" className="opacity-70" />
               <div className="relative z-10 flex items-center justify-between mb-5">
                 <h3 className="font-display font-bold text-[1.2rem]">Group Packing</h3>
@@ -394,7 +397,8 @@ export function MultiCurrency() {
   const pct = (spent / budget) * 100;
 
   return (
-    <section id="multi-currency" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section id="multi-currency" className="relative landing-section-mist text-ink border-t border-ink/8 overflow-hidden">
+      <AmbientMist flip />
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -406,7 +410,7 @@ export function MultiCurrency() {
         <div className="mt-14 grid lg:grid-cols-2 gap-6">
           {/* converter */}
           <Reveal>
-            <div className="rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-7 shadow-card">
+            <div className="landing-glass rounded-[1.5rem] p-6 sm:p-7">
               <h3 className="font-display font-bold text-[1.15rem] text-ink mb-5">Live converter</h3>
 
               {/* input */}
@@ -444,7 +448,7 @@ export function MultiCurrency() {
 
           {/* budget health */}
           <Reveal delay={150}>
-            <div className="rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-7 shadow-card">
+            <div className="landing-glass rounded-[1.5rem] p-6 sm:p-7">
               <h3 className="font-display font-bold text-[1.15rem] text-ink mb-5">Budget health</h3>
 
               {/* gauge */}
@@ -515,7 +519,8 @@ export function DiscoverDirectory() {
   };
 
   return (
-    <section id="discover" className="relative bg-paper text-ink border-t border-slate-200 overflow-hidden">
+    <section id="discover" className="relative landing-section-mist text-ink border-t border-slate-200 overflow-hidden">
+      <AmbientMist />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
@@ -549,7 +554,7 @@ export function DiscoverDirectory() {
                 <Reveal key={v.name} delay={i * 80}>
                   <button
                     onClick={() => toggle(i)}
-                    className={`relative overflow-hidden w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-paper text-ink border-coral shadow-card" : "bg-paper border-slate-200 hover:border-coral/40"}`}
+                    className={`landing-glass relative overflow-hidden w-full text-left rounded-[1.3rem] p-5 transition-all duration-300 hover:-translate-y-1 ${isSelected ? "border-coral" : "hover:border-coral/40"}`}
                   >
                     <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} className="opacity-70" />
                     <div className="relative z-10 flex items-center justify-between mb-3">
@@ -579,7 +584,7 @@ export function DiscoverDirectory() {
           {/* comparison matrix */}
           {selected.length >= 2 && (
             <Reveal delay={200}>
-              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 border border-slate-200 shadow-card anim-pop">
+              <div className="landing-glass rounded-[1.5rem] text-ink p-6 sm:p-7 anim-pop">
                 <div className="flex items-center justify-between mb-5">
                   <h3 className="font-display font-bold text-[1.15rem] text-ink">Side-by-side comparison</h3>
                   <span className="font-mono text-[10px] text-ink/65">{selected.length} samples selected</span>

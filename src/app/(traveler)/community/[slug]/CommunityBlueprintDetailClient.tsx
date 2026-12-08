@@ -2,8 +2,15 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useBlueprintDetail, useCloneBlueprint } from '@/hooks/useCommunity';
+import {
+  useBlueprintDetail,
+  useCloneBlueprint,
+  useDeleteBlueprint,
+  useUpdateBlueprintVisibility,
+} from '@/hooks/useCommunity';
+import { useAuth } from '@/features/auth/AuthContext';
 import { formatCurrency } from '@/lib/formatters';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BlueprintDay, BlueprintBudgetBenchmark } from '@/types/community.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -18,8 +25,11 @@ import { Typography } from '@/design-system/components/Typography';
 
 export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
   const router = useRouter();
+  const { user } = useAuth();
   const { data: blueprint, isLoading } = useBlueprintDetail(slug);
   const cloneMutation = useCloneBlueprint(slug);
+  const visibilityMutation = useUpdateBlueprintVisibility(slug);
+  const deleteMutation = useDeleteBlueprint(slug);
 
   const [cloneModalOpen, setCloneModalOpen] = useState(false);
   const [cloneTitle, setCloneTitle] = useState('');
@@ -93,6 +103,44 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
     );
   };
 
+  const isOwner = Boolean(
+    user &&
+      ((user as { _id?: string; id?: string })._id === blueprint.creatorUserId ||
+        (user as { _id?: string; id?: string }).id === blueprint.creatorUserId),
+  );
+
+  const handleToggleVisibility = () => {
+    const next =
+      blueprint.visibility === 'PUBLIC_COMMUNITY' ? 'PRIVATE_LINK' : 'PUBLIC_COMMUNITY';
+    visibilityMutation.mutate(next, {
+      onSuccess: () => {
+        showToast.success(
+          'Visibility Updated',
+          next === 'PUBLIC_COMMUNITY' ? 'Published to public feed.' : 'Set to private link only.',
+        );
+      },
+      onError: (err) => showToast.fromError(err, 'Visibility Update Failed'),
+    });
+  };
+
+  const handleDeleteBlueprint = () => {
+    showConfirmDialog({
+      title: 'Delete Community Blueprint?',
+      message: 'This removes the shared blueprint permanently while leaving your trip untouched.',
+      confirmLabel: 'Delete Blueprint',
+      destructive: true,
+      onConfirm: () => {
+        deleteMutation.mutate(undefined, {
+          onSuccess: () => {
+            showToast.success('Deleted', 'Blueprint deleted.');
+            router.push('/community');
+          },
+          onError: (err) => showToast.fromError(err, 'Delete Failed'),
+        });
+      },
+    });
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -105,14 +153,39 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
           Community Plans
         </Button>
 
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={handleOpenClone}
-          leftIcon={<AppIcon name="copy" size={16} />}
-        >
-          Clone to My Trips
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {isOwner ? (
+            <>
+              <Button
+                variant="outline"
+                size="sm"
+                loading={visibilityMutation.isPending}
+                onClick={handleToggleVisibility}
+              >
+                {blueprint.visibility === 'PUBLIC_COMMUNITY'
+                  ? 'Switch to Private Link'
+                  : 'Publish to Community'}
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                loading={deleteMutation.isPending}
+                onClick={handleDeleteBlueprint}
+                leftIcon={<AppIcon name="trash-2" size={15} />}
+              >
+                Delete
+              </Button>
+            </>
+          ) : null}
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={handleOpenClone}
+            leftIcon={<AppIcon name="copy" size={16} />}
+          >
+            Clone to My Trips
+          </Button>
+        </div>
       </div>
 
       {/* Hero */}

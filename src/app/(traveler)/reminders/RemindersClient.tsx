@@ -5,12 +5,16 @@ import { useRouter } from 'next/navigation';
 import { useFriends } from '@/hooks/useFriends';
 import {
   useCancelReminder,
+  useCompleteReminder,
+  useCreateBudgetReminder,
   useCreateReminder,
+  useCreateSettlementReminder,
   useIncomingReminders,
   usePauseReminder,
   usePingUser,
   useReminders,
   useResumeReminder,
+  useTripReminders,
 } from '@/hooks/useReminders';
 import { useMyTrips } from '@/hooks/useTrips';
 import { formatDate } from '@/lib/formatters';
@@ -61,6 +65,7 @@ function isReminderOverdue(rem: ReminderItem): boolean {
 export function RemindersClient() {
   const router = useRouter();
   const [filter, setFilter] = useState<FilterKey>('all');
+  const [tripFilterId, setTripFilterId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [createOpen, setCreateOpen] = useState(false);
 
@@ -70,9 +75,14 @@ export function RemindersClient() {
   const [newFrequency, setNewFrequency] = useState<string>('once');
   const [selectedTripId, setSelectedTripId] = useState('');
   const [selectedFriendId, setSelectedFriendId] = useState('');
+  const [settlementAmount, setSettlementAmount] = useState('');
+  const [budgetCategory, setBudgetCategory] = useState('Food');
+  const [budgetPercent, setBudgetPercent] = useState('85');
 
   const { data: myReminders, isLoading: loadingMine } = useReminders();
   const { data: incomingReminders, isLoading: loadingIncoming } = useIncomingReminders();
+  const { data: tripScopedReminders, isLoading: loadingTripReminders } =
+    useTripReminders(tripFilterId);
   const { data: friends = [] } = useFriends();
   const { data: tripsPages } = useMyTrips();
   const myTrips = useMemo(
@@ -81,15 +91,21 @@ export function RemindersClient() {
   );
 
   const createMutation = useCreateReminder();
+  const createSettlementMutation = useCreateSettlementReminder();
+  const createBudgetMutation = useCreateBudgetReminder();
+  const completeMutation = useCompleteReminder();
   const pauseMutation = usePauseReminder();
   const resumeMutation = useResumeReminder();
   const cancelMutation = useCancelReminder();
   const pingMutation = usePingUser();
 
   const allReminders = useMemo<ReminderItem[]>(() => {
+    if (tripFilterId) {
+      return tripScopedReminders || [];
+    }
     const merged = [...(myReminders || []), ...(incomingReminders || [])];
     return Array.from(new Map(merged.map((item) => [item._id, item])).values());
-  }, [myReminders, incomingReminders]);
+  }, [tripFilterId, tripScopedReminders, myReminders, incomingReminders]);
 
   const activeCount = allReminders.filter((r) => r.status === 'active').length;
   const overdueCount = allReminders.filter(isReminderOverdue).length;
@@ -133,6 +149,58 @@ export function RemindersClient() {
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
+
+    const resetAndClose = () => {
+      setCreateOpen(false);
+      setNewTitle('');
+      setNewMessage('');
+      setSelectedTripId('');
+      setSelectedFriendId('');
+      setSettlementAmount('');
+      showToast.success('Created', 'Reminder scheduled.');
+    };
+    const onError = (err: unknown) => {
+      showToast.error(
+        'Create Failed',
+        err instanceof Error ? err.message : 'Unable to create reminder.',
+      );
+    };
+
+    if (newType === 'settlement' && selectedFriendId && selectedTripId) {
+      const numeric = Number(settlementAmount);
+      if (!Number.isFinite(numeric) || numeric <= 0) {
+        showToast.warning('Amount Required', 'Enter a positive settlement amount.');
+        return;
+      }
+      createSettlementMutation.mutate(
+        {
+          toUserId: selectedFriendId,
+          tripId: selectedTripId,
+          amount: numeric,
+          currency: 'INR',
+        },
+        { onSuccess: resetAndClose, onError },
+      );
+      return;
+    }
+
+    if (newType === 'budget') {
+      const pct = Number(budgetPercent);
+      if (!budgetCategory.trim() || !Number.isFinite(pct) || pct < 0) {
+        showToast.warning('Budget Alert', 'Enter category name and threshold percent.');
+        return;
+      }
+      createBudgetMutation.mutate(
+        {
+          category: budgetCategory.trim(),
+          spentPercent: pct,
+          month: new Date().toISOString().slice(0, 7),
+        },
+        { onSuccess: resetAndClose, onError },
+      );
+      return;
+    }
+
     if (!newTitle.trim() || !newMessage.trim()) {
       showToast.warning('Missing Info', 'Enter a reminder title and message.');
       return;
@@ -147,22 +215,7 @@ export function RemindersClient() {
         tripId: selectedTripId || undefined,
         targetUserId: selectedFriendId || undefined,
       },
-      {
-        onSuccess: () => {
-          setCreateOpen(false);
-          setNewTitle('');
-          setNewMessage('');
-          setSelectedTripId('');
-          setSelectedFriendId('');
-          showToast.success('Created', 'Reminder scheduled.');
-        },
-        onError: (err: unknown) => {
-          showToast.error(
-            'Create Failed',
-            err instanceof Error ? err.message : 'Unable to create reminder.',
-          );
-        },
-      },
+      { onSuccess: resetAndClose, onError },
     );
   };
 
@@ -206,7 +259,9 @@ export function RemindersClient() {
     });
   };
 
-  const isLoading = (loadingMine || loadingIncoming) && allReminders.length === 0;
+  const isLoading =
+    (tripFilterId ? loadingTripReminders : loadingMine || loadingIncoming) &&
+    allReminders.length === 0;
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -281,11 +336,35 @@ export function RemindersClient() {
 
       {/* Search & Filters */}
       <div className="space-y-3">
-        <Input
-          placeholder="Search reminders..."
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex-1">
+            <Input
+              placeholder="Search reminders..."
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+          </div>
+          {myTrips.length > 0 && (
+            <select
+              aria-label="Filter by trip"
+              value={tripFilterId}
+              onChange={(e) => setTripFilterId(e.target.value)}
+              className="min-h-10 rounded-xl border px-3 py-2 text-sm"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                backgroundColor: 'var(--token-semantic-colors-surface-base)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              <option value="">All Trips & Personal</option>
+              {myTrips.map((tr) => (
+                <option key={tr._id || tr.id} value={tr._id || tr.id}>
+                  {tr.title}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
         <ScrollableTabs<FilterKey>
           tabs={FILTERS}
           activeKey={filter}
@@ -374,17 +453,32 @@ export function RemindersClient() {
                           </Button>
                         )}
                         {rem.status !== 'completed' && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() =>
-                              isPaused
-                                ? resumeMutation.mutate(rem._id)
-                                : pauseMutation.mutate(rem._id)
-                            }
-                          >
-                            {isPaused ? 'Resume' : 'Pause'}
-                          </Button>
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              isLoading={completeMutation.isPending}
+                              onClick={() =>
+                                completeMutation.mutate(rem._id, {
+                                  onSuccess: () =>
+                                    showToast.success('Completed', 'Reminder marked complete.'),
+                                })
+                              }
+                            >
+                              Complete
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                isPaused
+                                  ? resumeMutation.mutate(rem._id)
+                                  : pauseMutation.mutate(rem._id)
+                              }
+                            >
+                              {isPaused ? 'Resume' : 'Pause'}
+                            </Button>
+                          </>
                         )}
                         <Button
                           variant="danger"
@@ -425,18 +519,50 @@ export function RemindersClient() {
             ))}
           </div>
 
-          <Input
-            label="Title *"
-            placeholder="e.g. Collect Goa hotel split"
-            value={newTitle}
-            onChangeText={setNewTitle}
-          />
-          <Input
-            label="Message *"
-            placeholder="Friendly nudge details..."
-            value={newMessage}
-            onChangeText={setNewMessage}
-          />
+          {newType === 'budget' ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Input
+                label="Category *"
+                placeholder="e.g. Food"
+                value={budgetCategory}
+                onChangeText={setBudgetCategory}
+              />
+              <Input
+                label="Alert Threshold (%) *"
+                type="number"
+                min="0"
+                max="200"
+                value={budgetPercent}
+                onChangeText={setBudgetPercent}
+              />
+            </div>
+          ) : (
+            <>
+              <Input
+                label="Title *"
+                placeholder="e.g. Collect Goa hotel split"
+                value={newTitle}
+                onChangeText={setNewTitle}
+              />
+              <Input
+                label="Message *"
+                placeholder="Friendly nudge details..."
+                value={newMessage}
+                onChangeText={setNewMessage}
+              />
+            </>
+          )}
+
+          {newType === 'settlement' && (
+            <Input
+              label="Settlement Amount (INR)"
+              type="number"
+              min="1"
+              placeholder="e.g. 1500"
+              value={settlementAmount}
+              onChangeText={setSettlementAmount}
+            />
+          )}
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -527,7 +653,15 @@ export function RemindersClient() {
             <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" isLoading={createMutation.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              isLoading={
+                createMutation.isPending ||
+                createSettlementMutation.isPending ||
+                createBudgetMutation.isPending
+              }
+            >
               Create Reminder
             </Button>
           </div>

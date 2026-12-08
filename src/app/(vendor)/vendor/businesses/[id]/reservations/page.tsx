@@ -3,11 +3,13 @@
 import React, { useEffect, useState, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
+import { useVendorReservationDetail } from '@/hooks/useLocal';
 import type { Reservation } from '@/types/api';
 import { Card, CardContent } from '@/design-system/components/Card';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
+import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 
 interface FulfillmentPayload {
@@ -28,6 +30,10 @@ export default function VendorReservationsPage({ params }: { params: Promise<{ i
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [loading, setLoading] = useState(true);
   const [copiedPin, setCopiedPin] = useState<string | null>(null);
+  const [selectedReservationId, setSelectedReservationId] = useState<string | null>(null);
+
+  const { data: reservationDetail, isLoading: detailLoading } =
+    useVendorReservationDetail(selectedReservationId);
 
   useEffect(() => {
     if (!id) return;
@@ -233,16 +239,26 @@ export default function VendorReservationsPage({ params }: { params: Promise<{ i
                   </TableCell>
 
                   <TableCell className="text-right">
-                    {res.status !== 'COMPLETED' && (
+                    <div className="inline-flex items-center gap-2">
                       <Button
                         size="sm"
-                        variant="primary"
-                        onClick={() => handleComplete(res.id)}
+                        variant="outline"
+                        onClick={() => setSelectedReservationId(res.id)}
                         className="text-xs"
                       >
-                        Check-In Complete
+                        Details
                       </Button>
-                    )}
+                      {res.status !== 'COMPLETED' && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={() => handleComplete(res.id)}
+                          className="text-xs"
+                        >
+                          Check-In Complete
+                        </Button>
+                      )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))}
@@ -250,6 +266,68 @@ export default function VendorReservationsPage({ params }: { params: Promise<{ i
           </Table>
         </Card>
       )}
+
+      {selectedReservationId ? (
+        <BusinessDetailDrawer
+          eyebrow="Reservation voucher"
+          title={reservationDetail?.serviceName || `Reservation ${selectedReservationId}`}
+          subtitle={`ID ${selectedReservationId}`}
+          onClose={() => setSelectedReservationId(null)}
+          headerActions={
+            reservationDetail?.status ? (
+              <Badge variant={reservationDetail.status === 'COMPLETED' ? 'default' : 'success'}>
+                {reservationDetail.status}
+              </Badge>
+            ) : undefined
+          }
+          footer={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setSelectedReservationId(null)}>
+                Close
+              </Button>
+              {reservationDetail && reservationDetail.status !== 'COMPLETED' ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleComplete(reservationDetail.id)}
+                >
+                  Check-In Complete
+                </Button>
+              ) : null}
+            </>
+          }
+        >
+          {detailLoading ? (
+            <p className="text-sm text-secondary">Loading full reservation voucher...</p>
+          ) : reservationDetail ? (
+            <dl className="space-y-3 text-sm">
+              <div className="flex justify-between gap-2">
+                <dt className="text-secondary">Reference</dt>
+                <dd className="font-mono font-semibold text-primary">
+                  {reservationDetail.bookingReference || reservationDetail.id}
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-secondary">Amount</dt>
+                <dd className="font-bold text-primary">
+                  {reservationDetail.currency || '₹'}
+                  {((reservationDetail.priceMinor ?? 0) / 100).toLocaleString('en-IN')}
+                </dd>
+              </div>
+              {reservationDetail.digitalKey?.pin ? (
+                <div className="flex justify-between gap-2">
+                  <dt className="text-secondary">Access PIN</dt>
+                  <dd className="font-mono font-bold text-primary">
+                    {reservationDetail.digitalKey.pin}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+          ) : (
+            <p className="text-sm text-secondary">No reservation details found.</p>
+          )}
+        </BusinessDetailDrawer>
+      ) : null}
     </div>
   );
 }
