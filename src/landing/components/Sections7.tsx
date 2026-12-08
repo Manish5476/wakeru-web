@@ -278,38 +278,38 @@ export function Faq() {
 /* ================= FINAL CTA ================= */
 export function FinalCta() {
   return (
-    <section id="get-started" className="relative bg-ink overflow-hidden noise">
-      <Image src={IMG.ctaFinal} alt="Friends walking along a shoreline at dusk" fill unoptimized className="object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-ink via-ink/70 to-ink/45" />
+    <section id="get-started" className="relative bg-cream overflow-hidden noise">
+      <Image src={IMG.ctaFinal} alt="" aria-hidden fill unoptimized className="object-cover" />
+      <div className="absolute inset-0 bg-gradient-to-t from-cream/95 via-cream/85 to-cream/70" />
       <div className="relative z-10 mx-auto max-w-5xl px-5 sm:px-8 py-28 lg:py-40 text-center">
         <Reveal>
-          <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-sun flex items-center justify-center gap-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
             <IconPlane size={15} /> Final boarding call
           </p>
         </Reveal>
         <MaskLines
           as="h2"
-          className="font-display font-bold tracking-tight text-paper mt-6 text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.05] text-balance"
+          className="font-display font-bold tracking-tight text-ink mt-6 text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.05] text-balance"
           lines={[<>The best trips aren&apos;t remembered</>, <>for the spreadsheets.</>]}
         />
         <Reveal delay={200}>
-          <p className="mt-6 text-[1.15rem] text-cream/85 max-w-xl mx-auto">
-            Plan less. Track less. Worry less. <strong className="text-paper">Travel more.</strong>
+          <p className="mt-6 text-[1.15rem] text-ink/75 max-w-xl mx-auto">
+            Plan less. Track less. Worry less. <strong className="text-ink">Travel more.</strong>
           </p>
         </Reveal>
         <Reveal delay={320}>
           <div className="mt-9 flex flex-wrap justify-center gap-4">
-            <a href="/dashboard" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-paper text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
+            <a href="/dashboard" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-ink text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
               Create Your First Trip
               <IconArrow size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />
             </a>
-            <a href="#features" className="inline-flex items-center gap-2 rounded-full border border-cream/35 hover:border-cream/70 hover:bg-cream/10 px-8 py-4 font-semibold text-cream transition-all duration-300">
+            <a href="#features" className="inline-flex items-center gap-2 rounded-full border border-ink/20 hover:border-ink/40 hover:bg-ink/5 px-8 py-4 font-semibold text-ink transition-all duration-300">
               Explore TripSplit
             </a>
           </div>
         </Reveal>
         <Reveal delay={420}>
-          <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.22em] text-cream/60">Free to get started · your crew will thank you</p>
+          <p className="mt-6 font-mono text-[11px] uppercase tracking-[0.22em] text-ink/60">Free to get started · your crew will thank you</p>
         </Reveal>
       </div>
     </section>
@@ -338,7 +338,7 @@ const FOOT = [
 
 export function Footer() {
   return (
-    <footer className="relative bg-ink text-cream border-t border-cream/8 overflow-hidden">
+    <footer className="relative bg-paper text-ink border-t border-ink/8 overflow-hidden">
       {/* animated route */}
       <svg className="absolute top-8 left-0 w-full h-16 opacity-25" viewBox="0 0 1400 60" preserveAspectRatio="none" aria-hidden>
         <path d="M0 40 C 200 10, 400 60, 700 30 S 1200 10, 1400 35" fill="none" stroke="var(--landing-primary)" strokeWidth="2" strokeDasharray="7 8" className="anim-dash" />
@@ -348,10 +348,10 @@ export function Footer() {
           <div>
             <a href="#top" className="flex items-center gap-2.5 w-fit group">
               <span className="transition-transform duration-500 group-hover:rotate-[14deg]"><Logo size={34} /></span>
-              <span className="font-display font-bold text-[1.5rem] tracking-tight text-paper">Trip<span className="text-sky2">Split</span></span>
+              <span className="font-display font-bold text-[1.5rem] tracking-tight text-ink">Trip<span className="text-sky2">Split</span></span>
             </a>
-            <p className="mt-4 font-display font-bold text-[1.1rem] text-cream/85">Travel together. Split smarter.</p>
-            <p className="mt-2 text-[0.9rem] text-cream/55 max-w-xs leading-relaxed">
+            <p className="mt-4 font-display font-bold text-[1.1rem] text-ink/85">Travel together. Split smarter.</p>
+            <p className="mt-2 text-[0.9rem] text-ink/65 max-w-xs leading-relaxed">
               Plan the adventure. Share the expenses. Keep the memories.
             </p>
             <div className="mt-6 flex gap-3">
@@ -360,7 +360,7 @@ export function Footer() {
                 { icon: <IconXSocial size={16} />, label: "X", href: "https://x.com" },
                 { icon: <IconLinkedIn size={18} />, label: "LinkedIn", href: "https://linkedin.com" },
               ].map((s) => (
-                <a key={s.label} href={s.href} target="_blank" rel="noreferrer" aria-label={s.label} className="grid place-items-center h-10 w-10 rounded-full border border-cream/15 text-cream/70 transition-all duration-300 hover:border-coral hover:text-coral2 hover:-translate-y-1">
+                <a key={s.label} href={s.href} target="_blank" rel="noreferrer" aria-label={s.label} className="grid place-items-center h-10 w-10 rounded-full border border-ink/15 text-ink/70 transition-all duration-300 hover:border-coral hover:text-coral2 hover:-translate-y-1">
                   {s.icon}
                 </a>
               ))}
@@ -369,11 +369,11 @@ export function Footer() {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             {FOOT.map((col) => (
               <nav key={col.h} aria-label={col.h}>
-                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-cream/45">{col.h}</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.24em] text-ink/45">{col.h}</p>
                 <ul className="mt-4 space-y-2.5">
                   {col.links.map(([label, href]) => (
                     <li key={label}>
-                      <a href={href} className="text-[0.9rem] text-cream/70 hover:text-coral2 transition-colors duration-300 inline-flex items-center gap-1.5 group/link">
+                      <a href={href} className="text-[0.9rem] text-ink/70 hover:text-coral2 transition-colors duration-300 inline-flex items-center gap-1.5 group/link">
                         <span className="h-px w-0 bg-coral2 transition-all duration-300 group-hover/link:w-3" />
                         {label}
                       </a>
@@ -384,9 +384,9 @@ export function Footer() {
             ))}
           </div>
         </div>
-        <div className="mt-14 pt-7 border-t border-cream/8 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <p className="font-mono text-[11px] text-cream/45">© 2026 TripSplit × Wakeru. Made for better trips.</p>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-cream/35 flex items-center gap-2">
+        <div className="mt-14 pt-7 border-t border-ink/8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p className="font-mono text-[11px] text-ink/45">© 2026 TripSplit × Wakeru. Made for better trips.</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/35 flex items-center gap-2">
             GOA <IconPlane size={12} className="text-coral2/60" /> BALI <IconPlane size={12} className="text-coral2/60" /> NEXT?
           </p>
         </div>

@@ -14,5 +14,5 @@ export const IMG = {
   storySunset:
     "https://images.pexels.com/photos/12030228/pexels-photo-12030228.jpeg?auto=compress&cs=tinysrgb&w=1200", // Golden hour sunset over the sea
   ctaFinal:
-    "https://images.pexels.com/photos/9895976/pexels-photo-9895976.jpeg?auto=compress&cs=tinysrgb&w=1600", // Winding mountain road trip
+    "/image%20copy.png", // Sunset sailboat
 } as const;
