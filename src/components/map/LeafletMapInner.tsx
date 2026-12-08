@@ -13,6 +13,7 @@ import {
 } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useThemeStore } from '@/stores/theme.store';
+import { AppIcon } from '@/design-system/components/AppIcon';
 
 export type LeafletMapStyle = 'voyager' | 'satellite' | 'dark' | 'positron';
 
@@ -63,18 +64,18 @@ export interface LeafletMapProps {
 
 const TILE_URLS: Record<LeafletMapStyle, { url: string; attribution: string; label: string }> = {
   voyager: {
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
-    label: 'Voyager',
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+    label: 'Light',
   },
   positron: {
     url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     label: 'Light',
   },
   dark: {
     url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap &copy; CARTO',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
     label: 'Dark',
   },
   satellite: {
@@ -156,11 +157,9 @@ export default function LeafletMapInner({
   className = '',
 }: LeafletMapProps) {
   const isDark = useThemeStore((s) => s.isDark);
-  const [activeStyle, setActiveStyle] = useState<LeafletMapStyle>(
-    mapStyle || (isDark ? 'dark' : 'voyager'),
-  );
+  const [manualStyle, setManualStyle] = useState<LeafletMapStyle | null>(null);
 
-  const effectiveStyle = mapStyle || activeStyle;
+  const effectiveStyle = mapStyle || manualStyle || (isDark ? 'dark' : 'voyager');
   const tile = TILE_URLS[effectiveStyle] || TILE_URLS.voyager;
 
   const center = useMemo<[number, number]>(() => {
@@ -240,6 +239,8 @@ export default function LeafletMapInner({
 
       {showLayerToggle ? (
         <div
+          role="group"
+          aria-label="Map style"
           className="absolute top-3 right-3 flex items-center gap-1 rounded-full p-1"
           style={{
             zIndex: 'var(--token-semantic-z-index-raised)',
@@ -250,12 +251,21 @@ export default function LeafletMapInner({
         >
           {(['voyager', 'dark', 'satellite'] as const).map((styleKey) => {
             const selected = effectiveStyle === styleKey;
+            const iconName =
+              styleKey === 'dark'
+                ? 'moon'
+                : styleKey === 'satellite'
+                  ? 'layers'
+                  : 'globe';
             return (
               <button
                 key={styleKey}
                 type="button"
-                onClick={() => setActiveStyle(styleKey)}
-                className="px-2.5 py-1 rounded-full text-xs font-semibold cursor-pointer transition-colors"
+                onClick={() => setManualStyle(styleKey)}
+                aria-pressed={selected}
+                aria-label={`${TILE_URLS[styleKey].label} map`}
+                title={`${TILE_URLS[styleKey].label} map`}
+                className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition-colors"
                 style={{
                   backgroundColor: selected
                     ? 'var(--token-semantic-colors-interaction-primary-default)'
@@ -265,6 +275,16 @@ export default function LeafletMapInner({
                     : 'var(--token-semantic-colors-text-on-fixed-dark)',
                 }}
               >
+                <span
+                  className="inline-flex h-5 w-5 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: selected
+                      ? 'color-mix(in srgb, var(--token-semantic-colors-interaction-on-primary) 18%, transparent)'
+                      : 'transparent',
+                  }}
+                >
+                  <AppIcon name={iconName} size={13} />
+                </span>
                 {TILE_URLS[styleKey].label}
               </button>
             );

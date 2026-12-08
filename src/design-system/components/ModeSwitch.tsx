@@ -52,13 +52,14 @@ export function ModeSwitch({
       >
         <span
           aria-hidden="true"
-          className="inline-block rounded-full"
+          className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
           style={{
-            width: 'var(--token-primitive-spacing-2)',
-            height: 'var(--token-primitive-spacing-2)',
-            backgroundColor: 'var(--token-domain-colors-business-accent)',
+            backgroundColor: 'color-mix(in srgb, var(--token-domain-colors-business-accent) 14%, transparent)',
+            color: 'var(--token-domain-colors-business-accent)',
           }}
-        />
+        >
+          <AppIcon name="store" size={14} />
+        </span>
         <span>{compact ? 'Become Partner' : 'Become a Host / Partner'}</span>
         <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-secondary)" />
       </Link>
