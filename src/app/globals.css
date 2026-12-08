@@ -16,12 +16,116 @@ html {
 }
 
 [data-shell="admin-command-center"] {
+  --admin-accent: var(--landing-accent-primary, #087f70);
+  --admin-accent-hover: var(--landing-accent-hover, #066758);
+  --admin-accent-soft: color-mix(in oklab, var(--admin-accent) 12%, transparent);
+
+  color-scheme: light;
   overflow-x: clip;
   font-family: var(--token-semantic-typography-body-family);
-  background-color: var(--token-semantic-colors-surface-background);
-  color: var(--token-semantic-colors-text-primary);
-  scrollbar-color: var(--token-semantic-colors-border-strong) var(--token-semantic-colors-surface-sunken);
+  background:
+    radial-gradient(ellipse 75% 55% at 12% 10%, color-mix(in oklab, var(--admin-accent) 13%, transparent) 0%, transparent 70%),
+    radial-gradient(ellipse 68% 52% at 88% 18%, rgb(186 230 253 / 36%) 0%, transparent 68%),
+    radial-gradient(ellipse 80% 55% at 50% 95%, color-mix(in oklab, var(--admin-accent) 10%, transparent) 0%, transparent 72%),
+    linear-gradient(165deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%);
+  color: #0f172a;
+  scrollbar-color: rgb(148 163 184 / 45%) #f1f5f9;
   scrollbar-width: thin;
+
+  --token-semantic-colors-surface-canvas: #f8fafc;
+  --token-semantic-colors-surface-background: #f8fafc;
+  --token-semantic-colors-surface-raised: #fff;
+  --token-semantic-colors-surface-sunken: #f1f5f9;
+  --token-semantic-colors-surface-overlay: rgb(255 255 255 / 88%);
+  --token-semantic-colors-surface-brand: var(--admin-accent);
+  --token-semantic-colors-text-primary: #0f172a;
+  --token-semantic-colors-text-secondary: #475569;
+  --token-semantic-colors-text-tertiary: #64748b;
+  --token-semantic-colors-text-disabled: #94a3b8;
+  --token-semantic-colors-text-brand: var(--admin-accent);
+  --token-semantic-colors-text-link: var(--admin-accent);
+  --token-semantic-colors-accent: var(--admin-accent);
+  --token-semantic-colors-border-subtle: rgb(148 163 184 / 24%);
+  --token-semantic-colors-border-light: rgb(148 163 184 / 24%);
+  --token-semantic-colors-border-default: rgb(148 163 184 / 38%);
+  --token-semantic-colors-border-strong: rgb(100 116 139 / 46%);
+  --token-semantic-colors-border-focus: var(--admin-accent);
+  --token-semantic-colors-business-accent: var(--admin-accent);
+  --token-semantic-colors-business-on-accent: var(--landing-accent-foreground, #fff);
+  --token-semantic-colors-interaction-primary: var(--admin-accent);
+  --token-semantic-colors-interaction-primary-default: var(--admin-accent);
+  --token-semantic-colors-interaction-primary-hover: var(--admin-accent-hover);
+  --token-semantic-colors-interaction-primary-active: var(--admin-accent-hover);
+  --token-semantic-colors-interaction-primary-foreground: var(--landing-accent-foreground, #fff);
+  --token-semantic-colors-interaction-on-primary: var(--landing-accent-foreground, #fff);
+  --token-semantic-colors-interaction-primary-soft: var(--admin-accent-soft);
+  --token-semantic-colors-interaction-secondary-default: #f1f5f9;
+  --token-semantic-colors-interaction-secondary-foreground: #0f172a;
+  --token-semantic-colors-focus-ring: var(--admin-accent);
+  --token-semantic-colors-feedback-success: #047857;
+  --token-semantic-colors-feedback-success-background: rgb(16 185 129 / 12%);
+  --token-semantic-colors-feedback-success-border: rgb(16 185 129 / 32%);
+  --token-semantic-colors-feedback-success-text: #047857;
+  --token-semantic-colors-feedback-warning: #b45309;
+  --token-semantic-colors-feedback-warning-background: rgb(245 158 11 / 12%);
+  --token-semantic-colors-feedback-warning-border: rgb(245 158 11 / 32%);
+  --token-semantic-colors-feedback-warning-text: #b45309;
+  --token-semantic-colors-feedback-error-background: rgb(239 68 68 / 12%);
+  --token-semantic-colors-feedback-error-border: rgb(239 68 68 / 32%);
+  --token-semantic-colors-feedback-error-text: #b91c1c;
+  --token-semantic-colors-feedback-danger: #b91c1c;
+  --token-semantic-colors-feedback-info: #0369a1;
+  --token-semantic-colors-feedback-info-background: rgb(14 165 233 / 12%);
+  --token-semantic-colors-feedback-info-border: rgb(14 165 233 / 32%);
+  --token-semantic-colors-feedback-info-text: #0369a1;
+  --token-semantic-colors-balance-owed-to-me-text: #047857;
+  --token-semantic-colors-balance-pending-text: #b45309;
+  --token-semantic-colors-balance-i-owe-text: #b91c1c;
+  --token-component-colors-button-primary-background: var(--admin-accent);
+  --token-component-colors-button-primary-background-hover: var(--admin-accent-hover);
+  --token-component-colors-button-primary-background-active: var(--admin-accent-hover);
+  --token-component-colors-button-primary-text: var(--landing-accent-foreground, #fff);
+  --token-component-colors-button-secondary-text: #0f172a;
+  --token-component-colors-button-danger-background: #dc2626;
+  --token-component-colors-button-danger-text: #fff;
+  --token-component-colors-input-background: rgb(255 255 255 / 92%);
+  --token-component-colors-input-text: #0f172a;
+  --token-component-colors-input-border: rgb(148 163 184 / 45%);
+  --token-component-colors-input-focus: var(--admin-accent);
+  --token-component-colors-card-background: rgb(255 255 255 / 86%);
+  --token-component-colors-card-border: rgb(226 232 240 / 90%);
+  --token-component-colors-badge-success-background: rgb(16 185 129 / 12%);
+  --token-component-colors-badge-success-text: #047857;
+  --token-component-colors-badge-success-border: rgb(16 185 129 / 32%);
+  --token-component-colors-badge-warning-background: rgb(245 158 11 / 12%);
+  --token-component-colors-badge-warning-text: #b45309;
+  --token-component-colors-badge-warning-border: rgb(245 158 11 / 32%);
+  --token-component-colors-badge-danger-background: rgb(239 68 68 / 12%);
+  --token-component-colors-badge-danger-text: #b91c1c;
+  --token-component-colors-badge-danger-border: rgb(239 68 68 / 32%);
+  --token-component-colors-badge-info-background: rgb(14 165 233 / 12%);
+  --token-component-colors-badge-info-text: #0369a1;
+  --token-component-colors-badge-info-border: rgb(14 165 233 / 32%);
+  --token-component-colors-modal-background: #fff;
+  --token-component-colors-modal-backdrop: rgb(15 23 42 / 36%);
+  --token-component-colors-sheet-backdrop: rgb(15 23 42 / 36%);
+  --token-primitive-globals-glass-background: linear-gradient(145deg, rgb(255 255 255 / 86%) 0%, color-mix(in oklab, var(--admin-accent) 4%, rgb(255 255 255 / 76%)) 100%);
+  --token-primitive-globals-glass-subtle-background: rgb(255 255 255 / 74%);
+  --token-primitive-globals-glass-prominent-background: linear-gradient(145deg, rgb(255 255 255 / 92%) 0%, color-mix(in oklab, var(--admin-accent) 5%, rgb(248 250 252 / 86%)) 100%);
+  --token-primitive-globals-glass-soft-background: rgb(255 255 255 / 80%);
+  --token-primitive-globals-glass-soft-border: rgb(255 255 255 / 90%);
+  --token-semantic-shadows-card: 0 10px 28px -14px rgb(15 23 42 / 12%), inset 0 1px 0 rgb(255 255 255 / 90%);
+  --token-semantic-shadows-raised: 0 16px 38px -18px rgb(15 23 42 / 14%), inset 0 1px 0 rgb(255 255 255 / 92%);
+  --token-semantic-shadows-trip-card: 0 22px 48px -22px rgb(15 23 42 / 16%), inset 0 1px 0 rgb(255 255 255 / 94%);
+  --pattern-glow-primary: color-mix(in oklab, var(--admin-accent) 14%, transparent);
+  --pattern-glow-secondary: rgb(56 189 248 / 14%);
+  --pattern-fill-core: color-mix(in oklab, var(--admin-accent) 16%, transparent);
+  --pattern-fill-mid: color-mix(in oklab, var(--admin-accent) 9%, transparent);
+  --pattern-fill-outer: rgb(56 189 248 / 7%);
+  --pattern-stroke-solid: color-mix(in oklab, var(--admin-accent) 42%, rgb(56 189 248 / 24%));
+  --pattern-stroke-dashed: color-mix(in oklab, var(--admin-accent) 34%, transparent);
+  --pattern-stroke-hairline: rgb(56 189 248 / 24%);
+  --pattern-grid-dot: color-mix(in oklab, var(--admin-accent) 16%, transparent);
 }
 
 [data-density="compact"] .compact-title {
@@ -45,7 +149,8 @@ html {
   border-radius: var(--token-semantic-radii-card);
 }
 
-.admin-command-center .text-primary {
+.admin-command-center .text-primary,
+.admin-command-center .text-text-primary {
   color: var(--token-semantic-colors-text-primary);
 }
 
@@ -75,8 +180,17 @@ html {
   background-color: var(--token-semantic-colors-interaction-primary-soft);
 }
 
-.admin-command-center .bg-surface-muted {
+.admin-command-center .bg-surface-muted,
+.admin-command-center .bg-surface-sunken {
   background-color: var(--token-semantic-colors-surface-sunken);
+}
+
+.admin-command-center .bg-surface-raised {
+  background-color: var(--token-semantic-colors-surface-raised);
+}
+
+.admin-command-center .text-link {
+  color: var(--token-semantic-colors-text-link);
 }
 
 .admin-command-center .border-default {

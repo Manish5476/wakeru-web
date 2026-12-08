@@ -122,22 +122,34 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </button>
           ) : (
             <>
-              <div className="min-w-0">
-                <p
-                  className="truncate font-mono font-bold uppercase text-secondary"
+              <div className="min-w-0 flex items-center gap-2.5">
+                <span
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border"
                   style={{
-                    fontSize: 'var(--token-semantic-typography-overline-size)',
-                    letterSpacing: 'var(--token-primitive-letter-spacing-label)',
+                    borderColor: 'color-mix(in oklab, var(--admin-accent, #087f70) 24%, transparent)',
+                    backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                    color: 'var(--token-semantic-colors-interaction-primary-default)',
                   }}
                 >
-                  Wakeru Admin
-                </p>
-                <p
-                  className="truncate text-tertiary"
-                  style={{ fontSize: 'var(--token-semantic-typography-caption-size)' }}
-                >
-                  {isSuperAdmin ? 'Super admin' : 'Operations'}
-                </p>
+                  <AppIcon name="shield-check" size={16} />
+                </span>
+                <div className="min-w-0">
+                  <p
+                    className="truncate font-bold uppercase text-primary"
+                    style={{
+                      fontSize: 'var(--token-semantic-typography-overline-size)',
+                      letterSpacing: 'var(--token-primitive-letter-spacing-label)',
+                    }}
+                  >
+                    TripSplit Admin
+                  </p>
+                  <p
+                    className="truncate text-tertiary"
+                    style={{ fontSize: 'var(--token-semantic-typography-caption-size)' }}
+                  >
+                    {isSuperAdmin ? 'Super admin' : 'Operations'}
+                  </p>
+                </div>
               </div>
               {isMobile ? (
                 <button
@@ -158,7 +170,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   onClick={() => setSidebarCollapsed(true)}
                   aria-label="Collapse sidebar"
                   title="Collapse sidebar"
-                  className="inline-flex shrink-0 items-center justify-center rounded-lg border border-default text-secondary cursor-pointer hover:bg-surface-muted"
+                  className="inline-flex shrink-0 items-center justify-center rounded-lg border border-default bg-surface-raised text-secondary cursor-pointer hover:bg-surface-muted hover:text-primary"
                   style={{
                     width: 'var(--token-semantic-sizes-touch-target-min)',
                     height: 'var(--token-semantic-sizes-touch-target-min)',
@@ -436,7 +448,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <PwaInstallButton compact />
               <Link
                 href="/"
-                className="hidden items-center rounded-lg border border-default px-3 font-semibold text-primary transition-colors hover:bg-surface-muted lg:inline-flex"
+                className="hidden items-center rounded-lg border border-default bg-surface-raised px-3 font-semibold text-primary transition-colors hover:bg-surface-muted lg:inline-flex"
                 style={{
                   minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                   gap: 'var(--token-primitive-spacing-1-5)',

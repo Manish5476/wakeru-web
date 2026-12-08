@@ -18,8 +18,23 @@ function TravelerShell({ children }: { children: React.ReactNode }) {
   const { data: unreadCount = 0 } = useUnreadCount();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [waitStage, setWaitStage] = useState<'initial' | 'waking' | 'extended'>('initial');
 
   const isPublicJoinRoute = pathname.startsWith('/trips/join');
+  const isWaitingForSession = !isPublicJoinRoute && (!isInitialized || !isAuthenticated) && !(isInitialized && !loading && !isAuthenticated && error);
+
+  useEffect(() => {
+    if (!isWaitingForSession) {
+      setWaitStage('initial');
+      return;
+    }
+    const wakingTimer = window.setTimeout(() => setWaitStage('waking'), 2_500);
+    const extendedTimer = window.setTimeout(() => setWaitStage('extended'), 7_000);
+    return () => {
+      window.clearTimeout(wakingTimer);
+      window.clearTimeout(extendedTimer);
+    };
+  }, [isWaitingForSession]);
 
   useEffect(() => {
     if (isPublicJoinRoute) return;
@@ -110,17 +125,33 @@ function TravelerShell({ children }: { children: React.ReactNode }) {
             >
               <span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent" />
             </div>
-            <p className="text-lg font-bold">Preparing your dashboard</p>
+            <p className="text-lg font-bold">
+              {waitStage === 'initial' ? 'Preparing your dashboard' : 'Waking up Wakeru server'}
+            </p>
             <p
               className="mt-2 text-sm"
               style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
             >
-              Checking your session and loading your travel space.
+              {waitStage === 'initial'
+                ? 'Checking your session and loading your travel space.'
+                : 'The backend server is waking up from inactivity. Your dashboard will open automatically in a moment.'}
             </p>
             <div className="mt-6 space-y-2.5" aria-hidden="true">
               <div className="mx-auto h-2 w-3/4 animate-pulse rounded-full bg-current opacity-10" />
               <div className="mx-auto h-2 w-1/2 animate-pulse rounded-full bg-current opacity-10" />
             </div>
+            {waitStage === 'extended' ? (
+              <Button
+                className="mt-5"
+                variant="outline"
+                size="sm"
+                loading={loading}
+                onClick={() => void refreshUser()}
+                leftIcon={<AppIcon name="refresh-cw" size={14} />}
+              >
+                Check again
+              </Button>
+            ) : null}
           </section>
         </div>
       </GlobalBackground>

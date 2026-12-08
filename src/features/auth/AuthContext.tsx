@@ -412,12 +412,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const capturedEpoch = authEpochRef.current;
       const capturedUserId = resolvedUser._id;
       setError(null);
-      syncPreferencesFromBackend(
-        capturedUserId,
-        () =>
-          authEpochRef.current === capturedEpoch &&
-          lastUserIdRef.current === capturedUserId,
-      );
+      if (!resolvedUser.preferences) {
+        syncPreferencesFromBackend(
+          capturedUserId,
+          () =>
+            authEpochRef.current === capturedEpoch &&
+            lastUserIdRef.current === capturedUserId,
+        );
+      }
       return resolvedUser;
     },
     [queryClient],
@@ -472,7 +474,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void Promise.resolve().then(() => initAuth(() => !cancelled));
+    void initAuth(() => !cancelled);
     return () => {
       cancelled = true;
     };

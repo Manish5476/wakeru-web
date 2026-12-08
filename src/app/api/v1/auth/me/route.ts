@@ -61,20 +61,22 @@ export async function GET(req: NextRequest) {
   }
 
   if (accessToken) {
-    const [meRes, vsRes] = await Promise.all([
-      callWakeruUpstream('/auth/me', {
-        method: 'GET',
-        accessToken,
-        refreshToken: activeRefreshToken,
-        regionCode,
-      }),
-      callWakeruUpstream('/vendor/session', {
-        method: 'GET',
-        accessToken,
-        refreshToken: activeRefreshToken,
-        regionCode,
-      }).catch(() => null),
-    ]);
+    const mePromise = callWakeruUpstream('/auth/me', {
+      method: 'GET',
+      accessToken,
+      refreshToken: activeRefreshToken,
+      regionCode,
+      timeoutMs: 22_000,
+    });
+    const vsPromise = callWakeruUpstream('/vendor/session', {
+      method: 'GET',
+      accessToken,
+      refreshToken: activeRefreshToken,
+      regionCode,
+      timeoutMs: 3_000,
+    }).catch(() => null);
+
+    const meRes = await mePromise;
     for (const cookie of meRes.setCookieHeaders) {
       resHeaders.append('Set-Cookie', cookie);
     }
@@ -90,6 +92,26 @@ export async function GET(req: NextRequest) {
     }
 
     const user = getUpstreamPayload(meRes.data).user || null;
+    const userObj = isRecord(user) ? user : {};
+    const rawRole = typeof userObj.role === 'string' ? userObj.role.toLowerCase() : '';
+    const rawRoles = Array.isArray(userObj.roles)
+      ? userObj.roles.map((r) => String(r).toLowerCase())
+      : [];
+    const expectsVendorContext =
+      Boolean(vendorToken) ||
+      userObj.activeMode === 'vendor' ||
+      rawRole === 'business' ||
+      rawRole === 'vendor' ||
+      rawRole === 'admin' ||
+      rawRole === 'superadmin' ||
+      rawRoles.some((r) => r === 'vendor' || r === 'business' || r === 'admin' || r === 'superadmin');
+
+    const vsRes = expectsVendorContext
+      ? await vsPromise
+      : await Promise.race([
+          vsPromise,
+          new Promise<null>((resolve) => setTimeout(() => resolve(null), 150)),
+        ]);
     let vendor: Record<string, unknown> | null = null;
     let hasVendorAccount = false;
 

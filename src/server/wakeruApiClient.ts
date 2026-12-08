@@ -78,6 +78,19 @@ export interface UpstreamApiEnvelope extends Record<string, unknown> {
 
 const refreshInFlight = new Map<string, Promise<SessionRefreshResponse>>();
 
+function createTimeoutSignal(timeoutMs: number): AbortSignal | undefined {
+  if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return AbortSignal.timeout(timeoutMs);
+  }
+  return undefined;
+}
+
+function isAbortOrTimeoutError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const name = 'name' in err ? String((err as { name?: unknown }).name) : '';
+  return name === 'TimeoutError' || name === 'AbortError';
+}
+
 async function performSessionRefresh(
   refreshToken: string,
   regionCode: SupportedRegionCode,
@@ -92,6 +105,7 @@ async function performSessionRefresh(
     },
     body: JSON.stringify({ refreshToken }),
     cache: 'no-store',
+    signal: createTimeoutSignal(15_000),
   });
   const text = await response.text();
   let data: unknown;
@@ -189,6 +203,7 @@ export interface UpstreamCallOptions {
   vendorToken?: string | null;
   idempotencyKey?: string;
   queryString?: string;
+  timeoutMs?: number;
 }
 
 export interface ProxyToWakeruOverrides {
@@ -218,6 +233,7 @@ export interface UpstreamCallResult<T = UpstreamApiEnvelope> {
 export async function exchangeVendorToken(
   accessToken: string,
   regionCode: SupportedRegionCode,
+  timeoutMs = 4_000,
 ): Promise<{ token: string; vendor: Record<string, unknown> | null } | null> {
   const baseUrl = getUpstreamApiBaseUrl();
   const res = await fetch(`${baseUrl}/vendor/session`, {
@@ -230,6 +246,7 @@ export async function exchangeVendorToken(
     },
     body: JSON.stringify({}),
     cache: 'no-store',
+    signal: createTimeoutSignal(timeoutMs),
   });
 
   if (!res.ok) return null;
@@ -305,12 +322,20 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
           : JSON.stringify(options.body);
     }
 
-    return fetch(targetUrl, {
-      method,
-      headers,
-      body: serializedBody,
-      cache: 'no-store',
-    });
+    try {
+      return await fetch(targetUrl, {
+        method,
+        headers,
+        body: serializedBody,
+        cache: 'no-store',
+        signal: createTimeoutSignal(options.timeoutMs ?? 25_000),
+      });
+    } catch (err) {
+      if (isAbortOrTimeoutError(err)) {
+        throw new UpstreamApiError(504, 'UPSTREAM_TIMEOUT', 'Backend request timed out.');
+      }
+      throw err;
+    }
   };
 
   let activeRefreshToken = options.refreshToken || null;
@@ -547,16 +572,18 @@ export async function proxyToWakeru(
       headers: resHeaders,
     });
   } catch (err: unknown) {
+    const status = err instanceof UpstreamApiError ? err.status : 502;
+    const code = err instanceof UpstreamApiError ? err.code : 'UPSTREAM_UNAVAILABLE';
     return new Response(
       JSON.stringify({
         success: false,
         error: {
-          code: 'UPSTREAM_UNAVAILABLE',
+          code,
           message: err instanceof Error ? err.message : 'Failed to reach Wakeru upstream API',
         },
       }),
       {
-        status: 502,
+        status,
         headers: { 'Content-Type': 'application/json' },
       },
     );

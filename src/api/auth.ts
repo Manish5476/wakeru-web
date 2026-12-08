@@ -50,7 +50,7 @@ export const authApi = {
 
   getProfile: async (): Promise<ApiResponse<{ user: IUser; vendor?: Record<string, unknown> | null; hasVendorAccount?: boolean; regionCode?: string }>> => {
     return apiClient.get('/auth/me', {
-      signal: AbortSignal.timeout(8_000),
+      signal: AbortSignal.timeout(24_000),
       skipRetry: true,
     });
   },

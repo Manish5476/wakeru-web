@@ -45,11 +45,32 @@ export async function buildAuthSessionResponse(
   );
 
   let vendorInfo: Record<string, unknown> | null = null;
-  const vendorSession = await callWakeruUpstream('/vendor/session', {
+  const userObj = isRecord(user) ? user : {};
+  const rawRole = typeof userObj.role === 'string' ? userObj.role.toLowerCase() : '';
+  const rawRoles = Array.isArray(userObj.roles)
+    ? userObj.roles.map((r) => String(r).toLowerCase())
+    : [];
+  const expectsVendorContext =
+    userObj.activeMode === 'vendor' ||
+    rawRole === 'business' ||
+    rawRole === 'vendor' ||
+    rawRole === 'admin' ||
+    rawRole === 'superadmin' ||
+    rawRoles.some((r) => r === 'vendor' || r === 'business' || r === 'admin' || r === 'superadmin');
+
+  const vsPromise = callWakeruUpstream('/vendor/session', {
     method: 'GET',
     accessToken,
     regionCode,
+    timeoutMs: 2_500,
   }).catch(() => null);
+
+  const vendorSession = expectsVendorContext
+    ? await vsPromise
+    : await Promise.race([
+        vsPromise,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 250)),
+      ]);
 
   const sessionData = getUpstreamPayload(vendorSession?.data);
   if (typeof sessionData.token === 'string') {
