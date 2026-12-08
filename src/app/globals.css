@@ -702,11 +702,10 @@ dialog::backdrop {
 
 /* Global Decorative Background Pattern System (Geometric Orbit) */
 :root {
-  --pattern-mint-light: oklch(76% 0.11 168);
-  --pattern-aqua-light: oklch(80% 0.085 196);
-  --pattern-mint-dark: oklch(68% 0.095 184);
-  --pattern-aqua-dark: oklch(64% 0.085 212);
-
+  --pattern-mint-light: oklch(76% 0.11 168deg);
+  --pattern-aqua-light: oklch(80% 0.085 196deg);
+  --pattern-mint-dark: oklch(68% 0.095 184deg);
+  --pattern-aqua-dark: oklch(64% 0.085 212deg);
   --pattern-glow-primary: color-mix(in oklab, var(--pattern-mint-light) 14%, transparent);
   --pattern-glow-secondary: color-mix(in oklab, var(--pattern-aqua-light) 14%, transparent);
   --pattern-fill-core: color-mix(in oklab, var(--pattern-mint-light) 17%, transparent);
