@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { formatCurrency } from '@/lib/formatters';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { BalanceGlobeArtwork } from '@/components/dashboard/DashboardArtwork';
 import { GlassCard } from './GlassCard';
 import { AppIcon } from './AppIcon';
@@ -76,6 +77,12 @@ export function ExecutiveBalanceCard({
         />
 
         {/* Wireframe globe & flight arc artwork */}
+        <BackgroundPattern
+          variant="card"
+          placement="corner-tl"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
         <BalanceGlobeArtwork />
 
         <div className="relative z-10 flex flex-col gap-4">

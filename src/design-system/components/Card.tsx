@@ -1,6 +1,11 @@
 'use client';
 
 import React, { type CSSProperties } from 'react';
+import type {
+  PatternDensity,
+  PatternPlacement,
+  PatternSurfaceVariant,
+} from '@/components/background-patterns';
 import { GlassCard, type GlassCardPadding, type GlassCardVariant } from './GlassCard';
 
 export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'style'> {
@@ -9,6 +14,9 @@ export interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 's
   interactive?: boolean;
   pressable?: boolean;
   onPress?: () => void;
+  pattern?: PatternSurfaceVariant | boolean;
+  patternDensity?: PatternDensity;
+  patternPlacement?: PatternPlacement;
   style?: CSSProperties;
 }
 

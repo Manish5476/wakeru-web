@@ -31,6 +31,7 @@ import { getTripCoverImage } from '@/lib/tripImage';
 import { isUserTripAdmin, isUserTripEditor } from '@/lib/tripPermissions';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { TravelPlanWorkspace } from './TravelPlanWorkspace';
 import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { TripOverviewDashboard } from './TripOverviewDashboard';
@@ -305,7 +306,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
 
           <section
             aria-label={`${trip.title} trip summary`}
-            className="absolute inset-x-3 bottom-3 rounded-[24px] border p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-5"
+            className="relative isolate overflow-hidden absolute inset-x-3 bottom-3 rounded-[24px] border p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-5"
             style={{
               borderColor: 'rgba(255,255,255,0.6)',
               backgroundColor:
@@ -313,6 +314,11 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
               boxShadow: '0 12px 40px rgba(0,0,0,0.2)',
             }}
           >
+            <BackgroundPattern
+              variant="card"
+              density="subtle"
+              className="absolute inset-0 -z-10"
+            />
             <div
               aria-hidden="true"
               className="mx-auto mb-3 h-1 w-9 rounded-full"

@@ -169,7 +169,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
       </div>
 
       {/* Executive Summary Hero */}
-      <GlassCard variant="prominent" padding="lg">
+      <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge variant="info" size="sm">

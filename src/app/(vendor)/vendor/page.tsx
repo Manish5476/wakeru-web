@@ -20,6 +20,7 @@ import {
 } from '@/hooks/useLocal';
 import { formatCurrency, formatDateRange } from '@/lib/formatters';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest, Business } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -141,7 +142,7 @@ export default function VendorDashboardPage() {
   if (!hasVendor) {
     return (
       <div className="mx-auto max-w-2xl">
-        <GlassCard variant="prominent" padding="lg">
+        <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle">
           <div className="space-y-4 text-center">
             <AppIcon
               name="briefcase"
@@ -450,7 +451,7 @@ export default function VendorDashboardPage() {
       style={{ gap: 'var(--token-semantic-spacing-layout-section)' }}
     >
       <section
-        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
@@ -460,8 +461,14 @@ export default function VendorDashboardPage() {
         }}
       >
         <HeroHorizonBackdrop />
+        <BackgroundPattern
+          variant="hero"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
         <div className="relative z-10">
           <PageHeader
+            pattern={false}
             eyebrow="Partner workspace"
             title="Vendor hub"
             subtitle={

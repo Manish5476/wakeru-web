@@ -1,6 +1,7 @@
 'use client';
 
 import React, { type CSSProperties } from 'react';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { AppIcon } from './AppIcon';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -187,6 +188,7 @@ export function EmptyState({
   onSecondaryAction,
   contained = false,
   compact = false,
+  pattern = true,
   className = '',
 }: {
   icon?: string;
@@ -198,6 +200,7 @@ export function EmptyState({
   onSecondaryAction?: () => void;
   contained?: boolean;
   compact?: boolean;
+  pattern?: boolean;
   className?: string;
 }) {
   const isEmoji = icon && !/^[a-z0-9-]+$/i.test(icon);
@@ -207,13 +210,21 @@ export function EmptyState({
 
   const body = (
     <div
-      className={`flex w-full flex-col items-center justify-center text-center ${className}`}
+      className={`relative isolate flex w-full flex-col items-center justify-center overflow-hidden text-center ${className}`}
       style={{
+        borderRadius: contained ? undefined : 'var(--token-semantic-radii-card)',
         paddingBlock: compact ? 'var(--token-primitive-spacing-5)' : 'var(--token-primitive-spacing-8)',
         paddingInline: 'var(--token-semantic-spacing-card-padding)',
         gap: 'var(--token-primitive-spacing-2-5)',
       }}
     >
+      {pattern ? (
+        <BackgroundPattern
+          variant="empty"
+          density="subtle"
+          className="absolute inset-0 -z-10"
+        />
+      ) : null}
       <div
         className="inline-flex items-center justify-center rounded-full border"
         style={{

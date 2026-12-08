@@ -19,6 +19,7 @@ import { getRegionMeta, useRegionStore, type MarketplaceRegionCode } from '@/sto
 import { useWishlistStore } from '@/stores/wishlist.store';
 import type { Business } from '@/types/local.types';
 import { BalanceGlobeArtwork } from '@/components/dashboard/DashboardArtwork';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -341,7 +342,7 @@ export default function DiscoverClientPage() {
     <div className="w-full min-w-0 space-y-4 sm:space-y-5">
       {/* Atmospheric Destination Hero Banner */}
       <section
-        className="relative overflow-hidden border px-4 py-5 sm:px-6 sm:py-6"
+        className="relative isolate overflow-hidden border px-4 py-5 sm:px-6 sm:py-6"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor: 'var(--token-semantic-colors-surface-raised)',
@@ -349,6 +350,12 @@ export default function DiscoverClientPage() {
           boxShadow: 'var(--token-semantic-shadows-card)',
         }}
       >
+        <BackgroundPattern
+          variant="hero"
+          placement="corner-tl"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
         {/* Scenic destination backdrop masked smoothly to avoid colliding with copy */}
         <div
           aria-hidden="true"

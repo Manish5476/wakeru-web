@@ -9,6 +9,7 @@ import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { getUserActiveMode } from '@/lib/roleHelpers';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { showToast } from '@/stores/toast.store';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
@@ -344,8 +345,13 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div
         data-shell="admin-command-center"
         data-density="compact"
-        className="admin-command-center flex h-dvh flex-col overflow-hidden"
+        className="admin-command-center relative isolate flex h-dvh flex-col overflow-hidden"
       >
+        <BackgroundPattern
+          variant="canvas"
+          density="subtle"
+          className="pointer-events-none fixed inset-0 -z-10"
+        />
         <header
           className="sticky top-0 z-30 w-full shrink-0 px-2 pt-3 safe-pt safe-pl safe-pr sm:px-4 sm:pt-4"
           style={{

@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { authApi } from '@/api/auth';
 import { themePresets, type ThemePreset } from '@/design-system/tokens/generated';
 import {
+  DEFAULT_BACKGROUND_PATTERN,
+  normalizeBackgroundPattern,
+  type BackgroundPatternPreferences,
+} from '@/components/background-patterns/PatternConfig';
+import {
   applyLandingAccentToDom,
   DEFAULT_LANDING_ACCENT,
   isLandingAccent,
@@ -208,6 +213,13 @@ function applyThemeToDom(state: {
   writeStr(THEME_PRESET_STORAGE_KEY, effectivePreset);
 }
 
+function applyPatternToDom(pattern: BackgroundPatternPreferences): void {
+  if (typeof document === 'undefined') return;
+  const root = document.documentElement;
+  root.dataset.bgPattern = pattern.enabled ? 'on' : 'off';
+  root.dataset.bgPatternStyle = pattern.style;
+}
+
 export interface BackendAppearancePayload {
   themePreset?: ThemePreset | string;
   fontPreset?: FontPreset | string;
@@ -220,6 +232,7 @@ export interface BackendAppearancePayload {
   backgroundVideo?: string | null;
   backgroundBlur?: number;
   backgroundImagePosition?: ImagePosition;
+  backgroundPattern?: Partial<BackgroundPatternPreferences> | null;
 }
 
 export interface ThemeStore {
@@ -235,6 +248,9 @@ export interface ThemeStore {
   backgroundVideo: string | null;
   backgroundBlur: number;
   backgroundImagePosition: ImagePosition;
+  backgroundPattern: BackgroundPatternPreferences;
+  backgroundPatternLoaded: boolean;
+  backgroundPatternOwnerId: string | null;
   landingAccent: LandingAccent;
 
   setMode: (mode: ThemeMode) => void;
@@ -252,11 +268,17 @@ export interface ThemeStore {
   setBackgroundVideo: (video: string | null) => void;
   setBackgroundBlur: (blur: number) => void;
   setBackgroundImagePosition: (position: ImagePosition) => void;
+  setBackgroundPattern: (
+    pattern: BackgroundPatternPreferences,
+    options?: { sync?: boolean; userId?: string | null },
+  ) => void;
+  resetAccountPatternState: () => void;
   resetToDefaults: () => void;
   rehydrateFromStorage: () => void;
   hydrateFromBackend: (
     appearance?: BackendAppearancePayload,
     themeMode?: ThemeMode,
+    options?: { userId?: string | null },
   ) => void;
 }
 
@@ -287,6 +309,7 @@ const syncWithBackend = (state: ThemeStore) => {
           backgroundVideo: state.backgroundVideo,
           backgroundBlur: state.backgroundBlur,
           backgroundImagePosition: state.backgroundImagePosition,
+          backgroundPattern: state.backgroundPattern,
         },
       })
       .catch(() => {
@@ -364,6 +387,9 @@ function getInitialSnapshot() {
     backgroundVideo,
     backgroundBlur,
     backgroundImagePosition,
+    backgroundPattern: { ...DEFAULT_BACKGROUND_PATTERN },
+    backgroundPatternLoaded: false,
+    backgroundPatternOwnerId: null as string | null,
     landingAccent,
   };
 }
@@ -523,6 +549,35 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     syncWithBackend(get());
   },
 
+  setBackgroundPattern: (pattern, options) => {
+    const normalized = normalizeBackgroundPattern(pattern);
+    set((state) => ({
+      backgroundPattern: normalized,
+      backgroundPatternLoaded: true,
+      backgroundPatternOwnerId:
+        options && 'userId' in options
+          ? (options.userId ?? null)
+          : state.backgroundPatternOwnerId,
+    }));
+    applyPatternToDom(normalized);
+    if (options?.sync) {
+      syncWithBackend(get());
+    }
+  },
+
+  resetAccountPatternState: () => {
+    const nextPattern = { ...DEFAULT_BACKGROUND_PATTERN };
+    set({
+      backgroundPattern: nextPattern,
+      backgroundPatternLoaded: false,
+      backgroundPatternOwnerId: null,
+    });
+    if (typeof document !== 'undefined') {
+      delete document.documentElement.dataset.bgPattern;
+      delete document.documentElement.dataset.bgPatternStyle;
+    }
+  },
+
   resetToDefaults: () => {
     cancelThemePreferenceSync();
     const keys = [
@@ -566,10 +621,13 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
       backgroundBlur: 50,
       backgroundType: 'color',
       backgroundImagePosition: { x: 0, y: 0, scale: 1 },
+      backgroundPattern: { ...DEFAULT_BACKGROUND_PATTERN },
+      backgroundPatternLoaded: true,
       landingAccent: DEFAULT_LANDING_ACCENT,
     });
 
     applyLandingAccentToDom(DEFAULT_LANDING_ACCENT);
+    applyPatternToDom(DEFAULT_BACKGROUND_PATTERN);
     applyThemeToDom({
       mode: defaultMode,
       preset: defaultPreset,
@@ -582,18 +640,37 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
 
   rehydrateFromStorage: () => {
     const snap = getInitialSnapshot();
-    set(snap);
+    const current = get();
+    set({
+      ...snap,
+      backgroundPattern: current.backgroundPatternLoaded
+        ? current.backgroundPattern
+        : snap.backgroundPattern,
+      backgroundPatternLoaded: current.backgroundPatternLoaded,
+      backgroundPatternOwnerId: current.backgroundPatternOwnerId,
+    });
     applyLandingAccentToDom(snap.landingAccent);
     applyThemeToDom(snap);
   },
 
-  hydrateFromBackend: (appearance, themeMode) => {
+  hydrateFromBackend: (appearance, themeMode, options) => {
     let hasUpdates = false;
     const updates: Partial<ThemeStore> = {};
     let currentMode = get().mode;
     let currentPreset = get().preset;
     let currentFont = get().fontPreset;
     let currentCard = get().cardStyle;
+
+    if (options && 'userId' in options) {
+      updates.backgroundPatternOwnerId = options.userId ?? null;
+      const resolvedPattern = normalizeBackgroundPattern(
+        appearance?.backgroundPattern,
+      );
+      updates.backgroundPattern = resolvedPattern;
+      updates.backgroundPatternLoaded = true;
+      applyPatternToDom(resolvedPattern);
+      hasUpdates = true;
+    }
 
     if (
       themeMode &&
@@ -682,6 +759,15 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
           'backgroundImagePosition',
           JSON.stringify(appearance.backgroundImagePosition),
         );
+        hasUpdates = true;
+      }
+      if (appearance.backgroundPattern !== undefined) {
+        const normalizedPattern = normalizeBackgroundPattern(
+          appearance.backgroundPattern,
+        );
+        updates.backgroundPattern = normalizedPattern;
+        updates.backgroundPatternLoaded = true;
+        applyPatternToDom(normalizedPattern);
         hasUpdates = true;
       }
     }

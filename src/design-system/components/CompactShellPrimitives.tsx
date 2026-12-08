@@ -2,6 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { AppIcon } from './AppIcon';
 import { Badge } from './Badge';
 import { Button } from './Button';
@@ -17,6 +18,7 @@ export interface PageHeaderProps {
   actions?: React.ReactNode;
   backLabel?: string;
   onBack?: () => void;
+  pattern?: boolean;
   className?: string;
 }
 
@@ -27,12 +29,30 @@ export function PageHeader({
   actions,
   backLabel,
   onBack,
+  pattern = true,
   className = '',
 }: PageHeaderProps) {
   return (
     <header
-      className={`flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between ${className}`}
+      className={`relative isolate flex flex-col gap-2 overflow-hidden sm:flex-row sm:items-center sm:justify-between ${
+        pattern ? 'rounded-2xl border px-4 py-3.5 sm:px-5 sm:py-4' : ''
+      } ${className}`}
+      style={
+        pattern
+          ? {
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            }
+          : undefined
+      }
     >
+      {pattern ? (
+        <BackgroundPattern
+          variant="header"
+          density="subtle"
+          className="absolute inset-0 -z-10"
+        />
+      ) : null}
       <div className="min-w-0 flex-1">
         {onBack && backLabel ? (
           <button

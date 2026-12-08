@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import { BACKGROUND_IMAGE_MAP } from '@/constants/backgroundImages';
 import { themePresets } from '@/design-system/tokens/generated';
 import { LANDING_ACCENTS } from '@/features/appearance/landingAccents';
+import { BackgroundPatternSettingsSection } from '@/features/appearance/BackgroundPatternSettingsSection';
+import { BackgroundPattern } from '@/components/background-patterns';
 import type { IContrastValidationResult, ICustomThemeData } from '@/api/users';
 import {
   useApplyCustomTheme,
@@ -372,7 +374,8 @@ export function AppearanceClient() {
       </div>
 
       {/* Live Preview Banner */}
-      <GlassCard variant="prominent" padding="md">
+      <GlassCard variant="prominent" padding="md" className="relative isolate overflow-hidden">
+        <BackgroundPattern variant="hero" className="absolute inset-0 -z-10" />
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Badge variant="info" size="sm">
@@ -956,6 +959,9 @@ export function AppearanceClient() {
           </Card>
         </div>
       )}
+
+      {/* Persistent Background Patterns Section */}
+      <BackgroundPatternSettingsSection />
 
       {/* Drag & Zoom Wallpaper Reposition Modal */}
       <Modal

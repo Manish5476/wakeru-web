@@ -39,6 +39,7 @@ import {
 } from '@/design-system/components/Feedback';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
+import { PatternSurface } from '@/components/background-patterns';
 
 type FilterType = 'ALL' | 'UNREAD' | 'ACTIONABLE' | 'FINANCE' | 'TRIPS';
 
@@ -378,7 +379,15 @@ export function NotificationsClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <PatternSurface
+        variant="header"
+        density="subtle"
+        className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 sm:px-5"
+        style={{
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+        }}
+      >
         <div className="space-y-1">
           <Typography variant="h1" weight="bold" color="textPrimary">
             Notifications
@@ -446,7 +455,7 @@ export function NotificationsClient() {
             </>
           ) : null}
         </div>
-      </div>
+      </PatternSurface>
 
       <ScrollableTabs
         tabs={filterTabs}

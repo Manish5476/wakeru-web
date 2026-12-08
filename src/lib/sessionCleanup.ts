@@ -12,6 +12,7 @@ const USER_LOCAL_STORAGE_KEYS = [
 const USER_LOCAL_STORAGE_PREFIXES = [
   'wakeru_community_feed_',
   'wakeru_community_detail_',
+  'wakeru_bg_pattern_',
 ] as const;
 
 const USER_SESSION_STORAGE_KEYS = [

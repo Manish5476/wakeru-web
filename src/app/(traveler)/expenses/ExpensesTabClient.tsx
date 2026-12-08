@@ -10,6 +10,7 @@ import { getExpenseSplitPresentation } from '@/lib/money';
 import { TripExpenseTimeline } from '../trips/[id]/TripExpenseTimeline';
 import type { IExpense } from '@/types/expense.types';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -238,7 +239,7 @@ export function ExpensesTabClient() {
     <div className="space-y-5">
       {/* Atmospheric Expenses Hero Header */}
       <section
-        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
@@ -248,6 +249,11 @@ export function ExpensesTabClient() {
         }}
       >
         <HeroHorizonBackdrop />
+        <BackgroundPattern
+          variant="hero"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
 
         <div className="relative z-10 flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
           <div className="max-w-xl space-y-1">

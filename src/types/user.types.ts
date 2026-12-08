@@ -23,6 +23,10 @@ export interface IUserPreferences {
     fontColor?: string | null;
     backgroundBlur: number;
     backgroundImagePosition: { x: number; y: number; scale: number };
+    backgroundPattern?: {
+      enabled: boolean;
+      style: 'geometric-orbit';
+    };
   };
 }
 

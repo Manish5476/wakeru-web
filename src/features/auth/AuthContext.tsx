@@ -281,10 +281,14 @@ function normalizeVendor(value: unknown): VendorContextData | null {
   };
 }
 
-function syncPreferencesFromBackend() {
+function syncPreferencesFromBackend(
+  userId: string,
+  shouldApply: () => boolean,
+) {
   void usersApi
     .getPreferences()
     .then((res) => {
+      if (!shouldApply()) return;
       const payload = getPayload(res);
       const prefs = isRecord(payload.preferences) ? payload.preferences : payload;
       const appearance = isRecord(prefs.appearance) ? prefs.appearance : undefined;
@@ -294,9 +298,9 @@ function syncPreferencesFromBackend() {
         prefs.theme === 'system'
           ? (prefs.theme as ThemeMode)
           : undefined;
-      if (appearance || themeMode) {
-        useThemeStore.getState().hydrateFromBackend(appearance, themeMode);
-      }
+      useThemeStore
+        .getState()
+        .hydrateFromBackend(appearance, themeMode, { userId });
       useRegionStore.getState().syncFromPreferences({
         currency:
           typeof prefs.defaultCurrency === 'string'
@@ -352,6 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setPendingFirebaseUid(undefined);
     setPending2fa(null);
     cancelThemePreferenceSync();
+    useThemeStore.getState().resetAccountPatternState();
     useWishlistStore.getState().clearFavorites();
     clearClientSessionData();
     clearPendingRegistration();
@@ -364,6 +369,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const resolvedUser = normalizeBackendUser(payload.user, firebaseUid);
       if (lastUserIdRef.current && lastUserIdRef.current !== resolvedUser._id) {
         cancelThemePreferenceSync();
+        useThemeStore.getState().resetAccountPatternState();
         useWishlistStore.getState().clearFavorites();
         clearClientSessionData();
         void queryClient.cancelQueries();
@@ -373,6 +379,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUserState(resolvedUser);
       setVendor(normalizeVendor(payload.vendor));
       setHasVendorAccount(Boolean(payload.hasVendorAccount || payload.vendor));
+      const userThemeMode =
+        resolvedUser.preferences?.theme === 'light' ||
+        resolvedUser.preferences?.theme === 'dark' ||
+        resolvedUser.preferences?.theme === 'system'
+          ? (resolvedUser.preferences.theme as ThemeMode)
+          : undefined;
+      useThemeStore
+        .getState()
+        .hydrateFromBackend(
+          resolvedUser.preferences?.appearance,
+          userThemeMode,
+          { userId: resolvedUser._id },
+        );
       if (resolvedUser.preferences) {
         useRegionStore.getState().syncFromPreferences({
           currency: resolvedUser.preferences.defaultCurrency,
@@ -390,8 +409,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setRegionState(code);
         }
       }
+      const capturedEpoch = authEpochRef.current;
+      const capturedUserId = resolvedUser._id;
       setError(null);
-      syncPreferencesFromBackend();
+      syncPreferencesFromBackend(
+        capturedUserId,
+        () =>
+          authEpochRef.current === capturedEpoch &&
+          lastUserIdRef.current === capturedUserId,
+      );
       return resolvedUser;
     },
     [queryClient],

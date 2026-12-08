@@ -250,7 +250,7 @@ export function TravelPlanOverviewBar({
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Plan Overview Card */}
-        <GlassCard padding="md" className="space-y-3 lg:col-span-5">
+        <GlassCard padding="md" pattern="card" patternDensity="subtle" className="space-y-3 lg:col-span-5">
           <div className="flex items-start justify-between gap-2">
             <div>
               <Typography variant="subtitle" weight="bold" color="textPrimary">

@@ -170,7 +170,7 @@ export default function OverviewPage() {
       </div>
 
       {freshness && (
-        <Card className="p-4 flex flex-wrap items-center justify-between gap-3">
+        <Card pattern="section" patternDensity="subtle" className="p-4 flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-1">
             <h3 className="text-sm font-bold text-primary">Listing Freshness</h3>
             <p className="text-xs text-secondary">
@@ -194,7 +194,7 @@ export default function OverviewPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="md:col-span-1">
+        <Card pattern="card" patternDensity="subtle" className="md:col-span-1">
           <CardHeader>
             <CardTitle>Profile Strength</CardTitle>
           </CardHeader>

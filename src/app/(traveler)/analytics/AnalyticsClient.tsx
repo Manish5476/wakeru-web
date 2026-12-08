@@ -332,7 +332,13 @@ export function AnalyticsClient() {
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {metrics.map((metric) => (
-          <GlassCard key={metric.label} variant="prominent" padding="md">
+          <GlassCard
+            key={metric.label}
+            variant="prominent"
+            padding="md"
+            pattern="card"
+            patternDensity="subtle"
+          >
             <div className="flex min-w-0 items-start justify-between gap-2">
               <div className="min-w-0">
                 <Typography variant="caption" color="textSecondary">

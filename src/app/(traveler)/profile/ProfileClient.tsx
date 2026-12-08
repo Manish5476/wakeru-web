@@ -207,7 +207,7 @@ export function ProfileClient() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left Column: Hero Card, Mode Switcher, Subscription, UPI */}
         <div className="lg:col-span-5 space-y-5">
-          <GlassCard padding="lg" variant="prominent" className="space-y-5">
+          <GlassCard padding="lg" variant="prominent" pattern="hero" patternDensity="subtle" className="space-y-5">
             <div className="flex items-center gap-4">
               <Avatar
                 url={avatarUrl}

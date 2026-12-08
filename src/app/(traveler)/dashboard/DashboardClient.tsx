@@ -9,6 +9,7 @@ import {
   ExploreSkylineArtwork,
   HeroHorizonBackdrop,
 } from '@/components/dashboard/DashboardArtwork';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { JoinedTripBanner } from '@/components/dashboard/JoinedTripBanner';
 import { MoneyOverviewWidget } from '@/components/dashboard/MoneyOverviewWidget';
 import { NewUserDashboard } from '@/components/dashboard/NewUserDashboard';
@@ -202,7 +203,7 @@ export function DashboardClient() {
     <div className="space-y-5">
       {/* Atmospheric Greeting & Quick Utility Bar */}
       <section
-        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
@@ -212,6 +213,11 @@ export function DashboardClient() {
         }}
       >
         <HeroHorizonBackdrop />
+        <BackgroundPattern
+          variant="hero"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
 
         <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-xl space-y-1">
@@ -521,7 +527,7 @@ export function DashboardClient() {
             {dashboardTab === 'spending' ? (
               <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7">
-                  <GlassCard padding="md" className="h-full space-y-3">
+                  <GlassCard padding="md" pattern="card" patternDensity="subtle" className="h-full space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <Typography variant="subtitle" weight="bold" color="textPrimary">
                         Monthly Spending Trend
@@ -748,6 +754,8 @@ export function DashboardClient() {
             variant="medium"
             padding="md"
             pressable
+            pattern="hero"
+            patternDensity="subtle"
             onPress={() => router.push('/discover')}
             className="relative overflow-hidden"
             style={{

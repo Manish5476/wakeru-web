@@ -88,6 +88,8 @@ export function StatCard({
       padding={compact ? 'sm' : 'lg'}
       interactive={Boolean(onClick)}
       onClick={onClick}
+      pattern="card"
+      patternDensity="subtle"
       className={`relative group ${className}`}
     >
       <div

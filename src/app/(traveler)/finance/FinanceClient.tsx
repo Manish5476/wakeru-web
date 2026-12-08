@@ -24,6 +24,7 @@ import {
 } from '@/hooks/useFinance';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
@@ -347,7 +348,7 @@ export function FinanceClient() {
   return (
     <div className="space-y-6">
       <section
-        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
@@ -357,6 +358,11 @@ export function FinanceClient() {
         }}
       >
         <HeroHorizonBackdrop />
+        <BackgroundPattern
+          variant="hero"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
 
         <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div className="max-w-xl space-y-1">

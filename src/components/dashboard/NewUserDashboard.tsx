@@ -43,7 +43,7 @@ export function NewUserDashboard({
 
   return (
     <div className="space-y-6">
-      <Card variant="outlined" padding="none">
+      <Card variant="outlined" padding="none" pattern="hero" patternDensity="subtle">
         <div className="grid md:grid-cols-[minmax(0,1.25fr)_minmax(18rem,0.9fr)]">
           <div className="flex flex-col justify-center gap-4 p-5 sm:p-7 lg:p-8">
             <div className="flex flex-wrap items-center justify-between gap-3">

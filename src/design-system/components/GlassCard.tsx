@@ -1,6 +1,12 @@
 'use client';
 
 import React, { type CSSProperties, type KeyboardEvent } from 'react';
+import {
+  BackgroundPattern,
+  type PatternDensity,
+  type PatternPlacement,
+  type PatternSurfaceVariant,
+} from '@/components/background-patterns';
 import { useThemeStore } from '@/stores/theme.store';
 
 export type GlassCardVariant =
@@ -22,8 +28,11 @@ export interface GlassCardProps extends Omit<React.HTMLAttributes<HTMLDivElement
   solid?: boolean;
   softMode?: boolean;
   onPress?: () => void;
+  pattern?: PatternSurfaceVariant | boolean;
+  patternDensity?: PatternDensity;
+  patternPlacement?: PatternPlacement;
   style?: CSSProperties;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 const PADDING_MAP: Record<GlassCardPadding, string> = {
@@ -46,11 +55,16 @@ export function GlassCard({
   children,
   onClick,
   onPress,
+  pattern = false,
+  patternDensity = 'subtle',
+  patternPlacement,
   style,
   ...rest
 }: GlassCardProps) {
   const storeCardStyle = useThemeStore((s) => s.cardStyle);
   const isInteractive = Boolean(interactive || pressable || onClick || onPress);
+  const resolvedPatternVariant: PatternSurfaceVariant | null =
+    pattern === true ? 'card' : pattern || null;
 
   const resolveSurfaceClass = (): string => {
     if (solid || variant === 'solid') {
@@ -114,7 +128,7 @@ export function GlassCard({
       tabIndex={onClick || onPress ? 0 : rest.tabIndex}
       onClick={onClick || onPress ? handleClick : undefined}
       onKeyDown={onClick || onPress ? handleKeyDown : rest.onKeyDown}
-      className={`overflow-hidden ${resolveSurfaceClass()} ${interactiveClasses} ${className}`}
+      className={`relative isolate overflow-hidden ${resolveSurfaceClass()} ${interactiveClasses} ${className}`}
       style={{
         borderRadius: 'var(--token-semantic-radii-card)',
         padding: resolvedPadding,
@@ -124,6 +138,14 @@ export function GlassCard({
       }}
       {...rest}
     >
+      {resolvedPatternVariant ? (
+        <BackgroundPattern
+          variant={resolvedPatternVariant}
+          density={patternDensity}
+          placement={patternPlacement}
+          className="absolute inset-0 -z-10"
+        />
+      ) : null}
       {children}
     </div>
   );

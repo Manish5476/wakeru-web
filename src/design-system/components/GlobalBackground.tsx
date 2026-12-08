@@ -4,6 +4,7 @@ import React, { useMemo, useSyncExternalStore, type CSSProperties } from 'react'
 import Image from 'next/image';
 import { BACKGROUND_IMAGE_MAP } from '@/constants/backgroundImages';
 import { useThemeStore } from '@/stores/theme.store';
+import { BackgroundPattern } from '@/components/background-patterns';
 
 const emptySubscribe = () => () => {};
 
@@ -155,6 +156,20 @@ export function GlobalBackground({
           }}
         />
       )}
+
+      {!disableWallpaper ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-0"
+          style={{ zIndex: 'var(--token-primitive-z-index-base)' }}
+        >
+          <BackgroundPattern
+            variant="canvas"
+            density={resolvedImageUri || resolvedVideoUri ? 'subtle' : 'balanced'}
+            className="h-full w-full"
+          />
+        </div>
+      ) : null}
 
       <div
         className="relative flex min-h-dvh flex-col w-full min-w-0"

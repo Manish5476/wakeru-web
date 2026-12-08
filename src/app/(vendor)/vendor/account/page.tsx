@@ -49,6 +49,7 @@ export default function VendorAccountPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-4">
       <PageHeader
+        pattern
         eyebrow="Settings"
         title="Partner Account"
         subtitle="Manage partner portal links, region settings, and workspace mode."
@@ -73,7 +74,7 @@ export default function VendorAccountPage() {
         }
       />
 
-      <Card variant="outlined" padding="md">
+      <Card variant="outlined" padding="md" pattern="card" patternDensity="subtle">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>

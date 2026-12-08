@@ -75,7 +75,10 @@ export const usersApi = {
   },
 
   updatePreferences: async (
-    data: Partial<IUserPreferences> & Record<string, unknown>,
+    data: Omit<Partial<IUserPreferences>, 'appearance' | 'notifications'> & {
+      appearance?: Partial<NonNullable<IUserPreferences['appearance']>>;
+      notifications?: Partial<IUserPreferences['notifications']>;
+    } & Record<string, unknown>,
   ): Promise<ApiResponse<{ user: IUser }>> => {
     return apiClient.put('/users/preferences', data);
   },

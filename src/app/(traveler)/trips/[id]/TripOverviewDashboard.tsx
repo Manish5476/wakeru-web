@@ -10,6 +10,7 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { SimpleBarChart, SimpleDonut } from '@/components/charts/Charts';
+import { BackgroundPattern } from '@/components/background-patterns';
 
 type OverviewTab = 'budget' | 'categories' | 'activity';
 type DateRange = 'all' | 'recent';
@@ -238,7 +239,7 @@ export function TripOverviewDashboard({
 
   return (
     <section
-      className="overflow-hidden rounded-[28px] border"
+      className="relative isolate overflow-hidden rounded-[28px] border"
       style={{
         borderColor: 'var(--token-semantic-colors-border-subtle)',
         backgroundColor: 'var(--token-semantic-colors-surface-overlay)',
@@ -246,6 +247,11 @@ export function TripOverviewDashboard({
       }}
       aria-label="Trip spending overview"
     >
+      <BackgroundPattern
+        variant="section"
+        density="subtle"
+        className="absolute inset-0 -z-10"
+      />
       <div className="chip-scroll-strip flex-nowrap justify-start gap-2 border-b px-4 py-3.5 sm:px-7">
         <ScrollableTabs<OverviewTab>
           tabs={[

@@ -226,6 +226,7 @@ export default function AdminDashboardPage() {
   return (
     <div className="w-full min-w-0 space-y-5">
       <PageHeader
+        pattern
         eyebrow="Command Center"
         title="Admin Dashboard"
         subtitle="Real-time partner moderation, listing compliance, audit traces, and regional rollout controls."

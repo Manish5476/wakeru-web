@@ -699,3 +699,104 @@ dialog::backdrop {
     padding-block-end: var(--token-primitive-spacing-8);
   }
 }
+
+/* Global Decorative Background Pattern System (Geometric Orbit) */
+:root {
+  --pattern-mint-light: oklch(76% 0.11 168);
+  --pattern-aqua-light: oklch(80% 0.085 196);
+  --pattern-mint-dark: oklch(68% 0.095 184);
+  --pattern-aqua-dark: oklch(64% 0.085 212);
+
+  --pattern-glow-primary: color-mix(in oklab, var(--pattern-mint-light) 14%, transparent);
+  --pattern-glow-secondary: color-mix(in oklab, var(--pattern-aqua-light) 14%, transparent);
+  --pattern-fill-core: color-mix(in oklab, var(--pattern-mint-light) 17%, transparent);
+  --pattern-fill-mid: color-mix(in oklab, var(--pattern-mint-light) 10%, transparent);
+  --pattern-fill-outer: color-mix(in oklab, var(--pattern-aqua-light) 7%, transparent);
+  --pattern-stroke-solid: color-mix(in oklab, var(--pattern-mint-light) 44%, var(--pattern-aqua-light) 22%);
+  --pattern-stroke-dashed: color-mix(in oklab, var(--pattern-mint-light) 38%, transparent);
+  --pattern-stroke-hairline: color-mix(in oklab, var(--pattern-aqua-light) 28%, transparent);
+  --pattern-dot-primary: color-mix(in oklab, var(--pattern-mint-light) 48%, transparent);
+  --pattern-dot-secondary: color-mix(in oklab, var(--pattern-aqua-light) 42%, transparent);
+  --pattern-grid-dot: color-mix(in oklab, var(--pattern-mint-light) 18%, transparent);
+}
+
+[data-theme="dark"],
+[data-theme="midnight"],
+[data-theme="monochrome"],
+[data-theme="gold"],
+[data-theme="obsidian"],
+[data-theme="emerald"],
+[data-theme="amethyst"],
+[data-theme="titanium"] {
+  --pattern-glow-primary: color-mix(in oklab, var(--pattern-mint-dark) 8%, transparent);
+  --pattern-glow-secondary: color-mix(in oklab, var(--pattern-aqua-dark) 9%, transparent);
+  --pattern-fill-core: color-mix(in oklab, var(--pattern-mint-dark) 10%, transparent);
+  --pattern-fill-mid: color-mix(in oklab, var(--pattern-mint-dark) 6%, transparent);
+  --pattern-fill-outer: color-mix(in oklab, var(--pattern-aqua-dark) 4%, transparent);
+  --pattern-stroke-solid: color-mix(in oklab, var(--pattern-mint-dark) 26%, var(--pattern-aqua-dark) 14%);
+  --pattern-stroke-dashed: color-mix(in oklab, var(--pattern-aqua-dark) 24%, transparent);
+  --pattern-stroke-hairline: color-mix(in oklab, var(--pattern-aqua-dark) 18%, transparent);
+  --pattern-dot-primary: color-mix(in oklab, var(--pattern-mint-dark) 36%, transparent);
+  --pattern-dot-secondary: color-mix(in oklab, var(--pattern-aqua-dark) 30%, transparent);
+  --pattern-grid-dot: color-mix(in oklab, var(--pattern-aqua-dark) 14%, transparent);
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --pattern-glow-primary: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 14%, transparent),
+      color-mix(in oklab, var(--pattern-mint-dark) 8%, transparent)
+    );
+    --pattern-glow-secondary: light-dark(
+      color-mix(in oklab, var(--pattern-aqua-light) 14%, transparent),
+      color-mix(in oklab, var(--pattern-aqua-dark) 9%, transparent)
+    );
+    --pattern-fill-core: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 17%, transparent),
+      color-mix(in oklab, var(--pattern-mint-dark) 10%, transparent)
+    );
+    --pattern-fill-mid: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 10%, transparent),
+      color-mix(in oklab, var(--pattern-mint-dark) 6%, transparent)
+    );
+    --pattern-fill-outer: light-dark(
+      color-mix(in oklab, var(--pattern-aqua-light) 7%, transparent),
+      color-mix(in oklab, var(--pattern-aqua-dark) 4%, transparent)
+    );
+    --pattern-stroke-solid: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 44%, var(--pattern-aqua-light) 22%),
+      color-mix(in oklab, var(--pattern-mint-dark) 26%, var(--pattern-aqua-dark) 14%)
+    );
+    --pattern-stroke-dashed: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 38%, transparent),
+      color-mix(in oklab, var(--pattern-aqua-dark) 24%, transparent)
+    );
+    --pattern-stroke-hairline: light-dark(
+      color-mix(in oklab, var(--pattern-aqua-light) 28%, transparent),
+      color-mix(in oklab, var(--pattern-aqua-dark) 18%, transparent)
+    );
+    --pattern-dot-primary: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 48%, transparent),
+      color-mix(in oklab, var(--pattern-mint-dark) 36%, transparent)
+    );
+    --pattern-dot-secondary: light-dark(
+      color-mix(in oklab, var(--pattern-aqua-light) 42%, transparent),
+      color-mix(in oklab, var(--pattern-aqua-dark) 30%, transparent)
+    );
+    --pattern-grid-dot: light-dark(
+      color-mix(in oklab, var(--pattern-mint-light) 18%, transparent),
+      color-mix(in oklab, var(--pattern-aqua-dark) 14%, transparent)
+    );
+  }
+}
+
+.wakeru-pattern-grid {
+  background-image: radial-gradient(var(--pattern-grid-dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+@media (forced-colors: active) {
+  .wakeru-pattern-layer {
+    display: none;
+  }
+}

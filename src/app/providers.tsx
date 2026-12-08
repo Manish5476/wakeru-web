@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/features/auth/AuthContext';
 import { ThemeProvider } from '@/features/appearance/ThemeProvider';
+import { BackgroundPatternProvider } from '@/components/background-patterns';
 import { PwaInstallButton, ServiceWorkerRegister } from '@/components/pwa/PwaSupport';
 import { AppDialogHost } from '@/design-system/components/AppDialogHost';
 import { AppErrorBoundary } from '@/design-system/components/AppErrorBoundary';
@@ -34,12 +35,14 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <AppErrorBoundary>
-            <ServiceWorkerRegister />
-            {children}
-            <AppDialogHost />
-            <ToastHost />
-          </AppErrorBoundary>
+          <BackgroundPatternProvider>
+            <AppErrorBoundary>
+              <ServiceWorkerRegister />
+              {children}
+              <AppDialogHost />
+              <ToastHost />
+            </AppErrorBoundary>
+          </BackgroundPatternProvider>
         </AuthProvider>
       </QueryClientProvider>
     </ThemeProvider>
