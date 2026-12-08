@@ -39,7 +39,7 @@ export function Testimonials() {
   return (
     <section id="stories" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="Postcards from real trips"
           title={[<>Travelers do the math.</>, <>We just made it disappear.</>]}
@@ -107,7 +107,7 @@ const FEATURES: { icon: React.ReactNode; title: string; copy: string }[] = [
 export function FeatureGrid() {
   return (
     <section id="all-features" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
           kicker="The full toolkit"
@@ -138,7 +138,7 @@ export function Pricing() {
   return (
     <section id="pricing" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-60" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           center
           kicker="Pricing"
@@ -166,7 +166,7 @@ export function Pricing() {
                   </li>
                 ))}
               </ul>
-              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full border border-ink/10 hover:border-ink/10 hover:bg-paper px-6 py-3.5 font-bold text-[0.92rem] transition-all duration-300 hover:-translate-y-0.5">
+              <a href="/dashboard" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full border border-ink/10 hover:border-ink/10 hover:bg-paper px-6 py-3.5 font-bold text-[0.92rem] transition-all duration-300 hover:-translate-y-0.5">
                 Start for free <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
               </a>
             </div>
@@ -193,7 +193,7 @@ export function Pricing() {
                   </li>
                 ))}
               </ul>
-              <a href="#get-started" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
+              <a href="/dashboard" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
                 Get Explorer <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
               </a>
             </div>
@@ -299,7 +299,7 @@ export function FinalCta() {
         </Reveal>
         <Reveal delay={320}>
           <div className="mt-9 flex flex-wrap justify-center gap-4">
-            <a href="#top" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-paper text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
+            <a href="/dashboard" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-paper text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
               Create Your First Trip
               <IconArrow size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />
             </a>

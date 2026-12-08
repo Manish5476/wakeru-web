@@ -23,7 +23,7 @@ export function Problem() {
         <circle cx="390" cy="50" r="6" fill="currentColor" />
       </svg>
 
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
           kicker="Sound familiar?"
@@ -299,7 +299,7 @@ export function ValueModules() {
   return (
     <section id="features" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="The whole journey, covered"
           title={[<>Everything your trip needs.</>, <><span className="text-coral">In one place.</span></>]}

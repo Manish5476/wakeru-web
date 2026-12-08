@@ -7,17 +7,25 @@ export const locationApi = {
   getLocationInfo: (
     lat: number,
     lng: number,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.get('/location/reverse-geocode', { params: { lat, lng } }),
+    apiClient.get('/location/reverse-geocode', {
+      params: { lat, lng },
+      ...(signal ? { signal } : {}),
+    }),
 
   searchLocations: async (
     query: string,
+    signal?: AbortSignal,
   ): Promise<ApiResponse<LocationSearchItem[]>> => {
     const res = await apiClient.get<
       ApiResponse<
         LocationSearchItem[] | { results?: LocationSearchItem[]; items?: LocationSearchItem[] }
       >
-    >('/location/search', { params: { q: query } });
+    >('/location/search', {
+      params: { q: query },
+      ...(signal ? { signal } : {}),
+    });
     return {
       ...res,
       data: normalizeLocationResults(res.data),

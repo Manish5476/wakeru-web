@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUnreadCount } from '@/hooks/useNotifications';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Button } from '@/design-system/components/Button';
 import { GlobalBackground } from '@/design-system/components/GlobalBackground';
 import { AppSidebar } from '@/design-system/components/AppSidebar';
 import { GlobalHeader } from '@/design-system/components/GlobalHeader';
@@ -12,7 +14,7 @@ import { CustomBottomTabBar } from '@/design-system/components/CustomBottomTabBa
 function TravelerShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { isAuthenticated, isInitialized, refreshUser } = useAuth();
+  const { isAuthenticated, isInitialized, loading, error, refreshUser } = useAuth();
   const { data: unreadCount = 0 } = useUnreadCount();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
@@ -21,14 +23,14 @@ function TravelerShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (isPublicJoinRoute) return;
-    if (isInitialized && !isAuthenticated) {
+    if (isInitialized && !loading && !error && !isAuthenticated) {
       const nextParam =
         pathname && pathname !== '/dashboard'
           ? `?next=${encodeURIComponent(pathname)}`
           : '';
       router.replace(`/login${nextParam}`);
     }
-  }, [isInitialized, isAuthenticated, isPublicJoinRoute, pathname, router]);
+  }, [isInitialized, isAuthenticated, loading, error, isPublicJoinRoute, pathname, router]);
 
   useEffect(() => {
     if (isPublicJoinRoute || typeof window === 'undefined') return;
@@ -41,14 +43,85 @@ function TravelerShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('pageshow', handlePageShow);
   }, [isPublicJoinRoute, refreshUser]);
 
+  if (!isPublicJoinRoute && isInitialized && !loading && !isAuthenticated && error) {
+    return (
+      <GlobalBackground>
+        <div className="flex min-h-dvh items-center justify-center p-6">
+          <section
+            role="alert"
+            className="w-full max-w-md rounded-3xl border p-8 text-center shadow-xl backdrop-blur-xl"
+            style={{
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              color: 'var(--token-semantic-colors-text-primary)',
+            }}
+          >
+            <div
+              className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-feedback-warning-background)',
+                color: 'var(--token-semantic-colors-feedback-warning)',
+              }}
+            >
+              <AppIcon name="circle-alert" size={26} />
+            </div>
+            <h1 className="text-xl font-bold">We couldn&apos;t verify your session</h1>
+            <p
+              className="mt-2 text-sm leading-relaxed"
+              style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+            >
+              Check your connection and try again. Your dashboard will open once we confirm your account.
+            </p>
+            <Button
+              className="mt-6"
+              variant="primary"
+              loading={loading}
+              onClick={() => void refreshUser()}
+              leftIcon={<AppIcon name="refresh-cw" size={16} />}
+            >
+              Try again
+            </Button>
+          </section>
+        </div>
+      </GlobalBackground>
+    );
+  }
+
   if (!isPublicJoinRoute && (!isInitialized || !isAuthenticated)) {
     return (
       <GlobalBackground>
-        <div
-          className="min-h-dvh flex items-center justify-center p-6 text-sm font-medium"
-          style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
-        >
-          Verifying session...
+        <div className="flex min-h-dvh items-center justify-center p-6">
+          <section
+            role="status"
+            aria-live="polite"
+            className="w-full max-w-md rounded-3xl border p-8 text-center shadow-xl backdrop-blur-xl"
+            style={{
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              color: 'var(--token-semantic-colors-text-primary)',
+            }}
+          >
+            <div
+              className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-2xl"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                color: 'var(--token-semantic-colors-interaction-primary-default)',
+              }}
+            >
+              <span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            </div>
+            <p className="text-lg font-bold">Preparing your dashboard</p>
+            <p
+              className="mt-2 text-sm"
+              style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+            >
+              Checking your session and loading your travel space.
+            </p>
+            <div className="mt-6 space-y-2.5" aria-hidden="true">
+              <div className="mx-auto h-2 w-3/4 animate-pulse rounded-full bg-current opacity-10" />
+              <div className="mx-auto h-2 w-1/2 animate-pulse rounded-full bg-current opacity-10" />
+            </div>
+          </section>
         </div>
       </GlobalBackground>
     );

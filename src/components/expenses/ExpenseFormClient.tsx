@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
+import { locationApi, type LocationSearchItem } from '@/api/location';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
   useCreateExpense,
@@ -38,6 +40,15 @@ interface TripStopItem {
 }
 
 type EditableExpense = IExpense & { tags?: string[] };
+
+function getLocationLabel(location: LocationSearchItem): string {
+  return (
+    location.displayName ||
+    location.name ||
+    [location.city, location.state, location.country].filter(Boolean).join(', ') ||
+    'Selected place'
+  );
+}
 
 export interface ExpenseFormClientProps {
   mode: 'add' | 'edit';
@@ -183,6 +194,7 @@ function ExpenseFormInner({
 }: InnerFormProps) {
   const router = useRouter();
   const { user } = useAuth();
+  const prefersReducedMotion = useReducedMotion();
 
   const { mutate: createExpense, isPending: isCreating } = useCreateExpense();
   const { mutate: updateExpense, isPending: isUpdating } = useUpdateExpense();
@@ -265,9 +277,14 @@ function ExpenseFormInner({
       expenseToEdit?.location?.latitude !== undefined ||
       expenseToEdit?.location?.longitude !== undefined,
   );
+  const [isLocating, setIsLocating] = useState(false);
   const [locationName, setLocationName] = useState<string>(
     () => expenseToEdit?.location?.name ?? '',
   );
+  const [locationSuggestions, setLocationSuggestions] = useState<LocationSearchItem[]>([]);
+  const [isSearchingLocations, setIsSearchingLocations] = useState(false);
+  const [locationSearchError, setLocationSearchError] = useState(false);
+  const [hasSearchedLocations, setHasSearchedLocations] = useState(false);
 
   const [splitMethod, setSplitMethod] = useState<SplitMethod>(() =>
     normalizeSplitMethod(expenseToEdit?.splitMethod),
@@ -317,6 +334,62 @@ function ExpenseFormInner({
     });
     return map;
   });
+
+  useEffect(() => {
+    const query = locationName.trim();
+    if (
+      query.length < 3 ||
+      latitude.trim().length > 0 ||
+      longitude.trim().length > 0
+    ) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let requestTimeoutId: number | undefined;
+    const timeoutId = window.setTimeout(() => {
+      setIsSearchingLocations(true);
+      setLocationSearchError(false);
+      requestTimeoutId = window.setTimeout(() => {
+        setIsSearchingLocations(false);
+        setLocationSearchError(true);
+        setHasSearchedLocations(true);
+        controller.abort();
+      }, 6_000);
+      void locationApi
+        .searchLocations(query, controller.signal)
+        .then((response) => {
+          if (controller.signal.aborted) return;
+          setLocationSuggestions(
+            (response.data || []).filter(
+              (location) =>
+                Number.isFinite(location.lat) && Number.isFinite(location.lng),
+            ),
+          );
+          setHasSearchedLocations(true);
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          setLocationSuggestions([]);
+          setLocationSearchError(true);
+          setHasSearchedLocations(true);
+        })
+        .finally(() => {
+          if (requestTimeoutId !== undefined) {
+            window.clearTimeout(requestTimeoutId);
+          }
+          if (!controller.signal.aborted) setIsSearchingLocations(false);
+        });
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (requestTimeoutId !== undefined) {
+        window.clearTimeout(requestTimeoutId);
+      }
+      controller.abort();
+    };
+  }, [locationName, latitude, longitude]);
 
   const selectedStop = stops.find((s) => s._id === stopId) || stops[0];
   const currency = selectedStop?.currency || trip?.baseCurrency || 'INR';
@@ -444,6 +517,78 @@ function ExpenseFormInner({
       setTags((prev) => [...prev, cleaned]);
     }
     setTagDraft('');
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) {
+      showToast.warning(
+        'Location Unavailable',
+        'Your browser does not support current location.',
+      );
+      return;
+    }
+
+    setIsLocating(true);
+    setLocationSuggestions([]);
+    setIsSearchingLocations(false);
+    setLocationSearchError(false);
+    setHasSearchedLocations(false);
+    navigator.geolocation.getCurrentPosition(
+      async ({ coords }) => {
+        const { latitude: lat, longitude: lng } = coords;
+        setLatitude(String(lat));
+        setLongitude(String(lng));
+        setShowCoordinates(true);
+
+        try {
+          const response = await locationApi.getLocationInfo(lat, lng);
+          const nestedData = response.data?.data;
+          const locationDetails =
+            nestedData && typeof nestedData === 'object' && !Array.isArray(nestedData)
+              ? (nestedData as Record<string, unknown>)
+              : response.data;
+          const resolvedName = [
+            locationDetails?.displayName,
+            locationDetails?.name,
+            locationDetails?.city,
+            locationDetails?.address,
+          ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
+
+          if (resolvedName) setLocationName(resolvedName);
+          if (response.success) {
+            showToast.success(
+              'Location Added',
+              resolvedName
+                ? 'Your place and coordinates are ready.'
+                : 'Your coordinates are ready.',
+            );
+          } else {
+            showToast.warning(
+              'Coordinates Added',
+              'Your coordinates are ready, but we could not resolve a place name.',
+            );
+          }
+        } catch {
+          showToast.warning(
+            'Coordinates Added',
+            'Your coordinates are ready, but we could not resolve a place name.',
+          );
+        } finally {
+          setIsLocating(false);
+        }
+      },
+      (error) => {
+        setIsLocating(false);
+        const message =
+          error.code === error.PERMISSION_DENIED
+            ? 'Allow location access in your browser to use this feature.'
+            : error.code === error.POSITION_UNAVAILABLE
+              ? 'Your device could not determine its current location.'
+              : 'Finding your location took too long. Please try again.';
+        showToast.warning('Could Not Get Location', message);
+      },
+      { enableHighAccuracy: true, maximumAge: 60_000, timeout: 10_000 },
+    );
   };
 
   const handleToggleEqualMember = (userId: string) => {
@@ -667,9 +812,16 @@ function ExpenseFormInner({
         )}
       </header>
 
-      {/* Stepper */}
-      <Card variant="outlined" padding="md">
-        <div className="flex items-center gap-2 sm:gap-3">
+      <Card variant="outlined" padding="sm">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <Typography variant="caption" weight="semibold" color="textSecondary">
+            STEP {currentStep + 1} OF {STEP_LABELS.length}
+          </Typography>
+          <Typography variant="caption" weight="bold" color="textPrimary">
+            {STEP_LABELS[currentStep]}
+          </Typography>
+        </div>
+        <div className="flex items-center gap-2 sm:gap-3" aria-label="Expense progress">
           {STEP_LABELS.map((label, idx) => {
             const isActive = idx === currentStep;
             const isDone = idx < currentStep;
@@ -679,12 +831,14 @@ function ExpenseFormInner({
                   type="button"
                   disabled={idx > currentStep}
                   aria-current={isActive ? 'step' : undefined}
+                  aria-label={`${label}${isDone ? ', completed' : isActive ? ', current step' : ''}`}
                   onClick={() => {
                     if (idx < currentStep) setCurrentStep(idx);
                   }}
                   className="flex min-w-0 shrink-0 items-center gap-2 text-left disabled:cursor-default"
                 >
-                  <span
+                  <motion.span
+                    layout
                     className="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold"
                     style={{
                       backgroundColor: isDone
@@ -697,26 +851,32 @@ function ExpenseFormInner({
                           ? 'var(--token-semantic-colors-accent-on)'
                           : 'var(--token-semantic-colors-text-secondary)',
                     }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
                   >
                     {isDone ? <AppIcon name="check" size={14} /> : idx + 1}
-                  </span>
+                  </motion.span>
                   <Typography
                     variant="caption"
                     weight={isActive ? 'bold' : 'medium'}
                     color={isActive ? 'textPrimary' : 'textSecondary'}
+                    className="hidden sm:block"
                   >
                     {label}
                   </Typography>
                 </button>
                 {idx < STEP_LABELS.length - 1 && (
                   <div
-                    className="h-px min-w-2 flex-1"
-                    style={{
-                      backgroundColor: isDone
-                        ? 'var(--token-semantic-colors-positive)'
-                        : 'var(--token-semantic-colors-border-light)',
-                    }}
-                  />
+                    className="relative h-1 min-w-2 flex-1 overflow-hidden rounded-full"
+                    style={{ backgroundColor: 'var(--token-semantic-colors-border-light)' }}
+                  >
+                    <motion.div
+                      className="absolute inset-y-0 left-0 rounded-full"
+                      style={{ backgroundColor: 'var(--token-semantic-colors-positive)' }}
+                      initial={false}
+                      animate={{ width: isDone ? '100%' : '0%' }}
+                      transition={{ duration: prefersReducedMotion ? 0 : 0.24 }}
+                    />
+                  </div>
                 )}
               </React.Fragment>
             );
@@ -724,11 +884,18 @@ function ExpenseFormInner({
         </div>
       </Card>
 
-      {/* Step 1: Details */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={currentStep}
+          initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.2, ease: 'easeOut' }}
+        >
       {currentStep === 0 && (
-        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(17rem,0.78fr)_minmax(0,1.6fr)]">
+        <div className="space-y-3">
           {/* Trip Selector Banner */}
-          <aside className="space-y-4">
+          <aside className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Card variant="outlined" padding="md">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
@@ -764,7 +931,7 @@ function ExpenseFormInner({
               </div>
             </Card>
 
-            <GlassCard variant="prominent" padding="lg">
+            <GlassCard variant="prominent" padding="sm">
               <div className="space-y-3 text-center">
                 <div className="flex items-center justify-center gap-2">
                   <AppIcon
@@ -818,7 +985,7 @@ function ExpenseFormInner({
             </Card>
           </aside>
 
-          <Card variant="outlined" padding="md" className="min-w-0 space-y-5">
+          <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
             <div>
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Expense details
@@ -942,12 +1109,132 @@ function ExpenseFormInner({
                 value={dateStr}
                 onChangeText={setDateStr}
               />
-              <Input
-                label="Location Name (Optional)"
-                placeholder="e.g. Old Quarter, Hanoi"
-                value={locationName}
-                onChangeText={setLocationName}
-              />
+              <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-end gap-2">
+                <Input
+                  label="Location Name (Optional)"
+                  placeholder="e.g. Old Quarter, Hanoi"
+                  value={locationName}
+                  onChangeText={(value) => {
+                    setLocationName(value);
+                    setLatitude('');
+                    setLongitude('');
+                    setLocationSuggestions([]);
+                    setIsSearchingLocations(false);
+                    setLocationSearchError(false);
+                    setHasSearchedLocations(false);
+                  }}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  title="Use current location"
+                  aria-label="Use current location"
+                  loading={isLocating}
+                  onClick={handleUseCurrentLocation}
+                  leftIcon={<AppIcon name="map-pin" size={15} />}
+                  className="shrink-0"
+                >
+                  Use GPS
+                </Button>
+                {(locationSuggestions.length > 0 ||
+                  isSearchingLocations ||
+                  locationSearchError ||
+                  hasSearchedLocations) && (
+                  <div
+                    role="group"
+                    aria-label="Location suggestions"
+                    className="absolute inset-x-0 top-full z-30 mt-1 overflow-hidden rounded-xl border shadow-lg"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-border)',
+                      backgroundColor: 'var(--token-semantic-colors-surface)',
+                    }}
+                  >
+                    {isSearchingLocations && (
+                      <p
+                        className="px-3 py-2 text-xs"
+                        style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                      >
+                        Searching places…
+                      </p>
+                    )}
+                    {locationSuggestions.map((location, index) => {
+                      const locationLabel = getLocationLabel(location);
+                      const placeDetails = [
+                        location.city,
+                        location.state,
+                        location.country,
+                      ]
+                        .filter(Boolean)
+                        .join(', ');
+
+                      return (
+                        <button
+                          key={`${locationLabel}-${location.lat}-${location.lng}-${index}`}
+                          type="button"
+                          onClick={() => {
+                            setLocationName(locationLabel);
+                            setLatitude(String(location.lat));
+                            setLongitude(String(location.lng));
+                            setShowCoordinates(true);
+                            setLocationSuggestions([]);
+                            setLocationSearchError(false);
+                            setHasSearchedLocations(false);
+                          }}
+                          className="flex w-full items-start gap-2 border-b px-3 py-2.5 text-left text-sm last:border-b-0 hover:bg-black/5"
+                          style={{
+                            borderColor: 'var(--token-semantic-colors-border-light)',
+                            color: 'var(--token-semantic-colors-text-primary)',
+                          }}
+                        >
+                          <AppIcon
+                            name="map-pin"
+                            size={15}
+                            color="var(--token-semantic-colors-accent)"
+                          />
+                          <span className="min-w-0">
+                            <span className="block truncate font-medium">
+                              {locationLabel}
+                            </span>
+                            {placeDetails && placeDetails !== locationLabel && (
+                              <span
+                                className="block truncate text-xs"
+                                style={{
+                                  color: 'var(--token-semantic-colors-text-secondary)',
+                                }}
+                              >
+                                {placeDetails}
+                              </span>
+                            )}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {locationSearchError && (
+                      <p
+                        role="status"
+                        className="px-3 py-2 text-xs"
+                        style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                      >
+                        Place search is unavailable. You can still use GPS or enter coordinates.
+                      </p>
+                    )}
+                    {hasSearchedLocations &&
+                      !isSearchingLocations &&
+                      !locationSearchError &&
+                      locationSuggestions.length === 0 && (
+                        <p
+                          role="status"
+                          className="px-3 py-2 text-xs"
+                          style={{
+                            color: 'var(--token-semantic-colors-text-secondary)',
+                          }}
+                        >
+                          No matching places found.
+                        </p>
+                      )}
+                  </div>
+                )}
+              </div>
             </div>
 
             <details
@@ -963,7 +1250,7 @@ function ExpenseFormInner({
                 className="cursor-pointer text-sm font-semibold"
                 style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
               >
-                Add precise map coordinates
+                Precise map coordinates
               </summary>
               <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Input
@@ -972,7 +1259,13 @@ function ExpenseFormInner({
                   step="any"
                   placeholder="e.g. 21.0285"
                   value={latitude}
-                  onChangeText={setLatitude}
+                  onChangeText={(value) => {
+                    setLatitude(value);
+                    setLocationSuggestions([]);
+                    setIsSearchingLocations(false);
+                    setLocationSearchError(false);
+                    setHasSearchedLocations(false);
+                  }}
                 />
                 <Input
                   label="Longitude (Optional)"
@@ -980,7 +1273,13 @@ function ExpenseFormInner({
                   step="any"
                   placeholder="e.g. 105.8542"
                   value={longitude}
-                  onChangeText={setLongitude}
+                  onChangeText={(value) => {
+                    setLongitude(value);
+                    setLocationSuggestions([]);
+                    setIsSearchingLocations(false);
+                    setLocationSearchError(false);
+                    setHasSearchedLocations(false);
+                  }}
                 />
               </div>
             </details>
@@ -1451,6 +1750,8 @@ function ExpenseFormInner({
           </Card>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       {/* Footer Actions */}
       <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">

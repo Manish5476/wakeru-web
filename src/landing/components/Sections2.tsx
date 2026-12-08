@@ -88,7 +88,7 @@ export function Planner() {
   return (
     <section id="planner" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-10 items-start">
           <div className="lg:sticky lg:top-24">
             <SectionHead
@@ -219,7 +219,7 @@ export function Splitter() {
   return (
     <section id="split" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="Expense splitting"
           title={[<>Stop calculating.</>, <><span className="text-coral">Start enjoying.</span></>]}
@@ -437,7 +437,7 @@ export function Timeline() {
 
   return (
     <section id="timeline" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-[0.85fr_1.15fr] gap-10">
           <div className="lg:sticky lg:top-24 self-start">
             <SectionHead

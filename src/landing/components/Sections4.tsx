@@ -28,7 +28,7 @@ export function MapSection() {
 
   return (
     <section id="explore" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
           kicker="Map & travel"
@@ -179,7 +179,7 @@ export function Friends() {
   return (
     <section id="friends" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-70" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="Friends & crew"
           title={[<>Trips are better</>, <>with <span className="text-coral">your people.</span></>]}
@@ -280,7 +280,7 @@ export function Reminders() {
   return (
     <section id="reminders" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 dots-light opacity-50" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <div className="grid lg:grid-cols-2 gap-14 items-center">
           <div>
             <SectionHead
