@@ -263,3 +263,31 @@ test('Zero residual mock arrays or demo bypasses remain in core wakeru-web clien
     }
   }
 });
+
+test('proxyToWakeru maps upstream TimeoutError to 504 UPSTREAM_TIMEOUT and GET /auth/me bounds /vendor/session', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => {
+    const err = new Error('The operation was aborted due to timeout');
+    err.name = 'TimeoutError';
+    throw err;
+  }) as typeof fetch;
+
+  try {
+    const req = new Request('https://wakeru.test/api/v1/trips', {
+      headers: { cookie: 'wakeru_access_token=tok_1' },
+    });
+    const res = await proxyToWakeru(req);
+    assert.strictEqual(res.status, 504);
+    const body = (await res.json()) as { error?: { code?: string } };
+    assert.strictEqual(body.error?.code, 'UPSTREAM_TIMEOUT');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+
+  const meRouteSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/api/v1/auth/me/route.ts'),
+    'utf-8',
+  );
+  assert.ok(meRouteSrc.includes('Promise.race('), 'BFF /auth/me should not block travelers on slow /vendor/session');
+  assert.ok(meRouteSrc.includes('timeoutMs:'), 'BFF /auth/me should enforce upstream timeouts');
+});

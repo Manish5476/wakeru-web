@@ -474,7 +474,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void initAuth(() => !cancelled);
+    void Promise.resolve().then(() => initAuth(() => !cancelled));
     return () => {
       cancelled = true;
     };
