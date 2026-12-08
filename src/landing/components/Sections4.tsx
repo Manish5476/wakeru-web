@@ -48,36 +48,36 @@ export function MapSection() {
                     <stop offset="1" stopColor="#0d2440" />
                   </linearGradient>
                   <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#f3e7cd" />
-                    <stop offset="1" stopColor="#e7d5b0" />
+                    <stop offset="0" stopColor="#ffffff" />
+                    <stop offset="1" stopColor="#f1f5f9" />
                   </linearGradient>
                 </defs>
                 <rect width="500" height="560" fill="url(#sea)" />
                 {/* lat/long */}
                 {[110, 220, 330, 440].map((y) => (
-                  <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#f5edde" strokeOpacity="0.05" />
+                  <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#ffffff" strokeOpacity="0.06" />
                 ))}
                 {[100, 200, 300, 400].map((x) => (
-                  <line key={x} x1={x} y1="0" x2={x} y2="560" stroke="#f5edde" strokeOpacity="0.05" />
+                  <line key={x} x1={x} y1="0" x2={x} y2="560" stroke="#ffffff" strokeOpacity="0.06" />
                 ))}
                 {/* land */}
                 <path
                   d="M250 40 C 330 60, 420 90, 440 170 C 465 260, 470 330, 440 400 C 415 465, 420 510, 380 545 L 500 560 L 500 0 L 300 0 C 260 10, 240 25, 250 40 Z"
                   fill="url(#land)"
-                  stroke="#caa96f"
+                  stroke="#94a3b8"
                   strokeWidth="2"
                 />
                 <path
                   d="M250 40 C 330 60, 420 90, 440 170 C 465 260, 470 330, 440 400 C 415 465, 420 510, 380 545"
                   fill="none"
-                  stroke="#fcf8ee"
-                  strokeOpacity="0.5"
-                  strokeWidth="5"
+                  stroke="#ffffff"
+                  strokeOpacity="0.8"
+                  strokeWidth="4"
                   strokeLinecap="round"
                 />
                 {/* topo contours */}
-                <path d="M330 120 C 380 150, 400 220, 390 290 C 380 360, 400 420, 380 480" fill="none" stroke="#b08d52" strokeOpacity="0.35" strokeDasharray="1 7" strokeLinecap="round" />
-                <path d="M370 90 C 430 140, 450 230, 440 310 C 430 380, 450 440, 430 500" fill="none" stroke="#b08d52" strokeOpacity="0.25" strokeDasharray="1 7" strokeLinecap="round" />
+                <path d="M330 120 C 380 150, 400 220, 390 290 C 380 360, 400 420, 380 480" fill="none" stroke="#94a3b8" strokeOpacity="0.35" strokeDasharray="1 7" strokeLinecap="round" />
+                <path d="M370 90 C 430 140, 450 230, 440 310 C 430 380, 450 440, 430 500" fill="none" stroke="#94a3b8" strokeOpacity="0.25" strokeDasharray="1 7" strokeLinecap="round" />
                 {/* waves */}
                 {[
                   [70, 120], [110, 260], [60, 400], [140, 480], [90, 60], [170, 340],
@@ -206,7 +206,7 @@ export function Friends() {
                     <span className="flex-1">
                       <span className="block font-semibold text-[0.95rem]">{n}</span>
                       <span className="block text-[0.72rem] font-mono text-ink/65 uppercase tracking-wider">
-                        {i === 0 ? "Trip admin · 8 trips" : i === 1 ? "6 shared trips" : i === 2 ? "4 shared trips" : i === 3 ? "9 shared trips" : "New to the crew"}
+                        {i === 0 ? "Trip organizer · Host" : i === 1 ? "Editor · Expenses" : i === 2 ? "Member · Split active" : i === 3 ? "Member · Split active" : "Invited · Joining"}
                       </span>
                     </span>
                     <Dot className={i < 4 ? "bg-sea" : "bg-sun"} />
@@ -344,7 +344,7 @@ export function Reminders() {
                   <span className="grid place-items-center h-11 w-11 rounded-xl bg-sun/15 text-[1.2rem]">🏨</span>
                   <div>
                     <p className="font-bold text-[0.98rem]">Hotel balance {inr(9000)} due in 2 days</p>
-                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink/45 mt-0.5 flex items-center gap-1.5"><IconCalendar size={12} /> Booking #ZH-8841 · split 4 ways</p>
+                    <p className="font-mono text-[10.5px] uppercase tracking-wider text-ink/45 mt-0.5 flex items-center gap-1.5"><IconCalendar size={12} /> Stay balance · split 4 ways</p>
                   </div>
                 </div>
               </div>

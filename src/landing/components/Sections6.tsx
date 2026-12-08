@@ -107,7 +107,7 @@ export function HowItWorks() {
 
         <Reveal delay={300}>
           <p className="mt-12 text-center font-mono text-[11px] uppercase tracking-[0.22em] text-ink/65 flex items-center justify-center gap-2.5">
-            <IconPlane size={14} className="text-coral" /> Average time from idea to fully planned group trip: 4 minutes
+            <IconPlane size={14} className="text-coral" /> Built so your crew goes from itinerary to clean settlement without spreadsheets
           </p>
         </Reveal>
       </div>
@@ -311,7 +311,7 @@ export function Security() {
                   <IconShield size={14} className="text-ink" /> No ads, no data selling
                 </span>
                 <span className="inline-flex items-center gap-2 rounded-full border border-ink/10 bg-paper px-4 py-2 font-mono text-[11px] uppercase tracking-wider text-ink/65">
-                  <IconLock size={14} className="text-ink" /> 33 secured endpoints
+                  <IconLock size={14} className="text-ink" /> HttpOnly cookie sessions
                 </span>
               </div>
             </Reveal>

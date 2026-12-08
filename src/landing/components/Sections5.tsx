@@ -1,7 +1,7 @@
 'use client';
 import { useState } from "react";
 import Image from "next/image";
-import { SectionHead, Reveal, CountUp, inr, Avatar, MaskLines, BtnLink } from "../lib/ui";
+import { SectionHead, Reveal, inr, MaskLines, BtnLink } from "../lib/ui";
 import { IconArrow, IconTrophy, IconSpark, IconMedal, IconPin, IconCompass } from "../lib/icons";
 import { IMG } from "../lib/images";
 
@@ -28,30 +28,30 @@ export function Insights() {
           {/* callout + stats */}
           <div className="space-y-4">
             <Reveal>
-              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden">
+              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden border border-slate-200">
                 <span className="absolute -right-8 -top-8 text-[7rem] leading-none opacity-10 rotate-12">🍜</span>
-                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink">Smart comparison vs. last trip</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Sample insights comparison</p>
                 <p className="mt-3 font-display font-bold text-[clamp(1.4rem,2.6vw,1.9rem)] leading-snug text-ink">
-                  You spent <span className="text-coral"><CountUp to={14420} prefix="₹" /></span> more on food than your last trip.
+                  Track category shifts across <span className="text-coral">stays, dining &amp; transport.</span>
                 </p>
-                <p className="mt-2 text-[0.9rem] text-ink/65">Mostly beach shacks. Worth it — 4.9★ average dinner rating from your crew.</p>
+                <p className="mt-2 text-[0.9rem] text-ink/65">TripSplit turns raw trip receipts into clear category comparisons and daily burn trends.</p>
               </div>
             </Reveal>
             <div className="grid sm:grid-cols-2 gap-4">
               {[
-                { k: "Average trip expense", v: <CountUp to={12840} prefix="₹" />, note: "across your last 6 trips", icon: "💸" },
-                { k: "Most expensive category", v: "Accommodation", note: "42% of total spend", icon: "🏨" },
-                { k: "Favorite destination", v: "Goa", note: "3 trips and counting", icon: "🌴" },
-                { k: "Most active month", v: "December", note: "₹48,200 across 2 trips", icon: "🎄" },
+                { k: "Average trip spend", v: "Per-trip burn rate", note: "Computed from logged items", icon: "💸" },
+                { k: "Top spend category", v: "Accommodation share", note: "Dynamic category breakdown", icon: "🏨" },
+                { k: "Destination history", v: "Cities & Stops", note: "Grouped across your trips", icon: "🌴" },
+                { k: "Seasonal peaks", v: "Monthly Trend", note: "Interactive spend chart", icon: "📊" },
               ].map((s, i) => (
                 <Reveal key={s.k} delay={i * 110}>
-                  <div className="h-full rounded-2xl bg-paper border border-ink/10 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/50">
+                  <div className="h-full rounded-2xl bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/50">
                     <div className="flex items-center justify-between">
-                      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/45">{s.k}</p>
+                      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/50">{s.k}</p>
                       <span className="text-lg">{s.icon}</span>
                     </div>
-                    <p className="mt-2 font-display font-bold text-[1.55rem] tracking-tight">{s.v}</p>
-                    <p className="text-[0.78rem] text-ink/55 mt-1">{s.note}</p>
+                    <p className="mt-2 font-display font-bold text-[1.25rem] tracking-tight text-ink">{s.v}</p>
+                    <p className="text-[0.78rem] text-ink/60 mt-1">{s.note}</p>
                   </div>
                 </Reveal>
               ))}
@@ -87,7 +87,7 @@ export function Insights() {
                 ))}
               </div>
               <p className="mt-4 rounded-xl bg-coral/8 border border-coral/25 px-4 py-3 text-[0.85rem] text-ink/75">
-                <strong className="text-coral">December spike:</strong> Goa Getaway + a spontaneous Manali weekend. No regrets recorded.
+                <strong className="text-coral">Sample chart:</strong> Monthly spend trends update automatically as your crew logs shared expenses.
               </p>
             </div>
           </Reveal>
@@ -164,11 +164,11 @@ export function Achievements() {
               })}
               {/* teaser tile */}
               <Reveal delay={480}>
-                <div className="rounded-[1.3rem] border border-dashed border-ink/10 p-5 grid place-items-center text-center min-h-[180px]">
+                <div className="rounded-[1.3rem] border border-dashed border-slate-300 p-5 grid place-items-center text-center min-h-[180px] bg-white">
                   <div>
-                    <IconTrophy size={26} className="mx-auto text-ink/65" />
-                    <p className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">+ 19 more achievements</p>
-                    <p className="text-[0.78rem] text-ink/65 mt-1">hidden in the wild</p>
+                    <IconTrophy size={26} className="mx-auto text-coral" />
+                    <p className="mt-2.5 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/70">Crew milestones</p>
+                    <p className="text-[0.78rem] text-ink/60 mt-1">Unlocked from real trips &amp; settlements</p>
                   </div>
                 </div>
               </Reveal>
@@ -177,31 +177,30 @@ export function Achievements() {
 
           {/* leaderboard */}
           <Reveal delay={200}>
-            <div className="rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-7">
+            <div className="rounded-[1.5rem] border border-slate-200 bg-paper p-6 sm:p-7">
               <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[1.2rem] text-ink">Trip leaderboard</h3>
-                <span className="font-mono text-[10px] uppercase tracking-wider text-ink/65">2026 season</span>
+                <h3 className="font-display font-bold text-[1.2rem] text-ink">How leaderboard scores work</h3>
+                <span className="font-mono text-[10px] uppercase tracking-wider text-ink/55">Sample preview</span>
               </div>
               <ul className="mt-6 space-y-3">
                 {[
-                  { name: "Nehal", pts: 2840, trips: 7, tone: "#FFB350" },
-                  { name: "Rahul", pts: 2615, trips: 6, tone: "#C9D4E0" },
-                  { name: "Sarah", pts: 2210, trips: 6, tone: "#D08A5A" },
-                  { name: "Arjun", pts: 1980, trips: 5, tone: "#31486a" },
+                  { name: "Trip Organizer", rule: "Planning stops & budgets", metric: "Completion", tone: "#087f70" },
+                  { name: "On-Time Settler", rule: "Clearing balances promptly", metric: "Reliability", tone: "#2563eb" },
+                  { name: "Budget Keeper", rule: "Staying within trip target", metric: "Discipline", tone: "#059669" },
+                  { name: "Memory Builder", rule: "Sharing route photos & notes", metric: "Participation", tone: "#64748b" },
                 ].map((p, i) => (
-                  <li key={p.name} className="anim-pop flex items-center gap-3.5 rounded-xl bg-paper border border-ink/10 px-4 py-3 transition-all duration-300 hover:border-ink/10 hover:translate-x-1" style={{ animationDelay: `${i * 120}ms` }}>
-                    <IconMedal size={26} tone={p.tone} />
-                    <Avatar name={p.name} size={34} />
+                  <li key={p.name} className="anim-pop flex items-center gap-3.5 rounded-xl bg-cream border border-slate-200 px-4 py-3 transition-all duration-300 hover:translate-x-1" style={{ animationDelay: `${i * 120}ms` }}>
+                    <IconMedal size={24} tone={p.tone} />
                     <span className="flex-1">
-                      <span className="block font-semibold text-[0.95rem]">{p.name}</span>
-                      <span className="block font-mono text-[10px] uppercase tracking-wider text-ink/65">{p.trips} trips · {i === 0 ? "on a streak 🔥" : "climbing"}</span>
+                      <span className="block font-semibold text-[0.95rem] text-ink">{p.name}</span>
+                      <span className="block font-mono text-[10px] uppercase tracking-wider text-ink/60">{p.rule}</span>
                     </span>
-                    <span className="font-display font-bold tabular-nums text-ink">{p.pts.toLocaleString("en-IN")} pts</span>
+                    <span className="rounded-full bg-white border border-slate-200 px-2.5 py-1 font-mono text-[10px] font-semibold text-ink/75">{p.metric}</span>
                   </li>
                 ))}
               </ul>
               <p className="mt-5 text-[0.8rem] text-ink/65 leading-relaxed">
-                Points come from trips completed, budgets honored, settlements made on time — and photos shared. Yes, really.
+                Rankings reflect real completed trips, on-time settlements, and budget accuracy inside your crew.
               </p>
             </div>
           </Reveal>
@@ -232,15 +231,15 @@ export function Story() {
 
         <Reveal delay={150}>
           <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-3">
-            <p className="font-display font-bold text-[2.2rem] tracking-tight flex items-center gap-3">
-              <IconPin size={26} className="text-coral" /> Goa
+            <p className="font-display font-bold text-[1.9rem] tracking-tight flex items-center gap-3">
+              <IconPin size={24} className="text-coral" /> Sample Story Recap
             </p>
             {[
-              ["5", "Days"], ["4", "Friends"], ["₹48,620", "Spent"], ["27", "Expenses"], ["12", "Places"],
+              ["Route", "Stops & Timeline"], ["Ledger", "Final Splits"], ["Photos", "Shared Reel"], ["Status", "Zero Balances"],
             ].map(([v, k]) => (
-              <p key={k} className="flex items-baseline gap-2">
-                <span className="font-display font-bold text-[1.45rem] tabular-nums text-coral">{v}</span>
-                <span className="font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink/50">{k}</span>
+              <p key={v} className="flex items-baseline gap-2">
+                <span className="font-display font-bold text-[1.1rem] text-coral">{v}</span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink/55">{k}</span>
               </p>
             ))}
           </div>
@@ -282,24 +281,19 @@ export function Story() {
 }
 
 /* ================= YEAR IN REVIEW ================= */
-const YEAR_STATS: { v: number; prefix?: string; label: string; icon: string }[] = [
-  { v: 7, label: "Trips", icon: "🧳" },
-  { v: 14, label: "Cities", icon: "🏙️" },
-  { v: 38, label: "Friends", icon: "🤝" },
-  { v: 184620, prefix: "₹", label: "Spent", icon: "💸" },
-  { v: 92, label: "Expenses", icon: "🧾" },
-  { v: 12, label: "Achievements", icon: "🏆" },
-  { v: 3, label: "New countries", icon: "🌍" },
+const YEAR_DIMENSIONS: { title: string; subtitle: string; icon: string }[] = [
+  { title: "Trips Taken", subtitle: "Planned & completed", icon: "🧳" },
+  { title: "Stops Visited", subtitle: "Cities & routes", icon: "🏙️" },
+  { title: "Travel Crew", subtitle: "Shared journeys", icon: "🤝" },
+  { title: "Group Spend", subtitle: "Category totals", icon: "💸" },
+  { title: "Receipts Logged", subtitle: "Verified records", icon: "🧾" },
+  { title: "Milestones", subtitle: "Earned badges", icon: "🏆" },
+  { title: "Settlements", subtitle: "Closed cleanly", icon: "✅" },
 ];
 
 export function YearReview() {
   return (
-    <section id="year" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
-      {/* starfield dots */}
-      <div className="absolute inset-0 dots-light opacity-60" aria-hidden />
-      <div className="absolute top-10 left-1/4 h-64 w-64 rounded-full bg-coral/10 blur-3xl" aria-hidden />
-      <div className="absolute bottom-10 right-1/5 h-72 w-72 rounded-full bg-sun/8 blur-3xl" aria-hidden />
-
+    <section id="year" className="relative bg-paper text-ink border-t border-slate-200 overflow-hidden">
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16 text-center">
         <Reveal>
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
@@ -308,32 +302,24 @@ export function YearReview() {
         </Reveal>
         <MaskLines
           as="h2"
-          className="font-display font-bold tracking-tight text-ink mt-5 text-[clamp(2.4rem,6vw,4.4rem)] leading-[1.02]"
-          lines={[<>See the year you traveled.</>]}
+          className="font-display font-bold tracking-tight text-ink mt-5 text-[clamp(2.2rem,5.4vw,4rem)] leading-[1.04]"
+          lines={[<>See every dimension of the year you traveled.</>]}
         />
 
-        <Reveal delay={150}>
-          <p className="mt-6 inline-block font-display font-bold text-[clamp(3.4rem,9vw,6.5rem)] tracking-tight text-ink leading-none">
-            2026<span className="text-coral">.</span>
-          </p>
-        </Reveal>
-
-        <div className="mt-12 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 max-w-6xl mx-auto">
-          {YEAR_STATS.map((s, i) => (
-            <Reveal key={s.label} delay={i * 90}>
-              <div className="group h-full rounded-2xl border border-ink/10 bg-paper px-4 py-6 transition-all duration-300 hover:-translate-y-1.5 hover:border-sun/50 hover:shadow-[0_18px_44px_-18px_rgb(255_179_80/0.35)]">
-                <span className="text-[1.5rem] inline-block transition-transform duration-500 group-hover:scale-125 group-hover:-rotate-6">{s.icon}</span>
-                <p className="mt-2.5 font-display font-bold text-[1.55rem] text-ink tabular-nums leading-tight">
-                  <CountUp to={s.v} prefix={s.prefix ?? ""} duration={1700} />
-                </p>
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink/65 mt-1">{s.label}</p>
+        <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 max-w-6xl mx-auto">
+          {YEAR_DIMENSIONS.map((s, i) => (
+            <Reveal key={s.title} delay={i * 75}>
+              <div className="group h-full rounded-2xl border border-slate-200 bg-cream px-4 py-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-lift">
+                <span className="text-[1.45rem] inline-block transition-transform duration-500 group-hover:scale-110">{s.icon}</span>
+                <p className="mt-2.5 font-display font-bold text-[1rem] text-ink leading-tight">{s.title}</p>
+                <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink/60 mt-1">{s.subtitle}</p>
               </div>
             </Reveal>
           ))}
         </div>
 
         <Reveal delay={300}>
-          <div className="mt-12 flex justify-center">
+          <div className="mt-10 flex justify-center">
             <BtnLink href="/dashboard" variant="primary">
               Create Your Travel Year
               <IconArrow size={16} className="transition-transform duration-300 group-hover:translate-x-1" />

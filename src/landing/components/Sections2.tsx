@@ -22,9 +22,9 @@ const TRIPS: Trip[] = [
       {
         label: "Day 01", city: "London", emoji: "🇬🇧",
         stops: [
-          { icon: "🏨", title: "Hotel — The Zetter", detail: "Check-in 3:00 PM · Booking #ZH-8841" },
-          { icon: "🍽️", title: "Dinner — Borough Market", detail: "Reserved 8:00 PM · table for 6" },
-          { icon: "📍", title: "Big Ben & Westminster", detail: "Golden hour walk · free" },
+          { icon: "🏨", title: "Hotel — Central Stay", detail: "Check-in 3:00 PM · Split 6 ways" },
+          { icon: "🍽️", title: "Dinner — Borough Market", detail: "Group meal · table for 6" },
+          { icon: "📍", title: "Westminster Walk", detail: "Morning route · shared pin" },
         ],
       },
       {
@@ -114,7 +114,10 @@ export function Planner() {
             </Reveal>
             <Reveal delay={240}>
               <div className="mt-5 rounded-2xl bg-paper border border-ink/10 p-4.5 shadow-lift">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Route</p>
+                <div className="flex items-center justify-between">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Sample Route</p>
+                  <span className="rounded-full bg-cream border border-slate-200 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-ink/60">Preview</span>
+                </div>
                 <p className="mt-1 font-display font-bold text-[1.02rem] leading-snug">{t.route}</p>
                 <div className="mt-3.5 flex items-center justify-between font-mono text-[11px] text-ink/55">
                   <span className="flex items-center gap-1.5"><IconCalendar size={13} className="text-coral" /> Budget {t.budget}</span>
@@ -231,8 +234,8 @@ export function Splitter() {
           <Reveal>
             <div className="h-full rounded-[1.4rem] border border-ink/10 bg-paper p-5 sm:p-6">
               <div className="flex items-center justify-between">
-                <h3 className="font-display font-bold text-[1.2rem] text-ink">🍜 Dinner · Beach Shack</h3>
-                <span className="stamp text-ink text-[9px] px-2.5 py-1.5 uppercase">Editable</span>
+                <h3 className="font-display font-bold text-[1.2rem] text-ink">🍜 Sample Group Dinner</h3>
+                <span className="rounded-full bg-cream border border-slate-200 text-ink font-mono text-[9px] px-2.5 py-1 uppercase font-semibold">Interactive Demo</span>
               </div>
 
               {/* amount */}

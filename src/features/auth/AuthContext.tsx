@@ -360,6 +360,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       teardownLocalSession();
       setLoading(false);
       setIsInitialized(true);
+      void authApi.logout().catch(() => {});
     });
   }, [teardownLocalSession]);
 

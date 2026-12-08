@@ -66,8 +66,11 @@ export function RoleGuard({
 
   useEffect(() => {
     if (isInitialized && !loading && !user) {
-      const nextParam = pathname ? `?next=${encodeURIComponent(pathname)}` : '';
-      router.replace(`/login${nextParam}`);
+      const params = new URLSearchParams({ force: '1' });
+      if (pathname) {
+        params.set('next', pathname);
+      }
+      router.replace(`/login?${params.toString()}`);
     }
   }, [isInitialized, loading, user, pathname, router]);
 

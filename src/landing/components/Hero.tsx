@@ -130,12 +130,12 @@ export default function Hero() {
     .join(" ");
 
   return (
-    <section id="top" className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-cream text-ink noise">
-      {/* Destination photography stays soft behind the light editorial layout. */}
+    <section id="top" className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-white text-ink">
+      {/* Subtle bright white backdrop with soft directional fade over destination photo */}
       <div ref={bgRef} className="pointer-events-none absolute -inset-y-10 inset-x-0 overflow-hidden will-change-transform">
-        <Image src="/image.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-cream/96 via-cream/85 to-cream/60 lg:from-cream/94 lg:via-cream/55 lg:to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-b from-cream/25 via-transparent to-cream/25" />
+        <Image src="/image.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover opacity-35" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/92 to-white/75 lg:from-white lg:via-white/86 lg:to-white/50" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-transparent to-white" />
       </div>
 
       {/* main above-the-fold container */}
@@ -190,7 +190,7 @@ export default function Hero() {
               <div className="mt-6 flex flex-wrap items-center gap-3.5">
                 <a
                   href="/dashboard"
-                  className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 text-[0.92rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_14px_38px_-10px_var(--landing-primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
+                  className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 text-[0.92rem] font-bold text-white transition-all duration-300 hover:-translate-y-0.5 shadow-[0_14px_38px_-10px_var(--landing-primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
                 >
                   Create Your Trip
                   <IconArrow size={16} className="transition-transform duration-300 group-hover:translate-x-1" />

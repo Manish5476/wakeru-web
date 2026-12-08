@@ -14,7 +14,7 @@ import { AIReceipt, WhatsAppSettlement, ExpeditionSchedule, MultiCurrency, Disco
 
 export default function LandingPage() {
   return (
-    <div className="landing-page w-full min-w-0 max-w-none m-0 font-body bg-cream text-ink selection:bg-coral selection:text-ink min-h-screen">
+    <div className="landing-page w-full min-w-0 max-w-none m-0 font-body bg-white text-ink selection:bg-coral selection:text-white min-h-screen">
       <Nav />
       <main className="w-full min-w-0">
         <Hero />

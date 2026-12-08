@@ -1,12 +1,5 @@
 export const LANDING_ACCENTS = [
   {
-    key: 'brown',
-    label: 'Warm Brown',
-    primary: '#946244',
-    hover: '#754b34',
-    foreground: '#fffaf3',
-  },
-  {
     key: 'teal',
     label: 'Fresh Teal',
     primary: '#087f70',
@@ -14,31 +7,38 @@ export const LANDING_ACCENTS = [
     foreground: '#ffffff',
   },
   {
+    key: 'emerald',
+    label: 'Emerald Green',
+    primary: '#059669',
+    hover: '#047857',
+    foreground: '#ffffff',
+  },
+  {
     key: 'blue',
     label: 'Ocean Blue',
-    primary: '#4966c5',
-    hover: '#3851a3',
+    primary: '#2563eb',
+    hover: '#1d4ed8',
     foreground: '#ffffff',
   },
   {
     key: 'rose',
-    label: 'Warm Rose',
-    primary: '#bf4d70',
-    hover: '#a23d5d',
+    label: 'Coral Rose',
+    primary: '#e11d48',
+    hover: '#be123c',
     foreground: '#ffffff',
   },
   {
     key: 'violet',
-    label: 'Soft Violet',
-    primary: '#7556b5',
-    hover: '#5e4497',
+    label: 'Crisp Violet',
+    primary: '#7c3aed',
+    hover: '#6d28d9',
     foreground: '#ffffff',
   },
 ] as const;
 
 export type LandingAccent = (typeof LANDING_ACCENTS)[number]['key'];
 
-export const DEFAULT_LANDING_ACCENT: LandingAccent = 'brown';
+export const DEFAULT_LANDING_ACCENT: LandingAccent = 'teal';
 
 export function isLandingAccent(value: unknown): value is LandingAccent {
   return (
@@ -50,7 +50,8 @@ export function isLandingAccent(value: unknown): value is LandingAccent {
 export function applyLandingAccentToDom(accent: LandingAccent): void {
   if (typeof document === 'undefined') return;
 
-  const selected = LANDING_ACCENTS.find((option) => option.key === accent);
+  const selected =
+    LANDING_ACCENTS.find((option) => option.key === accent) ?? LANDING_ACCENTS[0];
   if (!selected) return;
 
   const root = document.documentElement;

@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  if (result.status === 401) {
+  if (result.status === 401 || result.status === 403) {
     for (const cookie of clearAllSessionCookieHeaders()) {
       headers.append('Set-Cookie', cookie);
     }

@@ -175,8 +175,8 @@ export function Finance() {
 
               {tab === "activity" && (
                 <div className="anim-pop">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65 mb-4">Transactions · {range.toLowerCase()}</p>
-                  <ul className="divide-y divide-cream/8">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65 mb-4">Sample transactions · {range.toLowerCase()}</p>
+                  <ul className="divide-y divide-slate-200">
                     {(range === "All trip" ? ACTIVITY : ACTIVITY.slice(0, 2)).map((a, i) => (
                       <li key={a.title + range} className="anim-pop flex items-center gap-4 py-3.5" style={{ animationDelay: `${i * 80}ms` }}>
                         <span className="grid place-items-center h-11 w-11 rounded-xl bg-paper text-[1.2rem]">{a.icon}</span>
@@ -231,8 +231,8 @@ export function Settlement() {
             <div className="h-full rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden">
               <div className="absolute -top-20 -left-20 h-56 w-56 rounded-full bg-coral/15 blur-3xl" aria-hidden />
               <h3 className="font-display font-bold text-[1.35rem] text-ink flex items-center gap-2.5">
-                Final trip balance
-                <span className="stamp text-ink text-[9px] px-2.5 py-1.5 uppercase">Verified</span>
+                Sample trip balance
+                <span className="rounded-full bg-cream border border-slate-200 text-ink font-mono text-[9px] px-2.5 py-1 uppercase font-semibold">Net Zero</span>
               </h3>
               <ul className="mt-6 space-y-3.5">
                 {[

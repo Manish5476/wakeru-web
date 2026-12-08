@@ -179,10 +179,25 @@ body {
 
 .landing-page {
   overflow-x: clip;
+  background-color: #fff;
+  color: #0f172a;
+  color-scheme: light;
 
-  --landing-primary: var(--landing-accent-primary, var(--token-semantic-colors-interaction-primary-default));
-  --landing-primary-hover: var(--landing-accent-hover, var(--token-semantic-colors-interaction-primary-hover));
-  --landing-primary-shadow: color-mix(in srgb, var(--landing-primary) 55%, transparent);
+  --token-primitive-colors-cream: #f8fafc;
+  --token-primitive-colors-cream-2: #f1f5f9;
+  --token-primitive-colors-paper: #fff;
+  --token-primitive-colors-ink: #0f172a;
+  --token-primitive-colors-ink-2: #1e293b;
+  --token-primitive-colors-ink-3: #334155;
+  --color-cream: #f8fafc;
+  --color-cream2: #f1f5f9;
+  --color-paper: #fff;
+  --color-ink: #0f172a;
+  --color-ink2: #1e293b;
+  --color-ink3: #334155;
+  --landing-primary: var(--landing-accent-primary, #087f70);
+  --landing-primary-hover: var(--landing-accent-hover, #066758);
+  --landing-primary-shadow: color-mix(in srgb, var(--landing-primary) 26%, transparent);
   --color-coral: var(--landing-primary);
   --color-coral2: var(--landing-primary-hover);
 }
@@ -196,7 +211,7 @@ body {
 
 .landing-page .bg-coral,
 .landing-page .bg-coral2 {
-  color: var(--landing-accent-foreground, var(--token-semantic-colors-interaction-on-primary));
+  color: var(--landing-accent-foreground, #fff);
 }
 
 .landing-page :where(a, button, [role="button"]):focus-visible {

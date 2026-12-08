@@ -374,7 +374,7 @@ export function AppearanceClient() {
                       <Typography variant="bodySm" weight="semibold" color="textPrimary">
                         {accent.label}
                       </Typography>
-                      {accent.key === 'brown' && (
+                      {accent.key === 'teal' && (
                         <Typography variant="caption" color="textSecondary">
                           Default
                         </Typography>

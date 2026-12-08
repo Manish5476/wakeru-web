@@ -42,8 +42,8 @@ export default function Nav() {
         <nav
           className={`pointer-events-auto mx-auto flex items-center justify-between gap-4 rounded-full border px-4 sm:px-8 transition-all duration-500 ${
             scrolled
-              ? "max-w-6xl h-[60px] bg-cream/95 backdrop-blur-xl border-ink/10 shadow-[0_16px_44px_-18px_rgb(16_27_43/0.3)]"
-              : "max-w-7xl h-[64px] bg-cream/80 backdrop-blur-lg border-ink/10 shadow-[0_12px_36px_-18px_rgb(16_27_43/0.25)]"
+              ? "max-w-6xl h-[60px] bg-white/95 backdrop-blur-xl border-slate-200/90 shadow-[0_14px_38px_-16px_rgb(15_23_42/0.14)]"
+              : "max-w-7xl h-[64px] bg-white/90 backdrop-blur-lg border-slate-200/80 shadow-[0_10px_30px_-16px_rgb(15_23_42/0.1)]"
           }`}
           aria-label="Main"
         >

@@ -1,7 +1,7 @@
 'use client';
 import { useState } from "react";
 import Image from "next/image";
-import { SectionHead, Reveal, MaskLines, Avatar, inr } from "../lib/ui";
+import { SectionHead, Reveal, MaskLines } from "../lib/ui";
 import {
   IconArrow, IconCheck, IconRoute, IconReceipt, IconSplit, IconWallet, IconChart, IconUsers,
   IconCamera, IconMap, IconCompass, IconBell, IconTrophy, IconMedal, IconPin, IconSpark,
@@ -10,64 +10,56 @@ import {
 } from "../lib/icons";
 import { IMG } from "../lib/images";
 
-/* ================= TESTIMONIALS ================= */
-const QUOTES = [
+/* ================= CREW USE CASES ================= */
+const CREW_SCENARIOS = [
   {
-    q: "Nine friends. Seven days. Dozens of expenses. TripSplit kept everything organized without turning the trip into accounting.",
-    name: "Aarav",
-    trip: "Manali · 9 travelers",
-    stamp: "MANALI",
-    rot: "-2.2deg",
+    tag: "FRIENDS & WEEKEND TRIPS",
+    title: "Shared costs without end-of-trip guesswork",
+    copy: "Keep accommodation, shared rides, meals, and tickets in one live ledger so everyone sees who owes what at any moment.",
+    meta: "2 to 12 travelers · Instant splits",
+    icon: "🧳",
   },
   {
-    q: "The best thing is that everyone knows exactly where they stand. No awkward money talks on the last night.",
-    name: "Sarah",
-    trip: "Goa Getaway · 4 travelers",
-    stamp: "GOA",
-    rot: "1.6deg",
+    tag: "MULTI-CITY CREWS",
+    title: "Itineraries, stops & multi-currency math in sync",
+    copy: "Plan multi-stop routes alongside budgets and currency conversions instead of switching between notes, maps, and spreadsheets.",
+    meta: "Multi-currency · Stop-by-stop view",
+    icon: "🗺️",
   },
   {
-    q: "It feels less like an expense app and more like having a travel assistant that happens to be great at math.",
-    name: "Daniel",
-    trip: "Vietnam · 6 travelers",
-    stamp: "HANOI",
-    rot: "-1.2deg",
+    tag: "STAYS & LOCAL HOSTS",
+    title: "Direct discovery, inquiries & digital stay info",
+    copy: "Travelers explore local venues and compare options, while verified hosts manage listings, bookings, and leads in one portal.",
+    meta: "Traveler + Host workspaces",
+    icon: "🏨",
   },
 ];
 
 export function Testimonials() {
   return (
-    <section id="stories" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
-      <div className="absolute inset-0 topo" aria-hidden />
+    <section id="stories" className="relative bg-cream text-ink border-t border-slate-200 overflow-hidden">
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
-          kicker="Postcards from real trips"
-          title={[<>Travelers do the math.</>, <>We just made it disappear.</>]}
+          kicker="Built for real workflows"
+          title={[<>Travelers focus on the trip.</>, <>TripSplit handles the coordination.</>]}
         />
-        <div className="mt-16 grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
-          {QUOTES.map((t, i) => (
-            <Reveal key={t.name} delay={i * 140}>
-              <figure
-                className="group relative h-full rounded-2xl bg-paper text-ink p-6 pt-8 shadow-card transition-all duration-500 rotate-(--rot) hover:rotate-0 hover:-translate-y-2"
-                style={{ ["--rot" as string]: t.rot }}
-              >
-                {/* postage stamp */}
-                <span className="absolute right-4 top-4 grid place-items-center h-14 w-12 border-2 border-dashed border-coral/50 text-coral rotate-6 bg-cream transition-transform duration-500 group-hover:rotate-0">
-                  <IconPlane size={18} />
-                </span>
-                <span className="font-mono text-[9px] uppercase tracking-[0.24em] text-ink/40">{t.stamp} ✈ 2026</span>
-                <blockquote className="mt-4 font-display text-[1.12rem] font-medium leading-relaxed text-ink/90">
-                  “{t.q}”
-                </blockquote>
-                <figcaption className="mt-6 flex items-center gap-3 border-t border-dashed border-ink/15 pt-4">
-                  <Avatar name={t.name} size={38} />
-                  <span>
-                    <span className="block font-bold text-[0.95rem]">{t.name}</span>
-                    <span className="block font-mono text-[10px] uppercase tracking-wider text-ink/50 mt-0.5">{t.trip}</span>
-                  </span>
-                  <span className="stamp ml-auto text-ink text-[8px] px-2.5 py-1.5 uppercase">Verified trip</span>
-                </figcaption>
-              </figure>
+        <div className="mt-12 grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
+          {CREW_SCENARIOS.map((s, i) => (
+            <Reveal key={s.tag} delay={i * 120}>
+              <article className="h-full rounded-2xl border border-slate-200 bg-paper text-ink p-6 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-coral font-semibold">{s.tag}</span>
+                    <span className="grid place-items-center h-9 w-9 rounded-xl bg-cream border border-slate-200 text-lg">{s.icon}</span>
+                  </div>
+                  <h3 className="mt-4 font-display text-[1.18rem] font-bold leading-snug text-ink">{s.title}</h3>
+                  <p className="mt-2.5 text-[0.9rem] leading-relaxed text-ink/70">{s.copy}</p>
+                </div>
+                <div className="mt-6 pt-4 border-t border-dashed border-slate-200 flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-ink/55">{s.meta}</span>
+                  <span className="rounded-full bg-cream border border-slate-200 px-2.5 py-0.5 font-mono text-[9px] uppercase text-ink/70">Workflow</span>
+                </div>
+              </article>
             </Reveal>
           ))}
         </div>
@@ -173,35 +165,35 @@ export function Pricing() {
           </Reveal>
           {/* plus */}
           <Reveal delay={140}>
-            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-gradient-to-b from-cream to-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_24px_60px_-24px_var(--landing-primary-shadow)]">
-              <span className="stamp absolute right-5 top-5 text-ink text-[9px] px-3 py-2 uppercase">Early access</span>
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Explorer</p>
-              <p className="mt-3 font-display font-bold text-[2.6rem] text-ink leading-none">
-                {inr(149)} <span className="text-[1rem] font-body font-medium text-ink/65">per trip</span>
+            <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_20px_50px_-24px_var(--landing-primary-shadow)]">
+              <span className="rounded-full bg-cream border border-slate-200 absolute right-5 top-5 text-ink font-mono text-[9px] px-3 py-1.5 uppercase font-semibold">Hosts &amp; Teams</span>
+              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Host &amp; Pro Suite</p>
+              <p className="mt-3 font-display font-bold text-[2.2rem] text-ink leading-none">
+                Early Access
               </p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">split it — that&apos;s the point</p>
+              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">built for verified hosts &amp; power travelers</p>
               <div className="my-6 flex items-center gap-4" aria-hidden>
-                <span className="h-px flex-1 bg-paper" />
+                <span className="h-px flex-1 bg-slate-200" />
                 <span className="perf-y h-6" />
-                <span className="h-px flex-1 bg-paper" />
+                <span className="h-px flex-1 bg-slate-200" />
               </div>
               <ul className="space-y-3">
-                {["Everything in Drifter", "Receipt scanning & auto-filing", "Insights & spending analytics", "Trip stories & Year in Review", "Achievements & leaderboards", "Unlimited travelers per trip"].map((f) => (
+                {["Everything in Drifter", "Receipt scanning & line-item splits", "Insights & spending analytics", "Host listing, bookings & CRM inbox", "IoT smart check-in pass workflows", "Unlimited travelers per trip"].map((f) => (
                   <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
                     <span className="grid place-items-center rounded-full bg-coral/15 text-coral" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
                     {f}
                   </li>
                 ))}
               </ul>
-              <a href="/dashboard" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
-                Get Explorer <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
+              <a href="/dashboard" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-white transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
+                Explore Workspace <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
               </a>
             </div>
           </Reveal>
         </div>
         <Reveal delay={250}>
           <p className="mt-8 text-center font-mono text-[11px] uppercase tracking-[0.2em] text-ink/65">
-            Free to get started · Explorer is rolling out to early-access crews first
+            Free core trip splitting · Host onboarding open for direct partners
           </p>
         </Reveal>
       </div>
@@ -231,8 +223,8 @@ const FAQS = [
   { q: "Can vendors and hosts list their properties?", a: "Yes. Wakeru Local equips boutique villas, beach clubs, dive schools and dining lounges with GPS capture, smart keys, CRM leads, flash offers, verified reviews, and a 5-stage conversion funnel." },
   { q: "What is the IoT smart key?", a: "Every confirmed booking auto-generates a digital pass — a 6-digit PIN for the physical lock, Wi-Fi credentials, and a validity window that expires on checkout. No keys to lose, no queues to stand in." },
   { q: "Is there an admin console for platform operators?", a: "Yes. One console shows platform KPIs, partner verification queue, regional demand velocity intelligence, and immutable audit logs — everything trust & safety and investors need." },
-  { q: "Can I book villas, guides, and experiences directly on TripSplit?", a: "Yes. TripSplit × Wakeru connects you directly with verified hosts — boutique villas, local guides, dive schools, beach clubs, and experiences. No middlemen, no 15% commission markup. The price you see is the price you pay." },
-  { q: "How does TripSplit compare to Ixigo or MakeMyTrip?", a: "Unlike OTAs that charge 15–22% commission, TripSplit connects you directly with verified hosts. You pay the listed price with no hidden convenience fees. An average group of 6 saves around ₹8,400 on a 4-night Goa trip." },
+  { q: "Can I book stays, guides, and experiences directly on TripSplit?", a: "Yes. TripSplit × Wakeru is designed to connect travelers directly with verified local hosts — boutique villas, local guides, activity providers, and dining venues — with transparent pricing and trip-expense linking." },
+  { q: "How does TripSplit differ from standalone aggregators?", a: "Instead of treating planning, booking, group splitting, and settlement as separate apps, TripSplit unites direct local host discovery with group expense splitting and automated min-cash-flow settlements." },
 ];
 
 export function Faq() {
@@ -278,9 +270,9 @@ export function Faq() {
 /* ================= FINAL CTA ================= */
 export function FinalCta() {
   return (
-    <section id="get-started" className="relative bg-cream overflow-hidden noise">
-      <Image src={IMG.ctaFinal} alt="" aria-hidden fill unoptimized className="object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-t from-cream/95 via-cream/85 to-cream/70" />
+    <section id="get-started" className="relative bg-white overflow-hidden">
+      <Image src={IMG.ctaFinal} alt="" aria-hidden fill unoptimized className="object-cover opacity-20" />
+      <div className="absolute inset-0 bg-gradient-to-t from-white via-white/90 to-white/75" />
       <div className="relative z-10 mx-auto max-w-5xl px-5 sm:px-8 py-28 lg:py-40 text-center">
         <Reveal>
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
@@ -299,7 +291,7 @@ export function FinalCta() {
         </Reveal>
         <Reveal delay={320}>
           <div className="mt-9 flex flex-wrap justify-center gap-4">
-            <a href="/dashboard" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-ink text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
+            <a href="/dashboard" className="group inline-flex items-center gap-2.5 rounded-full bg-coral hover:bg-coral2 px-8 py-4 font-bold text-white text-[1rem] transition-all duration-300 hover:-translate-y-0.5 shadow-[0_18px_50px_-12px_var(--landing-primary-shadow)]">
               Create Your First Trip
               <IconArrow size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />
             </a>

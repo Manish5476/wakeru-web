@@ -224,7 +224,7 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       { width: 390, height: 844 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto('/');
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
       const nav = page.locator('header nav').first();
       const boardingBadge = page.getByText('Boarding · Group travel, sorted');
       await expect(nav).toBeVisible();
@@ -388,8 +388,8 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
     // 3 trips on desktop
     tripsCount = 3;
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.reload();
-    await expect(page.getByRole('button', { name: 'Next trip' })).toBeVisible({ timeout: 10000 });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('button', { name: 'Next trip', exact: true })).toBeVisible({ timeout: 10000 });
     const desktopOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
@@ -551,7 +551,7 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       { width: 1280, height: 800 },
     ]) {
       await page.setViewportSize(vp);
-      await page.goto('/expenses');
+      await page.goto('/expenses', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Expenses' })).toBeVisible({ timeout: 10000 });
       await expect(page.getByText('Dinner')).toBeVisible();
       await expect(page.getByText('Unsettled').first()).toBeVisible();
@@ -560,7 +560,7 @@ test.describe('Auth, Hero Visibility, Header & Trip Carousel Audit', () => {
       );
       expect(expOverflow).toBe(false);
 
-      await page.goto('/expenses/exp_dinner_1');
+      await page.goto('/expenses/exp_dinner_1', { waitUntil: 'domcontentloaded' });
       await expect(page.getByRole('heading', { name: 'Expense Details' })).toBeVisible({ timeout: 10000 });
       await expect(page.getByText('Split Breakdown (2)')).toBeVisible();
       await expect(page.getByText('Comments (1)')).toBeVisible();

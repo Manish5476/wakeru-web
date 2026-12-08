@@ -221,14 +221,14 @@ function MemoriesPreview() {
   return (
     <div className="flex items-center gap-3.5">
       <div className="flex items-center pt-1">
-        <div className="h-14 w-14 rounded-lg bg-cream border border-ink/10 -rotate-6 grid place-items-center text-lg">🏝️</div>
-        <div className="h-14 w-14 rounded-lg bg-cream border border-ink/10 rotate-6 -ml-6 mt-2 grid place-items-center text-lg shadow-card">🚂</div>
-        <div className="h-14 w-14 rounded-lg bg-cream border border-ink/10 -rotate-2 -ml-6 mt-1 grid place-items-center text-lg shadow-card">⛰️</div>
+        <div className="h-14 w-14 rounded-lg bg-cream border border-slate-200 -rotate-6 grid place-items-center text-lg">🏝️</div>
+        <div className="h-14 w-14 rounded-lg bg-cream border border-slate-200 rotate-6 -ml-6 mt-2 grid place-items-center text-lg shadow-card">🚂</div>
+        <div className="h-14 w-14 rounded-lg bg-cream border border-slate-200 -rotate-2 -ml-6 mt-1 grid place-items-center text-lg shadow-card">⛰️</div>
       </div>
       <div className="min-w-0">
-        <p className="font-display font-bold text-ink text-[0.9rem] truncate">Goa Getaway</p>
-        <p className="font-mono text-[9.5px] uppercase tracking-widest text-ink/65 mt-0.5">5 days · 27 moments</p>
-        <span className="stamp inline-block mt-1.5 text-ink text-[8.5px] px-2 py-1 uppercase">Wrapped ✓</span>
+        <p className="font-display font-bold text-ink text-[0.9rem] truncate">Trip Story Recap</p>
+        <p className="font-mono text-[9.5px] uppercase tracking-widest text-ink/65 mt-0.5">Stops · Ledger · Photos</p>
+        <span className="inline-block mt-1.5 rounded-full border border-slate-200 bg-cream px-2 py-0.5 font-mono text-[8.5px] font-semibold text-ink uppercase">Sample preview</span>
       </div>
     </div>
   );
@@ -238,15 +238,15 @@ function DiscoverPreview() {
   return (
     <div className="grid grid-cols-2 gap-2">
       {[
-        { emoji: "🏨", name: "Villa Serenidad", price: "₹24K" },
-        { emoji: "🍽️", name: "Thalassa", price: "₹3.5K" },
-        { emoji: "🏄", name: "Scuba Shack", price: "₹4.2K" },
-        { emoji: "🍹", name: "Curlies", price: "₹2.8K" },
+        { emoji: "🏨", name: "Stays & Villas", meta: "Compare rates" },
+        { emoji: "🍽️", name: "Group Dining", meta: "Menu & splits" },
+        { emoji: "🏄", name: "Local Tours", meta: "Slot booking" },
+        { emoji: "🛵", name: "Rentals", meta: "Crew ready" },
       ].map((v) => (
-        <div key={v.name} className="rounded-lg bg-paper border border-ink/10 px-2.5 py-1.5">
+        <div key={v.name} className="rounded-lg bg-paper border border-slate-200 px-2.5 py-1.5">
           <div className="flex items-center justify-between gap-1">
             <span className="text-xs">{v.emoji}</span>
-            <span className="font-mono text-[0.65rem] text-ink">{v.price}</span>
+            <span className="font-mono text-[0.62rem] text-ink/55">{v.meta}</span>
           </div>
           <p className="font-semibold text-[0.72rem] text-ink mt-0.5 truncate">{v.name}</p>
         </div>

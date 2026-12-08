@@ -24,11 +24,11 @@ function TravelerShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isPublicJoinRoute) return;
     if (isInitialized && !loading && !error && !isAuthenticated) {
-      const nextParam =
-        pathname && pathname !== '/dashboard'
-          ? `?next=${encodeURIComponent(pathname)}`
-          : '';
-      router.replace(`/login${nextParam}`);
+      const params = new URLSearchParams({ force: '1' });
+      if (pathname && pathname !== '/dashboard') {
+        params.set('next', pathname);
+      }
+      router.replace(`/login?${params.toString()}`);
     }
   }, [isInitialized, isAuthenticated, loading, error, isPublicJoinRoute, pathname, router]);
 
