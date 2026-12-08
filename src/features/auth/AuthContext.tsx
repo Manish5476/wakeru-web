@@ -23,10 +23,12 @@ import {
   type RegionCode,
 } from '@/api/client';
 import {
+  createCodedAuthError,
   firebaseGetFreshIdToken,
   firebaseReauthenticateWithGoogle,
   firebaseReauthenticateWithPassword,
   firebaseReloadCurrentUser,
+  firebaseSendPasswordReset,
   firebaseSendVerificationEmailCurrent,
   firebaseSignIn,
   firebaseSignInWithGoogle,
@@ -35,6 +37,7 @@ import {
   getFirebaseAuth,
   isFirebaseConfigured,
 } from '@/lib/firebaseAuth';
+import { normalizeApiError } from '@/lib/error';
 import {
   clearPersistedActiveMode,
   readPersistedActiveMode,
@@ -58,10 +61,12 @@ export interface TwoFactorVerifyOutcome {
   backupCodesRemaining?: number;
 }
 
-export interface LoginStepResult {
+export interface RegisterStepResult {
   user?: IUser;
+  requiresVerification?: boolean;
   requires2FA?: boolean;
   pending2faToken?: string;
+  email?: string;
 }
 
 interface VendorContextData extends Record<string, unknown> {
@@ -97,7 +102,7 @@ interface AuthContextValue {
     password: string,
     name: string,
     phone?: string,
-  ) => Promise<void>;
+  ) => Promise<RegisterStepResult | void>;
   forgotPassword: (email: string) => Promise<void>;
   changePassword: (
     currentPassword: string,
@@ -127,6 +132,80 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+const PENDING_REG_KEY = 'wakeru_pending_registration';
+const PENDING_REG_TTL_MS = 24 * 60 * 60 * 1000;
+
+interface PendingRegistrationProfile {
+  email: string;
+  displayName?: string;
+  phoneNumber?: string;
+  savedAt: number;
+}
+
+function savePendingRegistration(profile: {
+  email: string;
+  displayName?: string;
+  phoneNumber?: string;
+}): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: PendingRegistrationProfile = {
+      email: profile.email.trim().toLowerCase(),
+      displayName: profile.displayName?.trim() || undefined,
+      phoneNumber: profile.phoneNumber?.trim() || undefined,
+      savedAt: Date.now(),
+    };
+    window.sessionStorage.setItem(PENDING_REG_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+function readPendingRegistration(email?: string): PendingRegistrationProfile | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(PENDING_REG_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PendingRegistrationProfile>;
+    if (
+      typeof parsed.email !== 'string' ||
+      typeof parsed.savedAt !== 'number' ||
+      Date.now() - parsed.savedAt > PENDING_REG_TTL_MS
+    ) {
+      window.sessionStorage.removeItem(PENDING_REG_KEY);
+      return null;
+    }
+    if (email && parsed.email.toLowerCase() !== email.trim().toLowerCase()) {
+      return null;
+    }
+    return parsed as PendingRegistrationProfile;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingRegistration(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.removeItem(PENDING_REG_KEY);
+  } catch {
+    // Ignore storage restriction
+  }
+}
+
+function getErrorCode(err: unknown): string {
+  if (err && typeof err === 'object' && 'code' in err && typeof err.code === 'string') {
+    return err.code;
+  }
+  return '';
+}
+
+export interface LoginStepResult {
+  user?: IUser;
+  requires2FA?: boolean;
+  pending2faToken?: string;
 }
 
 function hydrateUserMode(user: IUser): IUser {
@@ -275,6 +354,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     cancelThemePreferenceSync();
     useWishlistStore.getState().clearFavorites();
     clearClientSessionData();
+    clearPendingRegistration();
     void queryClient.cancelQueries();
     queryClient.clear();
   }, [queryClient]);
@@ -384,9 +464,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const completeFirebaseLogin = async (
     idToken: string,
     firebaseUid: string,
-  ): Promise<LoginStepResult | void> => {
-    const response = await authApi.login(idToken);
+    fallbackProfile?: {
+      email?: string;
+      displayName?: string;
+      phoneNumber?: string;
+    },
+  ): Promise<LoginStepResult> => {
+    let response: Awaited<ReturnType<typeof authApi.login>>;
+    try {
+      response = await authApi.login(idToken);
+    } catch (loginError) {
+      if (!(loginError instanceof APIError) || loginError.status !== 404) {
+        throw loginError;
+      }
+
+      const pending = readPendingRegistration(fallbackProfile?.email);
+      const emailLocalPart = fallbackProfile?.email?.split('@')[0]?.trim();
+      const displayName =
+        fallbackProfile?.displayName?.trim() ||
+        pending?.displayName?.trim() ||
+        emailLocalPart ||
+        'Traveler';
+      const phoneNumber =
+        fallbackProfile?.phoneNumber?.trim() || pending?.phoneNumber?.trim();
+
+      response = await authApi.register(idToken, {
+        displayName,
+        ...(phoneNumber ? { phoneNumber } : {}),
+      });
+    }
+
     const payload = getPayload(response);
+    clearPendingRegistration();
     if (payload.requires2FA && typeof payload.pending2faToken === 'string') {
       setPendingFirebaseUid(firebaseUid);
       setPending2fa({
@@ -394,7 +503,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email:
           typeof payload.email === 'string'
             ? payload.email
-            : undefined,
+            : fallbackProfile?.email,
         method:
           typeof payload.method === 'string'
             ? payload.method
@@ -415,18 +524,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const registerGoogleAccount = async (
     firebaseResult: Awaited<ReturnType<typeof firebaseSignInWithGoogle>>,
   ) => {
-    const name =
+    const displayName =
       firebaseResult.displayName?.trim() ||
       firebaseResult.email.split('@')[0] ||
       'Google user';
     await authApi.register(firebaseResult.idToken, {
-      name,
-      displayName: name,
+      displayName,
     });
     return completeFirebaseLogin(
       firebaseResult.idToken,
       firebaseResult.firebaseUid,
+      {
+        email: firebaseResult.email,
+        displayName,
+      },
     );
+  };
+
+  const sendVerificationBestEffort = async (email: string): Promise<void> => {
+    try {
+      await firebaseSendVerificationEmailCurrent();
+    } catch {
+      await authApi.sendVerificationEmail(email);
+    }
   };
 
   const login = async (
@@ -437,28 +557,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error('Email and password are required to sign in.');
     }
 
+    const trimmedEmail = email.trim();
     setLoading(true);
     setError(null);
     try {
-      let firebaseResult: Awaited<ReturnType<typeof firebaseSignIn>>;
-      try {
-        firebaseResult = await firebaseSignIn(email, password);
-      } catch (firebaseError) {
-        if (!isFirebaseConfigured()) throw firebaseError;
-        const vendorResponse = await apiClient.post<unknown>('/auth/login', {
-          email: email.trim(),
-          password,
-        });
-        applyAuthenticatedPayload(getPayload(vendorResponse));
-        return;
+      let firebaseResult: Awaited<ReturnType<typeof firebaseSignIn>> | null = null;
+      if (isFirebaseConfigured()) {
+        try {
+          firebaseResult = await firebaseSignIn(trimmedEmail, password);
+        } catch (firebaseError) {
+          const code = getErrorCode(firebaseError);
+          const isCredentialMiss =
+            code === 'auth/invalid-credential' ||
+            code === 'auth/user-not-found' ||
+            code === 'auth/wrong-password';
+          if (!isCredentialMiss) {
+            throw firebaseError;
+          }
+        }
       }
+
+      if (!firebaseResult) {
+        try {
+          const vendorResponse = await apiClient.post<unknown>('/auth/login', {
+            email: trimmedEmail,
+            password,
+          });
+          applyAuthenticatedPayload(getPayload(vendorResponse));
+          return;
+        } catch (vendorErr) {
+          if (vendorErr instanceof APIError && (vendorErr.status === 401 || vendorErr.status === 404)) {
+            throw createCodedAuthError(
+              'Invalid email or password.',
+              'auth/invalid-credential',
+            );
+          }
+          throw vendorErr;
+        }
+      }
+
+      if (!firebaseResult.emailVerified) {
+        await sendVerificationBestEffort(trimmedEmail).catch(() => {});
+        await firebaseSignOut().catch(() => {});
+        throw createCodedAuthError(
+          'Please verify your email address before logging in. A verification link has been sent to your inbox.',
+          'EMAIL_NOT_VERIFIED',
+        );
+      }
+
       return await completeFirebaseLogin(
         firebaseResult.idToken,
         firebaseResult.firebaseUid,
+        {
+          email: firebaseResult.email || trimmedEmail,
+          displayName: firebaseResult.displayName,
+        },
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in failed.';
-      setError(msg);
+      const normalized = normalizeApiError(err);
+      setError(normalized.message);
       throw err;
     } finally {
       setLoading(false);
@@ -474,6 +631,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return await completeFirebaseLogin(
           firebaseResult.idToken,
           firebaseResult.firebaseUid,
+          {
+            email: firebaseResult.email,
+            displayName: firebaseResult.displayName,
+          },
         );
       } catch (loginError) {
         if (!(loginError instanceof APIError) || loginError.status !== 404) {
@@ -482,8 +643,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return await registerGoogleAccount(firebaseResult);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google sign-in failed.';
-      setError(msg);
+      const normalized = normalizeApiError(err);
+      setError(normalized.message);
       throw err;
     } finally {
       setLoading(false);
@@ -497,8 +658,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const firebaseResult = await firebaseSignInWithGoogle();
       return await registerGoogleAccount(firebaseResult);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Google registration failed.';
-      setError(msg);
+      const normalized = normalizeApiError(err);
+      setError(normalized.message);
       throw err;
     } finally {
       setLoading(false);
@@ -549,23 +710,72 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     password: string,
     name: string,
     phone?: string,
-  ) => {
+  ): Promise<RegisterStepResult | void> => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const displayName = name.trim();
+    const phoneNumber = phone?.trim() || undefined;
+
     setLoading(true);
     setError(null);
     try {
-      const firebaseResult = await firebaseSignUp(email, password);
-      await authApi.register(firebaseResult.idToken, {
-        name,
-        displayName: name,
-        phone,
+      savePendingRegistration({
+        email: normalizedEmail,
+        displayName,
+        phoneNumber,
       });
-      await completeFirebaseLogin(
-        firebaseResult.idToken,
-        firebaseResult.firebaseUid,
-      );
+
+      try {
+        await firebaseSignUp(normalizedEmail, password, displayName);
+        await sendVerificationBestEffort(normalizedEmail);
+        await firebaseSignOut().catch(() => {});
+        return {
+          requiresVerification: true,
+          email: normalizedEmail,
+        };
+      } catch (signUpErr) {
+        if (getErrorCode(signUpErr) !== 'auth/email-already-in-use') {
+          throw signUpErr;
+        }
+
+        // Recover unfinished registration when the caller proves ownership with the matching password
+        let existingFirebase: Awaited<ReturnType<typeof firebaseSignIn>>;
+        try {
+          existingFirebase = await firebaseSignIn(normalizedEmail, password);
+        } catch {
+          throw createCodedAuthError(
+            'An account with this email address already exists. Please log in or reset your password.',
+            'auth/email-already-in-use',
+          );
+        }
+
+        if (!existingFirebase.emailVerified) {
+          await sendVerificationBestEffort(normalizedEmail);
+          await firebaseSignOut().catch(() => {});
+          return {
+            requiresVerification: true,
+            email: normalizedEmail,
+          };
+        }
+
+        const loginOutcome = await completeFirebaseLogin(
+          existingFirebase.idToken,
+          existingFirebase.firebaseUid,
+          {
+            email: normalizedEmail,
+            displayName,
+            phoneNumber,
+          },
+        );
+        return {
+          user: loginOutcome.user,
+          requires2FA: loginOutcome.requires2FA,
+          pending2faToken: loginOutcome.pending2faToken,
+          email: normalizedEmail,
+        };
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Registration failed.';
-      setError(msg);
+      const normalized = normalizeApiError(err);
+      setError(normalized.message);
       throw err;
     } finally {
       setLoading(false);
@@ -573,7 +783,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const forgotPassword = async (email: string) => {
-    await authApi.forgotPassword(email);
+    const trimmedEmail = email.trim();
+    setLoading(true);
+    setError(null);
+    try {
+      if (isFirebaseConfigured()) {
+        await firebaseSendPasswordReset(trimmedEmail);
+      } else {
+        await authApi.forgotPassword(trimmedEmail);
+      }
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      setError(normalized.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const changePassword = async (

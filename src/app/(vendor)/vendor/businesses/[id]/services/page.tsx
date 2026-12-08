@@ -7,6 +7,10 @@ import { masterApi } from '@/api/master';
 import {
   useCreateServiceCatalogItem,
   useDeleteServiceCatalogItem,
+  useMasterAmenities,
+  useMasterCategoryItems,
+  useMasterPriceUnits,
+  useServiceBlueprints,
   useServiceTypes,
   useUpdateServiceCatalogItem,
   useUpdateVendorService,
@@ -134,6 +138,10 @@ export default function ServicesPage() {
   const [editSvcAvailable, setEditSvcAvailable] = useState(true);
 
   const { data: availableServiceTypes = [] } = useServiceTypes();
+  const { data: masterPriceUnits = [] } = useMasterPriceUnits(serviceType);
+  const { data: masterAmenities = [] } = useMasterAmenities();
+  const { data: masterCategoryItems = [] } = useMasterCategoryItems('amenities');
+  const { data: serviceBlueprints = [] } = useServiceBlueprints();
   const { data: managedServices = [], refetch: refetchManaged } =
     useVendorManageServices(id);
   const createCatalogServiceMutation = useCreateServiceCatalogItem();
@@ -532,6 +540,21 @@ export default function ServicesPage() {
               {availableServiceTypes.length > 0 && (
                 <span className="text-[11px] text-secondary">
                   Types: {availableServiceTypes.slice(0, 4).join(', ')}
+                </span>
+              )}
+              {serviceBlueprints.length > 0 && (
+                <span className="text-[11px] text-secondary">
+                  · Blueprints: {serviceBlueprints.length}
+                </span>
+              )}
+              {masterPriceUnits.length > 0 && (
+                <span className="text-[11px] text-secondary">
+                  · Units: {masterPriceUnits.slice(0, 3).map((u) => u.name || u.slug).join(', ')}
+                </span>
+              )}
+              {(masterAmenities.length > 0 || masterCategoryItems.length > 0) && (
+                <span className="text-[11px] text-secondary">
+                  · Amenities: {masterAmenities.length || masterCategoryItems.length}
                 </span>
               )}
               <span className="text-xs text-secondary">{displayServices.length} listed</span>

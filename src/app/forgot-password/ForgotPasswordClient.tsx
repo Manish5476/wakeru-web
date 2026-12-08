@@ -1,9 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useAuth } from '@/features/auth/AuthContext';
+import { normalizeApiError } from '@/lib/error';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
@@ -30,9 +31,10 @@ const RECOVERY_FEATURES = [
 
 export function ForgotPasswordClient() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { forgotPassword, error, clearError } = useAuth();
 
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => searchParams.get('email') || '');
   const [isSuccess, setIsSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -63,7 +65,8 @@ export function ForgotPasswordClient() {
       );
       setIsSuccess(true);
     } catch (err: unknown) {
-      showToast.fromError(err, 'Reset Request Failed');
+      const normalized = normalizeApiError(err);
+      showToast.error('Reset Request Failed', normalized.message);
     } finally {
       setIsSubmitting(false);
     }

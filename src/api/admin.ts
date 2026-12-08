@@ -318,6 +318,26 @@ export const localAdminApi = {
     );
   },
 
+  getReviewDetail: (reviewId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: {
+        id: string;
+        rating?: number;
+        title?: string;
+        comment?: string;
+        status?: string;
+        createdAt?: string;
+        business?: { id: string; businessName: string };
+        reports?: Array<{
+          id: string;
+          reason?: string;
+          status?: string;
+          createdAt?: string;
+        }>;
+      };
+    }>(`/admin/reviews/${reviewId}`),
+
   reviewCampaign: (
     id: string,
     status: 'active' | 'rejected' | string,

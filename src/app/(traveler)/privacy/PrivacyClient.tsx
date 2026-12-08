@@ -4,8 +4,11 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useDeleteAccount, useUpdateFcmToken } from '@/hooks/useAuth';
+import { useAppRelease } from '@/hooks/useAppRelease';
+import { useSyncPull, useSyncPush, useSyncStatus } from '@/hooks/useSync';
 import {
   useDeactivateAccount,
+  useDeleteUserAccount,
   useLinkedAccounts,
   useReactivateAccount,
   useRegisterFcmToken,
@@ -64,12 +67,18 @@ function PrivacySwitchRow({
 export function PrivacyClient() {
   const router = useRouter();
   const { user, logout } = useAuth();
+  const { displayLabel: webReleaseLabel } = useAppRelease('web');
+  const { data: syncStatus, refetch: refetchSyncStatus } = useSyncStatus();
+  const { mutateAsync: pullSync, isPending: isPullingSync } = useSyncPull();
+  const { mutateAsync: pushSync, isPending: isPushingSync } = useSyncPush();
   const { data: fetchedPreferences } = useUserPreferences();
   const { data: linkedAccounts } = useLinkedAccounts();
   const { mutate: updatePreferences } = useUpdateUserProfile();
   const { mutate: deactivateAccount, isPending: isDeactivating } =
     useDeactivateAccount();
-  const { mutate: deleteAccount, isPending: isDeleting } = useDeleteAccount();
+  const { mutateAsync: deleteAccount, isPending: isDeletingAuth } = useDeleteAccount();
+  const { mutateAsync: deleteUserAccount, isPending: isDeletingUser } = useDeleteUserAccount();
+  const isDeleting = isDeletingAuth || isDeletingUser;
   const { mutate: reactivateAccount, isPending: isReactivating } =
     useReactivateAccount();
   const { mutateAsync: updateFcmToken, isPending: isUpdatingFcm } =
@@ -174,20 +183,25 @@ export function PrivacyClient() {
         'This action permanently deletes your account credentials and personal profile. Outstanding settlements may prevent deletion until cleared.',
       confirmLabel: 'Delete Permanently',
       destructive: true,
-      onConfirm: () => {
-        deleteAccount(undefined, {
-          onSuccess: async () => {
-            showToast.info('Account Deleted', 'Your account has been permanently removed.');
-            await logout();
-            router.replace('/login');
-          },
-          onError: (err: unknown) => {
-            showToast.error(
-              'Cannot Delete Account',
-              err instanceof Error ? err.message : 'Please resolve open balances first.',
-            );
-          },
-        });
+      onConfirm: async () => {
+        try {
+          try {
+            await deleteAccount(undefined);
+          } catch (authDeleteErr) {
+            // Fall back to /users/account deletion path when /auth/me deletion cannot complete directly
+            await deleteUserAccount().catch(() => {
+              throw authDeleteErr;
+            });
+          }
+          showToast.info('Account Deleted', 'Your account has been permanently removed.');
+          await logout();
+          router.replace('/login');
+        } catch (err: unknown) {
+          showToast.error(
+            'Cannot Delete Account',
+            err instanceof Error ? err.message : 'Please resolve open balances first.',
+          );
+        }
       },
     });
   };
@@ -233,6 +247,9 @@ export function PrivacyClient() {
                 </Typography>
                 <Badge variant="success" size="sm">
                   ACTIVE SESSION
+                </Badge>
+                <Badge variant="neutral" size="sm">
+                  {webReleaseLabel}
                 </Badge>
               </div>
               <Typography variant="caption" color="textSecondary">
@@ -373,6 +390,59 @@ export function PrivacyClient() {
             ) : null}
           </div>
         ) : null}
+      </Card>
+
+      {/* Cloud Sync & Diagnostics */}
+      <Card variant="outlined" padding="md" className="space-y-3 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Cloud Sync Status
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {syncStatus
+                ? `Status: ${String(syncStatus.status || 'online').toUpperCase()} · Last server ping: ${new Date(syncStatus.serverTime).toLocaleString()}`
+                : 'Check delta sync connectivity across trips, expenses, and settlements.'}
+            </Typography>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={isPullingSync}
+              onClick={async () => {
+                try {
+                  const res = await pullSync({});
+                  const count =
+                    (res?.trips?.length ?? 0) +
+                    (res?.expenses?.length ?? 0) +
+                    (res?.settlements?.length ?? 0);
+                  showToast.success('Sync Complete', `Pulled ${count} updated records.`);
+                } catch (err) {
+                  showToast.fromError(err, 'Sync pull failed');
+                }
+              }}
+            >
+              Pull Updates
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              isLoading={isPushingSync}
+              onClick={async () => {
+                try {
+                  await pushSync([]);
+                  await refetchSyncStatus();
+                  showToast.success('Queue Synced', 'Verified client operation queue with server.');
+                } catch (err) {
+                  showToast.fromError(err, 'Sync push failed');
+                }
+              }}
+            >
+              Sync Queue
+            </Button>
+          </div>
+        </div>
       </Card>
 
       {/* Account Lifecycle */}

@@ -79,11 +79,13 @@ export function LoginClient() {
         normalized.code === 'EMAIL_NOT_VERIFIED' ||
         normalized.message.toLowerCase().includes('verify your email')
       ) {
+        const nextQuery =
+          nextPath !== '/dashboard' ? `&next=${encodeURIComponent(nextPath)}` : '';
         router.push(
-          `/verify-email?email=${encodeURIComponent(trimmedEmail)}`,
+          `/verify-email?email=${encodeURIComponent(trimmedEmail)}${nextQuery}`,
         );
       } else {
-        showToast.fromError(err, 'Login Failed');
+        showToast.error('Login Failed', normalized.message);
       }
     } finally {
       setIsSubmitting(false);
@@ -205,7 +207,13 @@ export function LoginClient() {
           />
 
           <div className="flex justify-end">
-            <Link href="/forgot-password">
+            <Link
+              href={
+                email.trim()
+                  ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+                  : '/forgot-password'
+              }
+            >
               <Typography variant="caption" weight="bold" color="primary">
                 Forgot Password?
               </Typography>

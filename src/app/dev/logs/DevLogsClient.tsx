@@ -157,6 +157,37 @@ export function DevLogsClient() {
     });
   }, [sourceTab, localLogs, backendLogsQuery.data, filter, searchText]);
 
+  const handleUploadClientLogs = async () => {
+    const entries = appLogger.getLogs().slice(0, 25).map((entry) => ({
+      level: normalizeLevel(entry.level).toLowerCase() as
+        | 'info'
+        | 'warn'
+        | 'error'
+        | 'debug',
+      category: entry.category || 'WEB',
+      message: entry.message,
+      timestamp: entry.timestamp,
+      metadata: entry.meta,
+    }));
+    if (entries.length === 0) {
+      showToast.info('No Client Logs', 'Client buffer has no diagnostic entries to upload.');
+      return;
+    }
+    try {
+      const res = await devLogsApi.sendClientLogs(entries);
+      const accepted = res.data?.accepted ?? entries.length;
+      showToast.success('Logs Uploaded', `Sent ${accepted} client log entries to backend.`);
+      if (sourceTab === 'backend') {
+        await backendLogsQuery.refetch();
+      }
+    } catch (err: unknown) {
+      showToast.error(
+        'Upload Failed',
+        err instanceof Error ? err.message : 'Unable to send client diagnostic logs.',
+      );
+    }
+  };
+
   const handleClearLogs = async () => {
     if (sourceTab === 'client') {
       appLogger.clearLogs();
@@ -204,6 +235,9 @@ export function DevLogsClient() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => void handleUploadClientLogs()}>
+            Upload Client Logs
+          </Button>
           <Button variant="outline" size="sm" onClick={() => void handleClearLogs()}>
             Clear {sourceTab === 'client' ? 'Buffer' : 'Server Logs'}
           </Button>

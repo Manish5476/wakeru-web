@@ -697,22 +697,67 @@ export default function AdminBusinessesPage() {
               {(sectionQuery.data?.data ?? []).map((entry, idx) => (
                 <div
                   key={String(entry.id || idx)}
-                  className="rounded-lg border p-2.5 text-xs"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
                   style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                 >
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {String(
-                      entry.title ||
-                        entry.name ||
-                        entry.mediaType ||
-                        entry.verificationType ||
-                        entry.status ||
-                        `Entry ${idx + 1}`,
-                    )}
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    {String(entry.status || entry.moderationStatus || entry.url || 'Recorded')}
-                  </Typography>
+                  <div>
+                    <Typography variant="body" weight="semibold" color="textPrimary">
+                      {String(
+                        entry.title ||
+                          entry.name ||
+                          entry.mediaType ||
+                          entry.verificationType ||
+                          entry.status ||
+                          `Entry ${idx + 1}`,
+                      )}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {String(entry.status || entry.moderationStatus || entry.url || 'Recorded')}
+                    </Typography>
+                  </div>
+                  {inspectSection === 'verifications' && typeof entry.id === 'string' ? (
+                    <div className="flex gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={async () => {
+                          try {
+                            await localAdminApi.reviewVerification(String(entry.id), {
+                              action: 'verify',
+                              documentsVerified: true,
+                              locationVerified: true,
+                            });
+                            showToast.success('Verified', 'Verification record approved.');
+                            void sectionQuery.refetch();
+                            void businessesQuery.refetch();
+                          } catch (err: unknown) {
+                            showToast.fromError(err, 'Verification review failed');
+                          }
+                        }}
+                      >
+                        Approve Audit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={async () => {
+                          try {
+                            await localAdminApi.reviewVerification(String(entry.id), {
+                              action: 'reject',
+                              reason: 'Verification check rejected by admin.',
+                            });
+                            showToast.info('Rejected', 'Verification record rejected.');
+                            void sectionQuery.refetch();
+                            void businessesQuery.refetch();
+                          } catch (err: unknown) {
+                            showToast.fromError(err, 'Verification review failed');
+                          }
+                        }}
+                      >
+                        Reject Audit
+                      </Button>
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>

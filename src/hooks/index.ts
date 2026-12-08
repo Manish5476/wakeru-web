@@ -29,6 +29,7 @@ export * from './useReminders';
 export * from './useResponsive';
 export * from './useSettlements';
 export * from './useSocket';
+export * from './useSync';
 export * from './useTravelPlan';
 export * from './useTrips';
 export * from './useUserJourneyState';

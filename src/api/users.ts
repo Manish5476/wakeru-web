@@ -30,6 +30,23 @@ export interface ILinkedAccountsResponse {
   apple?: { email?: string; linked?: boolean };
 }
 
+export interface ICustomThemeData {
+  id: string;
+  name: string;
+  description?: string;
+  isActive?: boolean;
+  tokens: {
+    colors: Record<string, string>;
+  };
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface IContrastValidationResult {
+  ratio: number;
+  wcagLevel: 'AAA' | 'AA' | 'FAIL';
+}
+
 export const usersApi = {
   searchUsers: async (
     query: string,
@@ -113,5 +130,41 @@ export const usersApi = {
 
   getProfile: async (): Promise<ApiResponse<{ user: IUser }>> => {
     return apiClient.get('/users/profile');
+  },
+
+  createCustomTheme: async (payload: {
+    name: string;
+    description?: string;
+    tokens: { colors: Record<string, string> };
+  }): Promise<ApiResponse<{ theme: ICustomThemeData }>> => {
+    return apiClient.post('/users/appearance/custom-themes', payload);
+  },
+
+  updateCustomTheme: async (
+    themeId: string,
+    payload: {
+      name?: string;
+      description?: string;
+      tokens?: { colors: Record<string, string> };
+    },
+  ): Promise<ApiResponse<{ theme: ICustomThemeData }>> => {
+    return apiClient.patch(`/users/appearance/custom-themes/${themeId}`, payload);
+  },
+
+  deleteCustomTheme: async (themeId: string): Promise<ApiResponse<void>> => {
+    return apiClient.delete(`/users/appearance/custom-themes/${themeId}`);
+  },
+
+  applyCustomTheme: async (
+    themeId: string,
+  ): Promise<ApiResponse<{ user: IUser }>> => {
+    return apiClient.post(`/users/appearance/custom-themes/${themeId}/apply`, {});
+  },
+
+  validateContrast: async (
+    color1: string,
+    color2: string,
+  ): Promise<ApiResponse<IContrastValidationResult>> => {
+    return apiClient.post('/users/validate-contrast', { color1, color2 });
   },
 };

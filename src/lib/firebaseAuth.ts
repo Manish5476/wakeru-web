@@ -1,6 +1,9 @@
 import { getApp, getApps, initializeApp } from 'firebase/app';
 import {
+  applyActionCode,
   browserLocalPersistence,
+  checkActionCode,
+  confirmPasswordReset,
   createUserWithEmailAndPassword,
   EmailAuthProvider,
   getAuth,
@@ -13,6 +16,8 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
+  verifyPasswordResetCode,
   type Auth,
 } from 'firebase/auth';
 import { getFirebaseWebConfig, publicEnv } from '@/env/public';
@@ -21,7 +26,20 @@ export interface FirebaseSignInResult {
   idToken: string;
   email: string;
   firebaseUid: string;
+  emailVerified: boolean;
   displayName?: string;
+}
+
+export interface CodedAuthError extends Error {
+  code?: string;
+}
+
+export function createCodedAuthError(message: string, code?: string): CodedAuthError {
+  const err = new Error(message) as CodedAuthError;
+  if (code) {
+    err.code = code;
+  }
+  return err;
 }
 
 function isAuthConfigAvailable(): boolean {
@@ -53,7 +71,7 @@ async function getPersistentAuth(): Promise<Auth> {
   return auth;
 }
 
-function normalizeFirebaseAuthError(error: unknown, fallback: string): Error {
+function normalizeFirebaseAuthError(error: unknown, fallback: string): CodedAuthError {
   const code =
     error && typeof error === 'object' && 'code' in error
       ? String(error.code)
@@ -64,22 +82,34 @@ function normalizeFirebaseAuthError(error: unknown, fallback: string): Error {
     code === 'auth/wrong-password' ||
     code === 'auth/invalid-email'
   ) {
-    return new Error('Invalid email or password.');
+    return createCodedAuthError('Invalid email or password.', code);
   }
   if (code === 'auth/user-disabled') {
-    return new Error('This account has been disabled.');
+    return createCodedAuthError('This account has been disabled.', code);
   }
   if (code === 'auth/email-already-in-use') {
-    return new Error('An account with this email address already exists.');
+    return createCodedAuthError('An account with this email address already exists.', code);
   }
   if (code === 'auth/weak-password') {
-    return new Error('Password must be at least 6 characters.');
+    return createCodedAuthError('Password must be at least 6 characters.', code);
+  }
+  if (code === 'auth/too-many-requests') {
+    return createCodedAuthError(
+      'Too many attempts. Please wait a few minutes before trying again.',
+      code,
+    );
+  }
+  if (code === 'auth/expired-action-code') {
+    return createCodedAuthError('This verification or reset link has expired. Request a new one.', code);
+  }
+  if (code === 'auth/invalid-action-code') {
+    return createCodedAuthError('This verification or reset link is invalid or has already been used.', code);
   }
   if (code === 'auth/popup-closed-by-user') {
-    return new Error('Google sign-in popup was closed before completing.');
+    return createCodedAuthError('Google sign-in popup was closed before completing.', code);
   }
   const message = error instanceof Error ? error.message : fallback;
-  return new Error(message || fallback);
+  return createCodedAuthError(message || fallback, code || undefined);
 }
 
 export async function firebaseSignIn(
@@ -89,10 +119,13 @@ export async function firebaseSignIn(
   try {
     const auth = await getPersistentAuth();
     const credential = await signInWithEmailAndPassword(auth, email, password);
+    await credential.user.reload().catch(() => {});
     return {
-      idToken: await credential.user.getIdToken(),
+      idToken: await credential.user.getIdToken(true),
       email: credential.user.email || email,
       firebaseUid: credential.user.uid,
+      emailVerified: credential.user.emailVerified,
+      displayName: credential.user.displayName || undefined,
     };
   } catch (error) {
     throw normalizeFirebaseAuthError(
@@ -108,9 +141,10 @@ export async function firebaseSignInWithGoogle(): Promise<FirebaseSignInResult> 
     const provider = new GoogleAuthProvider();
     const credential = await signInWithPopup(auth, provider);
     return {
-      idToken: await credential.user.getIdToken(),
+      idToken: await credential.user.getIdToken(true),
       email: credential.user.email || '',
       firebaseUid: credential.user.uid,
+      emailVerified: credential.user.emailVerified,
       displayName: credential.user.displayName || undefined,
     };
   } catch (error) {
@@ -121,6 +155,7 @@ export async function firebaseSignInWithGoogle(): Promise<FirebaseSignInResult> 
 export async function firebaseSignUp(
   email: string,
   password: string,
+  displayName?: string,
 ): Promise<FirebaseSignInResult> {
   try {
     const auth = await getPersistentAuth();
@@ -129,10 +164,17 @@ export async function firebaseSignUp(
       email,
       password,
     );
+    if (displayName?.trim()) {
+      await updateProfile(credential.user, {
+        displayName: displayName.trim(),
+      }).catch(() => {});
+    }
     return {
-      idToken: await credential.user.getIdToken(),
+      idToken: await credential.user.getIdToken(true),
       email: credential.user.email || email,
       firebaseUid: credential.user.uid,
+      emailVerified: credential.user.emailVerified,
+      displayName: displayName?.trim() || credential.user.displayName || undefined,
     };
   } catch (error) {
     throw normalizeFirebaseAuthError(error, 'Failed to create account.');
@@ -219,11 +261,67 @@ export async function firebaseSendPasswordReset(email: string): Promise<void> {
         ? String(error.code)
         : '';
     if (code === 'auth/user-not-found') {
-      throw new Error('No account found with this email address.');
+      throw createCodedAuthError('No account found with this email address.', code);
     }
     throw normalizeFirebaseAuthError(
       error,
       'Failed to send password reset email.',
+    );
+  }
+}
+
+export async function firebaseVerifyEmailActionCode(oobCode: string): Promise<void> {
+  try {
+    const auth = await getPersistentAuth();
+    await applyActionCode(auth, oobCode);
+    if (auth.currentUser) {
+      await auth.currentUser.reload().catch(() => {});
+    }
+  } catch (error) {
+    throw normalizeFirebaseAuthError(
+      error,
+      'Failed to verify email address.',
+    );
+  }
+}
+
+export async function firebaseVerifyPasswordResetCode(oobCode: string): Promise<string> {
+  try {
+    const auth = await getPersistentAuth();
+    return await verifyPasswordResetCode(auth, oobCode);
+  } catch (error) {
+    throw normalizeFirebaseAuthError(
+      error,
+      'This password reset link is invalid or has expired.',
+    );
+  }
+}
+
+export async function firebaseConfirmPasswordReset(
+  oobCode: string,
+  newPassword: string,
+): Promise<void> {
+  try {
+    const auth = await getPersistentAuth();
+    await confirmPasswordReset(auth, oobCode, newPassword);
+  } catch (error) {
+    throw normalizeFirebaseAuthError(
+      error,
+      'Failed to reset password.',
+    );
+  }
+}
+
+export async function firebaseApplyRecoverEmailCode(oobCode: string): Promise<string | undefined> {
+  try {
+    const auth = await getPersistentAuth();
+    const info = await checkActionCode(auth, oobCode);
+    await applyActionCode(auth, oobCode);
+    return info.data.email || undefined;
+  } catch (error) {
+    throw normalizeFirebaseAuthError(
+      error,
+      'Failed to recover email address.',
     );
   }
 }

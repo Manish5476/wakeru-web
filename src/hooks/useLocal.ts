@@ -36,6 +36,7 @@ import type {
   MasterCity,
   MasterCountry,
   MasterFxRates,
+  MasterItem,
   MasterLookupEntry,
   MasterState,
   Reservation,
@@ -2486,6 +2487,90 @@ export function useDeleteServiceCatalogItem() {
           queryKey: queryKeys.local.vendorServices(vars.businessId),
         });
       }
+    },
+  });
+}
+
+export function useMasterDiscoverFilters(explicitRegion?: string) {
+  return useQuery({
+    queryKey: ['local', 'master', 'discover-filters', explicitRegion],
+    queryFn: async () => {
+      const res = await localMasterApi.getDiscoverFilters(explicitRegion);
+      return res.data ?? null;
+    },
+    staleTime: MASTER_STALE_TIME_MS,
+  });
+}
+
+export function useBusinessCategories() {
+  return useQuery({
+    queryKey: ['local', 'master', 'business-categories'],
+    queryFn: async () => {
+      const res = await localMasterApi.getBusinessCategories();
+      return res.data ?? [];
+    },
+    staleTime: 1000 * 60 * 15,
+  });
+}
+
+export function useMasterCategoryItems(slug?: string) {
+  return useQuery({
+    queryKey: ['local', 'master', 'category-items', slug],
+    queryFn: async () => {
+      if (!slug) return [];
+      const res = await localMasterApi.getCategoryItems(slug);
+      return res.data ?? [];
+    },
+    enabled: Boolean(slug),
+    staleTime: 1000 * 60 * 15,
+  });
+}
+
+export function useMasterPriceUnits(serviceType?: string, category?: string) {
+  return useQuery({
+    queryKey: ['local', 'master', 'units', { serviceType, category }],
+    queryFn: async () => {
+      const res = await localMasterApi.getPriceUnits(serviceType, category);
+      return res.data ?? [];
+    },
+    staleTime: 1000 * 60 * 15,
+  });
+}
+
+export function useBusinessMasterItems(businessId?: string) {
+  return useQuery<MasterItem[]>({
+    queryKey: ['local', 'master', 'business-items', businessId],
+    queryFn: async () => {
+      if (!businessId) return [];
+      const res = (await localMasterApi.getBusinessMasterItems(businessId)) as unknown;
+      if (Array.isArray(res)) return res as MasterItem[];
+      if (res && typeof res === 'object' && 'data' in res) {
+        const inner = (res as { data?: unknown }).data;
+        return Array.isArray(inner) ? (inner as MasterItem[]) : [];
+      }
+      return [];
+    },
+    enabled: Boolean(businessId),
+  });
+}
+
+export function useUpdateBusinessMasterItems() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      masterItemIds,
+    }: {
+      businessId: string;
+      masterItemIds: string[];
+    }) => localMasterApi.updateBusinessMasterItems(businessId, masterItemIds),
+    onSuccess: (_res, { businessId }) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'master', 'business-items', businessId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOverview(businessId),
+      });
     },
   });
 }

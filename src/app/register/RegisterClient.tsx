@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { AuthSplitShell } from '@/components/auth/AuthSplitShell';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getDefaultCountryIsoForRegion, validatePhoneInput } from '@/lib/phone';
+import { normalizeApiError } from '@/lib/error';
 import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -87,18 +88,24 @@ export function RegisterClient() {
 
     setIsSubmitting(true);
     try {
-      await register(trimmedEmail, password, trimmedName, phoneCheck.e164);
+      const outcome = await register(trimmedEmail, password, trimmedName, phoneCheck.e164);
+      if (outcome?.requires2FA) {
+        router.push('/two-factor');
+        return;
+      }
+      if (outcome?.user) {
+        showToast.success('Welcome Back!', 'Your verified account is ready.');
+        router.replace('/dashboard');
+        return;
+      }
       showToast.success(
-        'Account Created!',
-        'A verification link has been sent to your email.',
+        'Verify Your Email',
+        'A verification link has been sent to your email address.',
       );
       router.replace(`/verify-email?email=${encodeURIComponent(trimmedEmail)}`);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Registration could not be completed.';
-      showToast.error('Registration Notice', msg);
+      const normalized = normalizeApiError(err);
+      showToast.error('Registration Notice', normalized.message);
     } finally {
       setIsSubmitting(false);
     }

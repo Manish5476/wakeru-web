@@ -165,3 +165,96 @@ export function useUpdateUserPreferences() {
 }
 
 export const useUpdateUserProfile = useUpdateUserPreferences;
+
+export function useCreateCustomTheme() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: {
+      name: string;
+      description?: string;
+      tokens: { colors: Record<string, string> };
+    }) => {
+      const response = await usersApi.createCustomTheme(payload);
+      return response.data?.theme;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['users', 'preferences'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.profile });
+    },
+  });
+}
+
+export function useUpdateCustomTheme() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      themeId,
+      payload,
+    }: {
+      themeId: string;
+      payload: {
+        name?: string;
+        description?: string;
+        tokens?: { colors: Record<string, string> };
+      };
+    }) => {
+      const response = await usersApi.updateCustomTheme(themeId, payload);
+      return response.data?.theme;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['users', 'preferences'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.profile });
+    },
+  });
+}
+
+export function useDeleteCustomTheme() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (themeId: string) => {
+      return usersApi.deleteCustomTheme(themeId);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['users', 'preferences'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.profile });
+    },
+  });
+}
+
+export function useApplyCustomTheme() {
+  const queryClient = useQueryClient();
+  const { setUser } = useAuth();
+
+  return useMutation({
+    mutationFn: async (themeId: string) => {
+      const response = await usersApi.applyCustomTheme(themeId);
+      return response.data?.user ?? null;
+    },
+    onSuccess: (user) => {
+      if (user) {
+        setUser(user);
+        queryClient.setQueryData(queryKeys.users.profile, user);
+        queryClient.setQueryData(queryKeys.auth.profile, user);
+      }
+      void queryClient.invalidateQueries({ queryKey: ['users', 'preferences'] });
+    },
+  });
+}
+
+export function useValidateContrast() {
+  return useMutation({
+    mutationFn: async ({
+      color1,
+      color2,
+    }: {
+      color1: string;
+      color2: string;
+    }) => {
+      const response = await usersApi.validateContrast(color1, color2);
+      return response.data ?? null;
+    },
+  });
+}

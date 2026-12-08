@@ -3,10 +3,12 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  useBusinessCategories,
   useDestinationBusinesses,
   useEligibleCampaigns,
   useMasterBootstrap,
   useMasterDestinations,
+  useMasterDiscoverFilters,
   useNearbyBusinesses,
   useRecordAdEvent,
 } from '@/hooks/useLocal';
@@ -148,20 +150,44 @@ export default function DiscoverClientPage() {
 
   const { data: destinationsRaw } = useMasterDestinations();
   const { activeBusinessCategories } = useMasterBootstrap(regionCode);
+  const { data: discoverFilters } = useMasterDiscoverFilters(regionCode);
+  const { data: masterBusinessCategories = [] } = useBusinessCategories();
 
   const categoryTabs = useMemo<Array<{ key: CategoryFilter; label: string; icon: AppIconName }>>(() => {
-    if (activeBusinessCategories && activeBusinessCategories.length > 0) {
+    const sourceCategories =
+      activeBusinessCategories && activeBusinessCategories.length > 0
+        ? activeBusinessCategories
+        : masterBusinessCategories.length > 0
+          ? masterBusinessCategories
+          : [];
+    if (sourceCategories.length > 0) {
       return [
         { key: 'ALL', label: 'All', icon: 'sparkles' },
-        ...activeBusinessCategories.map((cat) => ({
-          key: cat.slug.toUpperCase(),
-          label: tMaster(cat, cat.name),
-          icon: getCategoryIcon(cat.slug || cat.name),
+        ...sourceCategories.map((cat) => ({
+          key: String(cat.slug || cat.id || '').toUpperCase(),
+          label: tMaster(cat, cat.name || String(cat.slug || '')),
+          icon: getCategoryIcon(String(cat.slug || cat.name || '')),
         })),
       ];
     }
+    if (discoverFilters?.categoryFilters) {
+      const rawValues = Object.values(discoverFilters.categoryFilters);
+      const allOpts = rawValues.flatMap((v) =>
+        Array.isArray(v) ? v : [],
+      );
+      if (allOpts.length > 0) {
+        return [
+          { key: 'ALL', label: 'All', icon: 'sparkles' },
+          ...allOpts.map((opt) => ({
+            key: String(opt.id || opt.slug || '').toUpperCase(),
+            label: opt.label || String(opt.slug || opt.id || ''),
+            icon: getCategoryIcon(String(opt.slug || opt.label || '')),
+          })),
+        ];
+      }
+    }
     return FALLBACK_CATEGORY_TABS;
-  }, [activeBusinessCategories, tMaster]);
+  }, [activeBusinessCategories, discoverFilters, masterBusinessCategories, tMaster]);
 
   const destinationRecords = useMemo<MasterDestItem[]>(() => {
     const raw = destinationsRaw as { destinations?: MasterDestItem[] } | MasterDestItem[] | undefined;

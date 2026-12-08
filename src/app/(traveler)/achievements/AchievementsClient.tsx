@@ -2,9 +2,10 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { achievementsApi } from '@/api/achievements';
 import { formatDate } from '@/lib/formatters';
+import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -33,6 +34,7 @@ interface AchievementItem {
 
 export function AchievementsClient() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -40,6 +42,36 @@ export function AchievementsClient() {
     queryKey: ['achievements'],
     queryFn: () => achievementsApi.getAchievements(),
   });
+
+  const notificationsQuery = useQuery({
+    queryKey: ['achievements', 'notifications'],
+    queryFn: async () => {
+      const res = await achievementsApi.getNotifications();
+      const raw = res?.data as unknown;
+      if (Array.isArray(raw)) return raw as Array<Record<string, unknown>>;
+      if (raw && typeof raw === 'object' && 'notifications' in raw) {
+        const inner = (raw as { notifications?: unknown }).notifications;
+        return Array.isArray(inner) ? (inner as Array<Record<string, unknown>>) : [];
+      }
+      return [];
+    },
+  });
+
+  const markNotificationsReadMutation = useMutation({
+    mutationFn: (ids?: string[]) => achievementsApi.markNotificationsRead(ids),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['achievements', 'notifications'] });
+      showToast.success('Updated', 'Achievement alerts marked as read.');
+    },
+    onError: (err: unknown) => {
+      showToast.fromError(err, 'Could not mark notifications read');
+    },
+  });
+
+  const achievementAlerts = useMemo(
+    () => (notificationsQuery.data ?? []).filter((n) => !n.read && !n.isRead),
+    [notificationsQuery.data],
+  );
 
   const payload = (data as {
     data?: { achievements?: AchievementItem[]; stats?: { totalPoints?: number; level?: number } };
@@ -130,6 +162,51 @@ export function AchievementsClient() {
           </div>
         </div>
       </div>
+
+      {achievementAlerts.length > 0 ? (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <AppIcon
+                name="award"
+                size={18}
+                color="var(--token-semantic-colors-accent)"
+              />
+              <Typography variant="bodySm" weight="bold" color="textPrimary">
+                New Unlock Alerts ({achievementAlerts.length})
+              </Typography>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              loading={markNotificationsReadMutation.isPending}
+              onClick={() => {
+                const ids = achievementAlerts
+                  .map((a) => String(a._id || a.id || '').trim())
+                  .filter(Boolean);
+                markNotificationsReadMutation.mutate(ids.length > 0 ? ids : undefined);
+              }}
+            >
+              Mark Alerts Read
+            </Button>
+          </div>
+          <div className="space-y-1.5">
+            {achievementAlerts.slice(0, 3).map((alert, idx) => (
+              <div
+                key={String(alert._id || alert.id || idx)}
+                className="flex items-center justify-between gap-2 text-xs text-secondary"
+              >
+                <span>
+                  {String(alert.title || alert.achievementName || alert.message || 'Achievement unlocked')}
+                </span>
+                {alert.createdAt ? (
+                  <span>{formatDate(String(alert.createdAt))}</span>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
 
       {/* Hero Progress */}
       <GlassCard variant="prominent" padding="lg">

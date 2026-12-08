@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
+import { normalizeApiError } from '@/lib/error';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
@@ -14,6 +15,7 @@ export function VerifyEmailClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const email = searchParams.get('email') || '';
+  const nextParam = searchParams.get('next') || '';
 
   const { resendVerificationEmail } = useAuth();
   const [isResending, setIsResending] = useState(false);
@@ -38,21 +40,21 @@ export function VerifyEmailClient() {
       );
       setCooldown(60);
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Could not send verification email.';
-      showToast.error('Resend Failed', msg);
+      const normalized = normalizeApiError(err);
+      showToast.error('Resend Failed', normalized.message);
     } finally {
       setIsResending(false);
     }
   };
 
   const handleProceedToLogin = () => {
-    const target = email
-      ? `/login?email=${encodeURIComponent(email)}`
-      : '/login';
-    router.replace(target);
+    const query = new URLSearchParams();
+    if (email) query.set('email', email);
+    if (nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//')) {
+      query.set('next', nextParam);
+    }
+    const qs = query.toString();
+    router.replace(qs ? `/login?${qs}` : '/login');
   };
 
   return (

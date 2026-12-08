@@ -15,6 +15,8 @@ import {
   ResponsiveDataView,
   type ResponsiveColumn,
 } from '@/design-system/components/CompactShellPrimitives';
+import { Skeleton } from '@/design-system/components/Feedback';
+import { Modal } from '@/design-system/components/Modal';
 import { Typography } from '@/design-system/components/Typography';
 
 interface ReviewReportRow {
@@ -34,6 +36,17 @@ export default function ReviewReportsPage() {
   const [statusFilter, setStatusFilter] = useState<ReportStatusFilter>('pending');
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [inspectReviewId, setInspectReviewId] = useState<string | null>(null);
+
+  const reviewDetailQuery = useQuery({
+    queryKey: ['admin', 'reviewDetail', inspectReviewId],
+    queryFn: async () => {
+      if (!inspectReviewId) return null;
+      const res = await localAdminApi.getReviewDetail(inspectReviewId);
+      return res?.data ?? null;
+    },
+    enabled: Boolean(inspectReviewId),
+  });
 
   const reportsQuery = useQuery({
     queryKey: ['admin', 'reviewReports', { statusFilter, page }],
@@ -143,6 +156,13 @@ export default function ReviewReportsPage() {
         align: 'right',
         renderCell: (report) => (
           <div className="flex flex-wrap justify-end gap-1.5">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setInspectReviewId(report.reviewId)}
+            >
+              Inspect
+            </Button>
             <Button
               variant="outline"
               size="sm"
@@ -254,6 +274,52 @@ export default function ReviewReportsPage() {
           };
         }}
       />
+
+      <Modal
+        isOpen={Boolean(inspectReviewId)}
+        onClose={() => setInspectReviewId(null)}
+        title={reviewDetailQuery.data?.business?.businessName || 'Reported Review Detail'}
+        size="md"
+      >
+        {reviewDetailQuery.isLoading ? (
+          <Skeleton height={120} />
+        ) : reviewDetailQuery.data ? (
+          <div className="space-y-3 text-sm">
+            <div className="flex items-center justify-between">
+              <Typography variant="body" weight="bold" color="textPrimary">
+                Rating: {reviewDetailQuery.data.rating ?? '—'} ★
+              </Typography>
+              <Badge variant="neutral" size="sm">
+                {String(reviewDetailQuery.data.status || 'PUBLISHED').toUpperCase()}
+              </Badge>
+            </div>
+            {reviewDetailQuery.data.title ? (
+              <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                {reviewDetailQuery.data.title}
+              </Typography>
+            ) : null}
+            <Typography variant="bodySm" color="textSecondary">
+              {reviewDetailQuery.data.comment || 'No review comment provided.'}
+            </Typography>
+            {Array.isArray(reviewDetailQuery.data.reports) && reviewDetailQuery.data.reports.length > 0 ? (
+              <div className="space-y-1.5 border-t border-default pt-2">
+                <Typography variant="caption" weight="bold" color="textSecondary">
+                  Flag History ({reviewDetailQuery.data.reports.length})
+                </Typography>
+                {reviewDetailQuery.data.reports.map((r) => (
+                  <div key={r.id} className="text-xs text-secondary">
+                    · {r.reason || 'Policy report'} ({r.status || 'pending'})
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <Typography variant="bodySm" color="textSecondary">
+            Unable to load full review details.
+          </Typography>
+        )}
+      </Modal>
     </div>
   );
 }

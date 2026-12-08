@@ -5,6 +5,15 @@ import { useRouter } from 'next/navigation';
 import { BACKGROUND_IMAGE_MAP } from '@/constants/backgroundImages';
 import { themePresets } from '@/design-system/tokens/generated';
 import { LANDING_ACCENTS } from '@/features/appearance/landingAccents';
+import type { IContrastValidationResult, ICustomThemeData } from '@/api/users';
+import {
+  useApplyCustomTheme,
+  useCreateCustomTheme,
+  useDeleteCustomTheme,
+  useUpdateCustomTheme,
+  useUserPreferences,
+  useValidateContrast,
+} from '@/hooks/useUsers';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import {
   THEME_PRESET_META,
@@ -24,7 +33,7 @@ import { Modal } from '@/design-system/components/Modal';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
-type AppearanceTab = 'theme' | 'canvas' | 'typography';
+type AppearanceTab = 'theme' | 'custom' | 'canvas' | 'typography';
 
 const CARD_STYLES: Array<{ key: CardStyle; label: string; description: string }> = [
   { key: 'solid', label: 'Solid', description: 'Opaque crisp elevated surfaces' },
@@ -69,6 +78,31 @@ export function AppearanceClient() {
   const [activeTab, setActiveTab] = useState<AppearanceTab>('theme');
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [repositionOpen, setRepositionOpen] = useState(false);
+
+  const preferencesQuery = useUserPreferences();
+  const createCustomTheme = useCreateCustomTheme();
+  const updateCustomTheme = useUpdateCustomTheme();
+  const deleteCustomTheme = useDeleteCustomTheme();
+  const applyCustomTheme = useApplyCustomTheme();
+  const validateContrast = useValidateContrast();
+
+  const savedPrefs = preferencesQuery.data as
+    | { customThemes?: ICustomThemeData[]; activeCustomThemeId?: string }
+    | null
+    | undefined;
+  const customThemes = useMemo(
+    () => (Array.isArray(savedPrefs?.customThemes) ? savedPrefs.customThemes : []),
+    [savedPrefs],
+  );
+  const [editingThemeId, setEditingThemeId] = useState<string | null>(null);
+  const [themeName, setThemeName] = useState('');
+  const [themeDescription, setThemeDescription] = useState('');
+  const [primaryColor, setPrimaryColor] = useState('#2563EB');
+  const [secondaryColor, setSecondaryColor] = useState('#0F766E');
+  const [accentColor, setAccentColor] = useState('#F59E0B');
+  const [neutralLight, setNeutralLight] = useState('#F8FAFC');
+  const [neutralDark, setNeutralDark] = useState('#0F172A');
+  const [contrastResult, setContrastResult] = useState<IContrastValidationResult | null>(null);
 
   const [dragPos, setDragPos] = useState<{ x: number; y: number; scale: number }>(
     () => backgroundImagePosition,
@@ -189,6 +223,126 @@ export function AppearanceClient() {
     });
   };
 
+  const resetThemeEditor = () => {
+    setEditingThemeId(null);
+    setThemeName('');
+    setThemeDescription('');
+    setPrimaryColor('#2563EB');
+    setSecondaryColor('#0F766E');
+    setAccentColor('#F59E0B');
+    setNeutralLight('#F8FAFC');
+    setNeutralDark('#0F172A');
+    setContrastResult(null);
+  };
+
+  const handleLoadThemeIntoEditor = (theme: ICustomThemeData) => {
+    setEditingThemeId(theme.id);
+    setThemeName(theme.name);
+    setThemeDescription(theme.description || '');
+    const colors = theme.tokens?.colors || {};
+    setPrimaryColor(colors.primary || '#2563EB');
+    setSecondaryColor(colors.secondary || '#0F766E');
+    setAccentColor(colors.accent || '#F59E0B');
+    setNeutralLight(colors.neutralLight || '#F8FAFC');
+    setNeutralDark(colors.neutralDark || '#0F172A');
+    setContrastResult(null);
+  };
+
+  const handleCheckContrast = async () => {
+    try {
+      const result = await validateContrast.mutateAsync({
+        color1: primaryColor,
+        color2: neutralLight,
+      });
+      if (result) {
+        setContrastResult(result);
+        showToast.info(
+          `WCAG ${result.wcagLevel}`,
+          `Contrast ratio between Primary and Surface Light is ${result.ratio}:1.`,
+        );
+      }
+    } catch (err: unknown) {
+      showToast.error(
+        'Contrast Check Failed',
+        err instanceof Error ? err.message : 'Unable to validate colors.',
+      );
+    }
+  };
+
+  const handleSaveCustomTheme = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmedName = themeName.trim();
+    if (!trimmedName) {
+      showToast.warning('Theme Name Required', 'Give your custom theme a name.');
+      return;
+    }
+
+    const payload = {
+      name: trimmedName,
+      description: themeDescription.trim() || 'Custom studio palette',
+      tokens: {
+        colors: {
+          primary: primaryColor,
+          secondary: secondaryColor,
+          accent: accentColor,
+          neutralLight,
+          neutralDark,
+        },
+      },
+    };
+
+    try {
+      if (editingThemeId) {
+        await updateCustomTheme.mutateAsync({ themeId: editingThemeId, payload });
+        showToast.success('Custom Theme Updated', `"${trimmedName}" saved.`);
+      } else {
+        await createCustomTheme.mutateAsync(payload);
+        showToast.success('Custom Theme Created', `"${trimmedName}" added to your themes.`);
+      }
+      resetThemeEditor();
+    } catch (err: unknown) {
+      showToast.error(
+        'Save Failed',
+        err instanceof Error ? err.message : 'Unable to save custom theme.',
+      );
+    }
+  };
+
+  const handleApplySavedCustomTheme = async (themeId: string, name: string) => {
+    try {
+      await applyCustomTheme.mutateAsync(themeId);
+      showToast.success('Custom Theme Applied', `Active custom theme: ${name}.`);
+    } catch (err: unknown) {
+      showToast.error(
+        'Apply Failed',
+        err instanceof Error ? err.message : 'Unable to apply custom theme.',
+      );
+    }
+  };
+
+  const handleDeleteSavedCustomTheme = (themeId: string, name: string) => {
+    showConfirmDialog({
+      title: `Delete "${name}"?`,
+      message: 'This removes the custom theme palette from your account.',
+      confirmLabel: 'Delete Theme',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await deleteCustomTheme.mutateAsync(themeId);
+          if (editingThemeId === themeId) {
+            resetThemeEditor();
+          }
+          showToast.info('Deleted', `Removed custom theme "${name}".`);
+        } catch (err: unknown) {
+          showToast.error(
+            'Delete Failed',
+            err instanceof Error ? err.message : 'Unable to delete custom theme.',
+          );
+        }
+      },
+    });
+  };
+
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5">
       {/* Header */}
@@ -251,12 +405,208 @@ export function AppearanceClient() {
       <SegmentedTabs<AppearanceTab>
         tabs={[
           { key: 'theme', label: `${presetKeys.length} Theme Presets` },
+          { key: 'custom', label: `Custom Themes (${customThemes.length})` },
           { key: 'canvas', label: 'Backdrop & Wallpaper' },
           { key: 'typography', label: 'Cards & Typography' },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
       />
+
+      {activeTab === 'custom' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Card variant="outlined" padding="md" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Typography variant="h3" weight="bold" color="textPrimary">
+                  {editingThemeId ? 'Edit Custom Theme' : 'Create Custom Theme'}
+                </Typography>
+                <Typography variant="caption" color="textSecondary">
+                  Design your own palette and verify WCAG AA/AAA readability contrast.
+                </Typography>
+              </div>
+              {editingThemeId ? (
+                <Button size="sm" variant="ghost" onClick={resetThemeEditor}>
+                  New Theme
+                </Button>
+              ) : null}
+            </div>
+
+            <form onSubmit={(e) => void handleSaveCustomTheme(e)} className="space-y-3">
+              <Input
+                label="Theme Name"
+                placeholder="Kyoto Sunset"
+                value={themeName}
+                onChangeText={setThemeName}
+                required
+              />
+              <Input
+                label="Description"
+                placeholder="Warm slate & amber accents"
+                value={themeDescription}
+                onChangeText={setThemeDescription}
+              />
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {[
+                  { label: 'Primary', value: primaryColor, setter: setPrimaryColor },
+                  { label: 'Secondary', value: secondaryColor, setter: setSecondaryColor },
+                  { label: 'Accent', value: accentColor, setter: setAccentColor },
+                  { label: 'Surface Light', value: neutralLight, setter: setNeutralLight },
+                  { label: 'Surface Dark', value: neutralDark, setter: setNeutralDark },
+                ].map((swatch) => (
+                  <label key={swatch.label} className="space-y-1 text-xs">
+                    <span className="block font-semibold text-secondary">{swatch.label}</span>
+                    <div className="flex items-center gap-2 rounded-lg border border-default px-2 py-1.5">
+                      <input
+                        type="color"
+                        value={swatch.value}
+                        onChange={(e) => swatch.setter(e.target.value)}
+                        className="h-6 w-8 cursor-pointer border-0 bg-transparent p-0"
+                      />
+                      <span className="font-mono text-xs text-primary">{swatch.value}</span>
+                    </div>
+                  </label>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-default p-3">
+                <div>
+                  <Typography variant="caption" weight="bold" color="textPrimary">
+                    Contrast Check (Primary vs Light Surface)
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary" className="block">
+                    {contrastResult
+                      ? `Ratio ${contrastResult.ratio}:1 · WCAG ${contrastResult.wcagLevel}`
+                      : 'Check readability score before applying.'}
+                  </Typography>
+                </div>
+                <div className="flex items-center gap-2">
+                  {contrastResult ? (
+                    <Badge
+                      variant={
+                        contrastResult.wcagLevel === 'FAIL'
+                          ? 'danger'
+                          : contrastResult.wcagLevel === 'AA'
+                            ? 'warning'
+                            : 'success'
+                      }
+                      size="sm"
+                    >
+                      {contrastResult.wcagLevel}
+                    </Badge>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    loading={validateContrast.isPending}
+                    onClick={() => void handleCheckContrast()}
+                  >
+                    Validate Contrast
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2">
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="md"
+                  loading={createCustomTheme.isPending || updateCustomTheme.isPending}
+                >
+                  {editingThemeId ? 'Save Changes' : 'Create Custom Theme'}
+                </Button>
+              </div>
+            </form>
+          </Card>
+
+          <Card variant="outlined" padding="md" className="space-y-3">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Saved Custom Themes
+            </Typography>
+            {customThemes.length === 0 ? (
+              <Typography variant="bodySm" color="textSecondary">
+                You have not saved any custom themes yet. Create one on the left.
+              </Typography>
+            ) : (
+              <div className="space-y-2.5">
+                {customThemes.map((ct) => {
+                  const isActive =
+                    Boolean(ct.isActive) || savedPrefs?.activeCustomThemeId === ct.id;
+                  const colors = ct.tokens?.colors || {};
+                  return (
+                    <div
+                      key={ct.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"
+                      style={{
+                        borderColor: isActive
+                          ? 'var(--token-semantic-colors-interaction-primary-default)'
+                          : 'var(--token-semantic-colors-border-default)',
+                      }}
+                    >
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Typography variant="bodySm" weight="bold" color="textPrimary">
+                            {ct.name}
+                          </Typography>
+                          {isActive ? (
+                            <Badge variant="success" size="sm">
+                              ACTIVE
+                            </Badge>
+                          ) : null}
+                        </div>
+                        {ct.description ? (
+                          <Typography variant="caption" color="textSecondary" className="block">
+                            {ct.description}
+                          </Typography>
+                        ) : null}
+                        <div className="flex gap-1.5 pt-0.5">
+                          {Object.entries(colors)
+                            .slice(0, 5)
+                            .map(([k, hex]) => (
+                              <span
+                                key={k}
+                                title={`${k}: ${hex}`}
+                                className="inline-block h-4 w-4 rounded-full border border-default"
+                                style={{ backgroundColor: String(hex) }}
+                              />
+                            ))}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5">
+                        <Button
+                          size="sm"
+                          variant={isActive ? 'secondary' : 'primary'}
+                          loading={applyCustomTheme.isPending}
+                          onClick={() => void handleApplySavedCustomTheme(ct.id, ct.name)}
+                        >
+                          {isActive ? 'Applied' : 'Apply'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleLoadThemeIntoEditor(ct)}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => handleDeleteSavedCustomTheme(ct.id, ct.name)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </Card>
+        </div>
+      )}
 
       {activeTab === 'theme' && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">

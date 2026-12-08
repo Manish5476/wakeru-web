@@ -1,13 +1,17 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import {
   useBusinessFreshness,
+  useBusinessMasterItems,
   useBusinessVerification,
+  useMasterAmenities,
+  useUpdateBusinessMasterItems,
   useVendorCompleteness,
   useVendorOverview,
 } from '@/hooks/useLocal';
+import { showToast } from '@/stores/toast.store';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
@@ -55,6 +59,41 @@ export default function OverviewPage() {
   const { data: completenessRaw } = useVendorCompleteness(id);
   const { data: verification } = useBusinessVerification(id);
   const { data: freshness } = useBusinessFreshness(id);
+  const { data: businessMasterItems = [] } = useBusinessMasterItems(id);
+  const { data: masterAmenities = [] } = useMasterAmenities();
+  const updateMasterItemsMutation = useUpdateBusinessMasterItems();
+
+  const [selectedMasterIdsOverride, setSelectedMasterIdsOverride] = useState<string[] | null>(null);
+  const savedMasterIds = useMemo(
+    () => businessMasterItems.map((item) => item.id).filter(Boolean),
+    [businessMasterItems],
+  );
+  const selectedMasterIds = selectedMasterIdsOverride ?? savedMasterIds;
+
+  const toggleMasterItem = (itemId: string) => {
+    setSelectedMasterIdsOverride((prev) => {
+      const current = prev ?? savedMasterIds;
+      return current.includes(itemId)
+        ? current.filter((x) => x !== itemId)
+        : [...current, itemId];
+    });
+  };
+
+  const handleSaveMasterItems = async () => {
+    try {
+      await updateMasterItemsMutation.mutateAsync({
+        businessId: id,
+        masterItemIds: selectedMasterIds,
+      });
+      setSelectedMasterIdsOverride(null);
+      showToast.success('Amenities Saved', 'Business amenities and tags updated.');
+    } catch (err: unknown) {
+      showToast.error(
+        'Save Failed',
+        err instanceof Error ? err.message : 'Unable to save business amenities.',
+      );
+    }
+  };
 
   const overview = (overviewRaw || {}) as BusinessOverviewData;
   const completeness = (completenessRaw || {}) as CompletenessData;
@@ -279,6 +318,48 @@ export default function OverviewPage() {
           <Button variant="secondary" onClick={() => router.push(`/vendor/businesses/${id}/campaigns`)}>
             Launch Boost Campaign
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <CardTitle>Amenities &amp; Tags ({selectedMasterIds.length})</CardTitle>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={updateMasterItemsMutation.isPending}
+            onClick={() => void handleSaveMasterItems()}
+          >
+            {updateMasterItemsMutation.isPending ? 'Saving...' : 'Save Amenities'}
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {masterAmenities.length === 0 && businessMasterItems.length === 0 ? (
+            <p className="text-xs text-secondary">
+              No catalog amenities available for this category yet.
+            </p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {(masterAmenities.length > 0 ? masterAmenities : businessMasterItems).map((item) => {
+                const active = selectedMasterIds.includes(item.id);
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => toggleMasterItem(item.id)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      active
+                        ? 'border-accent bg-accent/15 text-primary'
+                        : 'border-default text-secondary hover:text-primary'
+                    }`}
+                  >
+                    {active ? '✓ ' : '+ '}
+                    {item.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

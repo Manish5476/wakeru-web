@@ -10,6 +10,7 @@ import {
   SUPPORTED_CURRENCIES,
 } from '@/constants/countries';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import { useLocationService, useSupportedCountries } from '@/hooks/useLocationService';
 import { useAddStop, useTrip, useUpdateStop } from '@/hooks/useTrips';
 import { showToast } from '@/stores/toast.store';
 import type { IStop } from '@/types/trip.types';
@@ -139,6 +140,76 @@ function StopFormInner({
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<PlaceSearchResult[]>([]);
+  const [nearbyStopsWarning, setNearbyStopsWarning] = useState<string | null>(null);
+  const [suggestedPlaceNote, setSuggestedPlaceNote] = useState<string | null>(null);
+
+  const { data: supportedCountries = [] } = useSupportedCountries();
+  const { checkNearbyStops, suggestStop, getCurrencyInfo } = useLocationService();
+
+  const inspectCoordinates = async (targetLat: number, targetLng: number) => {
+    setNearbyStopsWarning(null);
+    setSuggestedPlaceNote(null);
+    const [nearby, suggestion] = await Promise.all([
+      checkNearbyStops(tripId, targetLat, targetLng).catch(() => null),
+      suggestStop(tripId, targetLat, targetLng).catch(() => null),
+    ]);
+    if (Array.isArray(nearby) && nearby.length > 0) {
+      const existingNames = nearby
+        .map((n) => String(n.name || n.displayName || '').trim())
+        .filter(Boolean)
+        .slice(0, 3);
+      if (existingNames.length > 0) {
+        setNearbyStopsWarning(
+          `Existing trip stop nearby: ${existingNames.join(', ')}`,
+        );
+      }
+    }
+    if (suggestion && typeof suggestion === 'object') {
+      const rec = suggestion as Record<string, unknown>;
+      const suggestedCity = String(rec.city || rec.name || rec.suggestedName || '').trim();
+      const suggestedCountry = String(rec.country || '').trim();
+      const suggestedCode = String(rec.countryCode || '').trim().toUpperCase();
+      if (suggestedCity || suggestedCountry) {
+        setSuggestedPlaceNote(
+          `Suggested destination: ${[suggestedCity, suggestedCountry].filter(Boolean).join(', ')}`,
+        );
+      }
+      if (!name.trim() && suggestedCity) setName(suggestedCity);
+      if (!city.trim() && suggestedCity) setCity(suggestedCity);
+      if (!country.trim() && suggestedCountry) setCountry(suggestedCountry);
+      if (suggestedCode) {
+        setCountryCode(suggestedCode);
+        const curInfo = await getCurrencyInfo(suggestedCode).catch(() => null);
+        const resolvedCurrency = String(
+          (curInfo as Record<string, unknown> | null)?.currency ||
+            (curInfo as Record<string, unknown> | null)?.code ||
+            '',
+        ).trim();
+        if (resolvedCurrency) setCurrency(resolvedCurrency);
+      }
+    }
+  };
+
+  const handleCountrySelect = async (nextCountryName: string) => {
+    setCountry(nextCountryName);
+    const matched = supportedCountries.find(
+      (c) =>
+        String(c.name || '').toLowerCase() === nextCountryName.trim().toLowerCase() ||
+        String(c.code || '').toLowerCase() === nextCountryName.trim().toLowerCase(),
+    );
+    const matchedCode = String(matched?.code || matched?.iso2 || '').trim().toUpperCase();
+    if (!matchedCode) return;
+    setCountryCode(matchedCode);
+    const info = await getCurrencyInfo(matchedCode).catch(() => null);
+    const resolvedCur = String(
+      (info as Record<string, unknown> | null)?.currency ||
+        (info as Record<string, unknown> | null)?.code ||
+        '',
+    ).trim();
+    if (resolvedCur) {
+      setCurrency(resolvedCur);
+    }
+  };
 
   const handlePlaceSearch = async () => {
     const q = searchQuery.trim();
@@ -318,12 +389,23 @@ function StopFormInner({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Input
-              label="Country"
-              placeholder="India"
-              value={country}
-              onChangeText={setCountry}
-            />
+            <div className="space-y-1">
+              <Input
+                label="Country"
+                placeholder="India"
+                list="stop-supported-countries"
+                value={country}
+                onChangeText={(val) => {
+                  void handleCountrySelect(val);
+                }}
+              />
+              <datalist id="stop-supported-countries">
+                {supportedCountries.map((c, idx) => {
+                  const label = String(c.name || c.country || c.code || '');
+                  return label ? <option key={`${label}-${idx}`} value={label} /> : null;
+                })}
+              </datalist>
+            </div>
 
             <div className="space-y-1.5">
               <label
@@ -430,6 +512,18 @@ function StopFormInner({
                       if (!name.trim()) setName(label);
                       setAddress(item.address || label);
                       if (item.currency) setCurrency(item.currency);
+                      if (item.countryCode) {
+                        setCountryCode(item.countryCode);
+                        void getCurrencyInfo(item.countryCode).then((curInfo) => {
+                          const resolvedCur = String(
+                            (curInfo as Record<string, unknown> | null)?.currency ||
+                              (curInfo as Record<string, unknown> | null)?.code ||
+                              '',
+                          ).trim();
+                          if (resolvedCur) setCurrency(resolvedCur);
+                        }).catch(() => {});
+                      }
+                      void inspectCoordinates(pLat, pLng);
                       setSearchResults([]);
                     }}
                     className="w-full text-left py-2 px-2 cursor-pointer"
@@ -469,8 +563,35 @@ function StopFormInner({
               setLat(coord.latitude);
               setLng(coord.longitude);
               setHasPin(true);
+              void inspectCoordinates(coord.latitude, coord.longitude);
             }}
           />
+
+          {nearbyStopsWarning ? (
+            <div
+              className="rounded-xl border px-3 py-2 text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-feedback-warning-background)',
+                borderColor: 'var(--token-semantic-colors-feedback-warning-border)',
+                color: 'var(--token-semantic-colors-feedback-warning-text)',
+              }}
+            >
+              {nearbyStopsWarning}
+            </div>
+          ) : null}
+
+          {suggestedPlaceNote ? (
+            <div
+              className="rounded-xl border px-3 py-2 text-xs font-medium"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-feedback-info-background)',
+                borderColor: 'var(--token-semantic-colors-feedback-info-border)',
+                color: 'var(--token-semantic-colors-feedback-info-text)',
+              }}
+            >
+              {suggestedPlaceNote}
+            </div>
+          ) : null}
 
           <Input
             label="Formatted Address"
