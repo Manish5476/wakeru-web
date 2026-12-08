@@ -138,7 +138,9 @@ export function LoginClient() {
       headlineAccent="Travel Together."
       headlineMain="Split Smarter."
       subheadline="The all-in-one group travel expense manager. Log shared bills, track currencies, and settle up with zero friction."
-      badgeLabel="PRO"
+      badgeLabel="SIGN IN"
+      pattern="sun"
+      formPattern="waves"
     >
       <div className="space-y-6">
         <div className="space-y-1.5">
@@ -169,9 +171,14 @@ export function LoginClient() {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <Input
+            id="login-email"
+            name="email"
             label="Email Address"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
+            spellCheck={false}
+            autoCapitalize="none"
+            enterKeyHint="next"
             placeholder="name@company.com"
             value={email}
             onChangeText={(value) => {
@@ -183,9 +190,12 @@ export function LoginClient() {
           />
 
           <Input
+            id="login-password"
+            name="password"
             label="Password"
             type={showPassword ? 'text' : 'password'}
             autoComplete="current-password"
+            enterKeyHint="done"
             placeholder="••••••••"
             value={password}
             onChangeText={(value) => {
@@ -196,9 +206,10 @@ export function LoginClient() {
             rightIcon={
               <button
                 type="button"
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="p-1 rounded-md cursor-pointer"
+                className="p-1.5 rounded-md cursor-pointer"
               >
                 <AppIcon name={showPassword ? 'eye-off' : 'eye'} size={18} />
               </button>
@@ -227,7 +238,7 @@ export function LoginClient() {
             fullWidth
             loading={isSubmitting}
             disabled={isSubmitting || isGoogleLoading}
-            leftIcon={<AppIcon name="log-in" size={18} />}
+            rightIcon={<AppIcon name="arrow-right" size={18} />}
           >
             Log In
           </Button>

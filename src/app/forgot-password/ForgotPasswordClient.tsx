@@ -76,8 +76,10 @@ export function ForgotPasswordClient() {
     <AuthSplitShell
       headlineAccent="Quick Recovery."
       headlineMain="Back on Track."
-      subheadline="Don't worry, it happens to the best of us. Reset your credentials securely and jump right back into your active trip expenses."
-      badgeLabel="ACCOUNT"
+      subheadline="Reset your credentials securely and jump right back into your active trip expenses."
+      badgeLabel="RECOVERY"
+      pattern="rings"
+      formPattern="sun"
       features={RECOVERY_FEATURES}
     >
       {isSuccess ? (
@@ -145,9 +147,14 @@ export function ForgotPasswordClient() {
 
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <Input
+              id="forgot-email"
+              name="email"
               label="Email Address"
               type="email"
               autoComplete="email"
+              spellCheck={false}
+              autoCapitalize="none"
+              enterKeyHint="done"
               placeholder="name@company.com"
               value={email}
               onChangeText={(value) => {

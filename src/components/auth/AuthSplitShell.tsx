@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { type CardPatternKind } from '@/landing/lib/ui';
 import styles from './AuthSplitShell.module.scss';
 
 interface FeatureItem {
@@ -25,29 +26,10 @@ const DEFAULT_FEATURES: FeatureItem[] = [
   {
     icon: 'circle-check',
     title: 'Instant Settle Up',
-    desc: 'Track balances and simplify group repayments.',
+    desc: 'Track balances and simplify group repayments cleanly.',
   },
 ];
 
-const MOODS = [
-  {
-    name: 'Emerald Coast',
-    className: 'moodEmerald',
-    primary: '#10B981',
-  },
-  {
-    name: 'Coral Sunset',
-    className: 'moodCoral',
-    primary: '#FF5A36',
-  },
-  {
-    name: 'Tokyo Neon',
-    className: 'moodTokyo',
-    primary: '#60A5FA',
-  },
-] as const;
-
-const MOOD_INTERVAL_MS = 8000;
 const FEATURE_INTERVAL_MS = 6000;
 
 function usePrefersReducedMotion() {
@@ -65,12 +47,87 @@ function usePrefersReducedMotion() {
   return prefersReducedMotion;
 }
 
+function AuthPatternBackdrop({ kind }: { kind: CardPatternKind }) {
+  const flipWaves = kind === 'dunes' || kind === 'rings';
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed inset-0 overflow-hidden select-none"
+    >
+      {/* Full-viewport upper celestial sun / orbital rings geometry */}
+      <svg
+        viewBox="0 0 1440 900"
+        preserveAspectRatio="xMidYMid slice"
+        className={`h-full w-full ${flipWaves ? '-scale-x-100' : ''}`}
+      >
+        {/* Top-right / top-center radiant sun or rings circles */}
+        {kind === 'rings' ? (
+          <g>
+            <circle cx="1180" cy="180" r="380" fill="var(--landing-primary)" fillOpacity="0.06" />
+            <circle cx="1180" cy="180" r="280" fill="var(--landing-primary)" fillOpacity="0.08" />
+            <circle cx="1180" cy="180" r="180" fill="none" stroke="var(--landing-primary)" strokeOpacity="0.22" strokeWidth="1.5" strokeDasharray="8 10" />
+            <circle cx="1180" cy="180" r="110" fill="none" stroke="var(--landing-primary)" strokeOpacity="0.3" strokeWidth="1.5" />
+            <circle cx="240" cy="240" r="220" fill="var(--landing-primary)" fillOpacity="0.05" />
+          </g>
+        ) : (
+          <g>
+            <circle cx="1180" cy="160" r="340" fill="var(--landing-primary)" fillOpacity="0.075" />
+            <circle cx="1180" cy="160" r="245" fill="var(--landing-primary)" fillOpacity="0.11" />
+            <circle cx="1180" cy="160" r="155" fill="var(--landing-primary)" fillOpacity="0.15" />
+            <circle cx="1180" cy="160" r="78" fill="var(--landing-primary)" fillOpacity="0.2" />
+            <circle
+              cx="1180"
+              cy="160"
+              r="292"
+              fill="none"
+              stroke="var(--landing-primary)"
+              strokeOpacity="0.24"
+              strokeWidth="1.6"
+              strokeDasharray="6 10"
+            />
+            <circle cx="220" cy="210" r="160" fill="var(--landing-primary)" fillOpacity="0.055" />
+          </g>
+        )}
+
+        {/* Sweeping full-width layered coastal / dune waves stretching across mid-to-bottom */}
+        <path
+          d="M0 390 C 260 320, 480 450, 790 365 C 1070 290, 1260 390, 1440 325 L 1440 900 L 0 900 Z"
+          fill="var(--landing-primary)"
+          fillOpacity="0.08"
+        />
+        <path
+          d="M0 500 C 310 565, 590 420, 910 495 C 1150 550, 1300 445, 1440 480 L 1440 900 L 0 900 Z"
+          fill="var(--landing-primary)"
+          fillOpacity="0.12"
+        />
+        <path
+          d="M0 610 C 290 545, 570 675, 880 595 C 1120 535, 1290 620, 1440 570 L 1440 900 L 0 900 Z"
+          fill="var(--landing-primary)"
+          fillOpacity="0.17"
+        />
+        <path
+          d="M0 725 C 340 785, 650 655, 980 730 C 1190 778, 1330 695, 1440 720 L 1440 900 L 0 900 Z"
+          fill="var(--landing-primary)"
+          fillOpacity="0.24"
+        />
+        <path
+          d="M0 820 C 360 770, 720 865, 1080 800 C 1260 768, 1370 815, 1440 795 L 1440 900 L 0 900 Z"
+          fill="var(--landing-primary)"
+          fillOpacity="0.32"
+        />
+      </svg>
+    </div>
+  );
+}
+
 export function AuthSplitShell({
   headlineAccent,
   headlineMain,
   subheadline,
-  badgeLabel = 'PRO',
+  badgeLabel = 'SIGN IN',
   features = DEFAULT_FEATURES,
+  pattern = 'sun',
   children,
 }: {
   headlineAccent: string;
@@ -78,32 +135,19 @@ export function AuthSplitShell({
   subheadline: string;
   badgeLabel?: string;
   features?: FeatureItem[];
+  pattern?: CardPatternKind;
+  formPattern?: CardPatternKind;
   children: React.ReactNode;
 }) {
   const prefersReducedMotion = usePrefersReducedMotion();
-  const [moodIndex, setMoodIndex] = useState(0);
-  const [hasManualMood, setHasManualMood] = useState(false);
   const [featureIndex, setFeatureIndex] = useState(0);
   const [slideDirection, setSlideDirection] = useState<'next' | 'prev'>('next');
   const [isFeaturePaused, setIsFeaturePaused] = useState(false);
 
-  const mood = MOODS[moodIndex] ?? MOODS[0];
   const activeFeatureIndex = features.length ? featureIndex % features.length : 0;
   const activeFeature = features[activeFeatureIndex];
   const isCarouselAutoPlaying =
     features.length > 1 && !isFeaturePaused && !prefersReducedMotion;
-
-  useEffect(() => {
-    if (hasManualMood || prefersReducedMotion) {
-      return;
-    }
-
-    const intervalId = window.setInterval(() => {
-      setMoodIndex((current) => (current + 1) % MOODS.length);
-    }, MOOD_INTERVAL_MS);
-
-    return () => window.clearInterval(intervalId);
-  }, [hasManualMood, prefersReducedMotion]);
 
   useEffect(() => {
     if (!isCarouselAutoPlaying) {
@@ -117,11 +161,6 @@ export function AuthSplitShell({
 
     return () => window.clearTimeout(timeoutId);
   }, [activeFeatureIndex, features.length, isCarouselAutoPlaying]);
-
-  const selectMood = (index: number) => {
-    setMoodIndex(index);
-    setHasManualMood(true);
-  };
 
   const goToFeature = (nextIndex: number, direction: 'next' | 'prev') => {
     if (!features.length) return;
@@ -142,171 +181,80 @@ export function AuthSplitShell({
   };
 
   return (
-    <div
-      className="min-h-dvh lg:h-dvh lg:overflow-hidden"
-      style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
-    >
-      <main className="flex min-h-dvh items-stretch justify-center sm:px-5 sm:py-6 lg:h-full lg:items-center lg:overflow-hidden lg:px-8 lg:py-5">
-        <div
-          className="grid w-full max-w-6xl overflow-hidden border-0 sm:rounded-[24px] sm:border lg:h-full lg:max-h-[min(760px,calc(100dvh-2.5rem))] lg:min-h-[600px] lg:grid-cols-[1.04fr_.96fr] lg:rounded-[28px]"
-          style={{
-            borderColor: 'var(--token-semantic-colors-border-default)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-            boxShadow: 'var(--token-component-shadows-card)',
-          }}
-        >
-          <section
-            className={`relative isolate flex flex-col overflow-hidden px-5 py-6 sm:px-8 sm:py-7 lg:min-h-0 lg:px-9 lg:py-8 ${styles.leftPanel} ${styles[mood.className]}`}
-            style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-          >
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-            >
-              <div className={styles.ambientOrb} />
-              <div className={styles.artworkGrid} />
-              <svg
-                viewBox="0 0 720 680"
-                preserveAspectRatio="xMidYMax slice"
-                className={`absolute inset-x-0 bottom-0 h-full w-full ${styles.artwork}`}
-              >
-                <circle
-                  className={styles.sunCore}
-                  cx="570"
-                  cy="168"
-                  r="78"
-                  fill="var(--mood-secondary)"
-                />
-                <circle
-                  className={styles.outerRing}
-                  cx="570"
-                  cy="168"
-                  r="112"
-                  fill="none"
-                  stroke="var(--mood-primary)"
-                  strokeWidth="1.5"
-                />
-                <path
-                  className={styles.farHill}
-                  d="M0 430C125 350 192 425 295 370s185-68 275-7 107 39 150 8v309H0Z"
-                />
-                <path
-                  className={styles.middleHill}
-                  d="M0 512c105-69 204-25 304-70s177-72 263-21 101 60 153 34v225H0Z"
-                />
-                <path
-                  className={styles.nearHill}
-                  d="M0 572c122-52 204-27 314-55s209-36 406 22v141H0Z"
-                />
-                <path
-                  className={styles.travelRoute}
-                  d="M65 403c101-97 201-115 313-88 68 17 130 13 206-24"
-                  fill="none"
-                  stroke="var(--mood-secondary)"
-                  strokeWidth="2.25"
-                  strokeLinecap="round"
-                  strokeDasharray="5 12"
-                />
-                <circle
-                  className={styles.routeDot}
-                  cx="65"
-                  cy="403"
-                  r="7"
-                  fill="var(--mood-primary)"
-                />
-                <circle
-                  className={styles.destinationHalo}
-                  cx="584"
-                  cy="291"
-                  r="16"
-                  fill="var(--mood-secondary)"
-                />
-                <circle
-                  className={styles.destinationDot}
-                  cx="584"
-                  cy="291"
-                  r="6.5"
-                  fill="var(--mood-secondary)"
-                />
-                <g className={styles.mapPin}>
-                  <path
-                    d="M493 365c-21 0-38 17-38 38 0 28 38 69 38 69s38-41 38-69c0-21-17-38-38-38Z"
-                    fill="var(--mood-primary)"
-                  />
-                  <circle cx="493" cy="403" r="11" fill="var(--mood-secondary)" />
-                </g>
-                <path
-                  className={styles.landmark}
-                  d="M136 480c20-24 47-24 67 0m-55 0v34m42-34v34m-53-1h65"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-              <div className={styles.artworkFade} />
-            </div>
+    <div className="landing-page landing-auth-shell landing-auth-canvas relative min-h-dvh overflow-x-clip text-ink">
+      {/* Rich full-viewport theme-token pattern background */}
+      <AuthPatternBackdrop kind={pattern} />
 
-            <header className="relative z-10 flex items-center justify-between gap-3">
+      <main className="relative z-10 mx-auto flex min-h-dvh w-full max-w-5xl items-center justify-center px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        {/* Single unified floating frosted glass modal dialog over the patterned canvas */}
+        <div className="landing-auth-modal w-full overflow-hidden rounded-[1.75rem] lg:grid lg:grid-cols-[0.96fr_1.04fr] lg:rounded-[2rem]">
+          {/* Desktop left editorial frosted column */}
+          <section
+            aria-label="TripSplit highlights"
+            className="hidden border-r border-white/75 p-8 xl:p-9 lg:flex lg:flex-col lg:justify-between"
+            style={{
+              background:
+                'linear-gradient(160deg, color-mix(in oklab, var(--landing-primary) 10%, rgba(255,255,255,0.45)) 0%, rgba(255,255,255,0.32) 100%)',
+            }}
+          >
+            <div className="flex items-center justify-between gap-3">
               <Link href="/" className="inline-flex w-fit items-center gap-2.5">
                 <span
-                  className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${styles.brandIcon}`}
+                  className="grid h-10 w-10 place-items-center rounded-xl border"
+                  style={{
+                    borderColor: 'color-mix(in oklab, var(--landing-primary) 28%, transparent)',
+                    backgroundColor: 'color-mix(in oklab, var(--landing-primary) 14%, #ffffff)',
+                    color: 'var(--landing-primary)',
+                  }}
                 >
                   <AppIcon name="plane" size={19} />
                 </span>
-                <span
-                  className="text-lg font-extrabold tracking-tight"
-                  style={{ fontFamily: 'var(--token-semantic-typography-display-family)' }}
-                >
-                  TRIPSPLIT
+                <span className="font-display text-lg font-extrabold tracking-tight text-ink">
+                  TripSplit
                 </span>
                 <span
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-semibold tracking-widest ${styles.brandBadge}`}
+                  className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-widest"
+                  style={{
+                    borderColor: 'color-mix(in oklab, var(--landing-primary) 30%, transparent)',
+                    backgroundColor: 'color-mix(in oklab, var(--landing-primary) 10%, #ffffff)',
+                    color: 'var(--landing-primary)',
+                  }}
                 >
                   {badgeLabel}
                 </span>
               </Link>
 
-              <div className={styles.moodControls} role="group" aria-label="Artwork color mood">
-                {MOODS.map((option, index) => (
-                  <button
-                    key={option.name}
-                    type="button"
-                    className={`${styles.moodDot} ${moodIndex === index ? styles.moodDotActive : ''}`}
-                    aria-label={`Use ${option.name} colors`}
-                    aria-pressed={moodIndex === index}
-                    title={option.name}
-                    onClick={() => selectMood(index)}
-                  >
-                    <span
-                      className={styles.moodDotSwatch}
-                      style={{ backgroundColor: option.primary }}
-                    />
-                  </button>
-                ))}
-              </div>
-            </header>
+              <Link
+                href="/"
+                className="landing-glass-inner inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-ink/75 transition-colors hover:text-ink"
+              >
+                <AppIcon name="arrow-left" size={14} />
+                <span>Overview</span>
+              </Link>
+            </div>
 
-            <div className="relative z-10 mt-6 max-w-xl sm:mt-7 lg:mt-10">
-              <p
-                className={`font-mono text-xs font-semibold uppercase tracking-[0.16em] ${styles.accentHeadline}`}
+            <div className="my-auto py-8 max-w-md">
+              <span
+                className="landing-glass-inner inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[10.5px] font-semibold uppercase tracking-[0.18em]"
+                style={{ color: 'var(--landing-primary)' }}
               >
+                <span
+                  className="h-1.5 w-1.5 rounded-full"
+                  style={{ backgroundColor: 'var(--landing-primary)' }}
+                />
                 {headlineAccent}
-              </p>
-              <h1
-                className="mt-1.5 text-[1.75rem] font-bold leading-[1.12] tracking-tight sm:text-3xl lg:text-[2.65rem]"
-                style={{ fontFamily: 'var(--token-semantic-typography-display-family)' }}
-              >
+              </span>
+              <h1 className="mt-4 font-display text-[clamp(2rem,3.4vw,2.65rem)] font-bold leading-[1.08] tracking-tight text-ink">
                 {headlineMain}
               </h1>
-              <p className="mt-2.5 max-w-md text-sm leading-relaxed opacity-85 sm:text-[15px]">
+              <p className="mt-3 text-[0.95rem] leading-relaxed text-ink/70">
                 {subheadline}
               </p>
             </div>
 
             {activeFeature ? (
               <div
-                className={`relative z-10 mt-auto hidden pt-8 lg:grid ${styles.featureCarousel}`}
+                className="grid gap-3"
                 style={
                   {
                     '--feature-duration': `${FEATURE_INTERVAL_MS}ms`,
@@ -330,7 +278,7 @@ export function AuthSplitShell({
               >
                 <div
                   key={`${activeFeature.title}-${activeFeatureIndex}`}
-                  className={`flex items-center gap-3.5 rounded-2xl border px-3.5 py-3 ${styles.featureCard} ${
+                  className={`landing-glass-inner flex min-h-[4.75rem] items-center gap-3.5 rounded-2xl px-4 py-3.5 transition-all duration-200 ${
                     slideDirection === 'prev' ? styles.featureSlidePrev : styles.featureSlide
                   }`}
                   role="group"
@@ -338,23 +286,28 @@ export function AuthSplitShell({
                   aria-label={`${activeFeatureIndex + 1} of ${features.length}`}
                 >
                   <span
-                    className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${styles.featureIcon}`}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border"
+                    style={{
+                      borderColor: 'color-mix(in oklab, var(--landing-primary) 24%, transparent)',
+                      backgroundColor: 'color-mix(in oklab, var(--landing-primary) 12%, #ffffff)',
+                      color: 'var(--landing-primary)',
+                    }}
                   >
                     <AppIcon name={activeFeature.icon} size={18} />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[13px] font-bold tracking-tight">
+                    <span className="block text-[13.5px] font-bold tracking-tight text-ink">
                       {activeFeature.title}
                     </span>
-                    <span className="mt-0.5 block text-xs leading-snug opacity-80">
+                    <span className="mt-0.5 block text-xs leading-snug text-ink/70">
                       {activeFeature.desc}
                     </span>
                   </span>
                 </div>
 
                 {features.length > 1 ? (
-                  <div className={styles.featureControls}>
-                    <div className={styles.featurePagination} aria-label="Choose a feature">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-1" aria-label="Choose a feature">
                       {features.map((feature, index) => {
                         const isActive = activeFeatureIndex === index;
                         return (
@@ -381,10 +334,10 @@ export function AuthSplitShell({
                         );
                       })}
                     </div>
-                    <div className={styles.featureArrows}>
+                    <div className="flex items-center gap-1.5">
                       <button
                         type="button"
-                        className={styles.featureArrow}
+                        className="landing-glass-inner inline-flex h-8 w-8 items-center justify-center rounded-full text-ink/75 transition-colors hover:text-ink cursor-pointer"
                         aria-label="Previous feature"
                         onClick={() => goToFeature(activeFeatureIndex - 1, 'prev')}
                       >
@@ -392,7 +345,7 @@ export function AuthSplitShell({
                       </button>
                       <button
                         type="button"
-                        className={styles.featureArrow}
+                        className="landing-glass-inner inline-flex h-8 w-8 items-center justify-center rounded-full text-ink/75 transition-colors hover:text-ink cursor-pointer"
                         aria-label="Next feature"
                         onClick={() => goToFeature(activeFeatureIndex + 1, 'next')}
                       >
@@ -403,18 +356,51 @@ export function AuthSplitShell({
                 ) : null}
               </div>
             ) : null}
-
-            <div className="relative z-10 mt-5 flex items-center gap-2 text-[11px] font-medium opacity-75 lg:hidden">
-              <AppIcon name="shield-check" size={14} />
-              <span>Secure account access, built for every trip.</span>
-            </div>
           </section>
 
+          {/* Modal Form Pane (full modal on mobile; right pane of unified modal on desktop) */}
           <section
             aria-label="Account access"
-            className={`flex min-h-0 flex-col items-center justify-start px-5 py-7 sm:px-9 sm:py-9 lg:overflow-y-auto lg:px-10 lg:py-8 ${styles.rightPanel}`}
+            className="flex flex-col justify-center p-5 sm:p-8 lg:p-10"
           >
-            <div className="my-auto w-full max-w-md">{children}</div>
+            {/* Compact integrated mobile modal header */}
+            <div className="mb-4 flex items-center justify-between gap-2 border-b border-slate-200/70 pb-3.5 lg:hidden">
+              <Link href="/" className="inline-flex items-center gap-2 min-w-0">
+                <span
+                  className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border"
+                  style={{
+                    borderColor: 'color-mix(in oklab, var(--landing-primary) 26%, transparent)',
+                    backgroundColor: 'color-mix(in oklab, var(--landing-primary) 12%, #ffffff)',
+                    color: 'var(--landing-primary)',
+                  }}
+                >
+                  <AppIcon name="plane" size={15} />
+                </span>
+                <span className="truncate font-display text-[0.95rem] font-extrabold tracking-tight text-ink">
+                  TripSplit
+                </span>
+                <span
+                  className="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-widest"
+                  style={{
+                    borderColor: 'color-mix(in oklab, var(--landing-primary) 28%, transparent)',
+                    backgroundColor: 'color-mix(in oklab, var(--landing-primary) 10%, #ffffff)',
+                    color: 'var(--landing-primary)',
+                  }}
+                >
+                  {badgeLabel}
+                </span>
+              </Link>
+
+              <Link
+                href="/"
+                className="landing-glass-inner inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold text-ink/75 transition-colors hover:text-ink"
+              >
+                <AppIcon name="arrow-left" size={12} />
+                <span>Home</span>
+              </Link>
+            </div>
+
+            <div className="mx-auto w-full max-w-md">{children}</div>
           </section>
         </div>
       </main>

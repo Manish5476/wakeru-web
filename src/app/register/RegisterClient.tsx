@@ -135,8 +135,10 @@ export function RegisterClient() {
     <AuthSplitShell
       headlineAccent="Start Planning."
       headlineMain="Split with Ease."
-      subheadline="Join thousands of travelers splitting trip costs, organizing hotel bills, and staying synced across every group getaway."
-      badgeLabel="JOIN"
+      subheadline="Plan shared itineraries, log hotel and dining bills as they happen, and settle group balances cleanly."
+      badgeLabel="SIGN UP"
+      pattern="waves"
+      formPattern="dunes"
       features={REGISTER_FEATURES}
     >
       <div className="space-y-6">
@@ -168,9 +170,12 @@ export function RegisterClient() {
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
           <Input
+            id="register-name"
+            name="name"
             label="Full Name"
             type="text"
             autoComplete="name"
+            enterKeyHint="next"
             placeholder="John Doe"
             value={name}
             onChangeText={(value) => {
@@ -182,9 +187,14 @@ export function RegisterClient() {
           />
 
           <Input
+            id="register-email"
+            name="email"
             label="Email Address"
             type="email"
-            autoComplete="email"
+            autoComplete="username"
+            spellCheck={false}
+            autoCapitalize="none"
+            enterKeyHint="next"
             placeholder="name@company.com"
             value={email}
             onChangeText={(value) => {
@@ -205,9 +215,13 @@ export function RegisterClient() {
           />
 
           <Input
+            id="register-password"
+            name="password"
             label="Password"
             type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
+            minLength={6}
+            enterKeyHint="done"
             placeholder="••••••••"
             value={password}
             onChangeText={(value) => {
@@ -218,9 +232,10 @@ export function RegisterClient() {
             rightIcon={
               <button
                 type="button"
+                aria-pressed={showPassword}
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="p-1 rounded-md cursor-pointer"
+                className="p-1.5 rounded-md cursor-pointer"
               >
                 <AppIcon name={showPassword ? 'eye-off' : 'eye'} size={18} />
               </button>

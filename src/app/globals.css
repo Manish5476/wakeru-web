@@ -254,10 +254,63 @@ body {
 
 @media (prefers-reduced-transparency: reduce) {
   .landing-page .landing-glass,
-  .landing-page .landing-glass-inner {
+  .landing-page .landing-glass-inner,
+  .landing-page .landing-auth-modal {
     background: rgb(255 255 255 / 96%);
     backdrop-filter: none;
   }
+}
+
+.landing-page .landing-auth-canvas {
+  background:
+    radial-gradient(ellipse 85% 60% at 88% 8%, color-mix(in oklab, var(--landing-primary) 20%, transparent) 0%, transparent 66%),
+    radial-gradient(ellipse 80% 55% at 10% 18%, rgb(186 230 253 / 52%) 0%, transparent 68%),
+    radial-gradient(ellipse 90% 60% at 50% 96%, color-mix(in oklab, var(--landing-primary) 18%, transparent) 0%, transparent 70%),
+    linear-gradient(165deg, #f8fafc 0%, #f1f5f9 48%, #f8fafc 100%);
+}
+
+.landing-page .landing-auth-modal {
+  background: linear-gradient(
+    155deg,
+    rgb(255 255 255 / 74%) 0%,
+    color-mix(in oklab, var(--landing-primary) 4%, rgb(255 255 255 / 64%)) 100%
+  );
+  backdrop-filter: blur(26px) saturate(165%);
+  border: 1.5px solid rgb(255 255 255 / 92%);
+  box-shadow:
+    0 32px 72px -24px rgb(15 23 42 / 22%),
+    0 8px 24px -8px color-mix(in oklab, var(--landing-primary) 18%, transparent),
+    inset 0 1.5px 0 rgb(255 255 255 / 96%);
+}
+
+.landing-page.landing-auth-shell {
+  --token-semantic-colors-surface-background: #f8fafc;
+  --token-semantic-colors-surface-raised: #fff;
+  --token-semantic-colors-surface-elevated: rgb(255 255 255 / 88%);
+  --token-semantic-colors-surface-sunken: #f1f5f9;
+  --token-semantic-colors-surface-overlay: rgb(255 255 255 / 72%);
+  --token-semantic-colors-text-primary: #0f172a;
+  --token-semantic-colors-text-secondary: #475569;
+  --token-semantic-colors-text-tertiary: #64748b;
+  --token-semantic-colors-border-default: rgb(148 163 184 / 38%);
+  --token-semantic-colors-border-subtle: rgb(148 163 184 / 24%);
+  --token-semantic-colors-border-strong: rgb(100 116 139 / 45%);
+  --token-semantic-colors-interaction-primary-default: var(--landing-primary);
+  --token-semantic-colors-interaction-primary: var(--landing-primary);
+  --token-semantic-colors-interaction-primary-hover: var(--landing-primary-hover);
+  --token-semantic-colors-interaction-primary-soft: color-mix(in oklab, var(--landing-primary) 12%, transparent);
+  --token-semantic-colors-interaction-on-primary: var(--landing-accent-foreground, #fff);
+  --token-component-colors-button-primary-background: var(--landing-primary);
+  --token-component-colors-button-primary-text: var(--landing-accent-foreground, #fff);
+  --token-component-colors-input-background: rgb(255 255 255 / 82%);
+  --token-component-colors-input-border: rgb(148 163 184 / 45%);
+  --token-component-colors-input-text: #0f172a;
+  --token-component-colors-input-focus: var(--landing-primary);
+}
+
+.landing-page.landing-auth-shell :where(input, select) {
+  font-size: max(1rem, 1em);
+  scroll-margin-bottom: 5.5rem;
 }
 
 @layer base {
