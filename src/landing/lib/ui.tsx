@@ -244,6 +244,151 @@ export function Avatar({
   );
 }
 
+/* ---------- layered theme-token card & section patterns ---------- */
+export type CardPatternKind = "waves" | "sun" | "dunes" | "rings";
+
+export function WaveBands({
+  variant = "card",
+  flip = false,
+  className = "",
+}: {
+  variant?: "card" | "section";
+  flip?: boolean;
+  className?: string;
+}) {
+  const opacities =
+    variant === "section"
+      ? [0.04, 0.07, 0.105, 0.14]
+      : [0.045, 0.085, 0.125, 0.175];
+
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden select-none ${
+        variant === "section" ? "h-24 sm:h-32" : "h-28 sm:h-36"
+      } ${className}`}
+    >
+      <svg
+        viewBox="0 0 400 160"
+        preserveAspectRatio="none"
+        className={`h-full w-full ${flip ? "-scale-x-100" : ""}`}
+      >
+        <path
+          d="M0 92 Q 110 72 210 92 T 400 72 L 400 160 L 0 160 Z"
+          fill="var(--landing-primary)"
+          fillOpacity={opacities[0]}
+        />
+        <path
+          d="M0 108 Q 95 124 210 104 T 400 94 L 400 160 L 0 160 Z"
+          fill="var(--landing-primary)"
+          fillOpacity={opacities[1]}
+        />
+        <path
+          d="M0 124 Q 130 108 250 126 T 400 112 L 400 160 L 0 160 Z"
+          fill="var(--landing-primary)"
+          fillOpacity={opacities[2]}
+        />
+        <path
+          d="M0 140 Q 115 152 240 138 T 400 130 L 400 160 L 0 160 Z"
+          fill="var(--landing-primary)"
+          fillOpacity={opacities[3]}
+        />
+      </svg>
+    </div>
+  );
+}
+
+export function CardPattern({
+  kind = "waves",
+  flip = false,
+  className = "",
+}: {
+  kind?: CardPatternKind;
+  flip?: boolean;
+  className?: string;
+}) {
+  if (kind === "waves") {
+    return <WaveBands variant="card" flip={flip} className={className} />;
+  }
+
+  if (kind === "sun") {
+    return (
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 overflow-hidden select-none ${className}`}
+      >
+        <svg
+          viewBox="0 0 320 220"
+          preserveAspectRatio="xMaxYMax slice"
+          className={`h-full w-full ${flip ? "-scale-x-100" : ""}`}
+        >
+          {/* Layered theme-token rising sun circles & orbital ring */}
+          <circle cx="290" cy="195" r="145" fill="var(--landing-primary)" fillOpacity="0.04" />
+          <circle cx="290" cy="195" r="110" fill="var(--landing-primary)" fillOpacity="0.065" />
+          <circle cx="290" cy="195" r="76" fill="var(--landing-primary)" fillOpacity="0.095" />
+          <circle cx="290" cy="195" r="44" fill="var(--landing-primary)" fillOpacity="0.14" />
+          <circle
+            cx="290"
+            cy="195"
+            r="128"
+            fill="none"
+            stroke="var(--landing-primary)"
+            strokeOpacity="0.18"
+            strokeWidth="1.2"
+            strokeDasharray="4 6"
+          />
+          <circle cx="176" cy="138" r="3.5" fill="var(--landing-primary)" fillOpacity="0.32" />
+        </svg>
+      </div>
+    );
+  }
+
+  if (kind === "dunes") {
+    return (
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute inset-0 overflow-hidden select-none ${className}`}
+      >
+        <svg
+          viewBox="0 0 360 200"
+          preserveAspectRatio="none"
+          className={`h-full w-full ${flip ? "-scale-x-100" : ""}`}
+        >
+          {/* Sweeping corner quarter-dune bands */}
+          <path d="M90 200 C 145 125, 240 80, 360 56 L 360 200 Z" fill="var(--landing-primary)" fillOpacity="0.045" />
+          <path d="M150 200 C 195 142, 270 108, 360 92 L 360 200 Z" fill="var(--landing-primary)" fillOpacity="0.08" />
+          <path d="M210 200 C 245 162, 300 136, 360 128 L 360 200 Z" fill="var(--landing-primary)" fillOpacity="0.12" />
+          <path d="M268 200 C 292 178, 326 164, 360 160 L 360 200 Z" fill="var(--landing-primary)" fillOpacity="0.165" />
+        </svg>
+      </div>
+    );
+  }
+
+  // kind === "rings"
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-0 overflow-hidden select-none ${className}`}
+    >
+      <svg
+        viewBox="0 0 320 200"
+        preserveAspectRatio="xMaxYMin slice"
+        className={`h-full w-full ${flip ? "-scale-x-100" : ""}`}
+      >
+        <circle cx="285" cy="18" r="118" fill="none" stroke="var(--landing-primary)" strokeOpacity="0.11" strokeWidth="1.5" />
+        <circle cx="285" cy="18" r="88" fill="var(--landing-primary)" fillOpacity="0.04" />
+        <circle cx="285" cy="18" r="56" fill="var(--landing-primary)" fillOpacity="0.07" />
+        <circle cx="285" cy="18" r="28" fill="var(--landing-primary)" fillOpacity="0.11" />
+        <path
+          d="M0 172 Q 110 144 210 168 T 320 148 L 320 200 L 0 200 Z"
+          fill="var(--landing-primary)"
+          fillOpacity="0.06"
+        />
+      </svg>
+    </div>
+  );
+}
+
 /* ---------- small bits ---------- */
 export function Dot({ className = "bg-sea" }: { className?: string }) {
   return (

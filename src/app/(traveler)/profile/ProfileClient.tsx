@@ -8,6 +8,11 @@ import { useAuth } from '@/features/auth/AuthContext';
 import { useVerifyUpi } from '@/hooks/useAuth';
 import { useQuickStats } from '@/hooks/useAnalytics';
 import { useEntitlements } from '@/hooks/useEntitlements';
+import {
+  useLinkedAccounts,
+  useUserProfile,
+  useUserStats,
+} from '@/hooks/useUsers';
 import { formatCurrency } from '@/lib/formatters';
 import { getUserActiveMode, getUserRoles, isAdminUser } from '@/lib/roleHelpers';
 import { appAlert, showConfirmDialog } from '@/stores/dialog.store';
@@ -98,7 +103,11 @@ function MenuRow({
 export function ProfileClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { user, logout, switchActiveMode } = useAuth();
+  const { user: authUser, logout, switchActiveMode } = useAuth();
+  const { data: freshProfile } = useUserProfile();
+  const { data: userStats } = useUserStats();
+  const { data: linkedAccounts } = useLinkedAccounts();
+  const user = freshProfile ?? authUser;
   const { data: quickStatsData } = useQuickStats();
   const { mutate: verifyUpi, isPending: isVerifying } = useVerifyUpi();
   const { planName, isPaid, getLimitStatus } = useEntitlements();
@@ -262,18 +271,50 @@ export function ProfileClient() {
               </div>
               <div>
                 <Typography variant="subtitle" weight="bold" color="textPrimary">
-                  Awards
+                  {typeof (userStats as { totalExpenses?: number } | undefined)?.totalExpenses === 'number'
+                    ? (userStats as { totalExpenses: number }).totalExpenses
+                    : 'Awards'}
                 </Typography>
-                <button
-                  type="button"
-                  onClick={() => router.push('/achievements')}
-                  className="text-xs font-semibold underline cursor-pointer"
-                  style={{ color: 'var(--token-semantic-colors-text-link)' }}
-                >
-                  View All
-                </button>
+                {typeof (userStats as { totalExpenses?: number } | undefined)?.totalExpenses === 'number' ? (
+                  <Typography variant="caption" color="textTertiary">
+                    EXPENSES ({(userStats as { totalGroups?: number }).totalGroups ?? 0} TRIPS)
+                  </Typography>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => router.push('/achievements')}
+                    className="text-xs font-semibold underline cursor-pointer"
+                    style={{ color: 'var(--token-semantic-colors-text-link)' }}
+                  >
+                    View All
+                  </button>
+                )}
               </div>
             </div>
+
+            {linkedAccounts ? (
+              <div
+                className="flex flex-wrap items-center gap-1.5 border-t pt-3"
+                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+              >
+                <Typography variant="caption" color="textTertiary">
+                  Linked:
+                </Typography>
+                {linkedAccounts.email?.email ? (
+                  <Badge
+                    variant={linkedAccounts.email.verified ? 'verified' : 'neutral'}
+                    size="sm"
+                    label={linkedAccounts.email.verified ? 'Email Verified' : 'Email'}
+                  />
+                ) : null}
+                {linkedAccounts.google?.linked ? (
+                  <Badge variant="info" size="sm" label="Google" />
+                ) : null}
+                {linkedAccounts.apple?.linked ? (
+                  <Badge variant="neutral" size="sm" label="Apple" />
+                ) : null}
+              </div>
+            ) : null}
           </GlassCard>
 
           <GlassCard padding="lg" className="space-y-4">

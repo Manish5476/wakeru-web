@@ -5,7 +5,7 @@ export interface IChecklistItem {
   checked: boolean;
   priority?: 'low' | 'medium' | 'high';
   dueDate?: string;
-  category?: string;
+  category?: 'before-trip' | 'during-trip' | 'after-trip' | string;
 }
 
 export interface IContact {
@@ -90,6 +90,10 @@ export interface IFlightDetail {
   to: string;
   date: string;
   time: string;
+  duration?: string;
+  terminal?: string;
+  gate?: string;
+  bookingRef?: string;
   cost?: number;
   currency?: string;
   confirmationNo?: string;
@@ -98,6 +102,7 @@ export interface IFlightDetail {
 
 export interface IAccommodationDetail {
   _id?: string;
+  stopId?: string;
   hotelName: string;
   address: string;
   checkIn: string;
@@ -106,6 +111,9 @@ export interface IAccommodationDetail {
   contact: string;
   notes: string;
   cost?: number;
+  currency?: string;
+  amenities?: string[];
+  rating?: number;
   status?: 'confirmed' | 'pending' | 'cancelled';
 }
 
@@ -117,6 +125,7 @@ export interface ITransportDetail {
     | 'taxi'
     | 'ferry'
     | 'cab'
+    | 'car rental'
     | 'car-rental'
     | 'flight'
     | 'other';
@@ -126,8 +135,11 @@ export interface ITransportDetail {
   to: string;
   date: string;
   time: string;
+  duration?: string;
+  bookingRef?: string;
   notes: string;
   cost?: number;
+  currency?: string;
   status?: 'confirmed' | 'pending' | 'cancelled';
 }
 
@@ -152,11 +164,21 @@ export interface IPackingCategory {
 
 export interface IDocumentDetail {
   _id?: string;
-  type: 'passport' | 'visa' | 'insurance' | 'ticket' | 'reservation' | 'other';
+  type:
+    | 'passport'
+    | 'visa'
+    | 'insurance'
+    | 'ticket'
+    | 'reservation'
+    | 'vaccination'
+    | 'other';
   name: string;
   number?: string;
+  documentNumber?: string;
   issueDate?: string;
   expiryDate?: string;
+  issuingCountry?: string;
+  fileUrl?: string;
   verified: boolean;
   notes?: string;
 }
@@ -164,6 +186,7 @@ export interface IDocumentDetail {
 export interface IBudgetOverview {
   total: number;
   spent: number;
+  remaining?: number;
   currency: string;
   flights: number;
   accommodation: number;
@@ -172,6 +195,79 @@ export interface IBudgetOverview {
   activities: number;
   shopping: number;
   miscellaneous: number;
+}
+
+export interface IBudgetAnalysis {
+  overview: {
+    totalBudget: number;
+    totalEstimated: number;
+    totalSpent: number;
+    remaining: number;
+    utilizationPercentage: number;
+    currency: string;
+  };
+  categories: Record<
+    'flights' | 'accommodation' | 'transport' | 'food' | 'activities' | 'shopping' | 'miscellaneous',
+    { estimated: number; percentage: number }
+  >;
+  plannedCosts: {
+    flights: number;
+    accommodation: number;
+    transport: number;
+  };
+  stopBreakdown: Array<{
+    stopId: string;
+    name: string;
+    spent: number;
+    spentLocal?: number;
+    currency?: string;
+    budget: number;
+    percentage: number;
+  }>;
+  alerts: Array<{ type: 'critical' | 'warning' | 'info'; message: string }>;
+}
+
+export interface IActivationValidation {
+  ready: boolean;
+  issues: string[];
+  warnings: string[];
+}
+
+export interface IPlanningProgressResponse {
+  progress?: IPlanningProgress;
+  overall?: number;
+  checklist?: number;
+  packing?: number;
+  bookings?: number;
+  documents?: number;
+  tripStatus: string;
+  daysUntilTrip: number | null;
+  urgentItems: IChecklistItem[];
+  expiringDocs: IDocumentDetail[];
+  upcomingFlights: IFlightDetail[];
+}
+
+export interface ITripSummaryResponse {
+  trip: {
+    id: string;
+    title: string;
+    status: string;
+    startDate?: string;
+    endDate?: string;
+    daysUntilTrip: number | null;
+    memberCount: number;
+    totalSpent: number;
+  };
+  plan: {
+    progress: number;
+    itineraryDays: number;
+    checklistCompleted: number;
+    checklistTotal: number;
+    packingProgress: number;
+    flightsBooked: number;
+    accommodationsBooked: number;
+    budgetUtilization: number;
+  } | null;
 }
 
 export interface IPlanningProgress {
@@ -189,7 +285,7 @@ export interface ITravelPlan {
   tripDaysUntil?: number;
   groupSize?: number;
   purpose?: string;
-  travelStyle?: 'luxury' | 'comfort' | 'backpacking' | 'business';
+  travelStyle?: 'budget' | 'comfort' | 'luxury' | 'backpacking' | 'business';
   budgetOverview?: IBudgetOverview;
   planningProgress?: IPlanningProgress;
   checklist?: IChecklistItem[];

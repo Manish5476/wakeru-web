@@ -2,8 +2,16 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useFinanceDashboard, useSetBudget } from '@/hooks/useFinance';
+import {
+  useBudget,
+  useBudgetCategories,
+  useDeleteBudget,
+  useFinanceDashboard,
+  useSetBudget,
+  useUpdateBudgetEntry,
+} from '@/hooks/useFinance';
 import { formatCurrency } from '@/lib/formatters';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
@@ -34,26 +42,32 @@ interface DashboardCategoryBreakdown {
 }
 
 interface BudgetFormInnerProps {
+  budgetId?: string;
   currentMonth: string;
   formattedMonth: string;
   initialTotalBudget: string;
   initialCategoryBudgets: Record<string, string>;
   currentSpent: number;
   categoryMap: Record<string, { spent: number; budget: number }>;
+  categoriesList: Array<{ id: string; name: string; count?: number; allTimeSpent?: number }>;
   onSaved: () => void;
 }
 
 function FinanceBudgetInner({
+  budgetId,
   currentMonth,
   formattedMonth,
   initialTotalBudget,
   initialCategoryBudgets,
   currentSpent,
   categoryMap,
+  categoriesList,
   onSaved,
 }: BudgetFormInnerProps) {
   const router = useRouter();
   const setBudgetMutation = useSetBudget();
+  const updateBudgetMutation = useUpdateBudgetEntry();
+  const deleteBudgetMutation = useDeleteBudget();
 
   const [totalBudget, setTotalBudget] = useState<string>(initialTotalBudget);
   const [categoryBudgets, setCategoryBudgets] = useState<Record<string, string>>(
@@ -76,15 +90,18 @@ function FinanceBudgetInner({
 
   const topCategories = useMemo(
     () =>
-      CATEGORIES.map((cat) => ({
-        ...cat,
-        spent: categoryMap[cat.id]?.spent || 0,
-      }))
+      categoriesList
+        .map((cat) => ({
+          ...cat,
+          spent: categoryMap[cat.id]?.spent || 0,
+        }))
         .sort((a, b) => b.spent - a.spent)
         .slice(0, 2)
         .filter((cat) => cat.spent > 0),
-    [categoryMap],
+    [categoriesList, categoryMap],
   );
+
+  const isSaving = setBudgetMutation.isPending || updateBudgetMutation.isPending;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -109,26 +126,67 @@ function FinanceBudgetInner({
       return;
     }
 
+    const onSuccess = () => {
+      showToast.success('Saved', 'Monthly budget updated successfully.');
+      onSaved();
+      router.back();
+    };
+    const onError = (err: unknown) => {
+      showToast.error(
+        'Update Failed',
+        err instanceof Error ? err.message : 'Failed to update budget.',
+      );
+    };
+
+    if (budgetId) {
+      updateBudgetMutation.mutate(
+        {
+          id: budgetId,
+          data: {
+            totalBudget: parsedTotal,
+            categoryBudgets: categoryBudgetArray.map((item) => ({
+              ...item,
+              spent: categoryMap[item.category.toLowerCase()]?.spent || 0,
+            })),
+          },
+        },
+        { onSuccess, onError },
+      );
+      return;
+    }
+
     setBudgetMutation.mutate(
       {
         month: currentMonth,
         totalBudget: parsedTotal,
         categoryBudgets: categoryBudgetArray,
       },
-      {
-        onSuccess: () => {
-          showToast.success('Saved', 'Monthly budget updated successfully.');
-          onSaved();
-          router.back();
-        },
-        onError: (err: unknown) => {
-          showToast.error(
-            'Update Failed',
-            err instanceof Error ? err.message : 'Failed to update budget.',
-          );
-        },
-      },
+      { onSuccess, onError },
     );
+  };
+
+  const handleDeleteBudget = () => {
+    if (!budgetId) return;
+    showConfirmDialog({
+      title: 'Delete Monthly Budget?',
+      message: `Remove the ${formattedMonth} budget ceiling and category limits? Transactions are not affected.`,
+      confirmLabel: 'Delete Budget',
+      destructive: true,
+      onConfirm: () => {
+        deleteBudgetMutation.mutate(budgetId, {
+          onSuccess: () => {
+            showToast.success('Budget Deleted', `Cleared budget for ${formattedMonth}.`);
+            onSaved();
+          },
+          onError: (err: unknown) => {
+            showToast.error(
+              'Delete Failed',
+              err instanceof Error ? err.message : 'Failed to delete budget.',
+            );
+          },
+        });
+      },
+    });
   };
 
   return (
@@ -272,7 +330,7 @@ function FinanceBudgetInner({
         </Typography>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {CATEGORIES.map((cat) => {
+          {categoriesList.map((cat) => {
             const spent = categoryMap[cat.id]?.spent || 0;
             const limitVal = Number.parseFloat(categoryBudgets[cat.id] || '0') || 0;
             const isOver = limitVal > 0 && spent > limitVal;
@@ -283,10 +341,17 @@ function FinanceBudgetInner({
                 className="space-y-2 rounded-xl border p-3"
                 style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
               >
-                <div className="flex items-center justify-between">
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {cat.name}
-                  </Typography>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <Typography variant="body" weight="semibold" color="textPrimary">
+                      {cat.name}
+                    </Typography>
+                    {cat.count && cat.count > 0 ? (
+                      <Typography variant="caption" color="textTertiary">
+                        {cat.count} tx · {formatCurrency(cat.allTimeSpent || 0, 'INR')} total
+                      </Typography>
+                    ) : null}
+                  </div>
                   {spent > 0 && (
                     <Typography variant="caption" color="textSecondary" className="tabular-nums">
                       Spent {formatCurrency(spent, 'INR')}
@@ -325,18 +390,33 @@ function FinanceBudgetInner({
         </div>
       </Card>
 
-      <div className="flex justify-end gap-3">
-        <Button type="button" variant="outline" onClick={() => router.back()}>
-          Cancel
-        </Button>
-        <Button
-          type="submit"
-          variant="primary"
-          isLoading={setBudgetMutation.isPending}
-          leftIcon={<AppIcon name="check" size={16} />}
-        >
-          Save Budget
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          {budgetId ? (
+            <Button
+              type="button"
+              variant="danger"
+              isLoading={deleteBudgetMutation.isPending}
+              onClick={handleDeleteBudget}
+              leftIcon={<AppIcon name="trash-2" size={16} />}
+            >
+              Delete Budget
+            </Button>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-3">
+          <Button type="button" variant="outline" onClick={() => router.back()}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            isLoading={isSaving}
+            leftIcon={<AppIcon name="check" size={16} />}
+          >
+            Save Budget
+          </Button>
+        </div>
       </div>
     </form>
   );
@@ -351,6 +431,8 @@ export function FinanceBudgetClient() {
   const { data: dashboardData, isLoading, isError, refetch } = useFinanceDashboard({
     month: monthKey,
   });
+  const { data: currentBudget, refetch: refetchBudget } = useBudget({ month: monthKey });
+  const { data: budgetCategories = [] } = useBudgetCategories();
 
   const dashboard = (dashboardData as {
     data?: {
@@ -368,6 +450,27 @@ export function FinanceBudgetClient() {
     [payload],
   );
 
+  const categoriesList = useMemo(() => {
+    const map = new Map<
+      string,
+      { id: string; name: string; count?: number; allTimeSpent?: number }
+    >();
+    CATEGORIES.forEach((c) => map.set(c.id, { id: c.id, name: c.name }));
+    budgetCategories.forEach((bc) => {
+      const raw = String(bc.category || '').trim();
+      if (!raw) return;
+      const key = raw.toLowerCase();
+      const existing = map.get(key);
+      map.set(key, {
+        id: key,
+        name: existing?.name || raw,
+        count: bc.count,
+        allTimeSpent: bc.totalSpent,
+      });
+    });
+    return Array.from(map.values());
+  }, [budgetCategories]);
+
   const categoryMap = useMemo(() => {
     const map: Record<string, { spent: number; budget: number }> = {};
     categoryBreakdown.forEach((cat) => {
@@ -376,18 +479,25 @@ export function FinanceBudgetClient() {
         budget: cat.budget || 0,
       };
     });
+    (currentBudget?.categoryBudgets || []).forEach((cb) => {
+      const key = cb.category.toLowerCase();
+      map[key] = {
+        spent: cb.spent ?? map[key]?.spent ?? 0,
+        budget: cb.amount ?? map[key]?.budget ?? 0,
+      };
+    });
     return map;
-  }, [categoryBreakdown]);
+  }, [categoryBreakdown, currentBudget]);
 
   const initialCategoryBudgets = useMemo(() => {
     const map: Record<string, string> = {};
-    categoryBreakdown.forEach((cat) => {
-      if ((cat.budget || 0) > 0) {
-        map[cat.category.toLowerCase()] = String(cat.budget);
+    Object.entries(categoryMap).forEach(([cat, stats]) => {
+      if ((stats.budget || 0) > 0) {
+        map[cat] = String(stats.budget);
       }
     });
     return map;
-  }, [categoryBreakdown]);
+  }, [categoryMap]);
 
   const hasCached = Boolean(dashboardData);
 
@@ -411,21 +521,28 @@ export function FinanceBudgetClient() {
     );
   }
 
+  const resolvedBudgetCap =
+    currentBudget?.totalBudget && currentBudget.totalBudget > 0
+      ? currentBudget.totalBudget
+      : monthlyOverview?.budget || 0;
   const initialTotalBudget =
-    monthlyOverview?.budget && monthlyOverview.budget > 0
-      ? String(monthlyOverview.budget)
-      : '';
+    resolvedBudgetCap > 0 ? String(resolvedBudgetCap) : '';
 
   return (
     <FinanceBudgetInner
-      key={`${monthKey}_${initialTotalBudget}_${Object.keys(initialCategoryBudgets).length}`}
+      key={`${monthKey}_${currentBudget?._id || 'new'}_${initialTotalBudget}_${Object.keys(initialCategoryBudgets).length}`}
+      budgetId={currentBudget?._id}
       currentMonth={monthKey}
       formattedMonth={formattedMonth}
       initialTotalBudget={initialTotalBudget}
       initialCategoryBudgets={initialCategoryBudgets}
-      currentSpent={monthlyOverview?.totalExpense || 0}
+      currentSpent={currentBudget?.totalSpent ?? monthlyOverview?.totalExpense ?? 0}
       categoryMap={categoryMap}
-      onSaved={() => void refetch()}
+      categoriesList={categoriesList}
+      onSaved={() => {
+        void refetch();
+        void refetchBudget();
+      }}
     />
   );
 }

@@ -6,8 +6,11 @@ import { useAuth } from '@/features/auth/AuthContext';
 import {
   useArchiveTrip,
   useDeleteTripPermanent,
+  useGenerateInvite,
   useRemoveMember,
+  useRevokeInvite,
   useTrip,
+  useTripMembers,
   useUnarchiveTrip,
   useUpdateMemberRole,
   useUpdateTrip,
@@ -87,7 +90,19 @@ function TripSettingsInner({
     trip.allowAnyPayer ?? true,
   );
 
+  const { data: membersPayload } = useTripMembers(tripId);
+  const membersList = useMemo(
+    () => (membersPayload?.members?.length ? membersPayload.members : (trip.members ?? [])),
+    [membersPayload, trip],
+  );
+  const inviteCodeStr =
+    typeof trip.inviteCode === 'string'
+      ? trip.inviteCode
+      : trip.inviteCode?.code || '';
+
   const updateTripMutation = useUpdateTrip();
+  const generateInviteMutation = useGenerateInvite();
+  const revokeInviteMutation = useRevokeInvite();
   const archiveMutation = useArchiveTrip();
   const unarchiveMutation = useUnarchiveTrip();
   const deleteMutation = useDeleteTripPermanent();
@@ -238,10 +253,10 @@ function TripSettingsInner({
 
       <GlassCard padding="lg" className="space-y-4">
         <Typography variant="subtitle" weight="bold" color="textPrimary">
-          Member Permissions ({(trip.members ?? []).length})
+          Member Permissions ({membersList.length})
         </Typography>
         <div className="space-y-2.5">
-          {(trip.members ?? []).map((member) => {
+          {membersList.map((member) => {
             const name = member.displayName || member.name || 'Member';
             const isCreator = member.role === 'owner' || member.role === 'organizer';
             return (
@@ -307,6 +322,53 @@ function TripSettingsInner({
           })}
         </div>
       </GlassCard>
+
+      {isAdmin ? (
+        <GlassCard padding="lg" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Invite Link &amp; Code
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                {inviteCodeStr
+                  ? `Active code: ${inviteCodeStr}`
+                  : 'No active invite code. Generate one to allow travelers to request access.'}
+              </Typography>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                loading={generateInviteMutation.isPending}
+                onClick={() => void generateInviteMutation.mutateAsync({ tripId })}
+              >
+                {inviteCodeStr ? 'Regenerate' : 'Generate Code'}
+              </Button>
+              {inviteCodeStr ? (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={revokeInviteMutation.isPending}
+                  onClick={() =>
+                    showConfirmDialog({
+                      title: 'Revoke Invite Code?',
+                      message: 'New travelers will no longer be able to join using this code.',
+                      confirmLabel: 'Revoke',
+                      destructive: true,
+                      onConfirm: () => {
+                        void revokeInviteMutation.mutateAsync(tripId);
+                      },
+                    })
+                  }
+                >
+                  Revoke Invite
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </GlassCard>
+      ) : null}
 
       <GlassCard padding="lg" className="space-y-4">
         <Typography variant="subtitle" weight="bold" color="danger">

@@ -1,16 +1,26 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { TripInvitationItem } from '@/api/invitations';
+import { useDebounce } from '@/hooks/useDebounce';
 import {
   useAcceptInvitation,
+  useCancelInvitation,
   useDeclineInvitation,
+  useInvitation,
   usePendingInvitations,
+  useSendInvitation,
+  useSentInvitations,
 } from '@/hooks/useInvitations';
+import { useMyTrips } from '@/hooks/useTrips';
+import { useSearchUsers } from '@/hooks/useUsers';
 import { formatDateRange } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
+import type { ITrip } from '@/types/trip.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import {
   EmptyState,
@@ -18,11 +28,25 @@ import {
   Skeleton,
 } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { Input } from '@/design-system/components/Input';
+import { Modal } from '@/design-system/components/Modal';
 import { Avatar } from '@/design-system/components/Primitives';
+import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
+
+type InviteTab = 'received' | 'sent';
 
 export function InvitationsClient() {
   const router = useRouter();
+  const [activeTab, setActiveTab] = useState<InviteTab>('received');
+  const [selectedInviteId, setSelectedInviteId] = useState('');
+  const [sendModalOpen, setSendModalOpen] = useState(false);
+  const [selectedTripId, setSelectedTripId] = useState('');
+  const [recipientQuery, setRecipientQuery] = useState('');
+  const [selectedRecipientId, setSelectedRecipientId] = useState('');
+  const [inviteMessage, setInviteMessage] = useState('');
+  const debouncedQuery = useDebounce(recipientQuery, 300);
+
   const {
     data: invitations = [],
     isLoading,
@@ -31,10 +55,25 @@ export function InvitationsClient() {
     isFetching,
     refetch,
   } = usePendingInvitations();
+  const { data: sentInvitations = [], isLoading: sentLoading } =
+    useSentInvitations();
+  const { data: selectedInviteDetail, isLoading: detailLoading } =
+    useInvitation(selectedInviteId);
+  const { data: tripsPages } = useMyTrips();
+  const { data: searchedUsers = [] } = useSearchUsers(debouncedQuery);
+
   const { mutate: acceptInv, isPending: isAccepting } = useAcceptInvitation();
   const { mutate: declineInv, isPending: isDeclining } = useDeclineInvitation();
+  const { mutateAsync: cancelInv, isPending: isCancelling } =
+    useCancelInvitation();
+  const { mutateAsync: sendInv, isPending: isSending } = useSendInvitation();
+
   const isResponding = isAccepting || isDeclining;
 
+  const trips = useMemo<ITrip[]>(
+    () => tripsPages?.pages.flatMap((p) => p?.trips || []) ?? [],
+    [tripsPages],
+  );
   const pendingInvites = invitations.filter((i) => i.status === 'pending');
 
   const handleAction = (
@@ -50,6 +89,7 @@ export function InvitationsClient() {
               'Trip Joined Successfully',
               'You are now part of this expedition.',
             );
+            setSelectedInviteId('');
             if (tripId) {
               router.push(`/trips/${tripId}`);
             }
@@ -62,6 +102,7 @@ export function InvitationsClient() {
         declineInv(invitationId, {
           onSuccess: () => {
             showToast.info('Invitation Declined', 'Removed from pending list.');
+            setSelectedInviteId('');
           },
           onError: (err) => {
             showToast.fromError(err, 'Failed to decline invitation');
@@ -84,8 +125,50 @@ export function InvitationsClient() {
     run();
   };
 
+  const handleSendInvitation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetTrip = selectedTripId || trips[0]?._id || '';
+    if (!targetTrip) {
+      showToast.warning('Select a Trip', 'Choose a trip before sending an invitation.');
+      return;
+    }
+    if (!selectedRecipientId) {
+      showToast.warning('Select a User', 'Search and pick a traveler to invite.');
+      return;
+    }
+    try {
+      await sendInv({
+        tripId: targetTrip,
+        toUserId: selectedRecipientId,
+        ...(inviteMessage.trim() ? { message: inviteMessage.trim() } : {}),
+      });
+      setSendModalOpen(false);
+      setRecipientQuery('');
+      setSelectedRecipientId('');
+      setInviteMessage('');
+      setActiveTab('sent');
+      showToast.success('Invitation Sent', 'Trip invite delivered.');
+    } catch (err) {
+      showToast.fromError(err, 'Could not send invitation');
+    }
+  };
+
+  const handleCancelSent = (inv: TripInvitationItem) => {
+    showConfirmDialog({
+      title: 'Cancel Invitation',
+      message: 'Revoke this pending trip invitation?',
+      confirmLabel: 'Cancel Invite',
+      destructive: true,
+      onConfirm: () => {
+        void cancelInv(inv._id).catch((err) =>
+          showToast.fromError(err, 'Could not cancel invitation'),
+        );
+      },
+    });
+  };
+
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <Button
@@ -101,121 +184,356 @@ export function InvitationsClient() {
               Trip Invitations
             </Typography>
             <Typography variant="bodySm" color="textSecondary">
-              Pending group invites sent to your account.
+              Manage received and sent group trip invites.
             </Typography>
           </div>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          loading={isFetching}
-          onClick={() => void refetch()}
-          leftIcon={<AppIcon name="refresh-cw" size={16} />}
-        >
-          Refresh
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              if (!selectedTripId && trips[0]?._id) {
+                setSelectedTripId(trips[0]._id);
+              }
+              setSendModalOpen(true);
+            }}
+            leftIcon={<AppIcon name="user-plus" size={16} />}
+          >
+            Send Invite
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            loading={isFetching}
+            onClick={() => void refetch()}
+            leftIcon={<AppIcon name="refresh-cw" size={16} />}
+          >
+            Refresh
+          </Button>
+        </div>
       </div>
 
-      {isLoading ? (
+      <SegmentedTabs<InviteTab>
+        tabs={[
+          { key: 'received', label: 'Received', count: pendingInvites.length },
+          { key: 'sent', label: 'Sent', count: sentInvitations.length },
+        ]}
+        activeKey={activeTab}
+        onChange={setActiveTab}
+        size="sm"
+      />
+
+      {activeTab === 'received' ? (
+        isLoading ? (
+          <div className="space-y-3">
+            <Skeleton height={116} />
+            <Skeleton height={116} />
+          </div>
+        ) : isError ? (
+          <RetryErrorState
+            title="Unable to load invitations"
+            message={
+              error instanceof Error
+                ? error.message
+                : 'Please try again in a moment.'
+            }
+            onRetry={() => void refetch()}
+          />
+        ) : pendingInvites.length === 0 ? (
+          <EmptyState
+            icon="mail"
+            title="No pending invitations"
+            description="When a friend invites you to collaborate on a trip, it will show up here."
+            actionLabel="Join with Invite Code"
+            onAction={() => router.push('/trips/join')}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {pendingInvites.map((inv) => {
+              const tripRef =
+                typeof inv.tripId === 'object' && inv.tripId !== null
+                  ? inv.tripId
+                  : undefined;
+              const tripId =
+                typeof inv.tripId === 'string' ? inv.tripId : tripRef?._id;
+              const inviterName =
+                inv.fromUser?.displayName ||
+                inv.fromUser?.name ||
+                'Travel Organizer';
+              const inviterPhoto = inv.fromUser?.photoURL;
+              const tripTitle = tripRef?.name || 'Group Trip';
+
+              return (
+                <GlassCard key={inv._id} padding="lg" className="space-y-4">
+                  <div className="flex items-start gap-3">
+                    <Avatar
+                      url={inviterPhoto}
+                      fallback={inviterName.charAt(0).toUpperCase()}
+                      size="md"
+                    />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <Typography variant="subtitle" weight="bold" color="textPrimary">
+                        {tripTitle}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        Invited by {inviterName}
+                      </Typography>
+                      {tripRef?.destination ? (
+                        <Typography variant="caption" color="textTertiary">
+                          {tripRef.destination}
+                        </Typography>
+                      ) : null}
+                      {inv.createdAt ? (
+                        <Typography variant="caption" color="textTertiary">
+                          Sent {formatDateRange(inv.createdAt, inv.expiresAt)}
+                        </Typography>
+                      ) : null}
+                      {inv.message ? (
+                        <Typography variant="caption" color="textPrimary">
+                          &ldquo;{inv.message}&rdquo;
+                        </Typography>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={isResponding}
+                      loading={isAccepting}
+                      onClick={() => handleAction(inv._id, 'accept', tripId)}
+                      leftIcon={<AppIcon name="check" size={16} />}
+                    >
+                      Accept &amp; Join
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={isResponding}
+                      onClick={() => handleAction(inv._id, 'decline', tripId)}
+                    >
+                      Decline
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setSelectedInviteId(inv._id)}
+                    >
+                      Details
+                    </Button>
+                  </div>
+                </GlassCard>
+              );
+            })}
+          </div>
+        )
+      ) : sentLoading ? (
         <div className="space-y-3">
-          <Skeleton height={116} />
-          <Skeleton height={116} />
+          <Skeleton height={96} />
         </div>
-      ) : isError ? (
-        <RetryErrorState
-          title="Unable to load invitations"
-          message={
-            error instanceof Error
-              ? error.message
-              : 'Please try again in a moment.'
-          }
-          onRetry={() => void refetch()}
-        />
-      ) : pendingInvites.length === 0 ? (
+      ) : sentInvitations.length === 0 ? (
         <EmptyState
-          icon="mail"
-          title="No pending invitations"
-          description="When a friend invites you to collaborate on a trip, it will show up here."
-          actionLabel="Join with Invite Code"
-          onAction={() => router.push('/trips/join')}
+          icon="send"
+          title="No sent invitations"
+          description="Send a direct invitation to add a friend to one of your trips."
+          actionLabel="Send Invite"
+          onAction={() => setSendModalOpen(true)}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {pendingInvites.map((inv) => {
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          {sentInvitations.map((inv) => {
             const tripRef =
               typeof inv.tripId === 'object' && inv.tripId !== null
                 ? inv.tripId
                 : undefined;
-            const tripId =
-              typeof inv.tripId === 'string'
-                ? inv.tripId
-                : tripRef?._id;
-            const inviterName =
-              inv.fromUser?.displayName ||
-              inv.fromUser?.name ||
-              'Travel Organizer';
-            const inviterPhoto = inv.fromUser?.photoURL;
-            const tripTitle = tripRef?.name || 'Group Trip';
-
             return (
-              <GlassCard key={inv._id} padding="lg" className="space-y-4">
-                <div className="flex items-start gap-3">
-                  <Avatar
-                    url={inviterPhoto}
-                    fallback={inviterName.charAt(0).toUpperCase()}
-                    size="md"
-                  />
-                  <div className="min-w-0 flex-1 space-y-1">
+              <GlassCard key={inv._id} padding="md" className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
                     <Typography variant="subtitle" weight="bold" color="textPrimary">
-                      {tripTitle}
+                      {tripRef?.name || 'Group Trip'}
                     </Typography>
                     <Typography variant="caption" color="textSecondary">
-                      Invited by {inviterName}
+                      To: {inv.email || inv.toUserId || 'Traveler'}
                     </Typography>
-                    {tripRef?.destination ? (
-                      <Typography variant="caption" color="textTertiary">
-                        {tripRef.destination}
-                      </Typography>
-                    ) : null}
-                    {inv.createdAt ? (
-                      <Typography variant="caption" color="textTertiary">
-                        Sent {formatDateRange(inv.createdAt, inv.expiresAt)}
-                      </Typography>
-                    ) : null}
-                    {inv.message ? (
-                      <Typography variant="caption" color="textPrimary">
-                        &ldquo;{inv.message}&rdquo;
-                      </Typography>
-                    ) : null}
                   </div>
+                  <Badge variant="neutral" size="sm" label={inv.status} />
                 </div>
-
-                <div className="flex items-center gap-2.5">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isResponding}
-                    loading={isAccepting}
-                    onClick={() => handleAction(inv._id, 'accept', tripId)}
-                    leftIcon={<AppIcon name="check" size={16} />}
-                  >
-                    Accept &amp; Join
-                  </Button>
+                <div className="flex flex-wrap gap-2">
                   <Button
                     variant="outline"
                     size="sm"
-                    disabled={isResponding}
-                    onClick={() => handleAction(inv._id, 'decline', tripId)}
+                    onClick={() => setSelectedInviteId(inv._id)}
                   >
-                    Decline
+                    Details
                   </Button>
+                  {inv.status === 'pending' ? (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      loading={isCancelling}
+                      onClick={() => handleCancelSent(inv)}
+                    >
+                      Cancel Invite
+                    </Button>
+                  ) : null}
                 </div>
               </GlassCard>
             );
           })}
         </div>
       )}
+
+      {/* Invitation Detail Modal (API-183) */}
+      <Modal
+        isOpen={Boolean(selectedInviteId)}
+        onClose={() => setSelectedInviteId('')}
+        title="Invitation Details"
+        footer={
+          <Button variant="outline" size="sm" onClick={() => setSelectedInviteId('')}>
+            Close
+          </Button>
+        }
+      >
+        {detailLoading ? (
+          <Skeleton height={96} />
+        ) : selectedInviteDetail ? (
+          <div className="space-y-2.5 text-sm">
+            <div className="flex items-center justify-between">
+              <strong style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                {typeof selectedInviteDetail.tripId === 'object'
+                  ? selectedInviteDetail.tripId.name || 'Trip Invitation'
+                  : 'Trip Invitation'}
+              </strong>
+              <Badge variant="info" size="sm" label={selectedInviteDetail.status} />
+            </div>
+            {selectedInviteDetail.fromUser?.displayName ? (
+              <p style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+                From: {selectedInviteDetail.fromUser.displayName}
+              </p>
+            ) : null}
+            {selectedInviteDetail.message ? (
+              <p style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                Message: &ldquo;{selectedInviteDetail.message}&rdquo;
+              </p>
+            ) : null}
+            {selectedInviteDetail.createdAt ? (
+              <p
+                className="text-xs"
+                style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+              >
+                {formatDateRange(
+                  selectedInviteDetail.createdAt,
+                  selectedInviteDetail.expiresAt,
+                )}
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <Typography variant="bodySm" color="textSecondary">
+            Unable to load invitation details.
+          </Typography>
+        )}
+      </Modal>
+
+      {/* Send Invitation Modal (API-182) */}
+      <Modal
+        isOpen={sendModalOpen}
+        onClose={() => setSendModalOpen(false)}
+        title="Send Trip Invitation"
+        description="Invite another Wakeru traveler directly to one of your trips."
+        footer={
+          <>
+            <Button variant="outline" size="sm" onClick={() => setSendModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              form="send-invitation-form"
+              variant="primary"
+              size="sm"
+              loading={isSending}
+            >
+              Send Invite
+            </Button>
+          </>
+        }
+      >
+        <form
+          id="send-invitation-form"
+          onSubmit={(e) => void handleSendInvitation(e)}
+          className="space-y-3"
+        >
+          <label
+            className="flex flex-col gap-1.5 text-sm font-semibold"
+            style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+          >
+            Trip
+            <select
+              value={selectedTripId || trips[0]?._id || ''}
+              onChange={(e) => setSelectedTripId(e.target.value)}
+              className="min-h-11 rounded-xl border bg-transparent px-3 text-sm"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                color: 'var(--token-semantic-colors-text-primary)',
+              }}
+            >
+              {trips.map((t) => (
+                <option key={t._id} value={t._id}>
+                  {t.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <Input
+            label="Search traveler by name or email"
+            placeholder="Type at least 2 characters..."
+            value={recipientQuery}
+            onChangeText={setRecipientQuery}
+          />
+
+          {searchedUsers.length > 0 ? (
+            <div className="max-h-40 space-y-1.5 overflow-y-auto rounded-xl border p-2" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              {searchedUsers.map((u) => {
+                const uid = u.firebaseUid || u._id || u.id || '';
+                const isSelected = selectedRecipientId === uid;
+                return (
+                  <button
+                    key={uid}
+                    type="button"
+                    onClick={() => setSelectedRecipientId(uid)}
+                    className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs"
+                    style={{
+                      backgroundColor: isSelected
+                        ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                        : 'transparent',
+                      color: 'var(--token-semantic-colors-text-primary)',
+                    }}
+                  >
+                    <span className="font-semibold">
+                      {u.displayName || u.name || u.email}
+                    </span>
+                    <span style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
+                      {u.email}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
+
+          <Input
+            label="Message (optional)"
+            placeholder="Join our group trip!"
+            value={inviteMessage}
+            onChangeText={setInviteMessage}
+          />
+        </form>
+      </Modal>
     </div>
   );
 }

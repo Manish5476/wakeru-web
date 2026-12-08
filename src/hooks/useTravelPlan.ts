@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tripsApi } from '@/api/trips';
-import type { IContact, ITravelPlan } from '@/types/travelPlan.types';
+import type {
+  IActivationValidation,
+  IBudgetAnalysis,
+  IChecklistItem,
+  IContact,
+  IDocumentDetail,
+  IFlightDetail,
+  IPlanningProgressResponse,
+  ITravelPlan,
+  ITripSummaryResponse,
+} from '@/types/travelPlan.types';
 import { queryKeys } from './queryKeys';
 
 function planKey(tripId: string) {
@@ -12,7 +22,10 @@ function unwrapTravelPlanPayload(raw: unknown): ITravelPlan | null {
   const obj = raw as { plan?: ITravelPlan; data?: ITravelPlan };
   if (obj.plan && typeof obj.plan === 'object') return obj.plan;
   if (obj.data && typeof obj.data === 'object') return obj.data;
-  return raw as ITravelPlan;
+  if ('_id' in obj || 'tripId' in obj || 'itinerary' in obj) {
+    return raw as ITravelPlan;
+  }
+  return null;
 }
 
 function unwrapDirectPayload<T>(raw: unknown): T | null {
@@ -24,6 +37,27 @@ function unwrapDirectPayload<T>(raw: unknown): T | null {
   return raw as T;
 }
 
+function syncPlanQueries(
+  queryClient: ReturnType<typeof useQueryClient>,
+  tripId: string,
+  responseData: unknown,
+  extraSubKeys: readonly string[] = [],
+) {
+  const updatedPlan = unwrapTravelPlanPayload(responseData);
+  if (updatedPlan) {
+    queryClient.setQueryData(planKey(tripId), updatedPlan);
+  }
+  void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+  void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'progress'] });
+  void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'summary'] });
+  void queryClient.invalidateQueries({
+    queryKey: [...planKey(tripId), 'validate-activation'],
+  });
+  for (const key of extraSubKeys) {
+    void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), key] });
+  }
+}
+
 export function useTravelPlan(tripId: string) {
   return useQuery({
     queryKey: planKey(tripId),
@@ -33,7 +67,7 @@ export function useTravelPlan(tripId: string) {
       return unwrapped ?? (response.data as ITravelPlan);
     },
     enabled: Boolean(tripId),
-    staleTime: Infinity,
+    staleTime: 30_000,
   });
 }
 
@@ -43,13 +77,23 @@ export function useUpdateTravelPlan(tripId: string) {
     mutationFn: (data: Partial<ITravelPlan> & Record<string, unknown>) =>
       tripsApi.updateTravelPlan(tripId, data),
     onSuccess: (response) => {
-      const updatedPlan = unwrapTravelPlanPayload(response.data);
-      if (updatedPlan) {
-        queryClient.setQueryData(planKey(tripId), updatedPlan);
-      }
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
-      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'progress'] });
-      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'summary'] });
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
+    },
+  });
+}
+
+export function useUpdatePlanSection(tripId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      section,
+      data,
+    }: {
+      section: string;
+      data: Record<string, unknown>;
+    }) => tripsApi.updatePlanSection(tripId, section, data),
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -57,9 +101,9 @@ export function useUpdateTravelPlan(tripId: string) {
 export function useBudgetAnalysis(tripId: string) {
   return useQuery({
     queryKey: [...planKey(tripId), 'budget'],
-    queryFn: async () => {
+    queryFn: async (): Promise<IBudgetAnalysis | null> => {
       const response = await tripsApi.getBudgetAnalysis(tripId);
-      return unwrapDirectPayload<Record<string, unknown>>(response.data);
+      return unwrapDirectPayload<IBudgetAnalysis>(response.data);
     },
     enabled: Boolean(tripId),
   });
@@ -71,15 +115,21 @@ export function useUpdateBudget(tripId: string) {
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.updateBudget(tripId, data),
     onSuccess: (response) => {
-      const updatedPlan = unwrapTravelPlanPayload(response.data);
-      if (updatedPlan) {
-        queryClient.setQueryData(planKey(tripId), updatedPlan);
-      }
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
-      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'budget'] });
-      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'progress'] });
-      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'summary'] });
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.detail(tripId) });
     },
+  });
+}
+
+export function useUrgentChecklist(tripId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...planKey(tripId), 'checklist-urgent'],
+    queryFn: async (): Promise<IChecklistItem[]> => {
+      const response = await tripsApi.getUrgentChecklist(tripId);
+      const unwrapped = unwrapDirectPayload<IChecklistItem[]>(response.data);
+      return Array.isArray(unwrapped) ? unwrapped : [];
+    },
+    enabled: Boolean(tripId) && enabled,
   });
 }
 
@@ -88,8 +138,8 @@ export function useAddChecklistItem(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addChecklistItem(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['checklist-urgent']);
     },
   });
 }
@@ -99,8 +149,8 @@ export function useToggleChecklistItem(tripId: string) {
   return useMutation({
     mutationFn: (itemId: string) =>
       tripsApi.toggleChecklistItem(tripId, itemId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['checklist-urgent']);
     },
   });
 }
@@ -115,8 +165,8 @@ export function useUpdateChecklistItem(tripId: string) {
       itemId: string;
       data: Record<string, unknown>;
     }) => tripsApi.updateChecklistItem(tripId, itemId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['checklist-urgent']);
     },
   });
 }
@@ -126,8 +176,8 @@ export function useDeleteChecklistItem(tripId: string) {
   return useMutation({
     mutationFn: (itemId: string) =>
       tripsApi.deleteChecklistItem(tripId, itemId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['checklist-urgent']);
     },
   });
 }
@@ -137,8 +187,8 @@ export function useAddItineraryDay(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addItineraryDay(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
   });
 }
@@ -153,8 +203,8 @@ export function useUpdateItineraryDay(tripId: string) {
       dayId: string;
       data: Record<string, unknown>;
     }) => tripsApi.updateItineraryDay(tripId, dayId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
   });
 }
@@ -163,8 +213,8 @@ export function useDeleteItineraryDay(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (dayId: string) => tripsApi.deleteItineraryDay(tripId, dayId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
   });
 }
@@ -173,9 +223,21 @@ export function useGenerateItinerary(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => tripsApi.generateItinerary(tripId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
+  });
+}
+
+export function useUpcomingFlights(tripId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...planKey(tripId), 'flights-upcoming'],
+    queryFn: async (): Promise<IFlightDetail[]> => {
+      const response = await tripsApi.getUpcomingFlights(tripId);
+      const unwrapped = unwrapDirectPayload<IFlightDetail[]>(response.data);
+      return Array.isArray(unwrapped) ? unwrapped : [];
+    },
+    enabled: Boolean(tripId) && enabled,
   });
 }
 
@@ -184,8 +246,8 @@ export function useAddFlight(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addFlight(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['flights-upcoming', 'budget']);
     },
   });
 }
@@ -200,8 +262,8 @@ export function useUpdateFlight(tripId: string) {
       flightId: string;
       data: Record<string, unknown>;
     }) => tripsApi.updateFlight(tripId, flightId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['flights-upcoming', 'budget']);
     },
   });
 }
@@ -210,8 +272,8 @@ export function useDeleteFlight(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (flightId: string) => tripsApi.deleteFlight(tripId, flightId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['flights-upcoming', 'budget']);
     },
   });
 }
@@ -221,8 +283,8 @@ export function useAddAccommodation(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addAccommodation(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -237,8 +299,8 @@ export function useUpdateAccommodation(tripId: string) {
       accommodationId: string;
       data: Record<string, unknown>;
     }) => tripsApi.updateAccommodation(tripId, accommodationId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -248,8 +310,8 @@ export function useDeleteAccommodation(tripId: string) {
   return useMutation({
     mutationFn: (accommodationId: string) =>
       tripsApi.deleteAccommodation(tripId, accommodationId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -259,8 +321,8 @@ export function useAddTransport(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addTransport(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -275,8 +337,8 @@ export function useUpdateTransport(tripId: string) {
       transportId: string;
       data: Record<string, unknown>;
     }) => tripsApi.updateTransport(tripId, transportId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -286,8 +348,8 @@ export function useDeleteTransport(tripId: string) {
   return useMutation({
     mutationFn: (transportId: string) =>
       tripsApi.deleteTransport(tripId, transportId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['budget']);
     },
   });
 }
@@ -297,8 +359,8 @@ export function useAddPackingItem(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addPackingItem(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
   });
 }
@@ -313,8 +375,8 @@ export function useTogglePackingItem(tripId: string) {
       categoryId: string;
       itemId: string;
     }) => tripsApi.togglePackingItem(tripId, categoryId, itemId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
   });
 }
@@ -329,8 +391,8 @@ export function useDeletePackingItem(tripId: string) {
       categoryId: string;
       itemId: string;
     }) => tripsApi.deletePackingItem(tripId, categoryId, itemId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
   });
 }
@@ -339,9 +401,21 @@ export function useInitializePackingList(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => tripsApi.initializePackingList(tripId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
     },
+  });
+}
+
+export function useExpiringDocuments(tripId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...planKey(tripId), 'documents-expiring'],
+    queryFn: async (): Promise<IDocumentDetail[]> => {
+      const response = await tripsApi.getExpiringDocuments(tripId);
+      const unwrapped = unwrapDirectPayload<IDocumentDetail[]>(response.data);
+      return Array.isArray(unwrapped) ? unwrapped : [];
+    },
+    enabled: Boolean(tripId) && enabled,
   });
 }
 
@@ -350,8 +424,8 @@ export function useAddDocument(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.addDocument(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['documents-expiring']);
     },
   });
 }
@@ -361,8 +435,8 @@ export function useVerifyDocument(tripId: string) {
   return useMutation({
     mutationFn: (documentId: string) =>
       tripsApi.verifyDocument(tripId, documentId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['documents-expiring']);
     },
   });
 }
@@ -383,11 +457,8 @@ export function useAddContact(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (data: Partial<IContact>) => tripsApi.addContact(tripId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
-      void queryClient.invalidateQueries({
-        queryKey: [...planKey(tripId), 'contacts'],
-      });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['contacts']);
     },
   });
 }
@@ -402,11 +473,8 @@ export function useUpdateContact(tripId: string) {
       contactId: string;
       data: Partial<IContact>;
     }) => tripsApi.updateContact(tripId, contactId, data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
-      void queryClient.invalidateQueries({
-        queryKey: [...planKey(tripId), 'contacts'],
-      });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['contacts']);
     },
   });
 }
@@ -416,11 +484,8 @@ export function useDeleteContact(tripId: string) {
   return useMutation({
     mutationFn: (contactId: string) =>
       tripsApi.deleteContact(tripId, contactId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
-      void queryClient.invalidateQueries({
-        queryKey: [...planKey(tripId), 'contacts'],
-      });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['contacts']);
     },
   });
 }
@@ -430,12 +495,20 @@ export function useSetPrimaryContact(tripId: string) {
   return useMutation({
     mutationFn: ({ contactId, type }: { contactId: string; type: string }) =>
       tripsApi.setPrimaryContact(tripId, contactId, type),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
-      void queryClient.invalidateQueries({
-        queryKey: [...planKey(tripId), 'contacts'],
-      });
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data, ['contacts']);
     },
+  });
+}
+
+export function useValidateActivation(tripId: string, enabled = true) {
+  return useQuery({
+    queryKey: [...planKey(tripId), 'validate-activation'],
+    queryFn: async (): Promise<IActivationValidation | null> => {
+      const response = await tripsApi.validateActivation(tripId);
+      return unwrapDirectPayload<IActivationValidation>(response.data);
+    },
+    enabled: Boolean(tripId) && enabled,
   });
 }
 
@@ -443,11 +516,11 @@ export function useActivateTrip(tripId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => tripsApi.activateTravelPlan(tripId),
-    onSuccess: () => {
+    onSuccess: (response) => {
+      syncPlanQueries(queryClient, tripId, response.data);
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
-      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
     },
   });
@@ -462,6 +535,12 @@ export function useCompleteTrip(tripId: string) {
         queryKey: queryKeys.trips.detail(tripId),
       });
       void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+      void queryClient.invalidateQueries({
+        queryKey: [...planKey(tripId), 'summary'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: [...planKey(tripId), 'progress'],
+      });
       void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
     },
   });
@@ -470,9 +549,9 @@ export function useCompleteTrip(tripId: string) {
 export function usePlanningProgress(tripId: string) {
   return useQuery({
     queryKey: [...planKey(tripId), 'progress'],
-    queryFn: async () => {
+    queryFn: async (): Promise<IPlanningProgressResponse | null> => {
       const response = await tripsApi.getPlanningProgress(tripId);
-      return unwrapDirectPayload<Record<string, unknown>>(response.data);
+      return unwrapDirectPayload<IPlanningProgressResponse>(response.data);
     },
     enabled: Boolean(tripId),
   });
@@ -481,9 +560,9 @@ export function usePlanningProgress(tripId: string) {
 export function usePlanSummary(tripId: string) {
   return useQuery({
     queryKey: [...planKey(tripId), 'summary'],
-    queryFn: async () => {
+    queryFn: async (): Promise<ITripSummaryResponse | null> => {
       const response = await tripsApi.getPlanSummary(tripId);
-      return unwrapDirectPayload<Record<string, unknown>>(response.data);
+      return unwrapDirectPayload<ITripSummaryResponse>(response.data);
     },
     enabled: Boolean(tripId),
   });
@@ -491,6 +570,7 @@ export function usePlanSummary(tripId: string) {
 
 export function usePlanMutations(tripId: string) {
   const updatePlan = useUpdateTravelPlan(tripId);
+  const updateSection = useUpdatePlanSection(tripId);
   const updateBudget = useUpdateBudget(tripId);
   const addChecklist = useAddChecklistItem(tripId);
   const toggleChecklist = useToggleChecklistItem(tripId);
@@ -524,6 +604,7 @@ export function usePlanMutations(tripId: string) {
 
   return {
     updatePlan,
+    updateSection,
     updateBudget,
     addChecklist,
     toggleChecklist,

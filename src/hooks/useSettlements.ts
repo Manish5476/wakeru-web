@@ -360,13 +360,16 @@ export function useDisputePayment() {
     mutationFn: async ({
       tripId,
       transactionId,
+      reason,
     }: {
       tripId: string;
       transactionId: string;
+      reason: string;
     }) => {
       const response = await settlementsApi.disputePayment(
         tripId,
         transactionId,
+        reason,
       );
       return response.data?.settlement;
     },
@@ -374,10 +377,16 @@ export function useDisputePayment() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settlements.detail(tripId),
       });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.settlements.summary(tripId),
+      });
       showToast.warning(
         'Dispute Flagged ⚠️',
         'Flagged for review by the trip admin.',
       );
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Dispute Failed');
     },
   });
 }
@@ -439,7 +448,10 @@ export function useRetryPayment() {
       transactionId: string;
     }) => {
       const response = await settlementsApi.retryPayment(tripId, transactionId);
-      return response.data;
+      return response.data as {
+        transaction?: Record<string, unknown>;
+        upiDeepLink?: string;
+      };
     },
     onSuccess: (_res, { tripId }) => {
       void queryClient.invalidateQueries({
@@ -448,6 +460,26 @@ export function useRetryPayment() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.settlements.summary(tripId),
       });
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Retry Payment Failed');
+    },
+  });
+}
+
+export function useExportSettlement() {
+  return useMutation({
+    mutationFn: async ({
+      tripId,
+      format,
+    }: {
+      tripId: string;
+      format: 'json' | 'csv';
+    }) => {
+      return settlementsApi.exportSettlement(tripId, format);
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Export Settlement Failed');
     },
   });
 }

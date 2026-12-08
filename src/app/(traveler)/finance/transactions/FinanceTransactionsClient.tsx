@@ -3,10 +3,20 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useDebounce } from '@/hooks/useDebounce';
-import { useInfiniteTransactions } from '@/hooks/useFinance';
+import {
+  useBulkDeleteTransactions,
+  useExportTransactions,
+  useFinanceCategories,
+  useFinanceTags,
+  useInfiniteTransactions,
+  useRestoreTransaction,
+} from '@/hooks/useFinance';
 import { formatCurrency } from '@/lib/formatters';
+import { showConfirmDialog } from '@/stores/dialog.store';
+import { showToast } from '@/stores/toast.store';
 import { useRegionStore } from '@/stores/region.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
@@ -93,11 +103,43 @@ export function FinanceTransactionsClient() {
   const router = useRouter();
   const regionCurrency = useRegionStore((s) => s.currency) || 'INR';
   const [typeFilter, setTypeFilter] = useState<TransactionType>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('');
+  const [tagFilter, setTagFilter] = useState<string>('');
   const [datePreset, setDatePreset] = useState<DatePreset>('all');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 350);
+
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [archivedItems, setArchivedItems] = useState<
+    Array<{ id: string; title: string; amount: number; currency: string }>
+  >([]);
+
+  const { data: categoriesData = [] } = useFinanceCategories();
+  const { data: tagsData = [] } = useFinanceTags();
+  const bulkDeleteMutation = useBulkDeleteTransactions();
+  const restoreMutation = useRestoreTransaction();
+  const exportMutation = useExportTransactions();
+
+  const categoryOptions = useMemo(
+    () =>
+      categoriesData
+        .map((c) => String(c.category || '').trim())
+        .filter(Boolean)
+        .slice(0, 12),
+    [categoriesData],
+  );
+
+  const tagOptions = useMemo(
+    () =>
+      tagsData
+        .map((t) => (typeof t === 'string' ? t : String(t.tag || '')).trim())
+        .filter(Boolean)
+        .slice(0, 12),
+    [tagsData],
+  );
 
   const range = useMemo(
     () => computeDateRange(datePreset, customStart, customEnd),
@@ -114,6 +156,8 @@ export function FinanceTransactionsClient() {
     refetch,
   } = useInfiniteTransactions({
     type: typeFilter === 'all' ? undefined : typeFilter,
+    category: categoryFilter || undefined,
+    tags: tagFilter ? [tagFilter] : undefined,
     search: debouncedSearch.trim() || undefined,
     startDate: range.startDate,
     endDate: range.endDate,
@@ -183,6 +227,100 @@ export function FinanceTransactionsClient() {
 
   const hasCached = Boolean(data);
 
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+
+  const handleSelectAllLoaded = () => {
+    const loadedIds = transactions.map((tx) => tx._id || tx.id || '').filter(Boolean);
+    if (selectedIds.length === loadedIds.length && loadedIds.length > 0) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(loadedIds);
+    }
+  };
+
+  const handleBulkArchive = () => {
+    if (selectedIds.length === 0) return;
+    const toArchive = transactions
+      .filter((tx) => selectedIds.includes(tx._id || tx.id || ''))
+      .map((tx) => ({
+        id: tx._id || tx.id || '',
+        title: tx.title || tx.personName || tx.category || 'Transaction',
+        amount: tx.myShare ?? tx.amount ?? 0,
+        currency: tx.localCurrency || tx.currency || regionCurrency,
+      }));
+    showConfirmDialog({
+      title: `Archive ${selectedIds.length} Transaction(s)?`,
+      message: 'Selected transactions will be moved out of active ledgers. You can restore them immediately if needed.',
+      confirmLabel: 'Archive Selected',
+      destructive: true,
+      onConfirm: () => {
+        bulkDeleteMutation.mutate(selectedIds, {
+          onSuccess: () => {
+            showToast.success('Archived', `${selectedIds.length} transaction(s) archived.`);
+            setArchivedItems((prev) => [
+              ...toArchive,
+              ...prev.filter((item) => !selectedIds.includes(item.id)),
+            ]);
+            setSelectedIds([]);
+            setSelectMode(false);
+            void refetch();
+          },
+          onError: (err) => {
+            showToast.fromError(err, 'Bulk Archive Failed');
+          },
+        });
+      },
+    });
+  };
+
+  const handleRestoreArchived = (id: string) => {
+    restoreMutation.mutate(id, {
+      onSuccess: () => {
+        setArchivedItems((prev) => prev.filter((item) => item.id !== id));
+        showToast.success('Restored', 'Transaction restored to ledger.');
+        void refetch();
+      },
+      onError: (err) => {
+        showToast.fromError(err, 'Restore Failed');
+      },
+    });
+  };
+
+  const handleExport = async (format: 'csv' | 'excel') => {
+    try {
+      const exportType =
+        typeFilter === 'income'
+          ? 'income'
+          : typeFilter === 'regular' || typeFilter === 'trip_expense'
+            ? 'expense'
+            : 'all';
+      const blob = await exportMutation.mutateAsync({
+        startDate: range.startDate,
+        endDate: range.endDate,
+        format,
+        type: exportType,
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `wakeru-transactions-${new Date().toISOString().slice(0, 10)}.${format === 'csv' ? 'csv' : 'json'}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      showToast.success(
+        'Export Ready',
+        `Downloaded ${format === 'csv' ? 'CSV' : 'JSON'} transaction ledger.`,
+      );
+    } catch (err) {
+      showToast.fromError(err, 'Export Failed');
+    }
+  };
+
   return (
     <div className="w-full min-w-0 space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -205,14 +343,36 @@ export function FinanceTransactionsClient() {
           </div>
         </div>
 
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => router.push('/finance/add')}
-          leftIcon={<AppIcon name="plus" size={16} />}
-        >
-          Add Transaction
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            loading={exportMutation.isPending}
+            onClick={() => void handleExport('csv')}
+            leftIcon={<AppIcon name="download" size={16} />}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant={selectMode ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={() => {
+              setSelectMode((prev) => !prev);
+              setSelectedIds([]);
+            }}
+            leftIcon={<AppIcon name="check-circle" size={16} />}
+          >
+            {selectMode ? 'Cancel Select' : 'Select'}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => router.push('/finance/add')}
+            leftIcon={<AppIcon name="plus" size={16} />}
+          >
+            Add Transaction
+          </Button>
+        </div>
       </div>
 
       <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
@@ -268,7 +428,139 @@ export function FinanceTransactionsClient() {
             )}
           </div>
         </div>
+
+        {(categoryOptions.length > 0 || tagOptions.length > 0) && (
+          <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+            {categoryOptions.map((cat) => {
+              const active = categoryFilter === cat;
+              return (
+                <button
+                  key={`cat-${cat}`}
+                  type="button"
+                  onClick={() => setCategoryFilter(active ? '' : cat)}
+                  className="rounded-full border px-3 py-1 text-xs font-medium cursor-pointer"
+                  style={{
+                    borderColor: active
+                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      : 'var(--token-semantic-colors-border-default)',
+                    backgroundColor: active
+                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      : 'var(--token-semantic-colors-surface-base)',
+                    color: active
+                      ? 'var(--token-semantic-colors-text-inverse)'
+                      : 'var(--token-semantic-colors-text-secondary)',
+                  }}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+            {tagOptions.map((tag) => {
+              const active = tagFilter === tag;
+              return (
+                <button
+                  key={`tag-${tag}`}
+                  type="button"
+                  onClick={() => setTagFilter(active ? '' : tag)}
+                  className="rounded-full border px-3 py-1 text-xs font-medium cursor-pointer"
+                  style={{
+                    borderColor: active
+                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      : 'var(--token-semantic-colors-border-light)',
+                    backgroundColor: active
+                      ? 'var(--token-semantic-colors-surface-muted)'
+                      : 'transparent',
+                    color: active
+                      ? 'var(--token-semantic-colors-text-primary)'
+                      : 'var(--token-semantic-colors-text-tertiary)',
+                  }}
+                >
+                  #{tag}
+                </button>
+              );
+            })}
+            {(categoryFilter || tagFilter) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setCategoryFilter('');
+                  setTagFilter('');
+                }}
+              >
+                Clear Filters
+              </Button>
+            )}
+          </div>
+        )}
       </Card>
+
+      {archivedItems.length > 0 && (
+        <Card variant="outlined" padding="md" className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Typography variant="bodySm" weight="semibold" color="textPrimary">
+              Recently Archived ({archivedItems.length})
+            </Typography>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setArchivedItems([])}
+            >
+              Dismiss
+            </Button>
+          </div>
+          <div className="space-y-2">
+            {archivedItems.map((item) => (
+              <div
+                key={item.id}
+                className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <div className="min-w-0">
+                  <Typography variant="bodySm" weight="medium" color="textPrimary" className="truncate">
+                    {item.title}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary" className="tabular-nums">
+                    {formatCurrency(item.amount, item.currency)}
+                  </Typography>
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={restoreMutation.isPending}
+                  onClick={() => handleRestoreArchived(item.id)}
+                  leftIcon={<AppIcon name="refresh-cw" size={14} />}
+                >
+                  Restore
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {selectMode && transactions.length > 0 && (
+        <Card variant="outlined" padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={handleSelectAllLoaded}>
+              {selectedIds.length === transactions.length
+                ? 'Unselect All'
+                : 'Select All Loaded'}
+            </Button>
+            <Badge variant="info" label={`${selectedIds.length} selected`} />
+          </div>
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={selectedIds.length === 0}
+            loading={bulkDeleteMutation.isPending}
+            onClick={handleBulkArchive}
+            leftIcon={<AppIcon name="trash-2" size={15} />}
+          >
+            Archive Selected ({selectedIds.length})
+          </Button>
+        </Card>
+      )}
 
       {transactions.length > 0 && (
         <Card variant="outlined" padding="md">
@@ -331,6 +623,58 @@ export function FinanceTransactionsClient() {
             onAction={() => router.push('/finance/add')}
           />
         </Card>
+      ) : selectMode ? (
+        <div className="space-y-2">
+          {transactions.map((tx, idx) => {
+            const id = tx._id || tx.id || '';
+            const checked = Boolean(id && selectedIds.includes(id));
+            return (
+              <Card
+                key={id || `row-${idx}`}
+                variant="outlined"
+                padding="md"
+                className="flex items-center justify-between gap-3 cursor-pointer"
+                onClick={() => id && handleToggleSelect(id)}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => id && handleToggleSelect(id)}
+                    aria-label={`Select ${tx.title || 'transaction'}`}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                  <div className="min-w-0">
+                    <Typography variant="bodySm" weight="semibold" color="textPrimary" className="truncate">
+                      {tx.title || tx.personName || tx.category || 'Transaction'}
+                    </Typography>
+                    <Typography variant="caption" color="textSecondary">
+                      {tx.category || tx.type}
+                    </Typography>
+                  </div>
+                </div>
+                <Typography variant="bodySm" weight="bold" color="textPrimary" className="tabular-nums">
+                  {formatCurrency(
+                    tx.myShare ?? tx.amount ?? 0,
+                    tx.localCurrency || tx.currency || regionCurrency,
+                  )}
+                </Typography>
+              </Card>
+            );
+          })}
+          {hasNextPage ? (
+            <div className="flex justify-center pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                loading={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+              >
+                Load More
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : (
         <TransactionTimeline
           items={timelineItems}

@@ -2,10 +2,16 @@
 
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation } from '@tanstack/react-query';
-import { usersApi } from '@/api/users';
 import { useAuth } from '@/features/auth/AuthContext';
-import { useUpdateUserProfile } from '@/hooks/useUsers';
+import { useDeleteAccount, useUpdateFcmToken } from '@/hooks/useAuth';
+import {
+  useDeactivateAccount,
+  useLinkedAccounts,
+  useReactivateAccount,
+  useRegisterFcmToken,
+  useUpdateUserProfile,
+  useUserPreferences,
+} from '@/hooks/useUsers';
 import { getInitials } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
@@ -58,31 +64,77 @@ function PrivacySwitchRow({
 export function PrivacyClient() {
   const router = useRouter();
   const { user, logout } = useAuth();
+  const { data: fetchedPreferences } = useUserPreferences();
+  const { data: linkedAccounts } = useLinkedAccounts();
   const { mutate: updatePreferences } = useUpdateUserProfile();
-  const { mutate: deactivateAccount, isPending: isDeactivating } = useMutation({
-    mutationFn: (reason?: string) => usersApi.deactivateAccount(reason),
-  });
-  const { mutate: deleteAccount, isPending: isDeleting } = useMutation({
-    mutationFn: () => usersApi.deleteAccount(),
-  });
+  const { mutate: deactivateAccount, isPending: isDeactivating } =
+    useDeactivateAccount();
+  const { mutate: deleteAccount, isPending: isDeleting } = useDeleteAccount();
+  const { mutate: reactivateAccount, isPending: isReactivating } =
+    useReactivateAccount();
+  const { mutateAsync: updateFcmToken, isPending: isUpdatingFcm } =
+    useUpdateFcmToken();
+  const { mutateAsync: registerUserFcmToken } = useRegisterFcmToken();
 
-  const prefs = user?.preferences as
-    | { discoverableByEmail?: boolean; analyticsOptIn?: boolean; marketingEmails?: boolean }
+  const prefs = (fetchedPreferences ?? user?.preferences) as
+    | {
+        discoverableByEmail?: boolean;
+        analyticsOptIn?: boolean;
+        marketingEmails?: boolean;
+        notifications?: { push?: boolean; email?: boolean };
+      }
     | undefined;
 
-  const [discoverableByEmail, setDiscoverableByEmail] = useState<boolean>(
-    prefs?.discoverableByEmail ?? true,
+  const [discoverableOverride, setDiscoverableOverride] = useState<boolean | null>(
+    null,
   );
-  const [analyticsOptIn, setAnalyticsOptIn] = useState<boolean>(
-    prefs?.analyticsOptIn ?? true,
+  const [analyticsOverride, setAnalyticsOverride] = useState<boolean | null>(
+    null,
   );
-  const [marketingEmails, setMarketingEmails] = useState<boolean>(
-    prefs?.marketingEmails ?? false,
+  const [marketingOverride, setMarketingOverride] = useState<boolean | null>(
+    null,
   );
+  const [pushOverride, setPushOverride] = useState<boolean | null>(null);
 
-  const persistToggle = (key: string, nextValue: boolean) => {
+  const discoverableByEmail =
+    discoverableOverride ?? prefs?.discoverableByEmail ?? true;
+  const analyticsOptIn = analyticsOverride ?? prefs?.analyticsOptIn ?? true;
+  const marketingEmails = marketingOverride ?? prefs?.marketingEmails ?? false;
+  const pushEnabled = pushOverride ?? prefs?.notifications?.push ?? false;
+
+  const handleToggleBrowserPush = async (next: boolean) => {
+    setPushOverride(next);
+    if (
+      next &&
+      typeof window !== 'undefined' &&
+      'Notification' in window
+    ) {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === 'granted' && 'serviceWorker' in navigator) {
+          const reg = await navigator.serviceWorker.getRegistration();
+          const sub = await reg?.pushManager?.getSubscription();
+          if (sub?.endpoint) {
+            await Promise.allSettled([
+              updateFcmToken(sub.endpoint),
+              registerUserFcmToken(sub.endpoint),
+            ]);
+          }
+        }
+      } catch {
+        // Fallback cleanly to persisting notification preference
+      }
+    }
+    persistToggle('notifications', next, { notifications: { ...(prefs?.notifications ?? {}), push: next } });
+  };
+
+  const persistToggle = (
+    key: string,
+    nextValue: boolean,
+    customPayload?: Record<string, unknown>,
+  ) => {
     updatePreferences(
-      { [key]: nextValue },
+      customPayload ?? { [key]: nextValue },
       {
         onSuccess: () => {
           showToast.success('Saved', 'Privacy preference updated.');
@@ -266,7 +318,7 @@ export function PrivacyClient() {
         <PrivacySwitchRow
           checked={discoverableByEmail}
           onChange={(next) => {
-            setDiscoverableByEmail(next);
+            setDiscoverableOverride(next);
             persistToggle('discoverableByEmail', next);
           }}
           label="Allow companions to find me by email"
@@ -275,7 +327,7 @@ export function PrivacyClient() {
         <PrivacySwitchRow
           checked={analyticsOptIn}
           onChange={(next) => {
-            setAnalyticsOptIn(next);
+            setAnalyticsOverride(next);
             persistToggle('analyticsOptIn', next);
           }}
           label="Enable personalized spending insights"
@@ -284,11 +336,43 @@ export function PrivacyClient() {
         <PrivacySwitchRow
           checked={marketingEmails}
           onChange={(next) => {
-            setMarketingEmails(next);
+            setMarketingOverride(next);
             persistToggle('marketingEmails', next);
           }}
           label="Receive product feature updates"
         />
+
+        <PrivacySwitchRow
+          checked={pushEnabled}
+          onChange={(next) => {
+            void handleToggleBrowserPush(next);
+          }}
+          label={
+            isUpdatingFcm
+              ? 'Syncing push notification settings...'
+              : 'Enable browser & push alerts'
+          }
+        />
+
+        {linkedAccounts ? (
+          <div
+            className="flex flex-wrap items-center gap-2 border-t pt-3 text-xs"
+            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+          >
+            <span style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+              Linked Providers:
+            </span>
+            {linkedAccounts.email?.email ? (
+              <Badge variant="neutral" size="sm" label={linkedAccounts.email.email} />
+            ) : null}
+            {linkedAccounts.google?.linked ? (
+              <Badge variant="info" size="sm" label="Google" />
+            ) : null}
+            {linkedAccounts.apple?.linked ? (
+              <Badge variant="neutral" size="sm" label="Apple" />
+            ) : null}
+          </div>
+        ) : null}
       </Card>
 
       {/* Account Lifecycle */}
@@ -297,6 +381,20 @@ export function PrivacyClient() {
           Account Actions
         </Typography>
         <div className="flex flex-wrap gap-3">
+          <Button
+            variant="outline"
+            isLoading={isReactivating}
+            onClick={() =>
+              reactivateAccount(undefined, {
+                onSuccess: () =>
+                  showToast.success('Account Active', 'Your account status is active.'),
+                onError: (err) =>
+                  showToast.fromError(err, 'Could not reactivate account'),
+              })
+            }
+          >
+            Reactivate Account
+          </Button>
           <Button
             variant="outline"
             isLoading={isDeactivating}

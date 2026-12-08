@@ -4,9 +4,15 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useCreateExpense } from '@/hooks/useExpenses';
-import { useReceipt, useReprocessReceipt } from '@/hooks/useReceipts';
+import {
+  useReceipt,
+  useReprocessReceipt,
+  useUpdateReceipt,
+  useValidateReceiptExpense,
+} from '@/hooks/useReceipts';
 import { useMyTrips, useTrip } from '@/hooks/useTrips';
 import { formatCurrency } from '@/lib/formatters';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { ExpenseCategory } from '@/types/expense.types';
 import type { ITrip, ITripMember } from '@/types/trip.types';
@@ -70,6 +76,12 @@ export function ReceiptConfirmClient({
   } = useReceipt(receiptId || '');
   const { mutate: reprocessReceipt, isPending: isReprocessing } =
     useReprocessReceipt();
+  const { mutateAsync: updateReceipt, isPending: isUpdatingReceipt } =
+    useUpdateReceipt();
+  const {
+    mutateAsync: validateReceiptExpense,
+    isPending: isValidatingReceipt,
+  } = useValidateReceiptExpense();
   const { data: tripsPages } = useMyTrips();
   const trips = useMemo<ITrip[]>(
     () => tripsPages?.pages.flatMap((p) => p?.trips || []) ?? [],
@@ -213,7 +225,57 @@ export function ReceiptConfirmClient({
     setCustomLineItems(lineItems.filter((_, i) => i !== idx));
   };
 
-  const handleConfirm = (e: React.FormEvent) => {
+  const submitExpensePayload = (payload: Record<string, unknown>) => {
+    createExpense(payload, {
+      onSuccess: () => {
+        try {
+          window.sessionStorage.removeItem(PENDING_RECEIPT_STORAGE_KEY);
+        } catch {
+          // ignore storage cleanup errors
+        }
+        showToast.success('Expense Created', 'Receipt saved as a trip expense.');
+        router.push(`/trips/${selectedTripId}/expenses`);
+      },
+      onError: (err: unknown) => {
+        showToast.error(
+          'Save Failed',
+          err instanceof Error ? err.message : 'Unable to create expense from receipt.',
+        );
+      },
+    });
+  };
+
+  const handleSaveReceiptEdits = async () => {
+    if (!receiptId) return;
+    const numericTotal = Number.parseFloat(totalStr);
+    const numericTax = Number.parseFloat(taxStr);
+    try {
+      await updateReceipt({
+        receiptId,
+        data: {
+          ocrData: {
+            merchantName: merchant.trim() || undefined,
+            totalAmount: Number.isFinite(numericTotal) ? numericTotal : undefined,
+            taxAmount: Number.isFinite(numericTax) ? numericTax : undefined,
+            currency,
+            date: dateStr || undefined,
+            extractedItems: lineItems.map((item) => ({
+              name: item.name.trim() || 'Item',
+              price: Number.parseFloat(item.price) || 0,
+              quantity: Math.max(1, Number.parseInt(item.quantity, 10) || 1),
+            })),
+          },
+          status: 'REVIEWED',
+          message: 'Reviewed by traveler',
+        },
+      });
+      showToast.success('Receipt Updated', 'Manual OCR corrections saved.');
+    } catch (err) {
+      showToast.fromError(err, 'Could not save receipt updates');
+    }
+  };
+
+  const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedTripId) {
       showToast.warning('Trip Required', 'Please select a trip for this expense.');
@@ -251,27 +313,33 @@ export function ReceiptConfirmClient({
           : { method: 'personal' },
     };
 
-    createExpense(payload, {
-      onSuccess: () => {
-        try {
-          window.sessionStorage.removeItem(PENDING_RECEIPT_STORAGE_KEY);
-        } catch {
-          // ignore storage cleanup errors
-        }
-        showToast.success('Expense Created', 'Receipt saved as a trip expense.');
-        router.push(`/trips/${selectedTripId}/expenses`);
-      },
-      onError: (err: unknown) => {
-        showToast.error(
-          'Save Failed',
-          err instanceof Error ? err.message : 'Unable to create expense from receipt.',
-        );
-      },
-    });
+    try {
+      const validation = await validateReceiptExpense({
+        tripId: selectedTripId,
+        amountMinor: Math.round(numericTotal * 100),
+        currency,
+        ...(receiptId ? { receiptHash: receiptId } : {}),
+      });
+      if (validation?.duplicateDetected) {
+        showConfirmDialog({
+          title: 'Possible duplicate receipt',
+          message: validation.existingExpense
+            ? `An expense named "${validation.existingExpense.title}" matches this receipt. Create it anyway?`
+            : 'A matching expense already exists in this trip. Create anyway?',
+          confirmLabel: 'Create Expense',
+          onConfirm: () => submitExpensePayload(payload),
+        });
+        return;
+      }
+    } catch {
+      // Allow expense submission if optional duplicate validation cannot complete
+    }
+
+    submitExpensePayload(payload);
   };
 
   return (
-    <form onSubmit={handleConfirm} className="mx-auto max-w-4xl space-y-6">
+    <form onSubmit={(e) => void handleConfirm(e)} className="mx-auto max-w-4xl space-y-6">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
@@ -589,14 +657,24 @@ export function ReceiptConfirmClient({
             )}
           </Card>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap justify-end gap-3">
             <Button type="button" variant="outline" onClick={() => router.back()}>
               Cancel
             </Button>
+            {receiptId ? (
+              <Button
+                type="button"
+                variant="outline"
+                isLoading={isUpdatingReceipt}
+                onClick={() => void handleSaveReceiptEdits()}
+              >
+                Save OCR Corrections
+              </Button>
+            ) : null}
             <Button
               type="submit"
               variant="primary"
-              isLoading={isSaving}
+              isLoading={isSaving || isValidatingReceipt}
               leftIcon={<AppIcon name="check" size={16} />}
             >
               Save Expense

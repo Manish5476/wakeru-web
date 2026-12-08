@@ -1,6 +1,6 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, Avatar, inr, Dot } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, CardPattern, inr, Dot } from "../lib/ui";
 import { IconPin, IconLink, IconCheck, IconBell, IconCalendar, IconUsers } from "../lib/icons";
 
 /* ================= MAP ================= */
@@ -189,8 +189,9 @@ export function Friends() {
         <div className="mt-14 grid lg:grid-cols-[0.95fr_1.05fr] gap-6">
           {/* crew card */}
           <Reveal>
-            <div className="h-full rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-8">
-              <div className="flex items-center justify-between">
+            <div className="relative overflow-hidden h-full rounded-[1.5rem] border border-slate-200 bg-paper p-6 sm:p-8">
+              <CardPattern kind="rings" />
+              <div className="relative z-10 flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.3rem] text-ink flex items-center gap-2.5">
                   <IconUsers size={20} className="text-coral" /> Your crew
                 </h3>
@@ -238,9 +239,10 @@ export function Friends() {
 
           {/* activity */}
           <Reveal delay={140}>
-            <div className="h-full rounded-[1.5rem] border border-ink/10 bg-paper p-6 sm:p-8">
-              <h3 className="font-display font-bold text-[1.3rem] text-ink">Trip activity</h3>
-              <ul className="mt-6 relative">
+            <div className="relative overflow-hidden h-full rounded-[1.5rem] border border-slate-200 bg-paper p-6 sm:p-8">
+              <CardPattern kind="dunes" flip />
+              <h3 className="relative z-10 font-display font-bold text-[1.3rem] text-ink">Trip activity</h3>
+              <ul className="relative z-10 mt-6">
                 <span className="absolute left-[19px] top-3 bottom-3 w-px bg-paper" aria-hidden />
                 {ACTIVITY.map((a, i) => (
                   <li key={i} className="relative flex gap-4 pb-5 last:pb-0">
@@ -317,8 +319,9 @@ export function Reminders() {
           {/* notifications */}
           <div className="relative max-w-md mx-auto w-full">
             <Reveal delay={100}>
-              <div className="anim-float rounded-[1.4rem] bg-paper text-ink p-5 shadow-card border border-ink/10" style={{ ["--rot" as string]: "-1.2deg" }}>
-                <div className="flex items-center gap-3">
+              <div className="relative overflow-hidden anim-float rounded-[1.4rem] bg-paper text-ink p-5 shadow-card border border-slate-200" style={{ ["--rot" as string]: "-1.2deg" }}>
+                <CardPattern kind="sun" />
+                <div className="relative z-10 flex items-center gap-3">
                   <span className="grid place-items-center h-11 w-11 rounded-xl bg-coral/15 text-coral"><IconBell size={20} /></span>
                   <div className="flex-1">
                     <p className="font-bold text-[1rem] text-ink">You still owe Rahul {inr(1240)}</p>

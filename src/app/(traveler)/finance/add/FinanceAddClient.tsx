@@ -2,7 +2,12 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCreateLending, useCreateTransaction } from '@/hooks/useFinance';
+import {
+  useCreateLending,
+  useCreateTransaction,
+  useFinanceCategories,
+  useFinanceTags,
+} from '@/hooks/useFinance';
 import { useFriends } from '@/hooks/useFriends';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -92,6 +97,13 @@ export function FinanceAddClient({
   );
   const [paymentMethod, setPaymentMethod] = useState<FinancePaymentMethod>('UPI');
   const [notes, setNotes] = useState('');
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [tagDraft, setTagDraft] = useState('');
+
+  const { data: dynamicCategories = [] } = useFinanceCategories({
+    type: type === 'income' ? 'income' : 'expense',
+  });
+  const { data: existingTags = [] } = useFinanceTags();
 
   const [personName, setPersonName] = useState(presetPersonName || '');
   const [personPhone, setPersonPhone] = useState(presetPersonPhone || '');
@@ -106,7 +118,33 @@ export function FinanceAddClient({
 
   const isLending = type === 'lent' || type === 'borrowed';
   const isSubmitting = createTransaction.isPending || createLending.isPending;
-  const activeCategories = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const activeCategories = useMemo(() => {
+    const base = type === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+    const merged = new Set<string>(base);
+    dynamicCategories.forEach((item) => {
+      const cat = String(item.category || '').trim();
+      if (cat) merged.add(cat);
+    });
+    return Array.from(merged);
+  }, [dynamicCategories, type]);
+
+  const tagSuggestions = useMemo(
+    () =>
+      existingTags
+        .map((t) => (typeof t === 'string' ? t : String(t.tag || '')).trim())
+        .filter((t) => Boolean(t) && !selectedTags.includes(t))
+        .slice(0, 10),
+    [existingTags, selectedTags],
+  );
+
+  const handleAddTag = () => {
+    const cleaned = tagDraft.trim().replace(/^#/, '');
+    if (!cleaned) return;
+    if (!selectedTags.includes(cleaned)) {
+      setSelectedTags((prev) => [...prev, cleaned]);
+    }
+    setTagDraft('');
+  };
 
   const handleTypeChange = (next: TransactionFormType) => {
     setType(next);
@@ -187,6 +225,7 @@ export function FinanceAddClient({
         type,
         category,
         paymentMethod,
+        tags: selectedTags.length > 0 ? selectedTags : undefined,
         notes: notes.trim() || undefined,
         date: new Date().toISOString(),
       },
@@ -388,6 +427,65 @@ export function FinanceAddClient({
                   );
                 })}
               </div>
+            </div>
+            <div className="space-y-2">
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                Tags (Optional)
+              </Typography>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex-1 min-w-44">
+                  <Input
+                    placeholder="Add tag (e.g. commute, coffee)"
+                    value={tagDraft}
+                    onChangeText={setTagDraft}
+                  />
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={handleAddTag}>
+                  Add Tag
+                </Button>
+              </div>
+              {selectedTags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedTags.map((tag) => (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() =>
+                        setSelectedTags((prev) => prev.filter((item) => item !== tag))
+                      }
+                      className="rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer"
+                      style={{
+                        borderColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                        backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                        color: 'var(--token-semantic-colors-text-inverse)',
+                      }}
+                    >
+                      #{tag} ×
+                    </button>
+                  ))}
+                </div>
+              )}
+              {tagSuggestions.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Typography variant="caption" color="textTertiary">
+                    Saved tags:
+                  </Typography>
+                  {tagSuggestions.map((tag) => (
+                    <button
+                      key={`sug-${tag}`}
+                      type="button"
+                      onClick={() => setSelectedTags((prev) => [...prev, tag])}
+                      className="rounded-full border px-2.5 py-0.5 text-xs cursor-pointer"
+                      style={{
+                        borderColor: 'var(--token-semantic-colors-border-light)',
+                        color: 'var(--token-semantic-colors-text-secondary)',
+                      }}
+                    >
+                      +{tag}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </>
         )}

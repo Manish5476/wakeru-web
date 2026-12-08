@@ -1,7 +1,7 @@
 'use client';
 import { useState } from "react";
 import Image from "next/image";
-import { SectionHead, Reveal, inr, MaskLines, BtnLink } from "../lib/ui";
+import { SectionHead, Reveal, inr, MaskLines, BtnLink, CardPattern, type CardPatternKind } from "../lib/ui";
 import { IconArrow, IconTrophy, IconSpark, IconMedal, IconPin, IconCompass } from "../lib/icons";
 import { IMG } from "../lib/images";
 
@@ -29,29 +29,30 @@ export function Insights() {
           <div className="space-y-4">
             <Reveal>
               <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden border border-slate-200">
-                <span className="absolute -right-8 -top-8 text-[7rem] leading-none opacity-10 rotate-12">🍜</span>
-                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Sample insights comparison</p>
-                <p className="mt-3 font-display font-bold text-[clamp(1.4rem,2.6vw,1.9rem)] leading-snug text-ink">
+                <CardPattern kind="sun" />
+                <span className="relative z-10 font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Sample insights comparison</span>
+                <p className="relative z-10 mt-3 font-display font-bold text-[clamp(1.4rem,2.6vw,1.9rem)] leading-snug text-ink">
                   Track category shifts across <span className="text-coral">stays, dining &amp; transport.</span>
                 </p>
-                <p className="mt-2 text-[0.9rem] text-ink/65">TripSplit turns raw trip receipts into clear category comparisons and daily burn trends.</p>
+                <p className="relative z-10 mt-2 text-[0.9rem] text-ink/65">TripSplit turns raw trip receipts into clear category comparisons and daily burn trends.</p>
               </div>
             </Reveal>
             <div className="grid sm:grid-cols-2 gap-4">
-              {[
-                { k: "Average trip spend", v: "Per-trip burn rate", note: "Computed from logged items", icon: "💸" },
-                { k: "Top spend category", v: "Accommodation share", note: "Dynamic category breakdown", icon: "🏨" },
-                { k: "Destination history", v: "Cities & Stops", note: "Grouped across your trips", icon: "🌴" },
-                { k: "Seasonal peaks", v: "Monthly Trend", note: "Interactive spend chart", icon: "📊" },
-              ].map((s, i) => (
+              {([
+                { k: "Average trip spend", v: "Per-trip burn rate", note: "Computed from logged items", icon: "💸", pattern: "waves" },
+                { k: "Top spend category", v: "Accommodation share", note: "Dynamic category breakdown", icon: "🏨", pattern: "dunes" },
+                { k: "Destination history", v: "Cities & Stops", note: "Grouped across your trips", icon: "🌴", pattern: "rings" },
+                { k: "Seasonal peaks", v: "Monthly Trend", note: "Interactive spend chart", icon: "📊", pattern: "sun" },
+              ] as Array<{ k: string; v: string; note: string; icon: string; pattern: CardPatternKind }>).map((s, i) => (
                 <Reveal key={s.k} delay={i * 110}>
-                  <div className="h-full rounded-2xl bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/50">
-                    <div className="flex items-center justify-between">
+                  <div className="relative overflow-hidden h-full rounded-2xl bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/50">
+                    <CardPattern kind={s.pattern} />
+                    <div className="relative z-10 flex items-center justify-between">
                       <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/50">{s.k}</p>
                       <span className="text-lg">{s.icon}</span>
                     </div>
-                    <p className="mt-2 font-display font-bold text-[1.25rem] tracking-tight text-ink">{s.v}</p>
-                    <p className="text-[0.78rem] text-ink/60 mt-1">{s.note}</p>
+                    <p className="relative z-10 mt-2 font-display font-bold text-[1.25rem] tracking-tight text-ink">{s.v}</p>
+                    <p className="relative z-10 text-[0.78rem] text-ink/60 mt-1">{s.note}</p>
                   </div>
                 </Reveal>
               ))}
@@ -281,19 +282,26 @@ export function Story() {
 }
 
 /* ================= YEAR IN REVIEW ================= */
-const YEAR_DIMENSIONS: { title: string; subtitle: string; icon: string }[] = [
-  { title: "Trips Taken", subtitle: "Planned & completed", icon: "🧳" },
-  { title: "Stops Visited", subtitle: "Cities & routes", icon: "🏙️" },
-  { title: "Travel Crew", subtitle: "Shared journeys", icon: "🤝" },
-  { title: "Group Spend", subtitle: "Category totals", icon: "💸" },
-  { title: "Receipts Logged", subtitle: "Verified records", icon: "🧾" },
-  { title: "Milestones", subtitle: "Earned badges", icon: "🏆" },
-  { title: "Settlements", subtitle: "Closed cleanly", icon: "✅" },
+const YEAR_DIMENSIONS: { title: string; subtitle: string; icon: string; pattern: CardPatternKind }[] = [
+  { title: "Trips Taken", subtitle: "Planned & completed", icon: "🧳", pattern: "waves" },
+  { title: "Stops Visited", subtitle: "Cities & routes", icon: "🏙️", pattern: "sun" },
+  { title: "Travel Crew", subtitle: "Shared journeys", icon: "🤝", pattern: "dunes" },
+  { title: "Group Spend", subtitle: "Category totals", icon: "💸", pattern: "rings" },
+  { title: "Receipts Logged", subtitle: "Verified records", icon: "🧾", pattern: "waves" },
+  { title: "Milestones", subtitle: "Earned badges", icon: "🏆", pattern: "sun" },
+  { title: "Settlements", subtitle: "Closed cleanly", icon: "✅", pattern: "dunes" },
 ];
 
 export function YearReview() {
   return (
-    <section id="year" className="relative bg-paper text-ink border-t border-slate-200 overflow-hidden">
+    <section
+      id="year"
+      className="relative text-ink border-t border-slate-200 overflow-hidden"
+      style={{
+        background:
+          'linear-gradient(180deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 5%, #f8fafc) 50%, #ffffff 100%)',
+      }}
+    >
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16 text-center">
         <Reveal>
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
@@ -309,10 +317,11 @@ export function YearReview() {
         <div className="mt-10 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3.5 max-w-6xl mx-auto">
           {YEAR_DIMENSIONS.map((s, i) => (
             <Reveal key={s.title} delay={i * 75}>
-              <div className="group h-full rounded-2xl border border-slate-200 bg-cream px-4 py-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-lift">
-                <span className="text-[1.45rem] inline-block transition-transform duration-500 group-hover:scale-110">{s.icon}</span>
-                <p className="mt-2.5 font-display font-bold text-[1rem] text-ink leading-tight">{s.title}</p>
-                <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink/60 mt-1">{s.subtitle}</p>
+              <div className="relative overflow-hidden group h-full rounded-2xl border border-slate-200 bg-paper px-4 py-5 transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-lift">
+                <CardPattern kind={s.pattern} />
+                <span className="relative z-10 text-[1.45rem] inline-block transition-transform duration-500 group-hover:scale-110">{s.icon}</span>
+                <p className="relative z-10 mt-2.5 font-display font-bold text-[1rem] text-ink leading-tight">{s.title}</p>
+                <p className="relative z-10 font-mono text-[9.5px] uppercase tracking-[0.14em] text-ink/60 mt-1">{s.subtitle}</p>
               </div>
             </Reveal>
           ))}

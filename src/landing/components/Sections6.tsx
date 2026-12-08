@@ -1,6 +1,6 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, Avatar, inr, CountUp } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, inr, CountUp, CardPattern, type CardPatternKind } from "../lib/ui";
 import { IconCheck, IconCross, IconArrow, IconLock, IconUserCtl, IconShield, IconDevice, IconEye, IconDownload, IconPlane } from "../lib/icons";
 
 /* ================= COMPARISON ================= */
@@ -21,38 +21,44 @@ export function Comparison() {
 
         <div className="mt-14 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
           <Reveal>
-            <div className="h-full rounded-[1.5rem] bg-paper border border-ink/12 p-7 shadow-lift opacity-90 relative overflow-hidden rotate-[-0.6deg]">
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/40">Typical expense apps</p>
-              <h3 className="mt-2 font-display font-bold text-[1.5rem] text-ink/70">The calculator era</h3>
-              <ul className="mt-6 space-y-3">
-                {TYPICAL.map((t, i) => (
-                  <li key={t} className="anim-pop flex items-center gap-3 text-ink/60" style={{ animationDelay: `${i * 80}ms` }}>
-                    <span className="grid place-items-center h-6.5 w-6.5 rounded-full bg-coral/12 text-coral shrink-0" style={{ height: 26, width: 26 }}>
-                      <IconCross size={12} />
-                    </span>
-                    <span className="text-[0.95rem] font-medium">{t}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-7 font-mono text-[10.5px] text-ink/35 uppercase tracking-wider">Great for dinner. Lost on a 7-day trip.</p>
+            <div className="h-full rounded-[1.5rem] bg-paper border border-slate-200 p-7 shadow-lift opacity-95 relative overflow-hidden rotate-[-0.6deg]">
+              <CardPattern kind="rings" className="opacity-65" />
+              <div className="relative z-10">
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/40">Typical expense apps</p>
+                <h3 className="mt-2 font-display font-bold text-[1.5rem] text-ink/70">The calculator era</h3>
+                <ul className="mt-6 space-y-3">
+                  {TYPICAL.map((t, i) => (
+                    <li key={t} className="anim-pop flex items-center gap-3 text-ink/60" style={{ animationDelay: `${i * 80}ms` }}>
+                      <span className="grid place-items-center h-6.5 w-6.5 rounded-full bg-coral/12 text-coral shrink-0" style={{ height: 26, width: 26 }}>
+                        <IconCross size={12} />
+                      </span>
+                      <span className="text-[0.95rem] font-medium">{t}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-7 font-mono text-[10.5px] text-ink/45 uppercase tracking-wider">Great for dinner. Lost on a 7-day trip.</p>
+              </div>
             </div>
           </Reveal>
           <Reveal delay={150}>
-            <div className="h-full rounded-[1.5rem] bg-paper text-ink p-7 shadow-card relative overflow-hidden border border-coral/30 rotate-[0.6deg] transition-transform duration-500 hover:rotate-0">
-              <span className="stamp absolute right-5 top-5 text-ink text-[9px] px-3 py-2 uppercase">All-in-one</span>
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">TripSplit</p>
-              <h3 className="mt-2 font-display font-bold text-[1.5rem] text-ink">The whole journey</h3>
-              <ul className="mt-6 grid sm:grid-cols-2 gap-x-4 gap-y-3">
-                {TRIPSPLIT_DOES.map((t, i) => (
-                  <li key={t} className="anim-pop flex items-center gap-3" style={{ animationDelay: `${i * 70}ms` }}>
-                    <span className="grid place-items-center rounded-full bg-sea/15 text-ink shrink-0" style={{ height: 26, width: 26 }}>
-                      <IconCheck size={12} />
-                    </span>
-                    <span className="text-[0.92rem] font-medium text-ink/65">{t}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-7 font-mono text-[10.5px] text-ink/65 uppercase tracking-wider">From “where are we going?” to “remember when…?”</p>
+            <div className="h-full rounded-[1.5rem] bg-paper text-ink p-7 shadow-card relative overflow-hidden border border-coral/35 rotate-[0.6deg] transition-transform duration-500 hover:rotate-0">
+              <CardPattern kind="sun" />
+              <div className="relative z-10">
+                <span className="stamp absolute right-0 top-0 text-ink text-[9px] px-3 py-2 uppercase">All-in-one</span>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">TripSplit</p>
+                <h3 className="mt-2 font-display font-bold text-[1.5rem] text-ink">The whole journey</h3>
+                <ul className="mt-6 grid sm:grid-cols-2 gap-x-4 gap-y-3">
+                  {TRIPSPLIT_DOES.map((t, i) => (
+                    <li key={t} className="anim-pop flex items-center gap-3" style={{ animationDelay: `${i * 70}ms` }}>
+                      <span className="grid place-items-center rounded-full bg-sea/15 text-ink shrink-0" style={{ height: 26, width: 26 }}>
+                        <IconCheck size={12} />
+                      </span>
+                      <span className="text-[0.92rem] font-medium text-ink/65">{t}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-7 font-mono text-[10.5px] text-ink/65 uppercase tracking-wider">From “where are we going?” to “remember when…?”</p>
+              </div>
             </div>
           </Reveal>
         </div>
@@ -92,13 +98,16 @@ export function HowItWorks() {
           <ol className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
             {STEPS.map((s, i) => (
               <Reveal key={s.n} delay={i * 140}>
-                <li className="group relative h-full rounded-[1.4rem] border border-ink/10 bg-paper p-6 pt-8 transition-all duration-500 hover:border-coral/45 hover:-translate-y-2 hover:shadow-card">
-                  <span className="absolute -top-5 left-6 grid place-items-center h-11 w-11 rounded-full bg-coral text-ink font-mono font-semibold text-[13px] shadow-[0_10px_26px_-8px_var(--landing-primary-shadow)] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
+                <li className="group relative h-full rounded-[1.4rem] border border-slate-200 bg-paper p-6 pt-8 transition-all duration-500 hover:border-coral/45 hover:-translate-y-2 hover:shadow-card overflow-hidden">
+                  <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} />
+                  <span className="relative z-10 mb-3 inline-grid place-items-center h-10 w-10 rounded-full bg-coral text-white font-mono font-semibold text-[13px] shadow-[0_10px_26px_-8px_var(--landing-primary-shadow)] transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
                     {s.n}
                   </span>
-                  <span className="text-[1.7rem]">{s.icon}</span>
-                  <h3 className="mt-3 font-display font-bold text-[1.2rem] text-ink">{s.title}</h3>
-                  <p className="mt-2 text-[0.9rem] leading-relaxed text-ink/65">{s.copy}</p>
+                  <div className="relative z-10">
+                    <span className="block text-[1.7rem]">{s.icon}</span>
+                    <h3 className="mt-2 font-display font-bold text-[1.2rem] text-ink">{s.title}</h3>
+                    <p className="mt-2 text-[0.9rem] leading-relaxed text-ink/65">{s.copy}</p>
+                  </div>
                 </li>
               </Reveal>
             ))}
@@ -319,11 +328,12 @@ export function Security() {
           <div className="grid sm:grid-cols-2 gap-4">
             {TRUST.map((t, i) => (
               <Reveal key={t.title} delay={i * 100} className={i === 4 ? "sm:col-span-2" : ""}>
-                <div className="group h-full flex items-start gap-4 rounded-2xl border border-ink/10 bg-paper p-5 transition-all duration-300 hover:border-sea/45 hover:-translate-y-1">
-                  <span className="grid place-items-center h-11 w-11 rounded-xl bg-sea/12 text-ink border border-sea/25 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6 shrink-0">
+                <div className="relative overflow-hidden group h-full flex items-start gap-4 rounded-2xl border border-slate-200 bg-paper p-5 transition-all duration-300 hover:border-coral/45 hover:-translate-y-1">
+                  <CardPattern kind={(["rings", "dunes", "waves", "sun", "waves"] as CardPatternKind[])[i % 5]} className="opacity-70" />
+                  <span className="relative z-10 grid place-items-center h-11 w-11 rounded-xl bg-sea/12 text-ink border border-sea/25 transition-transform duration-500 group-hover:scale-110 group-hover:rotate-6 shrink-0">
                     {t.icon}
                   </span>
-                  <span>
+                  <span className="relative z-10">
                     <span className="block font-display font-bold text-[1.02rem] text-ink">{t.title}</span>
                     <span className="block mt-1 text-[0.85rem] text-ink/65 leading-relaxed">{t.copy}</span>
                   </span>

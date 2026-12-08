@@ -1,5 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { uploadApi } from '@/api/receipts';
+import {
+  uploadApi,
+  type ReceiptOcrData,
+  type ReceiptStatus,
+} from '@/api/receipts';
 import { queryKeys } from './queryKeys';
 
 export function useUploadReceipt() {
@@ -113,6 +117,48 @@ export function useConvertReceiptToExpense() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.receipts.all() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.expenses.all });
+    },
+  });
+}
+
+export function useUpdateReceipt() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({
+      receiptId,
+      data,
+    }: {
+      receiptId: string;
+      data: {
+        ocrData?: Partial<ReceiptOcrData>;
+        status?: ReceiptStatus;
+        message?: string;
+      };
+    }) => {
+      const response = await uploadApi.updateReceipt(receiptId, data);
+      return response.data;
+    },
+    onSuccess: (_res, { receiptId }) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.receipts.all() });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.receipts.detail(receiptId),
+      });
+    },
+  });
+}
+
+export function useValidateReceiptExpense() {
+  return useMutation({
+    mutationFn: async (payload: {
+      tripId: string;
+      amountMinor?: number;
+      currency?: string;
+      splits?: Array<{ amountMinor?: number; amountLocal?: number }>;
+      receiptHash?: string;
+    }) => {
+      const response = await uploadApi.validateReceiptExpense(payload);
+      return response.data;
     },
   });
 }

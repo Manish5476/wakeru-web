@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { CountUp, MaskLines, Reveal, inr, Avatar, Dot, usePrefersReduced } from "../lib/ui";
+import { CountUp, MaskLines, Reveal, CardPattern, inr, Avatar, Dot, usePrefersReduced } from "../lib/ui";
 import { IconArrow, IconCheck, IconPin, IconPlane, IconReceipt, IconRoute, IconTicket } from "../lib/icons";
 
 type Dest = {
@@ -130,12 +130,37 @@ export default function Hero() {
     .join(" ");
 
   return (
-    <section id="top" className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-white text-ink">
-      {/* Subtle bright white backdrop with soft directional fade over destination photo */}
+    <section
+      id="top"
+      className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden text-ink"
+      style={{
+        background:
+          'linear-gradient(135deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 9%, #ffffff) 52%, color-mix(in oklab, var(--landing-primary) 16%, #f8fafc) 100%)',
+      }}
+    >
+      {/* Crisp travel backdrop: smooth radial/angled fade blends white-teal atmosphere into clear scenic photo */}
       <div ref={bgRef} className="pointer-events-none absolute -inset-y-10 inset-x-0 overflow-hidden will-change-transform">
-        <Image src="/image.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover opacity-35" />
-        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/92 to-white/75 lg:from-white lg:via-white/86 lg:to-white/50" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-transparent to-white" />
+        <Image src="/image.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover object-center lg:object-right opacity-95" />
+        <div
+          className="hidden lg:block absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(102deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 7%, #ffffff) 26%, rgba(255,255,255,0.82) 45%, rgba(248,250,252,0.44) 64%, rgba(248,250,252,0.16) 82%, transparent 100%)',
+          }}
+        />
+        <div
+          className="lg:hidden absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(255,255,255,0.92) 0%, color-mix(in oklab, var(--landing-primary) 8%, rgba(255,255,255,0.85)) 60%, rgba(248,250,252,0.72) 100%)',
+          }}
+        />
+        <div
+          className="absolute inset-x-0 bottom-0 h-28"
+          style={{
+            background: 'linear-gradient(to top, rgba(248,250,252,0.9) 0%, transparent 100%)',
+          }}
+        />
       </div>
 
       {/* main above-the-fold container */}
@@ -144,9 +169,15 @@ export default function Hero() {
           {/* left: compact editorial message */}
           <div>
             <Reveal immediate delay={0}>
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-ink/10 bg-paper/90 backdrop-blur-md px-3.5 py-1.5">
+              <div
+                className="inline-flex items-center gap-2.5 rounded-full border backdrop-blur-md px-3.5 py-1.5 shadow-[0_8px_24px_-12px_rgb(15_23_42/0.16)]"
+                style={{
+                  borderColor: 'color-mix(in oklab, var(--landing-primary) 26%, #e2e8f0)',
+                  background: 'linear-gradient(135deg, rgba(255,255,255,0.94), color-mix(in oklab, var(--landing-primary) 8%, #ffffff))',
+                }}
+              >
                 <IconTicket size={14} className="text-coral" />
-                <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/65">
+                <span className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/75 font-semibold">
                   Boarding · Group travel, sorted
                 </span>
                 <Dot />
@@ -207,80 +238,90 @@ export default function Hero() {
             </Reveal>
           </div>
 
-          {/* right: compact living dashboard with non-overlapping corner chips */}
-          {/* Temporarily hidden while the full-bleed hero artwork is in use. */}
-          <div aria-hidden="true" className="relative hidden lg:pl-4">
-            {/* 2 clean corner chips that frame the card without covering numbers */}
+          {/* right: crisp light-glass interactive trip sample showcase */}
+          <div className="relative hidden lg:block lg:pl-4">
+            {/* 2 clean corner chips framing the glass card without obscuring content */}
             <div
               key={d.id + d.expenses[0].title + "tr"}
-              className="anim-pop anim-float pointer-events-none absolute -top-5 -right-3 xl:-right-6 z-20 hidden md:block"
-              style={{ ["--rot" as string]: "2.5deg", animationDuration: "6.8s" }}
+              className="anim-float pointer-events-none absolute -top-5 -right-2 xl:-right-5 z-20"
+              style={{ ["--rot" as string]: "2deg", animationDuration: "6.8s" }}
             >
               <ExpenseChip e={d.expenses[0]} />
             </div>
             <div
               key={d.id + d.expenses[1].title + "bl"}
-              className="anim-pop anim-float pointer-events-none absolute -bottom-5 -left-3 xl:-left-6 z-20 hidden md:block"
-              style={{ ["--rot" as string]: "-2.5deg", animationDelay: "0.7s", animationDuration: "7.4s" }}
+              className="anim-float pointer-events-none absolute -bottom-5 -left-2 xl:-left-5 z-20"
+              style={{ ["--rot" as string]: "-2deg", animationDelay: "0.7s", animationDuration: "7.4s" }}
             >
               <ExpenseChip e={d.expenses[1]} />
             </div>
 
-            {/* main trip card */}
-            <Reveal delay={160} y={24}>
-              <div className="relative rounded-[1.45rem] border border-cream/12 bg-ink2/88 backdrop-blur-xl shadow-card overflow-hidden">
-                <div className="h-1 bg-gradient-to-r from-coral via-sun to-sea" />
-                <div className="p-5 sm:p-5">
-                  <div className="flex items-center justify-between gap-3">
+            {/* main light frosted preview card */}
+            <Reveal immediate delay={0}>
+              <div
+                className="relative rounded-[1.5rem] border backdrop-blur-2xl overflow-hidden shadow-[0_28px_72px_-24px_rgb(15_23_42/0.22)]"
+                style={{
+                  borderColor: 'color-mix(in oklab, var(--landing-primary) 22%, #e2e8f0)',
+                  background:
+                    'linear-gradient(155deg, rgba(255,255,255,0.95) 0%, color-mix(in oklab, var(--landing-primary) 5%, rgba(248,250,252,0.92)) 100%)',
+                }}
+              >
+                <CardPattern kind="sun" className="opacity-70" />
+                <div className="h-1 bg-gradient-to-r from-coral via-sea to-coral2" />
+                <div className="relative z-10 p-5 sm:p-5.5">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-cream border border-slate-200 px-2.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.18em] text-coral font-semibold mb-1.5">
+                        Sample Interactive Preview
+                      </span>
                       <div className="flex items-center gap-2">
                         <span className="text-[1.25rem] leading-none">{d.emoji}</span>
-                        <h2 className="font-display font-bold text-[1.25rem] text-paper tracking-tight">{d.name}</h2>
+                        <h2 className="font-display font-bold text-[1.22rem] text-ink tracking-tight">{d.name}</h2>
                       </div>
-                      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-cream/55 flex items-center gap-1.5">
-                        <IconPin size={11} className="text-coral2" /> {d.meta}
+                      <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink/55 flex items-center gap-1.5">
+                        <IconPin size={11} className="text-coral" /> {d.meta}
                       </p>
                     </div>
 
                     {/* destination switch */}
-                    <div className="flex gap-1 p-1 rounded-full bg-ink/70 border border-cream/8" role="tablist" aria-label="Switch destination">
+                    <div className="flex gap-1 p-1 rounded-full bg-cream border border-slate-200" role="tablist" aria-label="Switch sample trip">
                       {DESTS.map((dest, i) => (
                         <button
                           key={dest.id}
                           role="tab"
                           aria-selected={i === di}
                           onClick={() => setDi(i)}
-                          className={`rounded-full px-2.5 py-1 text-[0.72rem] font-semibold transition-all duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sun ${
-                            i === di ? "bg-coral text-paper shadow-md" : "text-cream/60 hover:text-paper"
+                          className={`rounded-full px-2.5 py-1 text-[0.72rem] font-semibold transition-all duration-300 cursor-pointer ${
+                            i === di ? "bg-coral text-white shadow-sm" : "text-ink/60 hover:text-ink"
                           }`}
                         >
-                          {dest.emoji} <span className="hidden sm:inline">{dest.name.split(" ")[0]}</span>
+                          {dest.emoji} <span className="hidden xl:inline">{dest.name.split(" ")[0]}</span>
                         </button>
                       ))}
                     </div>
                   </div>
 
                   <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-ink/70 border border-cream/8 p-3.5">
-                      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-cream/50">Total trip spend</p>
-                      <p className="mt-1 font-display font-bold text-[1.45rem] text-paper tabular-nums tracking-tight leading-none">
-                        <CountUp key={d.id + "t"} to={d.total} prefix="₹" duration={1200} />
+                    <div className="rounded-xl bg-white/90 border border-slate-200 p-3.5 shadow-sm">
+                      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/55">Sample group total</p>
+                      <p className="mt-1 font-display font-bold text-[1.45rem] text-ink tabular-nums tracking-tight leading-none">
+                        <CountUp key={d.id + "t"} to={d.total} prefix="₹" duration={900} />
                       </p>
                       <svg viewBox="0 0 120 30" className="mt-2 w-full h-5" aria-hidden>
                         <polyline
                           points={sparklinePoints}
                           fill="none"
-                          stroke="#35C98E"
-                          strokeWidth="2"
+                          stroke="var(--landing-primary)"
+                          strokeWidth="2.2"
                           strokeLinecap="round"
                         />
                       </svg>
                     </div>
-                    <div className="rounded-xl bg-ink/70 border border-cream/8 p-3.5 flex flex-col justify-between">
+                    <div className="rounded-xl bg-white/90 border border-slate-200 p-3.5 shadow-sm flex flex-col justify-between">
                       <div>
-                        <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-cream/50">Per person</p>
-                        <p className="mt-1 font-display font-bold text-[1.45rem] text-sun tabular-nums tracking-tight leading-none">
-                          <CountUp key={d.id + "p"} to={d.per} prefix="₹" duration={1350} />
+                        <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/55">Per traveler</p>
+                        <p className="mt-1 font-display font-bold text-[1.45rem] text-coral tabular-nums tracking-tight leading-none">
+                          <CountUp key={d.id + "p"} to={d.per} prefix="₹" duration={1050} />
                         </p>
                       </div>
                       <div className="mt-2.5 flex -space-x-1.5">
@@ -292,30 +333,30 @@ export default function Hero() {
                   </div>
 
                   {/* group balance */}
-                  <div className="mt-3 rounded-xl bg-ink/70 border border-cream/8 p-3.5">
+                  <div className="mt-3 rounded-xl bg-white/90 border border-slate-200 p-3.5 shadow-sm">
                     <div className="flex items-center justify-between">
-                      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-cream/50">Group balance</p>
-                      <Dot className="bg-sea" />
+                      <p className="font-mono text-[9.5px] uppercase tracking-[0.18em] text-ink/55">Auto-simplified balances</p>
+                      <Dot className="bg-coral" />
                     </div>
                     <ul className="mt-2.5 space-y-1.5">
                       {d.balances.map((b, i) => (
-                        <li key={b.name} className="anim-pop flex items-center justify-between" style={{ animationDelay: `${i * 75}ms` }}>
+                        <li key={b.name} className="flex items-center justify-between">
                           <span className="flex items-center gap-2">
                             <Avatar name={b.name} size={22} />
-                            <span className="text-[0.84rem] font-medium text-cream/85">{b.name}</span>
+                            <span className="text-[0.84rem] font-semibold text-ink/85">{b.name}</span>
                           </span>
-                          <span className={`font-mono text-[0.82rem] font-semibold tabular-nums ${b.up ? "text-sea" : "text-coral2"}`}>
+                          <span className={`font-mono text-[0.82rem] font-bold tabular-nums ${b.up ? "text-coral" : "text-ink/70"}`}>
                             {b.up ? "+" : "−"}
-                            <CountUp key={d.id + b.name} to={b.amt} prefix="₹" duration={1100 + i * 120} />
+                            <CountUp key={d.id + b.name} to={b.amt} prefix="₹" duration={850 + i * 90} />
                           </span>
                         </li>
                       ))}
                     </ul>
                     <a
-                      href="#settle"
-                      className="group mt-3 flex items-center justify-center gap-2 rounded-lg bg-paper text-ink font-bold text-[0.85rem] py-2.5 hover:bg-cream transition-colors duration-300"
+                      href="#split"
+                      className="group mt-3 flex items-center justify-center gap-2 rounded-xl bg-coral hover:bg-coral2 text-white font-bold text-[0.84rem] py-2.5 transition-all duration-300 shadow-[0_10px_24px_-10px_var(--landing-primary-shadow)]"
                     >
-                      Settle Up
+                      Try Interactive Split
                       <IconArrow size={14} className="transition-transform duration-300 group-hover:translate-x-1" />
                     </a>
                   </div>
@@ -327,18 +368,23 @@ export default function Hero() {
 
         {/* compact one-app strip */}
         <Reveal immediate delay={0}>
-          <div className="mt-8 lg:mt-9 rounded-2xl border border-ink/10 bg-paper/95 backdrop-blur-md px-5 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div
+            className="mt-8 lg:mt-9 rounded-2xl border backdrop-blur-xl px-5 py-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-[0_18px_46px_-18px_rgb(15_23_42/0.18)]"
+            style={{
+              borderColor: 'color-mix(in oklab, var(--landing-primary) 20%, #e2e8f0)',
+              background: 'linear-gradient(135deg, rgba(255,255,255,0.95) 0%, color-mix(in oklab, var(--landing-primary) 7%, rgba(255,255,255,0.9)) 100%)',
+            }}
+          >
             <p className="font-display font-bold text-ink text-[0.95rem] whitespace-nowrap">
               One app for the <span className="text-coral">entire</span> trip.
             </p>
             <ul className="flex flex-wrap gap-2">
-              {PILLS.map((p, i) => (
+              {PILLS.map((p) => (
                 <li
                   key={p}
-                  className="anim-pop inline-flex items-center gap-1.5 rounded-full border border-sea/30 bg-sea/10 px-3 py-1 text-[0.76rem] font-semibold text-ink transition-transform duration-300 hover:scale-105"
-                  style={{ animationDelay: `${250 + i * 70}ms` }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/95 px-3 py-1 text-[0.76rem] font-semibold text-ink transition-transform duration-300 hover:scale-105"
                 >
-                  <IconCheck size={11} /> {p}
+                  <IconCheck size={11} className="text-coral" /> {p}
                 </li>
               ))}
             </ul>
@@ -366,13 +412,18 @@ export default function Hero() {
 
 function ExpenseChip({ e }: { e: { icon: string; title: string; amt: number; by: string } }) {
   return (
-    <div className="flex items-center gap-2.5 rounded-xl border border-cream/14 bg-ink2/94 backdrop-blur-xl px-3.5 py-2.5 shadow-card min-w-[170px]">
-      <span className="grid place-items-center h-8 w-8 rounded-lg bg-cream/8 text-[1rem]">{e.icon}</span>
+    <div
+      className="flex items-center gap-2.5 rounded-xl border border-slate-200/90 backdrop-blur-xl px-3.5 py-2.5 shadow-[0_14px_34px_-12px_rgb(15_23_42/0.18)] min-w-[175px]"
+      style={{
+        background: 'linear-gradient(135deg, rgba(255,255,255,0.96), color-mix(in oklab, var(--landing-primary) 6%, #ffffff))',
+      }}
+    >
+      <span className="grid place-items-center h-8 w-8 rounded-lg bg-cream border border-slate-200 text-[1rem]">{e.icon}</span>
       <span>
-        <span className="block text-[0.8rem] font-semibold text-paper leading-tight">
-          {e.title} <span className="font-mono text-[0.75rem] text-cream/90">· {inr(e.amt)}</span>
+        <span className="block text-[0.8rem] font-semibold text-ink leading-tight">
+          {e.title} <span className="font-mono text-[0.75rem] text-coral font-bold">· {inr(e.amt)}</span>
         </span>
-        <span className="block text-[0.68rem] text-cream/55">Paid by {e.by}</span>
+        <span className="block text-[0.68rem] text-ink/60">Paid by {e.by}</span>
       </span>
     </div>
   );
@@ -380,7 +431,7 @@ function ExpenseChip({ e }: { e: { icon: string; title: string; amt: number; by:
 // 'use client';
 // import { useEffect, useRef, useState } from "react";
 // import Image from "next/image";
-// import { CountUp, MaskLines, Reveal, inr, Avatar, Dot, usePrefersReduced } from "../lib/ui";
+// import { CountUp, MaskLines, Reveal, CardPattern, inr, Avatar, Dot, usePrefersReduced } from "../lib/ui";
 // import { IconArrow, IconCheck, IconPin, IconPlane, IconReceipt, IconRoute, IconTicket } from "../lib/icons";
 // import { IMG } from "../lib/images";
 

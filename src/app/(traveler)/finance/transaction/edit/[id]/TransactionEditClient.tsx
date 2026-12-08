@@ -1,10 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { financeApi } from '@/api/finance';
-import { useDeleteTransaction, useTransaction } from '@/hooks/useFinance';
+import {
+  useDeleteTransaction,
+  useFinanceCategories,
+  useFinanceTags,
+  useTransaction,
+  useUpdateTransaction,
+} from '@/hooks/useFinance';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -37,12 +41,12 @@ interface EditableTransaction {
   title: string;
   category?: string;
   paymentMethod?: string;
+  tags?: string[];
   notes?: string;
 }
 
 function TransactionEditInner({ transaction }: { transaction: EditableTransaction }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
 
   const [type, setType] = useState<'income' | 'expense'>(
     transaction.type === 'income' ? 'income' : 'expense',
@@ -54,24 +58,33 @@ function TransactionEditInner({ transaction }: { transaction: EditableTransactio
     transaction.paymentMethod ?? 'UPI',
   );
   const [notes, setNotes] = useState<string>(transaction.notes ?? '');
+  const [tags, setTags] = useState<string[]>(transaction.tags ?? []);
+  const [tagDraft, setTagDraft] = useState('');
 
-  const updateMutation = useMutation({
-    mutationFn: (payload: Record<string, unknown>) =>
-      financeApi.updateTransaction(transaction._id, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['all-transactions'] });
-      void queryClient.invalidateQueries({ queryKey: ['finance'] });
-      showToast.success('Updated', 'Transaction saved.');
-      router.push(`/finance/transaction/${transaction._id}`);
-    },
-    onError: (err: unknown) => {
-      showToast.error(
-        'Update Failed',
-        err instanceof Error ? err.message : 'Failed to update transaction.',
-      );
-    },
+  const { data: savedCategories = [] } = useFinanceCategories({
+    type: type === 'income' ? 'income' : 'expense',
   });
+  const { data: savedTags = [] } = useFinanceTags();
 
+  const mergedCategories = useMemo(() => {
+    const set = new Set<string>(CATEGORIES);
+    savedCategories.forEach((item) => {
+      const cat = String(item.category || '').trim();
+      if (cat) set.add(cat);
+    });
+    return Array.from(set);
+  }, [savedCategories]);
+
+  const tagSuggestions = useMemo(
+    () =>
+      savedTags
+        .map((t) => (typeof t === 'string' ? t : String(t.tag || '')).trim())
+        .filter((t) => Boolean(t) && !tags.includes(t))
+        .slice(0, 8),
+    [savedTags, tags],
+  );
+
+  const updateMutation = useUpdateTransaction();
   const { mutate: deleteTx, isPending: isDeleting } = useDeleteTransaction();
 
   const handleSave = (e: React.FormEvent) => {
@@ -90,14 +103,32 @@ function TransactionEditInner({ transaction }: { transaction: EditableTransactio
       return;
     }
 
-    updateMutation.mutate({
-      title: title.trim(),
-      amount: numericAmount,
-      type,
-      category: type === 'expense' ? category : 'Income',
-      paymentMethod: type === 'expense' ? paymentMethod : 'N/A',
-      notes: notes.trim() || undefined,
-    });
+    updateMutation.mutate(
+      {
+        id: transaction._id,
+        data: {
+          title: title.trim(),
+          amount: numericAmount,
+          type,
+          category: type === 'expense' ? category : 'Income',
+          paymentMethod: type === 'expense' ? paymentMethod : 'Other',
+          tags: tags.length > 0 ? tags : undefined,
+          notes: notes.trim() || undefined,
+        },
+      },
+      {
+        onSuccess: () => {
+          showToast.success('Updated', 'Transaction saved.');
+          router.push(`/finance/transaction/${transaction._id}`);
+        },
+        onError: (err: unknown) => {
+          showToast.error(
+            'Update Failed',
+            err instanceof Error ? err.message : 'Failed to update transaction.',
+          );
+        },
+      },
+    );
   };
 
   const handleDelete = () => {
@@ -183,7 +214,7 @@ function TransactionEditInner({ transaction }: { transaction: EditableTransactio
                 Category
               </Typography>
               <div className="flex flex-wrap gap-2">
-                {CATEGORIES.map((item) => {
+                {mergedCategories.map((item) => {
                   const selected = category === item;
                   return (
                     <button
@@ -236,6 +267,72 @@ function TransactionEditInner({ transaction }: { transaction: EditableTransactio
           value={notes}
           onChangeText={setNotes}
         />
+
+        <div className="space-y-2">
+          <Typography variant="caption" weight="semibold" color="textSecondary">
+            Tags (Optional)
+          </Typography>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex-1 min-w-44">
+              <Input
+                placeholder="Add tag..."
+                value={tagDraft}
+                onChangeText={setTagDraft}
+              />
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                const cleaned = tagDraft.trim().replace(/^#/, '');
+                if (cleaned && !tags.includes(cleaned)) {
+                  setTags((prev) => [...prev, cleaned]);
+                }
+                setTagDraft('');
+              }}
+            >
+              Add Tag
+            </Button>
+          </div>
+          {tags.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {tags.map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  onClick={() => setTags((prev) => prev.filter((t) => t !== tag))}
+                  className="rounded-full border px-2.5 py-1 text-xs font-medium cursor-pointer"
+                  style={{
+                    borderColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                    backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                    color: 'var(--token-semantic-colors-text-inverse)',
+                  }}
+                >
+                  #{tag} ×
+                </button>
+              ))}
+            </div>
+          )}
+          {tagSuggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tagSuggestions.map((tag) => (
+                <button
+                  key={`sug-${tag}`}
+                  type="button"
+                  onClick={() => setTags((prev) => [...prev, tag])}
+                  className="rounded-full border px-2.5 py-0.5 text-xs cursor-pointer"
+                  style={{
+                    borderColor: 'var(--token-semantic-colors-border-light)',
+                    color: 'var(--token-semantic-colors-text-secondary)',
+                  }}
+                >
+                  +{tag}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </Card>
 
       <div className="flex justify-end gap-3">

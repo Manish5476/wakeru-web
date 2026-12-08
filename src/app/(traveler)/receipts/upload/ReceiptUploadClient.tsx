@@ -156,7 +156,7 @@ export function ReceiptUploadClient({ initialTripId }: { initialTripId?: string 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -175,13 +175,27 @@ export function ReceiptUploadClient({ initialTripId }: { initialTripId?: string 
             </Typography>
           </div>
         </div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            router.push(
+              selectedTripId
+                ? `/receipts?tripId=${encodeURIComponent(selectedTripId)}`
+                : '/receipts',
+            )
+          }
+          leftIcon={<AppIcon name="receipt" size={16} />}
+        >
+          My Receipts
+        </Button>
       </div>
 
       {/* Hidden inputs for gallery & mobile camera */}
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp,image/heic,application/pdf"
+        accept="image/jpeg,image/png,image/webp,image/heic"
         className="hidden"
         onChange={(e) => handleSelectedFile(e.target.files?.[0])}
       />

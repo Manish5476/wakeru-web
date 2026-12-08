@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState } from "react";
-import { SectionHead, Reveal, Avatar, CountUp, inr } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, CountUp, CardPattern, inr } from "../lib/ui";
 import { IconArrow, IconCheck, IconCamera, IconWallet, IconReceipt, IconSpark } from "../lib/icons";
 
 /* ================= FINANCE ================= */
@@ -38,9 +38,10 @@ export function Finance() {
         />
 
         <Reveal delay={150}>
-          <div className="mt-12 rounded-[1.6rem] border border-ink/10 bg-paper overflow-hidden shadow-card">
+          <div className="mt-12 rounded-[1.6rem] border border-slate-200 bg-paper overflow-hidden shadow-card relative">
+            <CardPattern kind="dunes" className="opacity-70" />
             {/* tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ink/10 px-6 py-4">
+            <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-6 py-4">
               <div className="flex gap-1.5 p-1.5 rounded-full bg-paper border border-ink/10" role="tablist" aria-label="Finance views">
                 {(["budget", "categories", "activity"] as const).map((t) => (
                   <button
@@ -71,7 +72,7 @@ export function Finance() {
               </div>
             </div>
 
-            <div className="p-6 sm:p-8">
+            <div className="relative z-10 p-6 sm:p-8">
               {tab === "budget" && (
                 <div className="grid lg:grid-cols-[1.2fr_1fr] gap-8 anim-pop">
                   <div>
@@ -228,12 +229,13 @@ export function Settlement() {
         <div className="mt-14 grid lg:grid-cols-2 gap-6">
           {/* balances */}
           <Reveal>
-            <div className="h-full rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden">
-              <div className="absolute -top-20 -left-20 h-56 w-56 rounded-full bg-coral/15 blur-3xl" aria-hidden />
-              <h3 className="font-display font-bold text-[1.35rem] text-ink flex items-center gap-2.5">
-                Sample trip balance
-                <span className="rounded-full bg-cream border border-slate-200 text-ink font-mono text-[9px] px-2.5 py-1 uppercase font-semibold">Net Zero</span>
-              </h3>
+            <div className="h-full rounded-[1.5rem] bg-paper text-ink p-6 sm:p-8 shadow-card relative overflow-hidden border border-slate-200">
+              <CardPattern kind="sun" />
+              <div className="relative z-10">
+                <h3 className="font-display font-bold text-[1.35rem] text-ink flex items-center gap-2.5">
+                  Sample trip balance
+                  <span className="rounded-full bg-cream border border-slate-200 text-ink font-mono text-[9px] px-2.5 py-1 uppercase font-semibold">Net Zero</span>
+                </h3>
               <ul className="mt-6 space-y-3.5">
                 {[
                   { name: "Arjun", amt: 4820, up: true },
@@ -263,13 +265,15 @@ export function Settlement() {
               <p className="mt-6 font-mono text-[11px] text-ink/65 leading-relaxed">
                 Net zero ✓ — every +₹ is covered by a −₹. The math always closes.
               </p>
+              </div>
             </div>
           </Reveal>
 
           {/* simplified transfers */}
           <Reveal delay={150}>
-            <div className="h-full rounded-[1.5rem] bg-paper border border-ink/10 p-6 sm:p-8 shadow-lift">
-              <div className="flex items-center justify-between">
+            <div className="relative overflow-hidden h-full rounded-[1.5rem] bg-paper border border-slate-200 p-6 sm:p-8 shadow-lift">
+              <CardPattern kind="rings" flip />
+              <div className="relative z-10 flex items-center justify-between">
                 <h3 className="font-display font-bold text-[1.35rem]">Simplified settlement</h3>
                 <span className="rounded-full bg-coral/10 text-coral px-3 py-1.5 font-mono text-[10.5px] uppercase tracking-wider font-semibold">3 payments, not 6</span>
               </div>
@@ -347,12 +351,12 @@ export function Receipts() {
           <Reveal>
             <div className="relative mx-auto w-[290px]">
               <div className="relative rounded-lg bg-paper text-ink px-6 pt-7 pb-9 shadow-card rotate-[-2deg] transition-transform duration-500 hover:rotate-0 overflow-hidden">
-                <div className="absolute inset-x-0 top-0 h-3" style={{ background: "radial-gradient(circle at 8px -2px, #0c1420 5px, transparent 5.5px)", backgroundSize: "16px 12px" }} aria-hidden />
+                <div className="absolute inset-x-0 top-0 h-3" style={{ background: "radial-gradient(circle at 8px -2px, #e2e8f0 5px, transparent 5.5px)", backgroundSize: "16px 12px" }} aria-hidden />
                 {phase === "scan" && (
                   <span className="absolute inset-x-3 h-[3px] rounded-full bg-coral shadow-[0_0_18px_4px_var(--landing-primary-shadow)]" style={{ animation: "scanline 1.7s ease-in-out infinite" }} aria-hidden />
                 )}
-                <p className="text-center font-mono font-semibold text-[13px] tracking-[0.12em]">THE PALM GROVE</p>
-                <p className="text-center font-mono text-[10px] text-ink/55 mt-1">BAGA BEACH ROAD · GOA · GSTIN 30AAK···</p>
+                <p className="text-center font-mono font-semibold text-[13px] tracking-[0.12em]">SAMPLE STAY RECEIPT</p>
+                <p className="text-center font-mono text-[10px] text-ink/55 mt-1">INTERACTIVE PARSER PREVIEW</p>
                 <div className="my-4 border-t border-dashed border-ink/30" />
                 <div className="font-mono text-[11.5px] space-y-1.5">
                   <div className="flex justify-between"><span>Deluxe Room × 4 nts</span><span>16,000</span></div>

@@ -57,9 +57,11 @@ export const settlementsApi = {
   disputePayment: async (
     tripId: string,
     transactionId: string,
+    reason: string,
   ): Promise<ApiResponse<{ settlement: ISettlement }>> => {
     return apiClient.post(`/settlements/trip/${tripId}/dispute`, {
       transactionId,
+      reason,
     });
   },
 
@@ -174,6 +176,7 @@ export const settlementsApi = {
   ): Promise<ApiResponse<Record<string, unknown>> | string> => {
     return apiClient.get(`/settlements/trip/${tripId}/export`, {
       params: { format },
+      responseType: format === 'csv' ? 'text' : 'json',
     });
   },
 

@@ -1,27 +1,10 @@
-import apiClient, { ApiResponse } from './client';
+import { analyticsApi, type AnalyticsQueryParams } from './analytics';
 
 export const insightsApi = {
-  getTripComparison: (
-    tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.get(`/analytics/compare/trip/${tripId}`),
-
-  getGroupComparison: (
-    tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.get(`/analytics/compare/group/${tripId}`),
-
-  getSpendingTrends: (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.get('/analytics/compare/trends'),
-
-  getUserAnalytics: (params?: {
-    period?: string;
-    startDate?: string;
-    endDate?: string;
-    groupBy?: string;
-  }): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.get('/analytics/user', { params }),
-
-  getQuickStats: (): Promise<ApiResponse<Record<string, unknown>>> =>
-    apiClient.get('/analytics/quick-stats'),
+  getTripComparison: analyticsApi.getTripComparison,
+  getGroupComparison: analyticsApi.getGroupComparison,
+  getSpendingTrends: analyticsApi.getSpendingTrends,
+  getUserAnalytics: (params?: AnalyticsQueryParams) =>
+    analyticsApi.getUserAnalytics(params),
+  getQuickStats: analyticsApi.getQuickStats,
 };

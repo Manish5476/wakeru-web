@@ -13,16 +13,14 @@ import {
   useCalculateSettlement,
   useSettlement,
 } from '@/hooks/useSettlements';
-import {
-  useAddChecklistItem,
-  useToggleChecklistItem,
-  useTravelPlan,
-} from '@/hooks/useTravelPlan';
+import { useTravelPlan } from '@/hooks/useTravelPlan';
 import {
   useAddTripMember,
   useArchiveTrip,
   useGenerateInvite,
+  useRevokeInvite,
   useTrip,
+  useTripMembers,
   useUnarchiveTrip,
 } from '@/hooks/useTrips';
 import { useSearchUsers } from '@/hooks/useUsers';
@@ -30,14 +28,12 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { formatCurrency, formatDateRange, getInitials } from '@/lib/formatters';
 import { copyToClipboard, shareContent } from '@/lib/share';
 import { getTripCoverImage } from '@/lib/tripImage';
-import { isUserTripAdmin } from '@/lib/tripPermissions';
+import { isUserTripAdmin, isUserTripEditor } from '@/lib/tripPermissions';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
-import type { IChecklistItem, IItineraryDay } from '@/types/travelPlan.types';
-import { TripItineraryTimeline } from './TripItineraryTimeline';
+import { TravelPlanWorkspace } from './TravelPlanWorkspace';
 import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { TripOverviewDashboard } from './TripOverviewDashboard';
-import { TripPlanningHighlights } from './TripPlanningHighlights';
 import { TripStopCard } from './TripStopCard';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
@@ -98,8 +94,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
   const [memberQuery, setMemberQuery] = useState('');
   const debouncedQuery = useDebounce(memberQuery, 300);
 
-  const [newChecklistText, setNewChecklistText] = useState('');
-
   const {
     data: trip,
     isLoading,
@@ -109,30 +103,58 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
   } = useTrip(tripId);
   const {
     data: expensesData,
+    isLoading: expensesLoading,
+    isError: expensesError,
+    error: expensesErrObj,
+    refetch: refetchExpenses,
     hasNextPage: hasMoreExpenses,
     fetchNextPage: fetchMoreExpenses,
     isFetchingNextPage: isFetchingMoreExpenses,
   } = useInfiniteTripExpenses(tripId);
-  const { data: settlementData } = useSettlement(tripId);
-  const { data: travelPlan } = useTravelPlan(tripId);
+  const {
+    data: settlementData,
+    isLoading: settlementLoading,
+    isError: settlementError,
+    error: settlementErrObj,
+    refetch: refetchSettlement,
+  } = useSettlement(tripId);
+  const {
+    data: travelPlan,
+    isLoading: travelPlanLoading,
+    isError: travelPlanError,
+    error: travelPlanErrObj,
+    refetch: refetchTravelPlan,
+  } = useTravelPlan(tripId);
+  const {
+    data: membersPayload,
+    isLoading: membersLoading,
+    isError: membersError,
+    error: membersErrObj,
+    refetch: refetchMembers,
+  } = useTripMembers(tripId);
   const { data: searchedUsers = [] } = useSearchUsers(debouncedQuery);
 
   const isAdmin = useMemo(() => isUserTripAdmin(trip, user), [trip, user]);
+  const canEdit = useMemo(() => isUserTripEditor(trip, user), [trip, user]);
   const { data: joinRequests = [] } = usePendingJoinRequests(tripId, isAdmin);
 
   const archiveMutation = useArchiveTrip();
   const unarchiveMutation = useUnarchiveTrip();
   const generateInviteMutation = useGenerateInvite();
+  const revokeInviteMutation = useRevokeInvite();
   const addMemberMutation = useAddTripMember();
   const approveJoinMutation = useApproveJoinRequest(tripId);
   const rejectJoinMutation = useRejectJoinRequest(tripId);
   const calcSettlementMutation = useCalculateSettlement();
-  const addChecklistMutation = useAddChecklistItem(tripId);
-  const toggleChecklistMutation = useToggleChecklistItem(tripId);
 
   const expenses = useMemo(
     () => expensesData?.pages.flatMap((p) => p?.expenses ?? p?.items ?? []) ?? [],
     [expensesData],
+  );
+  const members = useMemo(
+    () =>
+      membersPayload?.members?.length ? membersPayload.members : (trip?.members ?? []),
+    [membersPayload, trip],
   );
 
   if (isLoading && !trip) {
@@ -165,7 +187,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
       ? trip.inviteCode
       : trip.inviteCode?.code || '';
   const stops = trip.stops ?? [];
-  const members = trip.members ?? [];
   const avatars = members
     .map((m) => m.photoURL || m.avatar || m.avatarUrl || '')
     .filter(Boolean);
@@ -192,9 +213,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
       total + (transaction.amountBase ?? transaction.amount ?? 0),
     0,
   );
-
-  const itineraryDays: IItineraryDay[] = travelPlan?.itinerary ?? [];
-  const checklist: IChecklistItem[] = travelPlan?.checklist ?? [];
 
   const handleCopyInvite = async () => {
     if (!inviteCodeStr) return;
@@ -234,20 +252,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         void archiveMutation.mutateAsync(tripId);
       },
     });
-  };
-
-  const handleAddChecklist = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newChecklistText.trim()) return;
-    try {
-      await addChecklistMutation.mutateAsync({
-        item: newChecklistText.trim(),
-        checked: false,
-      });
-      setNewChecklistText('');
-    } catch (err) {
-      showToast.fromError(err, 'Failed to Add Checklist Item');
-    }
   };
 
   return (
@@ -612,80 +616,40 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
 
       {activeTab === 'Planner' ? (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <TripItineraryTimeline
-                tripId={tripId}
-                tripStartDate={trip.startDate}
-                stops={stops}
-                days={itineraryDays}
-                transportDetails={travelPlan?.transportDetails ?? []}
-                baseCurrency={baseCurrency}
-              />
+          {travelPlanLoading && !travelPlan ? (
+            <div className="space-y-4">
+              <Skeleton height={160} />
+              <Skeleton height={220} />
             </div>
-
-            <GlassCard padding="lg" className="space-y-4 lg:col-span-5">
-              <div>
-                <Typography variant="subtitle" weight="bold" color="textPrimary">
-                  Trip checklist ({checklist.length})
-                </Typography>
-                <Typography variant="caption" color="textSecondary">
-                  {checklist.filter((item) => item.checked).length} of {checklist.length} items complete
-                </Typography>
-              </div>
-              <form onSubmit={(e) => void handleAddChecklist(e)} className="flex gap-2">
-                <Input
-                  placeholder="Add checklist item..."
-                  value={newChecklistText}
-                  onChangeText={setNewChecklistText}
-                />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  loading={addChecklistMutation.isPending}
-                >
-                  Add
-                </Button>
-              </form>
-              <div className="space-y-2">
-                {checklist.map((item) => {
-                  const cid = item._id || item.id || '';
-                  return (
-                    <button
-                      key={cid || item.item}
-                      type="button"
-                      onClick={() => cid && void toggleChecklistMutation.mutateAsync(cid)}
-                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl border p-2.5 text-left"
-                      style={{ borderColor: 'var(--token-semantic-colors-border-default)' }}
-                    >
-                      <AppIcon
-                        name={item.checked ? 'check-circle' : 'circle-dot'}
-                        size={16}
-                        color={
-                          item.checked
-                            ? 'var(--token-semantic-colors-feedback-success)'
-                            : 'var(--token-semantic-colors-text-tertiary)'
-                        }
-                      />
-                      <Typography
-                        variant="bodySm"
-                        color={item.checked ? 'textTertiary' : 'textPrimary'}
-                      >
-                        {item.item}
-                      </Typography>
-                    </button>
-                  );
-                })}
-              </div>
-            </GlassCard>
-          </div>
-          {travelPlan ? (
-            <TripPlanningHighlights
-              plan={travelPlan}
-              baseCurrency={baseCurrency}
+          ) : travelPlanError ? (
+            <RetryErrorState
+              title="Could not load travel plan"
+              message={
+                travelPlanErrObj instanceof Error
+                  ? travelPlanErrObj.message
+                  : 'Unable to fetch planner details.'
+              }
+              onRetry={() => void refetchTravelPlan()}
             />
-          ) : null}
+          ) : travelPlan ? (
+            <TravelPlanWorkspace
+              tripId={tripId}
+              tripStatus={trip.status}
+              tripStartDate={trip.startDate}
+              baseCurrency={baseCurrency}
+              stops={stops}
+              plan={travelPlan}
+              canEdit={canEdit}
+            />
+          ) : (
+            <EmptyState
+              icon="map"
+              title="Planner not initialized"
+              description="Refresh to initialize the shared travel plan for this trip."
+              actionLabel="Reload plan"
+              onAction={() => void refetchTravelPlan()}
+            />
+          )}
         </div>
       ) : null}
 
@@ -714,7 +678,22 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
             </div>
           </div>
 
-          {expenses.length === 0 ? (
+          {expensesLoading && expenses.length === 0 ? (
+            <div className="space-y-3">
+              <Skeleton height={80} />
+              <Skeleton height={80} />
+            </div>
+          ) : expensesError ? (
+            <RetryErrorState
+              title="Could not load expenses"
+              message={
+                expensesErrObj instanceof Error
+                  ? expensesErrObj.message
+                  : 'Failed to load trip expenses.'
+              }
+              onRetry={() => void refetchExpenses()}
+            />
+          ) : expenses.length === 0 ? (
             <EmptyState
               icon="receipt"
               title="No expenses yet"
@@ -814,6 +793,28 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
               ) : null}
             </div>
 
+            {membersLoading && members.length === 0 ? (
+              <div className="space-y-2.5">
+                <Skeleton height={68} />
+                <Skeleton height={68} />
+              </div>
+            ) : membersError && members.length === 0 ? (
+              <RetryErrorState
+                title="Could not load members"
+                message={
+                  membersErrObj instanceof Error
+                    ? membersErrObj.message
+                    : 'Unable to fetch member balances.'
+                }
+                onRetry={() => void refetchMembers()}
+              />
+            ) : members.length === 0 ? (
+              <EmptyState
+                icon="users"
+                title="No members found"
+                description="Share an invite link or invite friends to collaborate on this trip."
+              />
+            ) : (
             <div className="space-y-2.5">
               {members.map((m) => (
                 <Card
@@ -867,6 +868,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
                 </Card>
               ))}
             </div>
+            )}
 
             {isAdmin && joinRequests.length > 0 ? (
               <GlassCard padding="lg" className="space-y-3">
@@ -952,6 +954,38 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
                     Share Link
                   </Button>
                 </div>
+                {isAdmin ? (
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="w-full"
+                      loading={generateInviteMutation.isPending}
+                      onClick={() => void generateInviteMutation.mutateAsync({ tripId })}
+                    >
+                      Regenerate Code
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      className="w-full"
+                      loading={revokeInviteMutation.isPending}
+                      onClick={() =>
+                        showConfirmDialog({
+                          title: 'Revoke Invite Code?',
+                          message: 'Existing members stay in the trip, but this code will stop working immediately.',
+                          confirmLabel: 'Revoke Code',
+                          destructive: true,
+                          onConfirm: () => {
+                            void revokeInviteMutation.mutateAsync(tripId);
+                          },
+                        })
+                      }
+                    >
+                      Revoke Invite
+                    </Button>
+                  </div>
+                ) : null}
               </>
             ) : (
               <Button
@@ -1032,7 +1066,19 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
             </Button>
           </div>
 
-          {settlementTransactions.length === 0 ? (
+          {settlementLoading && !settlementData ? (
+            <Skeleton height={160} />
+          ) : settlementError ? (
+            <RetryErrorState
+              title="Could not load settlements"
+              message={
+                settlementErrObj instanceof Error
+                  ? settlementErrObj.message
+                  : 'Unable to fetch settlement plan.'
+              }
+              onRetry={() => void refetchSettlement()}
+            />
+          ) : settlementTransactions.length === 0 ? (
             <EmptyState
               icon="check-circle"
               title="All balances settled"

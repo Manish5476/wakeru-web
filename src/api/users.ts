@@ -24,6 +24,12 @@ async function resolveAvatarBlob(
   return { blob, filename: `profile-${Date.now()}.${ext}` };
 }
 
+export interface ILinkedAccountsResponse {
+  email?: { email?: string; verified?: boolean };
+  google?: { email?: string; linked?: boolean };
+  apple?: { email?: string; linked?: boolean };
+}
+
 export const usersApi = {
   searchUsers: async (
     query: string,
@@ -40,7 +46,7 @@ export const usersApi = {
   },
 
   getLinkedAccounts: async (): Promise<
-    ApiResponse<{ accounts: Array<Record<string, unknown>> }>
+    ApiResponse<{ linkedAccounts: ILinkedAccountsResponse }>
   > => {
     return apiClient.get('/users/linked-accounts');
   },

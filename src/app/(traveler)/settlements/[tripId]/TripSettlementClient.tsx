@@ -8,17 +8,20 @@ import {
   useCalculateSettlement,
   useConfirmTransaction,
   useDisputePayment,
+  useExportSettlement,
   useInitiatePayment,
   useRejectPayment,
   useRemindPayer,
+  useRetryPayment,
   useRevertPayment,
   useSettleAll,
+  useSettleSelected,
   useSettleSingle,
   useSettlement,
   useSettlementHistory,
+  useSettlementSummary,
 } from '@/hooks/useSettlements';
 import { useTrip } from '@/hooks/useTrips';
-import { exportExpensesToCsv } from '@/lib/exportUtils';
 import { formatCurrency, formatDate, getInitials } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
@@ -78,6 +81,9 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
   const [upiModalLink, setUpiModalLink] = useState<string | null>(null);
   const [rejectTxnId, setRejectTxnId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [disputeTxnId, setDisputeTxnId] = useState<string | null>(null);
+  const [disputeReason, setDisputeReason] = useState('');
+  const [selectedTxnIds, setSelectedTxnIds] = useState<string[]>([]);
 
   const { data: trip } = useTrip(tripId);
   const {
@@ -86,6 +92,8 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
     isError,
     refetch: refetchSettlement,
   } = useSettlement(tripId);
+  const { data: settlementSummary, refetch: refetchSummary } =
+    useSettlementSummary(tripId);
   const { data: expensesData, refetch: refetchExpenses } = useInfiniteTripExpenses(tripId, {
     isSettled: false,
   });
@@ -93,6 +101,7 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
 
   const { mutate: calculateSettlement, isPending: isCalculating } = useCalculateSettlement();
   const { mutate: initiatePayment, isPending: isInitiating } = useInitiatePayment();
+  const { mutate: retryPayment, isPending: isRetrying } = useRetryPayment();
   const { mutate: settleSingle, isPending: isSettlingSingle } = useSettleSingle();
   const { mutate: confirmTransaction, isPending: isConfirming } = useConfirmTransaction();
   const { mutate: rejectPayment, isPending: isRejecting } = useRejectPayment();
@@ -100,6 +109,10 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
   const { mutate: revertPayment, isPending: isReverting } = useRevertPayment();
   const { mutate: remindPayer, isPending: isReminding } = useRemindPayer();
   const { mutate: settleAll, isPending: isSettlingAll } = useSettleAll();
+  const { mutate: settleSelected, isPending: isSettlingSelected } =
+    useSettleSelected();
+  const { mutateAsync: exportSettlement, isPending: isExporting } =
+    useExportSettlement();
 
   const currentUids = useMemo(
     () =>
@@ -170,6 +183,7 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
 
   const refreshAll = () => {
     void refetchSettlement();
+    void refetchSummary();
     void refetchExpenses();
   };
 
@@ -297,18 +311,83 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
   }, [transactions]);
 
   const handleDispute = (txnId: string) => {
-    showConfirmDialog({
-      title: 'Flag Transfer Dispute?',
-      message: 'This flags the settlement transfer for trip admin inspection.',
-      confirmLabel: 'Flag Dispute',
-      destructive: true,
-      onConfirm: () => {
-        disputePayment(
-          { tripId, transactionId: txnId },
-          { onSuccess: refreshAll },
-        );
+    setDisputeTxnId(txnId);
+    setDisputeReason('');
+  };
+
+  const handleExecuteDispute = () => {
+    if (!disputeTxnId) return;
+    if (!disputeReason.trim()) {
+      showToast.warning('Reason Required', 'Enter why this settlement transfer is disputed.');
+      return;
+    }
+    disputePayment(
+      {
+        tripId,
+        transactionId: disputeTxnId,
+        reason: disputeReason.trim(),
       },
-    });
+      {
+        onSuccess: () => {
+          setDisputeTxnId(null);
+          setDisputeReason('');
+          refreshAll();
+        },
+      },
+    );
+  };
+
+  const handleRetryPayment = (txnId: string) => {
+    retryPayment(
+      { tripId, transactionId: txnId },
+      {
+        onSuccess: (res) => {
+          refreshAll();
+          if (res?.upiDeepLink) {
+            setUpiModalLink(res.upiDeepLink);
+          } else {
+            showToast.info('Payment Retried', 'New payment attempt initialized.');
+          }
+        },
+      },
+    );
+  };
+
+  const toggleSelectTxn = (txnId: string) => {
+    setSelectedTxnIds((prev) =>
+      prev.includes(txnId) ? prev.filter((id) => id !== txnId) : [...prev, txnId],
+    );
+  };
+
+  const handleSettleSelected = () => {
+    if (selectedTxnIds.length === 0) return;
+    settleSelected(
+      { tripId, transactionIds: selectedTxnIds },
+      {
+        onSuccess: () => {
+          setSelectedTxnIds([]);
+          refreshAll();
+        },
+      },
+    );
+  };
+
+  const handleExport = async (format: 'csv' | 'json') => {
+    const data = await exportSettlement({ tripId, format });
+    if (typeof window === 'undefined') return;
+    const content =
+      typeof data === 'string' ? data : JSON.stringify(data, null, 2);
+    const mimeType = format === 'csv' ? 'text/csv;charset=utf-8;' : 'application/json';
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `settlement-${tripId}.${format}`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast.success('Export Ready', `Downloaded ${format.toUpperCase()} settlement export.`);
   };
   const getBreakdownExpenses = (tx: TripSettlementTx) => {
     const fromId = getParticipantId(tx.from);
@@ -355,6 +434,15 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
       <Card key={tx._id} variant="outlined" padding="md" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
+            {role === 'payer' && status === 'pending' && (
+              <input
+                type="checkbox"
+                aria-label={`Select transfer to ${toName}`}
+                checked={selectedTxnIds.includes(tx._id)}
+                onChange={() => toggleSelectTxn(tx._id)}
+                className="h-4 w-4 accent-current"
+              />
+            )}
             <span
               className="flex h-10 w-10 items-center justify-center rounded-full text-xs font-bold"
               style={{
@@ -422,6 +510,18 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
               </Button>
             </>
           )}
+
+          {role === 'payer' &&
+            (status === 'rejected' || status === 'disputed' || status === 'initiated') && (
+              <Button
+                variant="outline"
+                size="sm"
+                isLoading={isRetrying}
+                onClick={() => handleRetryPayment(tx._id)}
+              >
+                Retry Payment
+              </Button>
+            )}
 
           {role === 'receiver' && (status === 'pending' || status === 'rejected') && (
             <Button
@@ -532,16 +632,24 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {trip && allExpenses.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => exportExpensesToCsv(trip, allExpenses)}
-              leftIcon={<AppIcon name="download" size={16} />}
-            >
-              Export CSV
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={isExporting}
+            onClick={() => void handleExport('csv')}
+            leftIcon={<AppIcon name="download" size={16} />}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            isLoading={isExporting}
+            onClick={() => void handleExport('json')}
+            leftIcon={<AppIcon name="download" size={16} />}
+          >
+            Export JSON
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -559,6 +667,16 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
           >
             Recalculate
           </Button>
+          {selectedTxnIds.length > 0 && (
+            <Button
+              variant="secondary"
+              size="sm"
+              isLoading={isSettlingSelected}
+              onClick={handleSettleSelected}
+            >
+              Settle Selected ({selectedTxnIds.length})
+            </Button>
+          )}
           {youPay.some((t) => (t.status || 'pending') === 'pending') && (
             <Button
               variant="primary"
@@ -616,6 +734,30 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
           </div>
         </div>
       </GlassCard>
+
+      {settlementSummary ? (
+        <Card variant="outlined" padding="md" className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge
+              variant={settlementSummary.isFullySettled ? 'success' : 'info'}
+              size="sm"
+              label={settlementSummary.isFullySettled ? 'Fully settled' : 'In progress'}
+            />
+            <Typography variant="caption" color="textSecondary">
+              Confirmed {settlementSummary.confirmedCount ?? 0} of{' '}
+              {settlementSummary.totalTransactions ?? transactions.length} · Pending{' '}
+              {settlementSummary.pendingCount ?? 0} · Initiated{' '}
+              {settlementSummary.initiatedCount ?? 0} · Disputed{' '}
+              {settlementSummary.disputedCount ?? 0}
+            </Typography>
+          </div>
+          {typeof settlementSummary.totalSpent === 'number' ? (
+            <Typography variant="caption" weight="semibold" color="textPrimary">
+              Total trip spend: {formatCurrency(settlementSummary.totalSpent, baseCurrency)}
+            </Typography>
+          ) : null}
+        </Card>
+      ) : null}
 
       {groupStandings.length > 0 && (
         <Card variant="outlined" padding="md" className="space-y-2.5">
@@ -731,6 +873,32 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
             </Button>
             <Button variant="danger" isLoading={isRejecting} onClick={handleExecuteReject}>
               Reject Payment
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Dispute Reason Modal */}
+      <Modal
+        isOpen={Boolean(disputeTxnId)}
+        onClose={() => setDisputeTxnId(null)}
+        title="Dispute Settlement Transfer"
+        description="Provide a reason so trip admins and participants can review this transfer."
+      >
+        <div className="space-y-4">
+          <Input
+            label="Dispute reason"
+            placeholder="e.g. Duplicate transfer or incorrect split"
+            value={disputeReason}
+            onChangeText={setDisputeReason}
+            required
+          />
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDisputeTxnId(null)}>
+              Cancel
+            </Button>
+            <Button variant="danger" isLoading={isDisputing} onClick={handleExecuteDispute}>
+              Flag Dispute
             </Button>
           </div>
         </div>

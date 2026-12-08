@@ -78,8 +78,7 @@ const EXPENSE_CATEGORIES: Array<{ key: ExpenseCategory; label: string; icon: Ico
   { key: 'stay', label: 'Stay', icon: 'home' },
   { key: 'activity', label: 'Activity', icon: 'compass' },
   { key: 'shopping', label: 'Shopping', icon: 'shopping-bag' },
-  { key: 'entertainment', label: 'Entertainment', icon: 'music' },
-  { key: 'groceries', label: 'Groceries', icon: 'shopping-cart' },
+  { key: 'health', label: 'Health', icon: 'heart' },
   { key: 'other', label: 'Other', icon: 'tag' },
 ];
 
@@ -103,6 +102,8 @@ function formatDateInputValue(dateLike?: string | Date): string {
 
 function normalizeCategory(value?: string): ExpenseCategory {
   const lower = (value || '').toLowerCase();
+  if (lower === 'groceries') return 'food';
+  if (lower === 'entertainment') return 'activity';
   const matched = EXPENSE_CATEGORIES.find((cat) => cat.key === lower);
   return matched ? matched.key : 'other';
 }
@@ -262,25 +263,38 @@ function ExpenseFormInner({
     return [];
   });
   const [tagDraft, setTagDraft] = useState('');
-  const [latitude, setLatitude] = useState<string>(() =>
-    expenseToEdit?.location?.latitude !== undefined
-      ? String(expenseToEdit.location.latitude)
-      : '',
-  );
-  const [longitude, setLongitude] = useState<string>(() =>
-    expenseToEdit?.location?.longitude !== undefined
-      ? String(expenseToEdit.location.longitude)
-      : '',
-  );
+  const [latitude, setLatitude] = useState<string>(() => {
+    const lat = expenseToEdit?.location?.latitude ?? expenseToEdit?.location?.lat;
+    return lat !== undefined ? String(lat) : '';
+  });
+  const [longitude, setLongitude] = useState<string>(() => {
+    const lng = expenseToEdit?.location?.longitude ?? expenseToEdit?.location?.lng;
+    return lng !== undefined ? String(lng) : '';
+  });
   const [showCoordinates, setShowCoordinates] = useState(
     () =>
       expenseToEdit?.location?.latitude !== undefined ||
-      expenseToEdit?.location?.longitude !== undefined,
+      expenseToEdit?.location?.lat !== undefined ||
+      expenseToEdit?.location?.longitude !== undefined ||
+      expenseToEdit?.location?.lng !== undefined,
   );
   const [isLocating, setIsLocating] = useState(false);
   const [locationName, setLocationName] = useState<string>(
-    () => expenseToEdit?.location?.name ?? '',
+    () => expenseToEdit?.location?.name ?? expenseToEdit?.location?.placeName ?? '',
   );
+  const [locationMeta, setLocationMeta] = useState<{
+    address?: string;
+    placeName?: string;
+    city?: string;
+    country?: string;
+    source?: 'gps' | 'manual' | 'unavailable';
+  }>(() => ({
+    address: expenseToEdit?.location?.address,
+    placeName: expenseToEdit?.location?.placeName,
+    city: expenseToEdit?.location?.city,
+    country: expenseToEdit?.location?.country,
+    source: expenseToEdit?.location?.source,
+  }));
   const [locationSuggestions, setLocationSuggestions] = useState<LocationSearchItem[]>([]);
   const [isSearchingLocations, setIsSearchingLocations] = useState(false);
   const [locationSearchError, setLocationSearchError] = useState(false);
@@ -555,6 +569,20 @@ function ExpenseFormInner({
           ].find((value): value is string => typeof value === 'string' && value.trim().length > 0);
 
           if (resolvedName) setLocationName(resolvedName);
+          setLocationMeta({
+            address:
+              typeof locationDetails?.address === 'string'
+                ? locationDetails.address
+                : undefined,
+            placeName:
+              (typeof locationDetails?.displayName === 'string' && locationDetails.displayName) ||
+              (typeof locationDetails?.name === 'string' && locationDetails.name) ||
+              resolvedName,
+            city: typeof locationDetails?.city === 'string' ? locationDetails.city : undefined,
+            country:
+              typeof locationDetails?.country === 'string' ? locationDetails.country : undefined,
+            source: 'gps',
+          });
           if (response.success) {
             showToast.success(
               'Location Added',
@@ -569,6 +597,7 @@ function ExpenseFormInner({
             );
           }
         } catch {
+          setLocationMeta((prev) => ({ ...prev, source: 'gps' }));
           showToast.warning(
             'Coordinates Added',
             'Your coordinates are ready, but we could not resolve a place name.',
@@ -684,6 +713,15 @@ function ExpenseFormInner({
       return;
     }
 
+    if (!title.trim()) {
+      showToast.warning('Missing Title', 'Please enter what this expense was for.');
+      return;
+    }
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+      showToast.warning('Invalid Amount', 'Please enter a valid expense amount greater than 0.');
+      return;
+    }
+
     let splitPayload: Record<string, unknown>;
     if (splitMethod === 'equal') {
       splitPayload = { method: 'equal', memberIds: equalMemberIds };
@@ -722,29 +760,41 @@ function ExpenseFormInner({
     const parsedLng = Number.parseFloat(longitude);
     const hasLocation = Number.isFinite(parsedLat) && Number.isFinite(parsedLng);
 
-    const payload: Record<string, unknown> = {
-      tripId: selectedTripId,
-      stopId,
-      title: title.trim(),
-      category,
-      amountLocal: parsedAmount,
-      paidBy,
-      date: new Date(`${dateStr}T12:00:00.000Z`).toISOString(),
-      notes: notes.trim() || undefined,
-      tags: tags.length > 0 ? tags : undefined,
-      location: hasLocation
-        ? {
-            latitude: parsedLat,
-            longitude: parsedLng,
-            name: locationName.trim() || undefined,
-          }
-        : undefined,
-      split: splitPayload,
-    };
+    const locationPayload = hasLocation
+      ? {
+          latitude: parsedLat,
+          longitude: parsedLng,
+          ...(locationName.trim() ? { name: locationName.trim() } : {}),
+          ...(locationMeta.address ? { address: locationMeta.address } : {}),
+          ...(locationMeta.placeName || locationName.trim()
+            ? { placeName: locationMeta.placeName || locationName.trim() }
+            : {}),
+          ...(locationMeta.city ? { city: locationMeta.city } : {}),
+          ...(locationMeta.country ? { country: locationMeta.country } : {}),
+          source: locationMeta.source || 'manual',
+        }
+      : undefined;
 
     if (mode === 'edit' && expenseToEdit?._id) {
+      const updatePayload: Record<string, unknown> = {
+        title: title.trim(),
+        category,
+        amountLocal: parsedAmount,
+        paidBy,
+        date: new Date(`${dateStr}T12:00:00.000Z`).toISOString(),
+        split: splitPayload,
+      };
+      if (notes.trim()) updatePayload.notes = notes.trim();
+      if (tags.length > 0) updatePayload.tags = tags;
+      if (locationPayload) updatePayload.location = locationPayload;
+
       updateExpense(
-        { expenseId: expenseToEdit._id, data: payload },
+        {
+          expenseId: expenseToEdit._id,
+          data: updatePayload,
+          tripId: expenseToEdit.tripId || selectedTripId,
+          stopId: expenseToEdit.stopId || stopId,
+        },
         {
           onSuccess: () => {
             showToast.success('Updated', 'Expense updated successfully.');
@@ -759,7 +809,20 @@ function ExpenseFormInner({
       return;
     }
 
-    createExpense(payload, {
+    const createPayload: Record<string, unknown> = {
+      stopId,
+      title: title.trim(),
+      category,
+      amountLocal: parsedAmount,
+      paidBy,
+      date: new Date(`${dateStr}T12:00:00.000Z`).toISOString(),
+      ...(notes.trim() ? { notes: notes.trim() } : {}),
+      ...(tags.length > 0 ? { tags } : {}),
+      ...(locationPayload ? { location: locationPayload } : {}),
+      split: splitPayload,
+    };
+
+    createExpense(createPayload, {
       onSuccess: () => {
         showToast.success('Expense Added', 'Expense logged to trip ledger.');
         router.push(`/trips/${selectedTripId}/expenses`);
@@ -1118,6 +1181,7 @@ function ExpenseFormInner({
                     setLocationName(value);
                     setLatitude('');
                     setLongitude('');
+                    setLocationMeta({ source: 'manual' });
                     setLocationSuggestions([]);
                     setIsSearchingLocations(false);
                     setLocationSearchError(false);
@@ -1175,6 +1239,13 @@ function ExpenseFormInner({
                             setLocationName(locationLabel);
                             setLatitude(String(location.lat));
                             setLongitude(String(location.lng));
+                            setLocationMeta({
+                              address: placeDetails || locationLabel,
+                              placeName: locationLabel,
+                              city: location.city,
+                              country: location.country,
+                              source: 'manual',
+                            });
                             setShowCoordinates(true);
                             setLocationSuggestions([]);
                             setLocationSearchError(false);
@@ -1261,6 +1332,7 @@ function ExpenseFormInner({
                   value={latitude}
                   onChangeText={(value) => {
                     setLatitude(value);
+                    setLocationMeta((prev) => ({ ...prev, source: 'manual' }));
                     setLocationSuggestions([]);
                     setIsSearchingLocations(false);
                     setLocationSearchError(false);
@@ -1275,6 +1347,7 @@ function ExpenseFormInner({
                   value={longitude}
                   onChangeText={(value) => {
                     setLongitude(value);
+                    setLocationMeta((prev) => ({ ...prev, source: 'manual' }));
                     setLocationSuggestions([]);
                     setIsSearchingLocations(false);
                     setLocationSearchError(false);

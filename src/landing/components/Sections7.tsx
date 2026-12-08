@@ -1,7 +1,7 @@
 'use client';
 import { useState } from "react";
 import Image from "next/image";
-import { SectionHead, Reveal, MaskLines } from "../lib/ui";
+import { SectionHead, Reveal, MaskLines, WaveBands, CardPattern, type CardPatternKind } from "../lib/ui";
 import {
   IconArrow, IconCheck, IconRoute, IconReceipt, IconSplit, IconWallet, IconChart, IconUsers,
   IconCamera, IconMap, IconCompass, IconBell, IconTrophy, IconMedal, IconPin, IconSpark,
@@ -11,13 +11,21 @@ import {
 import { IMG } from "../lib/images";
 
 /* ================= CREW USE CASES ================= */
-const CREW_SCENARIOS = [
+const CREW_SCENARIOS: Array<{
+  tag: string;
+  title: string;
+  copy: string;
+  meta: string;
+  icon: string;
+  pattern: CardPatternKind;
+}> = [
   {
     tag: "FRIENDS & WEEKEND TRIPS",
     title: "Shared costs without end-of-trip guesswork",
     copy: "Keep accommodation, shared rides, meals, and tickets in one live ledger so everyone sees who owes what at any moment.",
     meta: "2 to 12 travelers · Instant splits",
     icon: "🧳",
+    pattern: "sun",
   },
   {
     tag: "MULTI-CITY CREWS",
@@ -25,6 +33,7 @@ const CREW_SCENARIOS = [
     copy: "Plan multi-stop routes alongside budgets and currency conversions instead of switching between notes, maps, and spreadsheets.",
     meta: "Multi-currency · Stop-by-stop view",
     icon: "🗺️",
+    pattern: "waves",
   },
   {
     tag: "STAYS & LOCAL HOSTS",
@@ -32,6 +41,7 @@ const CREW_SCENARIOS = [
     copy: "Travelers explore local venues and compare options, while verified hosts manage listings, bookings, and leads in one portal.",
     meta: "Traveler + Host workspaces",
     icon: "🏨",
+    pattern: "dunes",
   },
 ];
 
@@ -46,8 +56,9 @@ export function Testimonials() {
         <div className="mt-12 grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
           {CREW_SCENARIOS.map((s, i) => (
             <Reveal key={s.tag} delay={i * 120}>
-              <article className="h-full rounded-2xl border border-slate-200 bg-paper text-ink p-6 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 flex flex-col justify-between">
-                <div>
+              <article className="relative h-full rounded-2xl border border-slate-200 bg-paper text-ink p-6 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 flex flex-col justify-between overflow-hidden">
+                <CardPattern kind={s.pattern} />
+                <div className="relative z-10">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[9.5px] uppercase tracking-[0.2em] text-coral font-semibold">{s.tag}</span>
                     <span className="grid place-items-center h-9 w-9 rounded-xl bg-cream border border-slate-200 text-lg">{s.icon}</span>
@@ -55,7 +66,7 @@ export function Testimonials() {
                   <h3 className="mt-4 font-display text-[1.18rem] font-bold leading-snug text-ink">{s.title}</h3>
                   <p className="mt-2.5 text-[0.9rem] leading-relaxed text-ink/70">{s.copy}</p>
                 </div>
-                <div className="mt-6 pt-4 border-t border-dashed border-slate-200 flex items-center justify-between">
+                <div className="relative z-10 mt-6 pt-4 border-t border-dashed border-slate-200 flex items-center justify-between">
                   <span className="font-mono text-[10px] uppercase tracking-wider text-ink/55">{s.meta}</span>
                   <span className="rounded-full bg-cream border border-slate-200 px-2.5 py-0.5 font-mono text-[9px] uppercase text-ink/70">Workflow</span>
                 </div>
@@ -108,11 +119,12 @@ export function FeatureGrid() {
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {FEATURES.map((f, i) => (
             <Reveal key={f.title} delay={(i % 3) * 90}>
-              <div className="group flex items-start gap-4 rounded-2xl bg-paper border border-ink/10 p-5 transition-all duration-300 hover:border-coral/50 hover:-translate-y-1 hover:shadow-lift h-full">
-                <span className="grid place-items-center h-10 w-10 rounded-xl bg-paper text-coral transition-all duration-500 group-hover:bg-coral group-hover:text-ink group-hover:-rotate-6 shrink-0">
+              <div className="relative overflow-hidden group flex items-start gap-4 rounded-2xl bg-paper border border-slate-200 p-5 transition-all duration-300 hover:border-coral/50 hover:-translate-y-1 hover:shadow-lift h-full">
+                <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} className="opacity-55" />
+                <span className="relative z-10 grid place-items-center h-10 w-10 rounded-xl bg-cream border border-slate-200 text-coral transition-all duration-500 group-hover:bg-coral group-hover:text-white group-hover:-rotate-6 shrink-0">
                   {f.icon}
                 </span>
-                <span>
+                <span className="relative z-10">
                   <span className="block font-display font-bold text-[1.02rem] tracking-tight">{f.title}</span>
                   <span className="block mt-1 text-[0.85rem] text-ink/60 leading-relaxed">{f.copy}</span>
                 </span>
@@ -141,53 +153,63 @@ export function Pricing() {
         <div className="mt-14 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
           {/* free */}
           <Reveal>
-            <div className="relative h-full rounded-[1.5rem] border border-ink/10 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden">
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/65">Drifter</p>
-              <p className="mt-3 font-display font-bold text-[2.6rem] text-ink leading-none">Free</p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">forever · every trip</p>
-              <div className="my-6 flex items-center gap-4" aria-hidden>
-                <span className="h-px flex-1 bg-paper" />
-                <span className="perf-y h-6" />
-                <span className="h-px flex-1 bg-paper" />
+            <div className="relative h-full rounded-[1.5rem] border border-slate-200 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden">
+              <CardPattern kind="rings" />
+              <div className="relative z-10 flex flex-1 flex-col">
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink/65">Drifter</p>
+                <p className="mt-3 font-display font-bold text-[2.6rem] text-ink leading-none">Free</p>
+                <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">forever · every trip</p>
+                <div className="my-6 flex items-center gap-4" aria-hidden>
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="perf-y h-6" />
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <ul className="space-y-3">
+                  {["Unlimited trips & itineraries", "Expense tracking & smart splitting", "Simplified settlements", "Trip budgets & timeline", "Invite up to 8 travelers per trip"].map((f) => (
+                    <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
+                      <span className="grid place-items-center rounded-full bg-sea/15 text-ink" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-8">
+                  <a href="/dashboard" className="group w-full inline-flex items-center justify-center gap-2 rounded-full border border-slate-200 bg-white/90 hover:bg-white px-6 py-3.5 font-bold text-[0.92rem] transition-all duration-300 hover:-translate-y-0.5">
+                    Start for free <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
+                  </a>
+                </div>
               </div>
-              <ul className="space-y-3">
-                {["Unlimited trips & itineraries", "Expense tracking & smart splitting", "Simplified settlements", "Trip budgets & timeline", "Invite up to 8 travelers per trip"].map((f) => (
-                  <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
-                    <span className="grid place-items-center rounded-full bg-sea/15 text-ink" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <a href="/dashboard" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full border border-ink/10 hover:border-ink/10 hover:bg-paper px-6 py-3.5 font-bold text-[0.92rem] transition-all duration-300 hover:-translate-y-0.5">
-                Start for free <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
-              </a>
             </div>
           </Reveal>
           {/* plus */}
           <Reveal delay={140}>
             <div className="relative h-full rounded-[1.5rem] border border-coral/40 bg-paper p-7 sm:p-8 flex flex-col overflow-hidden shadow-[0_20px_50px_-24px_var(--landing-primary-shadow)]">
-              <span className="rounded-full bg-cream border border-slate-200 absolute right-5 top-5 text-ink font-mono text-[9px] px-3 py-1.5 uppercase font-semibold">Hosts &amp; Teams</span>
-              <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Host &amp; Pro Suite</p>
-              <p className="mt-3 font-display font-bold text-[2.2rem] text-ink leading-none">
-                Early Access
-              </p>
-              <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">built for verified hosts &amp; power travelers</p>
-              <div className="my-6 flex items-center gap-4" aria-hidden>
-                <span className="h-px flex-1 bg-slate-200" />
-                <span className="perf-y h-6" />
-                <span className="h-px flex-1 bg-slate-200" />
+              <CardPattern kind="sun" />
+              <div className="relative z-10 flex flex-1 flex-col">
+                <span className="rounded-full bg-cream border border-slate-200 self-end text-ink font-mono text-[9px] px-3 py-1 uppercase font-semibold mb-1">Hosts &amp; Teams</span>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Host &amp; Pro Suite</p>
+                <p className="mt-3 font-display font-bold text-[2.2rem] text-ink leading-none">
+                  Early Access
+                </p>
+                <p className="mt-1 font-mono text-[11px] uppercase tracking-wider text-ink/65">built for verified hosts &amp; power travelers</p>
+                <div className="my-6 flex items-center gap-4" aria-hidden>
+                  <span className="h-px flex-1 bg-slate-200" />
+                  <span className="perf-y h-6" />
+                  <span className="h-px flex-1 bg-slate-200" />
+                </div>
+                <ul className="space-y-3">
+                  {["Everything in Drifter", "Receipt scanning & line-item splits", "Insights & spending analytics", "Host listing, bookings & CRM inbox", "IoT smart check-in pass workflows", "Unlimited travelers per trip"].map((f) => (
+                    <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
+                      <span className="grid place-items-center rounded-full bg-coral/15 text-coral" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto pt-8">
+                  <a href="/dashboard" className="group w-full inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-white transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
+                    Explore Workspace <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
+                  </a>
+                </div>
               </div>
-              <ul className="space-y-3">
-                {["Everything in Drifter", "Receipt scanning & line-item splits", "Insights & spending analytics", "Host listing, bookings & CRM inbox", "IoT smart check-in pass workflows", "Unlimited travelers per trip"].map((f) => (
-                  <li key={f} className="flex items-center gap-3 text-[0.92rem] text-ink/65">
-                    <span className="grid place-items-center rounded-full bg-coral/15 text-coral" style={{ height: 22, width: 22 }}><IconCheck size={12} /></span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <a href="/dashboard" className="group mt-8 inline-flex items-center justify-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 font-bold text-[0.92rem] text-white transition-all duration-300 hover:-translate-y-0.5 shadow-[0_12px_32px_-10px_var(--landing-primary-shadow)]">
-                Explore Workspace <IconArrow size={15} className="transition-transform duration-300 group-hover:translate-x-1" />
-              </a>
             </div>
           </Reveal>
         </div>
@@ -270,9 +292,23 @@ export function Faq() {
 /* ================= FINAL CTA ================= */
 export function FinalCta() {
   return (
-    <section id="get-started" className="relative bg-white overflow-hidden">
-      <Image src={IMG.ctaFinal} alt="" aria-hidden fill unoptimized className="object-cover opacity-20" />
-      <div className="absolute inset-0 bg-gradient-to-t from-white via-white/90 to-white/75" />
+    <section
+      id="get-started"
+      className="relative overflow-hidden"
+      style={{
+        background:
+          'linear-gradient(135deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 9%, #f8fafc) 100%)',
+      }}
+    >
+      <Image src={IMG.ctaFinal} alt="" aria-hidden fill unoptimized className="object-cover opacity-55" />
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(to top, rgba(255,255,255,0.92) 0%, color-mix(in oklab, var(--landing-primary) 8%, rgba(255,255,255,0.78)) 55%, rgba(255,255,255,0.68) 100%)',
+        }}
+      />
+      <CardPattern kind="sun" />
       <div className="relative z-10 mx-auto max-w-5xl px-5 sm:px-8 py-28 lg:py-40 text-center">
         <Reveal>
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
@@ -330,7 +366,8 @@ const FOOT = [
 
 export function Footer() {
   return (
-    <footer className="relative bg-paper text-ink border-t border-ink/8 overflow-hidden">
+    <footer className="relative bg-paper text-ink border-t border-slate-200 overflow-hidden">
+      <WaveBands variant="section" flip />
       {/* animated route */}
       <svg className="absolute top-8 left-0 w-full h-16 opacity-25" viewBox="0 0 1400 60" preserveAspectRatio="none" aria-hidden>
         <path d="M0 40 C 200 10, 400 60, 700 30 S 1200 10, 1400 35" fill="none" stroke="var(--landing-primary)" strokeWidth="2" strokeDasharray="7 8" className="anim-dash" />

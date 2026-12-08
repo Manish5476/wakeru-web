@@ -2,11 +2,15 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   useAcceptFriendRequest,
   useRemoveFriend,
   useSendFriendRequest,
 } from '@/hooks/useFriends';
+import { usePublicProfile, useUpgradeRole } from '@/hooks/useUsers';
+import { isAdminUser } from '@/lib/roleHelpers';
+import { showToast } from '@/stores/toast.store';
 import {
   usePersonActivity,
   usePersonProfile,
@@ -78,7 +82,12 @@ interface ActivityItem {
 
 export function PersonProfileClient({ userId }: { userId: string }) {
   const router = useRouter();
+  const { user: currentUser } = useAuth();
+  const isViewerAdmin = isAdminUser(currentUser);
   const [activeTab, setActiveTab] = useState<PersonTab>('overview');
+  const [selectedRole, setSelectedRole] = useState<
+    'user' | 'premium' | 'business' | 'customer' | 'vendor' | 'admin'
+  >('user');
 
   const {
     data: profileRaw,
@@ -86,6 +95,7 @@ export function PersonProfileClient({ userId }: { userId: string }) {
     isError: profileError,
     refetch: refetchProfile,
   } = usePersonProfile(userId);
+  const { data: publicProfile } = usePublicProfile(userId);
   const { data: tripsPages } = useSharedTrips(userId);
   const { data: expensesPages } = useSharedExpenses(userId);
   const { data: activityRaw } = usePersonActivity(userId, 15);
@@ -94,10 +104,13 @@ export function PersonProfileClient({ userId }: { userId: string }) {
   const sendFriendReq = useSendFriendRequest();
   const removeFriend = useRemoveFriend();
   const acceptFriendReq = useAcceptFriendRequest();
+  const upgradeRoleMutation = useUpgradeRole();
 
   const profile = profileRaw as PersonProfileShape | undefined;
   const person = profile?.user;
-  const displayName = person?.displayName || 'Traveler';
+  const displayName =
+    person?.displayName || publicProfile?.displayName || 'Traveler';
+  const personBio = person?.bio || publicProfile?.bio;
   const netBalance = profile?.stats?.netBalance ?? 0;
 
   const sharedTrips = useMemo<SharedTripItem[]>(() => {
@@ -259,11 +272,16 @@ export function PersonProfileClient({ userId }: { userId: string }) {
                   {person.email}
                 </Typography>
               )}
-              {person?.bio && (
+              {personBio && (
                 <Typography variant="body" color="textSecondary" className="mt-1">
-                  {person.bio}
+                  {personBio}
                 </Typography>
               )}
+              {publicProfile?.role ? (
+                <div className="mt-1.5 flex items-center gap-2">
+                  <Badge variant="neutral" size="sm" label={publicProfile.role} />
+                </div>
+              ) : null}
             </div>
           </div>
 
@@ -332,6 +350,68 @@ export function PersonProfileClient({ userId }: { userId: string }) {
               {settlementOpts ? 'Up to date' : 'Active'}
             </Typography>
           </Card>
+
+          {isViewerAdmin ? (
+            <Card variant="outlined" padding="md" className="space-y-3 sm:col-span-3">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Admin Role Management
+              </Typography>
+              <div className="flex flex-wrap items-center gap-3">
+                <select
+                  aria-label="Account role"
+                  value={selectedRole}
+                  onChange={(e) =>
+                    setSelectedRole(
+                      e.target.value as
+                        | 'user'
+                        | 'premium'
+                        | 'business'
+                        | 'customer'
+                        | 'vendor'
+                        | 'admin',
+                    )
+                  }
+                  className="min-h-10 rounded-xl border bg-transparent px-3 text-sm"
+                  style={{
+                    borderColor: 'var(--token-semantic-colors-border-default)',
+                    color: 'var(--token-semantic-colors-text-primary)',
+                  }}
+                >
+                  <option value="user">user</option>
+                  <option value="customer">customer</option>
+                  <option value="premium">premium</option>
+                  <option value="business">business</option>
+                  <option value="vendor">vendor</option>
+                  <option value="admin">admin</option>
+                </select>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  isLoading={upgradeRoleMutation.isPending}
+                  onClick={() => {
+                    showConfirmDialog({
+                      title: 'Update User Role',
+                      message: `Update ${displayName}'s role to "${selectedRole}"?`,
+                      confirmLabel: 'Update Role',
+                      onConfirm: () => {
+                        void upgradeRoleMutation
+                          .mutateAsync({ userId, role: selectedRole })
+                          .then(() => {
+                            showToast.success('Role updated', `${displayName} is now ${selectedRole}.`);
+                            void refetchProfile();
+                          })
+                          .catch((err) =>
+                            showToast.fromError(err, 'Could not update role'),
+                          );
+                      },
+                    });
+                  }}
+                >
+                  Update Role
+                </Button>
+              </div>
+            </Card>
+          ) : null}
         </div>
       )}
 

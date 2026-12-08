@@ -142,7 +142,7 @@ export function useTripMembers(tripId: string) {
       return response.data;
     },
     enabled: Boolean(tripId),
-    staleTime: Infinity,
+    staleTime: 60_000,
   });
 }
 
@@ -460,7 +460,8 @@ export function useAddTripMember() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.summary(tripId),
       });
-      showToast.success('Member Added! 👤', 'New companion joined the trip.');
+      void queryClient.invalidateQueries({ queryKey: ['invitations'] });
+      showToast.success('Invitation Sent ✉️', 'Invitation sent to join this trip.');
     },
   });
 }
@@ -524,10 +525,14 @@ export function useRevokeInvite() {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
       showToast.info(
         'Invite Revoked',
         'Previous invite code has been deactivated.',
       );
+    },
+    onError: (err) => {
+      showToast.fromError(err, 'Failed to Revoke Invite');
     },
   });
 }

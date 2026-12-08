@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo } from "react";
-import { SectionHead, Reveal, inr, Avatar } from "../lib/ui";
+import { SectionHead, Reveal, inr, Avatar, CardPattern, type CardPatternKind } from "../lib/ui";
 import { IconCheck, IconCamera } from "../lib/icons";
 
 /* ═══════════════════════════════════════════════════════════════
@@ -183,9 +183,10 @@ export function WhatsAppSettlement() {
           <Reveal delay={150}>
             <div className="relative mx-auto max-w-sm">
               <div className="anim-float" style={{ ["--rot" as string]: "-1.2deg" }}>
-                <div className="rounded-[1.4rem] bg-white border border-slate-200 p-5 shadow-card">
+                <div className="relative overflow-hidden rounded-[1.4rem] bg-white border border-slate-200 p-5 shadow-card">
+                  <CardPattern kind="rings" className="opacity-70" />
                   {/* WhatsApp header */}
-                  <div className="flex items-center gap-3 pb-3 border-b border-slate-200">
+                  <div className="relative z-10 flex items-center gap-3 pb-3 border-b border-slate-200">
                     <span className="grid place-items-center h-9 w-9 rounded-full bg-emerald-100 text-emerald-800 font-bold text-sm">G</span>
                     <div>
                       <p className="font-semibold text-[0.9rem] text-ink">Trip Group Chat</p>
@@ -287,8 +288,9 @@ export function ExpeditionSchedule() {
         <div className="mt-14 grid lg:grid-cols-[1.1fr_0.9fr] gap-6">
           {/* expedition timeline */}
           <Reveal>
-            <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card">
-              <div className="flex items-center justify-between mb-5">
+            <div className="relative overflow-hidden rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card border border-slate-200">
+              <CardPattern kind="waves" className="opacity-65" />
+              <div className="relative z-10 flex items-center justify-between mb-5">
                 <h3 className="font-display font-bold text-[1.2rem] text-ink">Goa Coastal Retreat</h3>
                 <span className="stamp text-ink text-[9px] px-2.5 py-1.5 uppercase">3 Days</span>
               </div>
@@ -324,8 +326,9 @@ export function ExpeditionSchedule() {
 
           {/* packing checklist */}
           <Reveal delay={150}>
-            <div className="rounded-[1.5rem] bg-paper border border-ink/10 p-6 sm:p-7 shadow-lift">
-              <div className="flex items-center justify-between mb-5">
+            <div className="relative overflow-hidden rounded-[1.5rem] bg-paper border border-slate-200 p-6 sm:p-7 shadow-lift">
+              <CardPattern kind="sun" className="opacity-70" />
+              <div className="relative z-10 flex items-center justify-between mb-5">
                 <h3 className="font-display font-bold text-[1.2rem]">Group Packing</h3>
                 <span className="rounded-full bg-sea/10 text-ink px-3 py-1 font-mono text-[10px] uppercase tracking-wider font-semibold">
                   {Math.round(PACKING.reduce((s, p) => s + p.progress, 0) / PACKING.length)}% done
@@ -546,9 +549,10 @@ export function DiscoverDirectory() {
                 <Reveal key={v.name} delay={i * 80}>
                   <button
                     onClick={() => toggle(i)}
-                    className={`w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-paper text-ink border-coral shadow-card" : "bg-paper border-slate-200 hover:border-coral/40"}`}
+                    className={`relative overflow-hidden w-full text-left rounded-[1.3rem] border p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 ${isSelected ? "bg-paper text-ink border-coral shadow-card" : "bg-paper border-slate-200 hover:border-coral/40"}`}
                   >
-                    <div className="flex items-center justify-between mb-3">
+                    <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} className="opacity-70" />
+                    <div className="relative z-10 flex items-center justify-between mb-3">
                       <span className={`rounded-full px-2.5 py-1 font-mono text-[9px] uppercase tracking-wider font-semibold ${isSelected ? "bg-coral/15 text-coral" : "bg-cream border border-slate-200 text-ink/70"}`}>{v.cat}</span>
                       {isSelected && <IconCheck size={14} className="text-coral" />}
                     </div>

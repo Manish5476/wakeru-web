@@ -71,3 +71,32 @@ export function isUserTripAdmin(
 
   return false;
 }
+
+export function isUserTripEditor(
+  trip?: TripLike | null,
+  user?: UserLike | null,
+): boolean {
+  if (!trip || !user) return false;
+  if (isUserTripAdmin(trip, user)) return true;
+
+  const currentUserId = user._id || user.id || user.userId;
+  const currentFirebaseUid = user.firebaseUid;
+
+  if (Array.isArray(trip.members)) {
+    const member = trip.members.find((m) => {
+      const mId = m.userId || m._id || m.id;
+      return (
+        (currentUserId && mId === currentUserId) ||
+        (currentFirebaseUid && mId === currentFirebaseUid) ||
+        (user.email &&
+          m.email &&
+          m.email.toLowerCase() === user.email.toLowerCase())
+      );
+    });
+    if (member) {
+      return member.role !== 'viewer';
+    }
+  }
+
+  return false;
+}

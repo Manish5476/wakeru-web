@@ -184,7 +184,17 @@ export const financeApi = {
   },
 
   getBudgetCategories: (): Promise<
-    ApiResponse<Array<{ category: string; amount?: number; color?: string }>>
+    ApiResponse<
+      Array<{
+        category: string;
+        totalSpent?: number;
+        count?: number;
+        budgetAmount?: number;
+        budgetSpent?: number;
+        amount?: number;
+        color?: string;
+      }>
+    >
   > => {
     return apiClient.get('/finance/budget/categories');
   },
@@ -310,7 +320,24 @@ export const financeApi = {
     return apiClient.get(`/finance/lending/${id}`);
   },
 
-  getLendingSummary: (): Promise<ApiResponse<Record<string, unknown>>> => {
+  getLendingSummary: (): Promise<
+    ApiResponse<{
+      totalLent?: number;
+      totalLentRepaid?: number;
+      outstandingLent?: number;
+      totalBorrowed?: number;
+      totalBorrowedRepaid?: number;
+      outstandingBorrowed?: number;
+      netOutstanding?: number;
+      pendingCount?: number;
+      settledCount?: number;
+      recentContacts?: Array<{
+        name: string;
+        phone?: string;
+        friendUserId?: string;
+      }>;
+    }>
+  > => {
     return apiClient.get('/finance/lending/summary');
   },
 
@@ -366,17 +393,44 @@ export const financeApi = {
     tripId?: string;
     status?: 'pending' | 'initiated' | 'confirmed' | 'disputed' | 'settled';
     includeTrips?: boolean;
-  }): Promise<ApiResponse<Record<string, unknown>>> => {
+  }): Promise<
+    ApiResponse<{
+      transactions?: Array<{
+        _id?: string;
+        amountBase?: number;
+        amount?: number;
+        currency?: string;
+        from?: string;
+        to?: string;
+        fromName?: string;
+        toName?: string;
+        status?: string;
+        createdAt?: string;
+        type?: 'lent' | 'borrowed';
+        reason?: string;
+        tripId?: string | { _id?: string; title?: string; baseCurrency?: string };
+        settlementId?: string;
+      }>;
+      count?: number;
+      pending?: number;
+      confirmed?: number;
+      totalAmount?: number;
+    }>
+  > => {
     return apiClient.get('/finance/debt/details', { params });
   },
 
   createDebt: (data: {
     amount: number;
     type: 'lent' | 'borrowed';
+    currency?: string;
     friendUserId?: string;
     name?: string;
-    reason?: string;
+    phone?: string;
+    reason: string;
     date?: string;
+    dueDate?: string;
+    notes?: string;
   }): Promise<ApiResponse<Record<string, unknown>>> => {
     return apiClient.post('/finance/debt', data);
   },
@@ -389,11 +443,15 @@ export const financeApi = {
 
   getCategories: (params?: {
     type?: 'income' | 'expense';
-  }): Promise<ApiResponse<Array<Record<string, unknown>>>> => {
+  }): Promise<
+    ApiResponse<Array<{ category: string; total?: number; count?: number }>>
+  > => {
     return apiClient.get('/finance/categories', { params });
   },
 
-  getTags: (): Promise<ApiResponse<string[]>> => {
+  getTags: (): Promise<
+    ApiResponse<Array<string | { tag: string; count?: number }>>
+  > => {
     return apiClient.get('/finance/tags');
   },
 
@@ -406,17 +464,63 @@ export const financeApi = {
     return apiClient.get('/finance/export', { params, responseType: 'blob' });
   },
 
-  getMonthlyReport: (
-    month?: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  getMonthlyReport: (month?: string): Promise<
+    ApiResponse<{
+      month: string;
+      summary: {
+        totalIncome: number;
+        totalExpense: number;
+        netSavings: number;
+        budget: number;
+        budgetSpent: number;
+        budgetRemaining: number;
+        budgetUsedPercent: number;
+      };
+      categoryBreakdown: Array<{
+        category: string;
+        amount: number;
+        percent: number;
+      }>;
+      goals: {
+        active: number;
+        totalTarget: number;
+        totalSaved: number;
+      };
+      transactionCount: number;
+      averageDaily: number;
+    }>
+  > => {
     return apiClient.get(
       `/finance/report/monthly${month ? `?month=${encodeURIComponent(month)}` : ''}`,
     );
   },
 
-  getYearlyReport: (
-    year?: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  getYearlyReport: (year?: string): Promise<
+    ApiResponse<{
+      year: string;
+      monthlyReports: Array<{
+        month: string;
+        summary: {
+          totalIncome: number;
+          totalExpense: number;
+          netSavings: number;
+          budget: number;
+          budgetSpent: number;
+          budgetRemaining: number;
+          budgetUsedPercent: number;
+        };
+        transactionCount: number;
+      }>;
+      summary: {
+        totalIncome: number;
+        totalExpense: number;
+        netSavings: number;
+        averageMonthlyExpense: number;
+        bestMonth: { month: string; summary: { netSavings: number } } | null;
+        worstMonth: { month: string; summary: { netSavings: number } } | null;
+      };
+    }>
+  > => {
     return apiClient.get(
       `/finance/report/yearly${year ? `?year=${encodeURIComponent(year)}` : ''}`,
     );

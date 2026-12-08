@@ -2,8 +2,14 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAddItineraryDay, useGenerateItinerary, useUpdateItineraryDay } from '@/hooks/useTravelPlan';
+import {
+  useAddItineraryDay,
+  useDeleteItineraryDay,
+  useGenerateItinerary,
+  useUpdateItineraryDay,
+} from '@/hooks/useTravelPlan';
 import { formatCurrency, formatShortDate } from '@/lib/formatters';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { IItineraryActivity, IItineraryDay, ITransportDetail } from '@/types/travelPlan.types';
 import type { IStop } from '@/types/trip.types';
@@ -28,10 +34,12 @@ interface TripItineraryTimelineProps {
   days: IItineraryDay[];
   transportDetails: ITransportDetail[];
   baseCurrency: string;
+  canEdit?: boolean;
 }
 
 type ModalMode =
   | { type: 'day' }
+  | { type: 'edit-day'; entry: TimelineEntry }
   | { type: 'activity'; entry: TimelineEntry };
 
 function dayNumberFromDate(date?: string, tripStartDate?: string): number | undefined {
@@ -107,10 +115,12 @@ export function TripItineraryTimeline({
   days,
   transportDetails,
   baseCurrency,
+  canEdit = true,
 }: TripItineraryTimelineProps) {
   const router = useRouter();
   const addDayMutation = useAddItineraryDay(tripId);
   const updateDayMutation = useUpdateItineraryDay(tripId);
+  const deleteDayMutation = useDeleteItineraryDay(tripId);
   const generateMutation = useGenerateItinerary(tripId);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
   const [modalMode, setModalMode] = useState<ModalMode | null>(null);
@@ -199,6 +209,38 @@ export function TripItineraryTimeline({
     setModalMode({ type: 'activity', entry });
   };
 
+  const openEditDay = (entry: TimelineEntry) => {
+    setSelectedStopId(entry.stop?._id || entry.stop?.id || '');
+    setDate(entry.date?.slice(0, 10) || tripStartDate.slice(0, 10));
+    setDestination(entry.destination);
+    setTheme(entry.day?.theme || '');
+    setActivityName('');
+    setActivityTime('');
+    setActivityLocation('');
+    setModalMode({ type: 'edit-day', entry });
+  };
+
+  const handleDeleteDay = (entry: TimelineEntry) => {
+    const dayId = entry.day?._id;
+    if (!dayId) return;
+    showConfirmDialog({
+      title: 'Delete itinerary day',
+      message: `Remove Day ${String(entry.dayNumber).padStart(2, '0')} (${entry.destination}) from the itinerary?`,
+      confirmLabel: 'Delete',
+      destructive: true,
+      onConfirm: () => {
+        void deleteDayMutation
+          .mutateAsync(dayId)
+          .then(() => {
+            showToast.success('Day removed', 'Itinerary updated.');
+          })
+          .catch((error) => {
+            showToast.fromError(error, 'Could not remove day');
+          });
+      },
+    });
+  };
+
   const closeModal = () => setModalMode(null);
 
   const handleGenerate = async () => {
@@ -222,7 +264,23 @@ export function TripItineraryTimeline({
       : undefined;
 
     try {
-      if (modalMode?.type === 'activity' && modalMode.entry.day?._id) {
+      if (modalMode?.type === 'edit-day' && modalMode.entry.day?._id) {
+        await updateDayMutation.mutateAsync({
+          dayId: modalMode.entry.day._id,
+          data: {
+            date: date || undefined,
+            destination:
+              activeStop?.city ||
+              activeStop?.name ||
+              destination.trim() ||
+              modalMode.entry.destination,
+            ...(activeStop?._id || activeStop?.id
+              ? { stopId: activeStop._id || activeStop.id }
+              : {}),
+            theme: theme.trim(),
+          },
+        });
+      } else if (modalMode?.type === 'activity' && modalMode.entry.day?._id) {
         const existingActivities = modalMode.entry.day.activities ?? [];
         await updateDayMutation.mutateAsync({
           dayId: modalMode.entry.day._id,
@@ -258,7 +316,11 @@ export function TripItineraryTimeline({
 
       closeModal();
       showToast.success(
-        modalMode?.type === 'activity' ? 'Activity added' : 'Itinerary day added',
+        modalMode?.type === 'activity'
+          ? 'Activity added'
+          : modalMode?.type === 'edit-day'
+            ? 'Itinerary day updated'
+            : 'Itinerary day added',
         'Your trip plan has been updated.',
       );
     } catch (error) {
@@ -316,27 +378,29 @@ export function TripItineraryTimeline({
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {days.length === 0 && stops.length > 0 ? (
+        {canEdit ? (
+          <div className="flex items-center gap-2">
+            {days.length === 0 && stops.length > 0 ? (
+              <Button
+                variant="outline"
+                size="sm"
+                loading={generateMutation.isPending}
+                onClick={() => void handleGenerate()}
+                leftIcon={<AppIcon name="sparkles" size={15} />}
+              >
+                Generate plan
+              </Button>
+            ) : null}
             <Button
-              variant="outline"
+              variant="primary"
               size="sm"
-              loading={generateMutation.isPending}
-              onClick={() => void handleGenerate()}
-              leftIcon={<AppIcon name="sparkles" size={15} />}
+              onClick={() => openNewDay()}
+              leftIcon={<AppIcon name="plus" size={15} />}
             >
-              Generate plan
+              Add day
             </Button>
-          ) : null}
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => openNewDay()}
-            leftIcon={<AppIcon name="plus" size={15} />}
-          >
-            Add day
-          </Button>
-        </div>
+          </div>
+        ) : null}
       </div>
 
       {entries.length === 0 ? (
@@ -362,24 +426,26 @@ export function TripItineraryTimeline({
           >
             Add a day and start collecting the places and activities your group wants to visit.
           </p>
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => openNewDay()}
-              leftIcon={<AppIcon name="plus" size={15} />}
-            >
-              Add your first day
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push(`/trips/${tripId}/stops/add`)}
-              leftIcon={<AppIcon name="map-pin" size={15} />}
-            >
-              Add a destination
-            </Button>
-          </div>
+          {canEdit ? (
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openNewDay()}
+                leftIcon={<AppIcon name="plus" size={15} />}
+              >
+                Add your first day
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push(`/trips/${tripId}/stops/add`)}
+                leftIcon={<AppIcon name="map-pin" size={15} />}
+              >
+                Add a destination
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="px-4 py-6 sm:px-7">
@@ -542,14 +608,37 @@ export function TripItineraryTimeline({
                           </p>
                         ) : null}
                         <div className="flex flex-wrap items-center gap-2 pt-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openAddActivity(entry)}
-                            leftIcon={<AppIcon name="plus" size={14} />}
-                          >
-                            Add activity
-                          </Button>
+                          {canEdit ? (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => openAddActivity(entry)}
+                              leftIcon={<AppIcon name="plus" size={14} />}
+                            >
+                              Add activity
+                            </Button>
+                          ) : null}
+                          {canEdit && entry.day?._id ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditDay(entry)}
+                              leftIcon={<AppIcon name="pencil" size={14} />}
+                            >
+                              Edit day
+                            </Button>
+                          ) : null}
+                          {canEdit && entry.day?._id ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              loading={deleteDayMutation.isPending}
+                              onClick={() => handleDeleteDay(entry)}
+                              leftIcon={<AppIcon name="trash-2" size={14} />}
+                            >
+                              Delete day
+                            </Button>
+                          ) : null}
                           {entry.stop?._id || entry.stop?.id ? (
                             <Button
                               variant="ghost"
@@ -605,7 +694,13 @@ export function TripItineraryTimeline({
       <Modal
         isOpen={modalMode !== null}
         onClose={closeModal}
-        title={modalMode?.type === 'activity' ? 'Add an activity' : 'Add an itinerary day'}
+        title={
+          modalMode?.type === 'activity'
+            ? 'Add an activity'
+            : modalMode?.type === 'edit-day'
+              ? 'Edit itinerary day'
+              : 'Add an itinerary day'
+        }
         description="Build a day-by-day plan for everyone on the trip."
         footer={
           <>
@@ -668,7 +763,7 @@ export function TripItineraryTimeline({
             />
           )}
 
-          {modalMode?.type === 'day' ? (
+          {modalMode?.type === 'day' || modalMode?.type === 'edit-day' ? (
             <>
               <Input
                 label="Date"
@@ -686,37 +781,39 @@ export function TripItineraryTimeline({
             </>
           ) : null}
 
-          <div className="border-t pt-4" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-            <p
-              className="mb-3 text-sm font-bold"
-              style={{ color: 'var(--token-semantic-colors-text-primary)' }}
-            >
-              {modalMode?.type === 'activity' ? 'Activity details' : 'First activity (optional)'}
-            </p>
-            <div className="space-y-3">
-              <Input
-                label="Activity"
-                placeholder="e.g. Visit the museum"
-                value={activityName}
-                onChangeText={setActivityName}
-                required={modalMode?.type === 'activity'}
-              />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {modalMode?.type !== 'edit-day' ? (
+            <div className="border-t pt-4" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <p
+                className="mb-3 text-sm font-bold"
+                style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+              >
+                {modalMode?.type === 'activity' ? 'Activity details' : 'First activity (optional)'}
+              </p>
+              <div className="space-y-3">
                 <Input
-                  label="Time (optional)"
-                  type="time"
-                  value={activityTime}
-                  onChangeText={setActivityTime}
+                  label="Activity"
+                  placeholder="e.g. Visit the museum"
+                  value={activityName}
+                  onChangeText={setActivityName}
+                  required={modalMode?.type === 'activity'}
                 />
-                <Input
-                  label="Location (optional)"
-                  placeholder="Address or venue"
-                  value={activityLocation}
-                  onChangeText={setActivityLocation}
-                />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Time (optional)"
+                    type="time"
+                    value={activityTime}
+                    onChangeText={setActivityTime}
+                  />
+                  <Input
+                    label="Location (optional)"
+                    placeholder="Address or venue"
+                    value={activityLocation}
+                    onChangeText={setActivityLocation}
+                  />
+                </div>
               </div>
             </div>
-          </div>
+          ) : null}
         </form>
       </Modal>
     </section>

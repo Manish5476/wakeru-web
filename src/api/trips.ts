@@ -1,6 +1,16 @@
 import apiClient, { ApiResponse } from './client';
 import { IStop, ITrip, ITripMember } from '@/types/trip.types';
-import { IContact, ITravelPlan } from '@/types/travelPlan.types';
+import type {
+  IActivationValidation,
+  IBudgetAnalysis,
+  IChecklistItem,
+  IContact,
+  IDocumentDetail,
+  IFlightDetail,
+  IPlanningProgressResponse,
+  ITravelPlan,
+  ITripSummaryResponse,
+} from '@/types/travelPlan.types';
 
 export interface TripsQueryParams {
   page?: number;
@@ -252,7 +262,7 @@ export const tripsApi = {
 
   getBudgetAnalysis: async (
     tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  ): Promise<ApiResponse<IBudgetAnalysis>> => {
     return apiClient.get(`/trips/${tripId}/plan/budget`);
   },
 
@@ -263,10 +273,16 @@ export const tripsApi = {
     return apiClient.patch(`/trips/${tripId}/plan/budget`, data);
   },
 
+  getUrgentChecklist: async (
+    tripId: string,
+  ): Promise<ApiResponse<IChecklistItem[]>> => {
+    return apiClient.get(`/trips/${tripId}/plan/checklist/urgent`);
+  },
+
   addChecklistItem: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/checklist`, data);
   },
 
@@ -274,34 +290,34 @@ export const tripsApi = {
     tripId: string,
     itemId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/checklist/${itemId}`, data);
   },
 
   toggleChecklistItem: async (
     tripId: string,
     itemId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/checklist/${itemId}/toggle`);
   },
 
   deleteChecklistItem: async (
     tripId: string,
     itemId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/checklist/${itemId}`);
   },
 
   generateItinerary: async (
     tripId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/itinerary/generate`);
   },
 
   addItineraryDay: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/itinerary`, data);
   },
 
@@ -309,21 +325,27 @@ export const tripsApi = {
     tripId: string,
     dayId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/itinerary/${dayId}`, data);
   },
 
   deleteItineraryDay: async (
     tripId: string,
     dayId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/itinerary/${dayId}`);
+  },
+
+  getUpcomingFlights: async (
+    tripId: string,
+  ): Promise<ApiResponse<IFlightDetail[]>> => {
+    return apiClient.get(`/trips/${tripId}/plan/flights/upcoming`);
   },
 
   addFlight: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/flights`, data);
   },
 
@@ -331,21 +353,21 @@ export const tripsApi = {
     tripId: string,
     flightId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/flights/${flightId}`, data);
   },
 
   deleteFlight: async (
     tripId: string,
     flightId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/flights/${flightId}`);
   },
 
   addAccommodation: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/accommodations`, data);
   },
 
@@ -353,7 +375,7 @@ export const tripsApi = {
     tripId: string,
     accommodationId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(
       `/trips/${tripId}/plan/accommodations/${accommodationId}`,
       data,
@@ -363,7 +385,7 @@ export const tripsApi = {
   deleteAccommodation: async (
     tripId: string,
     accommodationId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(
       `/trips/${tripId}/plan/accommodations/${accommodationId}`,
     );
@@ -372,7 +394,7 @@ export const tripsApi = {
   addTransport: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/transport`, data);
   },
 
@@ -380,7 +402,7 @@ export const tripsApi = {
     tripId: string,
     transportId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(
       `/trips/${tripId}/plan/transport/${transportId}`,
       data,
@@ -390,14 +412,14 @@ export const tripsApi = {
   deleteTransport: async (
     tripId: string,
     transportId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/transport/${transportId}`);
   },
 
   addPackingItem: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/packing`, data);
   },
 
@@ -405,7 +427,7 @@ export const tripsApi = {
     tripId: string,
     categoryId: string,
     itemId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(
       `/trips/${tripId}/plan/packing/${categoryId}/items/${itemId}/toggle`,
     );
@@ -415,7 +437,7 @@ export const tripsApi = {
     tripId: string,
     categoryId: string,
     itemId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(
       `/trips/${tripId}/plan/packing/${categoryId}/items/${itemId}`,
     );
@@ -423,21 +445,27 @@ export const tripsApi = {
 
   initializePackingList: async (
     tripId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/packing/init`);
+  },
+
+  getExpiringDocuments: async (
+    tripId: string,
+  ): Promise<ApiResponse<IDocumentDetail[]>> => {
+    return apiClient.get(`/trips/${tripId}/plan/documents/expiring`);
   },
 
   addDocument: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/documents`, data);
   },
 
   verifyDocument: async (
     tripId: string,
     documentId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(
       `/trips/${tripId}/plan/documents/${documentId}/verify`,
     );
@@ -484,14 +512,20 @@ export const tripsApi = {
 
   getPlanningProgress: async (
     tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  ): Promise<ApiResponse<IPlanningProgressResponse>> => {
     return apiClient.get(`/trips/${tripId}/plan/progress`);
   },
 
   getPlanSummary: async (
     tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  ): Promise<ApiResponse<ITripSummaryResponse>> => {
     return apiClient.get(`/trips/${tripId}/plan/summary`);
+  },
+
+  validateActivation: async (
+    tripId: string,
+  ): Promise<ApiResponse<IActivationValidation>> => {
+    return apiClient.get(`/trips/${tripId}/plan/validate-activation`);
   },
 
   activateTravelPlan: async (
@@ -502,7 +536,7 @@ export const tripsApi = {
 
   completeTrip: async (
     tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  ): Promise<ApiResponse<{ trip: ITrip; summary: ITripSummaryResponse }>> => {
     return apiClient.post(`/trips/${tripId}/plan/complete`);
   },
 };

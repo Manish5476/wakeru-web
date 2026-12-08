@@ -6,6 +6,7 @@ import {
   useDeleteTransaction,
   useLendingDetails,
   useRecordRepayment,
+  useRestoreTransaction,
   useTransaction,
 } from '@/hooks/useFinance';
 import { formatCurrency, formatDate } from '@/lib/formatters';
@@ -90,7 +91,9 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
   const repayments = debtData?.repayments || [];
 
   const { mutate: deleteTx, isPending: isDeleting } = useDeleteTransaction();
+  const restoreTx = useRestoreTransaction();
   const recordRepayment = useRecordRepayment();
+  const [archivedNow, setArchivedNow] = useState(false);
 
   const [repayModalOpen, setRepayModalOpen] = useState(false);
   const [repayAmount, setRepayAmount] = useState('');
@@ -124,10 +127,32 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
       <Card variant="outlined" padding="lg">
         <EmptyState
           icon="file-text"
-          title="Transaction Not Found"
-          description="This transaction may have been removed or archived."
-          actionLabel="All Transactions"
-          onAction={() => router.push('/finance/transactions')}
+          title={archivedNow ? 'Transaction Archived' : 'Transaction Not Found'}
+          description={
+            archivedNow
+              ? 'This transaction was archived. You can restore it immediately or return to all transactions.'
+              : 'This transaction may have been removed or archived.'
+          }
+          actionLabel={archivedNow ? 'Restore Transaction' : 'All Transactions'}
+          onAction={() => {
+            if (archivedNow) {
+              restoreTx.mutate(transactionId, {
+                onSuccess: () => {
+                  setArchivedNow(false);
+                  showToast.success('Restored', 'Transaction restored to ledger.');
+                  void refetchTx();
+                },
+                onError: (err: unknown) => {
+                  showToast.error(
+                    'Restore Failed',
+                    err instanceof Error ? err.message : 'Unable to restore transaction.',
+                  );
+                },
+              });
+              return;
+            }
+            router.push('/finance/transactions');
+          }}
         />
       </Card>
     );
@@ -143,11 +168,37 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
   const isDebit = isExpense || isBorrowed;
   const outstandingAmount = debt ? debt.outstandingAmount : tx.amount || 0;
 
+  const handleArchive = () => {
+    showConfirmDialog({
+      title: 'Archive Transaction',
+      message: 'Move this transaction out of your active ledger? You can restore it anytime.',
+      confirmLabel: 'Archive',
+      destructive: true,
+      onConfirm: () => {
+        deleteTx(
+          { id: tx._id, permanent: false },
+          {
+            onSuccess: () => {
+              setArchivedNow(true);
+              showToast.success('Archived', 'Transaction archived. You can restore it now.');
+            },
+            onError: (err: unknown) => {
+              showToast.error(
+                'Archive Failed',
+                err instanceof Error ? err.message : 'Unable to archive transaction.',
+              );
+            },
+          },
+        );
+      },
+    });
+  };
+
   const handleDelete = () => {
     showConfirmDialog({
-      title: 'Delete Transaction',
-      message: 'Are you sure you want to delete this transaction? This cannot be undone.',
-      confirmLabel: 'Delete',
+      title: 'Delete Transaction Permanently',
+      message: 'Are you sure you want to delete this transaction forever? This cannot be undone.',
+      confirmLabel: 'Delete Permanently',
       destructive: true,
       onConfirm: () => {
         deleteTx(
@@ -276,6 +327,15 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
             </Button>
           )}
           <Button
+            variant="outline"
+            size="sm"
+            isLoading={isDeleting}
+            onClick={handleArchive}
+            leftIcon={<AppIcon name="archive" size={16} />}
+          >
+            Archive
+          </Button>
+          <Button
             variant="danger"
             size="sm"
             isLoading={isDeleting}
@@ -286,6 +346,37 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
           </Button>
         </div>
       </div>
+
+      {archivedNow ? (
+        <Card variant="outlined" padding="md" className="flex flex-wrap items-center justify-between gap-3">
+          <Typography variant="bodySm" color="textSecondary">
+            This transaction has been archived.
+          </Typography>
+          <Button
+            variant="primary"
+            size="sm"
+            loading={restoreTx.isPending}
+            onClick={() =>
+              restoreTx.mutate(tx._id, {
+                onSuccess: () => {
+                  setArchivedNow(false);
+                  showToast.success('Restored', 'Transaction restored to active ledger.');
+                  void refetchTx();
+                },
+                onError: (err: unknown) => {
+                  showToast.error(
+                    'Restore Failed',
+                    err instanceof Error ? err.message : 'Unable to restore transaction.',
+                  );
+                },
+              })
+            }
+            leftIcon={<AppIcon name="refresh-cw" size={15} />}
+          >
+            Restore Transaction
+          </Button>
+        </Card>
+      ) : null}
 
       {/* Hero Summary Card */}
       <GlassCard variant="prominent" padding="lg">

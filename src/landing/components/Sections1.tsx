@@ -1,5 +1,5 @@
 'use client';
-import { SectionHead, Reveal, MaskLines, Avatar, useInView, inr } from "../lib/ui";
+import { SectionHead, Reveal, MaskLines, Avatar, WaveBands, CardPattern, type CardPatternKind, useInView, inr } from "../lib/ui";
 import { IconSplit, IconRoute, IconWallet, IconUsers, IconChart, IconTrophy, IconBell, IconCompass, IconCamera } from "../lib/icons";
 
 /* ================= PROBLEM ================= */
@@ -104,6 +104,7 @@ export function Problem() {
           />
         </div>
       </div>
+      <WaveBands variant="section" />
     </section>
   );
 }
@@ -284,20 +285,29 @@ const MODULES: {
   copy: string;
   preview: React.ReactNode;
   span: string;
+  pattern: CardPatternKind;
+  flip?: boolean;
 }[] = [
-  { icon: <IconRoute size={19} />, title: "Plan", copy: "Build your itinerary and organize destinations, stops and travel days — before the journey begins.", preview: <PlanPreview />, span: "lg:col-span-3" },
-  { icon: <IconSplit size={19} />, title: "Split", copy: "Track and split group expenses effortlessly — equally or exactly how you want.", preview: <SplitPreview />, span: "lg:col-span-3" },
-  { icon: <IconWallet size={19} />, title: "Finance", copy: "Understand your trip budget, spending, debts and transactions in one calm place.", preview: <FinancePreview />, span: "lg:col-span-2" },
-  { icon: <IconUsers size={19} />, title: "Friends", copy: "Invite friends, manage groups, and travel together — not in separate chats.", preview: <FriendsPreview />, span: "lg:col-span-2" },
-  { icon: <IconChart size={19} />, title: "Insights", copy: "See where your money went and how your trip really performed.", preview: <InsightsPreview />, span: "lg:col-span-2" },
-  { icon: <IconCompass size={19} />, title: "Discover", copy: "Search verified stays, dining and adventures — compare up to 4 venues side-by-side.", preview: <DiscoverPreview />, span: "lg:col-span-2" },
-  { icon: <IconCamera size={19} />, title: "AI OCR", copy: "Snap the bill — 4-stage scanner parses dishes, prices, tax and tips automatically.", preview: <OCRPreview />, span: "lg:col-span-2" },
-  { icon: <IconTrophy size={19} />, title: "Memories", copy: "Turn every trip into achievements, stories and a year-in-review you'll actually revisit.", preview: <MemoriesPreview />, span: "lg:col-span-2" },
+  { icon: <IconRoute size={19} />, title: "Plan", copy: "Build your itinerary and organize destinations, stops and travel days — before the journey begins.", preview: <PlanPreview />, span: "lg:col-span-3", pattern: "waves" },
+  { icon: <IconSplit size={19} />, title: "Split", copy: "Track and split group expenses effortlessly — equally or exactly how you want.", preview: <SplitPreview />, span: "lg:col-span-3", pattern: "sun" },
+  { icon: <IconWallet size={19} />, title: "Finance", copy: "Understand your trip budget, spending, debts and transactions in one calm place.", preview: <FinancePreview />, span: "lg:col-span-2", pattern: "dunes" },
+  { icon: <IconUsers size={19} />, title: "Friends", copy: "Invite friends, manage groups, and travel together — not in separate chats.", preview: <FriendsPreview />, span: "lg:col-span-2", pattern: "rings" },
+  { icon: <IconChart size={19} />, title: "Insights", copy: "See where your money went and how your trip really performed.", preview: <InsightsPreview />, span: "lg:col-span-2", pattern: "waves", flip: true },
+  { icon: <IconCompass size={19} />, title: "Discover", copy: "Search verified stays, dining and adventures — compare up to 4 venues side-by-side.", preview: <DiscoverPreview />, span: "lg:col-span-2", pattern: "sun" },
+  { icon: <IconCamera size={19} />, title: "AI OCR", copy: "Snap the bill — 4-stage scanner parses dishes, prices, tax and tips automatically.", preview: <OCRPreview />, span: "lg:col-span-2", pattern: "rings" },
+  { icon: <IconTrophy size={19} />, title: "Memories", copy: "Turn every trip into achievements, stories and a year-in-review you'll actually revisit.", preview: <MemoriesPreview />, span: "lg:col-span-2", pattern: "dunes" },
 ];
 
 export function ValueModules() {
   return (
-    <section id="features" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
+    <section
+      id="features"
+      className="relative text-ink border-t border-ink/8 overflow-hidden"
+      style={{
+        background:
+          'linear-gradient(180deg, #ffffff 0%, color-mix(in oklab, var(--landing-primary) 4%, #f8fafc) 55%, #ffffff 100%)',
+      }}
+    >
       <div className="absolute inset-0 topo" aria-hidden />
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
@@ -310,8 +320,8 @@ export function ValueModules() {
           {MODULES.map((m, i) => (
             <Reveal key={m.title} delay={(i % 3) * 90} className={m.span}>
               <article className="group relative h-full flex flex-col justify-between rounded-[1.35rem] border border-ink/10 bg-paper p-5 sm:p-6 overflow-hidden transition-all duration-500 hover:border-coral/40 hover:-translate-y-1 hover:shadow-card">
-                <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-coral/0 blur-2xl transition-all duration-700 group-hover:bg-coral/15" aria-hidden />
-                <div>
+                <CardPattern kind={m.pattern} flip={m.flip} />
+                <div className="relative z-10">
                   <div className="flex items-center gap-3">
                     <span className="grid place-items-center h-10 w-10 rounded-xl bg-coral/12 text-coral border border-coral/20 transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-6">
                       {m.icon}
@@ -321,7 +331,7 @@ export function ValueModules() {
                   </div>
                   <p className="mt-3 text-[0.9rem] leading-relaxed text-ink/65">{m.copy}</p>
                 </div>
-                <div className="mt-5">{m.preview}</div>
+                <div className="relative z-10 mt-5">{m.preview}</div>
               </article>
             </Reveal>
           ))}
@@ -331,7 +341,7 @@ export function ValueModules() {
   );
 }
   // 'use client';
-  // import { SectionHead, Reveal, MaskLines, Avatar, useInView, inr } from "../lib/ui";
+  // import { SectionHead, Reveal, MaskLines, Avatar, WaveBands, CardPattern, type CardPatternKind, useInView, inr } from "../lib/ui";
   // import { IconSplit, IconRoute, IconWallet, IconUsers, IconChart, IconTrophy, IconBell, IconCompass, IconCamera } from "../lib/icons";
 
   // /* ================= PROBLEM ================= */

@@ -29,6 +29,17 @@ export function useSentInvitations() {
   });
 }
 
+export function useInvitation(invitationId: string) {
+  return useQuery({
+    queryKey: ['invitations', 'detail', invitationId],
+    queryFn: async (): Promise<TripInvitationItem | null> => {
+      const response = await invitationsApi.getById(invitationId);
+      return response.data?.invitation ?? null;
+    },
+    enabled: Boolean(invitationId),
+  });
+}
+
 export function useSendInvitation() {
   const queryClient = useQueryClient();
   return useMutation({

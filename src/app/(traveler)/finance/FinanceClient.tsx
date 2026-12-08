@@ -10,19 +10,21 @@ import {
   useCreateBill,
   useCreateGoal,
   useCreateLending,
-  useDebtSummary,
+  useDeleteBudget,
   useFinanceAnalytics,
   useFinanceDashboard,
   useGoals,
   useLendingList,
   usePayBill,
-  useRecordRepayment,
   useSetBudget,
   useSkipBill,
+  useSpendingStreak,
   useSyncTripExpenses,
+  useUpdateBudgetEntry,
 } from '@/hooks/useFinance';
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
@@ -44,6 +46,12 @@ import {
 } from '@/design-system/components/SegmentedControl';
 import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
+import {
+  BillEditModal,
+  GoalEditModal,
+} from './_components/FinanceBillGoalModals';
+import { FinanceDebtsPanel } from './_components/FinanceDebtsPanel';
+import { FinanceReportsPanel } from './_components/FinanceReportsPanel';
 
 type FinanceTabId =
   | 'Overview'
@@ -132,6 +140,9 @@ export function FinanceClient() {
   const [lendingPerson, setLendingPerson] = useState('');
   const [lendingAmount, setLendingAmount] = useState('');
 
+  const [editingBillId, setEditingBillId] = useState<string | null>(null);
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+
   const {
     data: dashboard,
     isLoading,
@@ -145,21 +156,22 @@ export function FinanceClient() {
     period: 'month',
     includeTripExpenses,
   });
+  const { data: streak } = useSpendingStreak();
   const { data: budget } = useBudget({ month, includeTripExpenses });
   const { data: bills = [] } = useBills();
   const { data: goals = [] } = useGoals();
-  const { data: debtSummary } = useDebtSummary({ includeTrips: true });
   const { data: lendingData } = useLendingList({ limit: 50 });
 
   const syncTripsMutation = useSyncTripExpenses();
   const setBudgetMutation = useSetBudget();
+  const updateBudgetMutation = useUpdateBudgetEntry();
+  const deleteBudgetMutation = useDeleteBudget();
   const createBillMutation = useCreateBill();
   const payBillMutation = usePayBill();
   const skipBillMutation = useSkipBill();
   const createGoalMutation = useCreateGoal();
   const contributeGoalMutation = useContributeToGoal();
   const createLendingMutation = useCreateLending();
-  const recordRepaymentMutation = useRecordRepayment();
 
   const lendingRecords = useMemo(() => {
     if (!lendingData) return [];
@@ -220,16 +232,42 @@ export function FinanceClient() {
       return;
     }
     try {
-      await setBudgetMutation.mutateAsync({
-        month,
-        totalBudget: numeric,
-        categoryBudgets: budget?.categoryBudgets || [],
-      });
+      if (budget?._id) {
+        await updateBudgetMutation.mutateAsync({
+          id: budget._id,
+          data: {
+            totalBudget: numeric,
+            categoryBudgets: budget.categoryBudgets || [],
+          },
+        });
+      } else {
+        await setBudgetMutation.mutateAsync({
+          month,
+          totalBudget: numeric,
+          categoryBudgets: budget?.categoryBudgets || [],
+        });
+      }
       showToast.success('Budget Saved', `Monthly cap updated for ${monthLabel(month)}.`);
       setBudgetModalOpen(false);
     } catch (err) {
       showToast.fromError(err, 'Budget Update Failed');
     }
+  };
+
+  const handleDeleteCurrentBudget = () => {
+    if (!budget?._id) return;
+    showConfirmDialog({
+      title: `Delete ${monthLabel(month)} Budget?`,
+      message: 'Remove the monthly budget ceiling and category limits for this month?',
+      confirmLabel: 'Delete Budget',
+      destructive: true,
+      onConfirm: () => {
+        deleteBudgetMutation.mutate(budget._id, {
+          onSuccess: () => showToast.success('Deleted', `Cleared budget for ${monthLabel(month)}.`),
+          onError: (err) => showToast.fromError(err, 'Delete Failed'),
+        });
+      },
+    });
   };
 
   const handleCreateBill = async (e: React.FormEvent) => {
@@ -637,6 +675,26 @@ export function FinanceClient() {
           </div>
 
           <div className="lg:col-span-5 space-y-5">
+            {streak ? (
+              <Card variant="outlined" padding="md" className="flex items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <Typography variant="caption" weight="bold" color="textTertiary">
+                    UNDER-BUDGET STREAK
+                  </Typography>
+                  <Typography variant="h3" weight="bold" color="textPrimary">
+                    {streak.currentStreak} day{streak.currentStreak === 1 ? '' : 's'}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    Longest streak: {streak.longestStreak} days
+                  </Typography>
+                </div>
+                <Badge
+                  variant={streak.isActive ? 'success' : 'neutral'}
+                  label={streak.isActive ? 'Active' : 'Paused'}
+                />
+              </Card>
+            ) : null}
+
             <Card variant="outlined" padding="lg" className="space-y-4">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Category Breakdown
@@ -675,61 +733,65 @@ export function FinanceClient() {
       ) : null}
 
       {activeTab === 'Analytics' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          <GlassCard padding="lg" className="space-y-4">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Category Share
-            </Typography>
-            {(dashboard?.categoryBreakdown ?? []).length === 0 ? (
-              <EmptyState
-                icon="pie-chart"
-                title="No analytics yet"
-                description="Add expenses for this period to view category breakdowns."
-              />
-            ) : (
-              <SimpleDonut
-                data={(dashboard?.categoryBreakdown ?? []).slice(0, 6).map((c, idx) => ({
-                  label: c.category,
-                  value: c.spent,
-                  percentage: c.percentOfTotal || 0,
-                  color: CHART_PALETTE[idx % CHART_PALETTE.length],
-                }))}
-                totalValue={formatCurrency(spent, regionCurrency)}
-                totalLabel="Total Spend"
-              />
-            )}
-          </GlassCard>
-
-          <GlassCard padding="lg" className="space-y-4">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Income vs Expense Summary
-            </Typography>
-            <SimpleBarChart
-              data={[
-                {
-                  label: 'Income',
-                  value: income,
-                  color: 'var(--token-semantic-colors-feedback-success)',
-                },
-                {
-                  label: 'Expense',
-                  value: spent,
-                  color: 'var(--token-semantic-colors-interaction-primary-default)',
-                },
-                {
-                  label: 'Budget',
-                  value: budgetCap,
-                  color: 'var(--token-semantic-colors-feedback-warning)',
-                },
-              ]}
-              height={180}
-            />
-            {analytics ? (
-              <Typography variant="caption" color="textSecondary">
-                Includes {includeTripExpenses ? 'personal + trip' : 'personal only'} entries.
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <GlassCard padding="lg" className="space-y-4">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Category Share
               </Typography>
-            ) : null}
-          </GlassCard>
+              {(dashboard?.categoryBreakdown ?? []).length === 0 ? (
+                <EmptyState
+                  icon="pie-chart"
+                  title="No analytics yet"
+                  description="Add expenses for this period to view category breakdowns."
+                />
+              ) : (
+                <SimpleDonut
+                  data={(dashboard?.categoryBreakdown ?? []).slice(0, 6).map((c, idx) => ({
+                    label: c.category,
+                    value: c.spent,
+                    percentage: c.percentOfTotal || 0,
+                    color: CHART_PALETTE[idx % CHART_PALETTE.length],
+                  }))}
+                  totalValue={formatCurrency(spent, regionCurrency)}
+                  totalLabel="Total Spend"
+                />
+              )}
+            </GlassCard>
+
+            <GlassCard padding="lg" className="space-y-4">
+              <Typography variant="subtitle" weight="bold" color="textPrimary">
+                Income vs Expense Summary
+              </Typography>
+              <SimpleBarChart
+                data={[
+                  {
+                    label: 'Income',
+                    value: income,
+                    color: 'var(--token-semantic-colors-feedback-success)',
+                  },
+                  {
+                    label: 'Expense',
+                    value: spent,
+                    color: 'var(--token-semantic-colors-interaction-primary-default)',
+                  },
+                  {
+                    label: 'Budget',
+                    value: budgetCap,
+                    color: 'var(--token-semantic-colors-feedback-warning)',
+                  },
+                ]}
+                height={180}
+              />
+              {analytics ? (
+                <Typography variant="caption" color="textSecondary">
+                  Includes {includeTripExpenses ? 'personal + trip' : 'personal only'} entries.
+                </Typography>
+              ) : null}
+            </GlassCard>
+          </div>
+
+          <FinanceReportsPanel month={month} currency={regionCurrency} />
         </div>
       ) : null}
 
@@ -744,7 +806,17 @@ export function FinanceClient() {
                 Monitor total cap &amp; category limits.
               </Typography>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {budget?._id ? (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={deleteBudgetMutation.isPending}
+                  onClick={handleDeleteCurrentBudget}
+                >
+                  Delete
+                </Button>
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
@@ -860,29 +932,38 @@ export function FinanceClient() {
                     <Typography variant="h3" weight="bold" color="textPrimary">
                       {formatCurrency(bill.amount, bill.currency || regionCurrency)}
                     </Typography>
-                    {!(bill.paidThisMonth || bill.isPaid) ? (
-                      <div className="flex items-center gap-2">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => void skipBillMutation.mutateAsync(bill._id)}
-                        >
-                          Skip
-                        </Button>
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() =>
-                            void payBillMutation.mutateAsync({
-                              id: bill._id,
-                              data: { paidAmount: bill.amount },
-                            })
-                          }
-                        >
-                          Mark Paid
-                        </Button>
-                      </div>
-                    ) : null}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setEditingBillId(bill._id)}
+                      >
+                        Edit
+                      </Button>
+                      {!(bill.paidThisMonth || bill.isPaid) ? (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => void skipBillMutation.mutateAsync(bill._id)}
+                          >
+                            Skip
+                          </Button>
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() =>
+                              void payBillMutation.mutateAsync({
+                                id: bill._id,
+                                data: { paidAmount: bill.amount },
+                              })
+                            }
+                          >
+                            Mark Paid
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
                   </div>
                 </Card>
               ))}
@@ -937,22 +1018,31 @@ export function FinanceClient() {
                         {formatCurrency(goal.savedAmount, goal.currency || regionCurrency)} of{' '}
                         {formatCurrency(goal.targetAmount, goal.currency || regionCurrency)}
                       </Typography>
-                      {!goal.isCompleted ? (
+                      <div className="flex items-center gap-2">
                         <Button
-                          variant="outline"
+                          variant="ghost"
                           size="sm"
-                          onClick={() => {
-                            setContributeAmount('1000');
-                            setContributeTarget({
-                              id: goal._id,
-                              title: goal.title,
-                              currency: goal.currency || regionCurrency,
-                            });
-                          }}
+                          onClick={() => setEditingGoalId(goal._id)}
                         >
-                          Contribute
+                          Edit
                         </Button>
-                      ) : null}
+                        {!goal.isCompleted ? (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setContributeAmount('1000');
+                              setContributeTarget({
+                                id: goal._id,
+                                title: goal.title,
+                                currency: goal.currency || regionCurrency,
+                              });
+                            }}
+                          >
+                            Contribute
+                          </Button>
+                        ) : null}
+                      </div>
                     </div>
                   </Card>
                 );
@@ -963,104 +1053,11 @@ export function FinanceClient() {
       ) : null}
 
       {activeTab === 'Debts' ? (
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <Typography variant="subtitle" weight="bold" color="textPrimary">
-                Personal Lending &amp; Group Debts
-              </Typography>
-              {debtSummary ? (
-                <Badge
-                  variant="neutral"
-                  label={`Owed to you: ${formatCurrency(debtSummary.totalOwed ?? 0, regionCurrency)}`}
-                />
-              ) : null}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => router.push('/settlements')}
-              >
-                Open Trip Settlements
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setLendingModalOpen(true)}
-                leftIcon={<AppIcon name="plus" size={16} />}
-              >
-                Add IOU
-              </Button>
-            </div>
-          </div>
-
-          {lendingRecords.length === 0 ? (
-            <EmptyState
-              icon="users"
-              title="No lending or borrowing IOUs"
-              description="Keep track of informal loans with friends alongside your trip settlements."
-              actionLabel="Record IOU"
-              onAction={() => setLendingModalOpen(true)}
-            />
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {lendingRecords.map((rec) => {
-                const id = String(rec._id || '');
-                const type = rec.type === 'borrowed' ? 'borrowed' : 'lent';
-                const remaining = Number(rec.remainingAmount ?? rec.amount ?? 0);
-                const status = String(rec.status || 'pending');
-                return (
-                  <Card key={id} variant="outlined" padding="md" className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <Typography variant="subtitle" weight="bold" color="textPrimary">
-                          {String(rec.personName || 'Friend')}
-                        </Typography>
-                        <Typography variant="caption" color="textSecondary">
-                          {type === 'lent' ? 'You lent' : 'You borrowed'}
-                        </Typography>
-                      </div>
-                      <Badge
-                        variant={
-                          status === 'settled'
-                            ? 'success'
-                            : type === 'lent'
-                              ? 'info'
-                              : 'warning'
-                        }
-                        label={status}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Typography
-                        variant="h3"
-                        weight="bold"
-                        color={type === 'lent' ? 'success' : 'danger'}
-                      >
-                        {formatCurrency(remaining, regionCurrency)}
-                      </Typography>
-                      {status !== 'settled' && remaining > 0 ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            void recordRepaymentMutation.mutateAsync({
-                              id,
-                              data: { amount: remaining },
-                            })
-                          }
-                        >
-                          Mark Settled
-                        </Button>
-                      ) : null}
-                    </div>
-                  </Card>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <FinanceDebtsPanel
+          currency={regionCurrency}
+          lendingRecords={lendingRecords}
+          onOpenAddIou={() => setLendingModalOpen(true)}
+        />
       ) : null}
 
       {/* Budget Modal */}
@@ -1083,7 +1080,11 @@ export function FinanceClient() {
             <Button type="button" variant="outline" onClick={() => setBudgetModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={setBudgetMutation.isPending}>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={setBudgetMutation.isPending || updateBudgetMutation.isPending}
+            >
               Save Budget
             </Button>
           </div>
@@ -1235,6 +1236,8 @@ export function FinanceClient() {
           </div>
         </form>
       </Modal>
+      <BillEditModal billId={editingBillId} onClose={() => setEditingBillId(null)} />
+      <GoalEditModal goalId={editingGoalId} onClose={() => setEditingGoalId(null)} />
     </div>
   );
 }

@@ -53,6 +53,12 @@ export const invitationsApi = {
     return apiClient.get('/invitations/sent');
   },
 
+  getById: async (
+    invitationId: string,
+  ): Promise<ApiResponse<{ invitation: TripInvitationItem }>> => {
+    return apiClient.get(`/invitations/${invitationId}`);
+  },
+
   cancel: async (invitationId: string): Promise<ApiResponse<void>> => {
     return apiClient.delete(`/invitations/${invitationId}`);
   },

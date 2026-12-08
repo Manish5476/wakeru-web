@@ -42,10 +42,60 @@ export function useUpdateBankingDetails() {
 }
 
 export function useReactivateAccount() {
+  const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: async () => {
       const response = await usersApi.reactivateAccount();
       return response.data;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.users.profile });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.auth.profile });
+    },
+  });
+}
+
+export function useLinkedAccounts() {
+  return useQuery({
+    queryKey: ['users', 'linked-accounts'],
+    queryFn: async () => {
+      const response = await usersApi.getLinkedAccounts();
+      return response.data?.linkedAccounts ?? null;
+    },
+  });
+}
+
+export function useUserPreferences() {
+  return useQuery({
+    queryKey: ['users', 'preferences'],
+    queryFn: async () => {
+      const response = await usersApi.getPreferences();
+      return response.data?.preferences ?? null;
+    },
+  });
+}
+
+export function useDeactivateAccount() {
+  return useMutation({
+    mutationFn: async (reason?: string) => {
+      return usersApi.deactivateAccount(reason);
+    },
+  });
+}
+
+export function useDeleteUserAccount() {
+  return useMutation({
+    mutationFn: async () => {
+      return usersApi.deleteAccount();
+    },
+  });
+}
+
+export function useRegisterFcmToken() {
+  return useMutation({
+    mutationFn: async (token: string) => {
+      return usersApi.registerFCMToken(token);
     },
   });
 }
@@ -109,6 +159,7 @@ export function useUpdateUserPreferences() {
         queryClient.setQueryData(queryKeys.users.profile, user);
         queryClient.setQueryData(queryKeys.auth.profile, user);
       }
+      void queryClient.invalidateQueries({ queryKey: ['users', 'preferences'] });
     },
   });
 }

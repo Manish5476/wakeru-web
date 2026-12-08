@@ -1,6 +1,6 @@
 'use client';
 import { useState } from "react";
-import { SectionHead, Reveal, inr, Avatar } from "../lib/ui";
+import { SectionHead, Reveal, inr, Avatar, CardPattern, type CardPatternKind } from "../lib/ui";
 import {
   IconCheck, IconArrow, IconPin, IconShield, IconLock, IconTicket,
 } from "../lib/icons";
@@ -68,9 +68,10 @@ export function VendorCommerce() {
 
             <Reveal delay={200}>
               <div className="mt-8 grid grid-cols-2 gap-3">
-                {CATEGORIES.map((c) => (
-                  <div key={c.name} className="rounded-xl bg-paper border border-slate-200 px-4 py-3.5 shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/40">
-                    <div className="flex items-center gap-2.5">
+                {CATEGORIES.map((c, idx) => (
+                  <div key={c.name} className="relative overflow-hidden rounded-xl bg-paper border border-slate-200 px-4 py-3.5 shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:border-coral/40">
+                    <CardPattern kind={(["waves", "sun", "dunes", "rings", "waves"] as CardPatternKind[])[idx % 5]} className="opacity-65" />
+                    <div className="relative z-10 flex items-center gap-2.5">
                       <span className="text-[1.2rem]">{c.emoji}</span>
                       <div>
                         <p className="font-display font-bold text-[0.92rem] leading-tight text-ink">{c.name}</p>
@@ -94,7 +95,9 @@ export function VendorCommerce() {
           {/* right — live dashboard */}
           <div className="space-y-5">
             <Reveal>
-              <div className="rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card border border-slate-200">
+              <div className="relative overflow-hidden rounded-[1.5rem] bg-paper text-ink p-6 sm:p-7 shadow-card border border-slate-200">
+                <CardPattern kind="dunes" className="opacity-60" />
+                <div className="relative z-10">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <span className="grid place-items-center h-10 w-10 rounded-xl bg-coral/12 text-coral"><IconTicket size={18} /></span>
@@ -231,6 +234,7 @@ export function VendorCommerce() {
                   </div>
                 )}
               </div>
+              </div>
             </Reveal>
 
             {/* GPS capture card */}
@@ -296,8 +300,9 @@ export function SmartKey() {
           <Reveal delay={150}>
             <div className="relative mx-auto max-w-sm">
               <div className="anim-float" style={{ ["--rot" as string]: "-1.5deg" }}>
-                <div className={`rounded-[1.6rem] p-6 sm:p-7 shadow-card transition-all duration-700 ${unlocked ? "bg-gradient-to-br from-sea/20 to-paper border-2 border-sea/50" : "bg-gradient-to-br from-cream to-paper border border-ink/10"}`}>
-                  <div className="flex items-center justify-between">
+                <div className="relative overflow-hidden rounded-[1.6rem] p-6 sm:p-7 shadow-card transition-all duration-700 bg-paper border border-slate-200">
+                  <CardPattern kind="sun" />
+                  <div className="relative z-10 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <IconLock size={18} className={unlocked ? "text-ink" : "text-coral"} />
                       <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Digital Pass</span>
@@ -392,8 +397,9 @@ export function AdminConsole() {
         <div className="mt-12 grid lg:grid-cols-3 gap-5">
           {/* Verification workflow */}
           <Reveal>
-            <div className="rounded-[1.4rem] bg-paper text-ink p-6 shadow-lift border border-slate-200 h-full">
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Host onboarding lifecycle</p>
+            <div className="relative overflow-hidden rounded-[1.4rem] bg-paper text-ink p-6 shadow-lift border border-slate-200 h-full">
+              <CardPattern kind="waves" className="opacity-65" />
+              <p className="relative z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Host onboarding lifecycle</p>
               <div className="mt-4 space-y-4">
                 {[
                   { k: "Draft Setup", v: "Step 1", note: "Host configures location, rooms & rates" },
@@ -415,8 +421,9 @@ export function AdminConsole() {
 
           {/* Governance controls */}
           <Reveal delay={120}>
-            <div className="rounded-[1.4rem] bg-paper border border-slate-200 p-6 shadow-lift h-full">
-              <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/55">Operations modules</p>
+            <div className="relative overflow-hidden rounded-[1.4rem] bg-paper border border-slate-200 p-6 shadow-lift h-full">
+              <CardPattern kind="rings" className="opacity-65" />
+              <p className="relative z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/55">Operations modules</p>
               <ul className="mt-4 space-y-2.5">
                 {GOVERNANCE_CONTROLS.map((h) => (
                   <li key={h.area} className="flex items-center gap-2.5 rounded-lg bg-cream px-3 py-2.5 border border-slate-200 transition-colors hover:border-coral/40">
@@ -434,8 +441,9 @@ export function AdminConsole() {
 
           {/* Audit log schema */}
           <Reveal delay={240}>
-            <div className="rounded-[1.4rem] bg-paper text-ink p-6 shadow-lift border border-slate-200 h-full">
-              <div className="flex items-center justify-between">
+            <div className="relative overflow-hidden rounded-[1.4rem] bg-paper text-ink p-6 shadow-lift border border-slate-200 h-full">
+              <CardPattern kind="dunes" className="opacity-65" />
+              <div className="relative z-10 flex items-center justify-between">
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/55">Immutable audit events</p>
                 <IconShield size={14} className="text-coral" />
               </div>
@@ -559,8 +567,9 @@ export function DirectBooking() {
           <div className="space-y-4">
             {BOOKABLE.map((v, i) => (
               <Reveal key={v.name} delay={i * 100}>
-                <article className="group rounded-[1.3rem] bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-card">
-                  <div className="flex items-start gap-4">
+                <article className="relative overflow-hidden group rounded-[1.3rem] bg-paper border border-slate-200 p-5 shadow-lift transition-all duration-300 hover:-translate-y-1 hover:border-coral/40 hover:shadow-card">
+                  <CardPattern kind={(["waves", "sun", "dunes", "rings"] as CardPatternKind[])[i % 4]} className="opacity-65" />
+                  <div className="relative z-10 flex items-start gap-4">
                     <span className="grid place-items-center h-14 w-14 rounded-xl bg-cream border border-slate-200 text-[1.8rem] shrink-0">{v.emoji}</span>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-start justify-between gap-2">

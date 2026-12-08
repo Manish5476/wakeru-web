@@ -1,6 +1,6 @@
 'use client';
 import { useMemo, useState } from "react";
-import { SectionHead, Reveal, Avatar, inr } from "../lib/ui";
+import { SectionHead, Reveal, Avatar, CardPattern, inr } from "../lib/ui";
 import { IconCalendar, IconArrow, IconCheck, IconCross, IconPlane } from "../lib/icons";
 
 /* ================= TRIP PLANNER ================= */
@@ -113,17 +113,18 @@ export function Planner() {
               </div>
             </Reveal>
             <Reveal delay={240}>
-              <div className="mt-5 rounded-2xl bg-paper border border-ink/10 p-4.5 shadow-lift">
-                <div className="flex items-center justify-between">
+              <div className="relative overflow-hidden mt-5 rounded-2xl bg-paper border border-ink/10 p-4.5 shadow-lift">
+                <CardPattern kind="dunes" />
+                <div className="relative z-10 flex items-center justify-between">
                   <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/45">Sample Route</p>
                   <span className="rounded-full bg-cream border border-slate-200 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-ink/60">Preview</span>
                 </div>
-                <p className="mt-1 font-display font-bold text-[1.02rem] leading-snug">{t.route}</p>
-                <div className="mt-3.5 flex items-center justify-between font-mono text-[11px] text-ink/55">
+                <p className="relative z-10 mt-1 font-display font-bold text-[1.02rem] leading-snug">{t.route}</p>
+                <div className="relative z-10 mt-3.5 flex items-center justify-between font-mono text-[11px] text-ink/55">
                   <span className="flex items-center gap-1.5"><IconCalendar size={13} className="text-coral" /> Budget {t.budget}</span>
                   <span className="text-ink font-semibold">{t.progress}% planned</span>
                 </div>
-                <div className="mt-2 h-2 rounded-full bg-cream2 overflow-hidden">
+                <div className="relative z-10 mt-2 h-2 rounded-full bg-cream2 overflow-hidden">
                   <div className="h-full rounded-full bg-gradient-to-r from-sea to-sky2 transition-[width] duration-1000 ease-out" style={{ width: `${t.progress}%` }} />
                 </div>
               </div>
@@ -361,9 +362,9 @@ export function Splitter() {
 
           {/* result panel */}
           <Reveal delay={120}>
-            <div className="h-full flex flex-col justify-between rounded-[1.4rem] border border-coral/25 bg-gradient-to-b from-cream to-paper p-5 sm:p-6 relative overflow-hidden">
-              <div className="absolute -top-16 -right-16 h-48 w-48 rounded-full bg-coral/12 blur-3xl" aria-hidden />
-              <div>
+            <div className="h-full flex flex-col justify-between rounded-[1.4rem] border border-coral/25 bg-paper p-5 sm:p-6 relative overflow-hidden">
+              <CardPattern kind="sun" />
+              <div className="relative z-10">
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Everyone&apos;s share · updates live</p>
                 <h3 className="mt-1.5 font-display font-bold text-[1.4rem] text-ink">
                   {inr(amount)} <span className="text-ink/65 text-[0.95rem] font-body font-medium">paid by {payer}</span>
@@ -402,7 +403,7 @@ export function Splitter() {
                 </ul>
               </div>
 
-              <div>
+              <div className="relative z-10">
                 <div className="mt-6 flex items-center justify-between rounded-xl bg-cream border border-ink/10 px-4 py-2.5">
                   <span className="font-mono text-[10.5px] uppercase tracking-widest text-ink/65">Total split</span>
                   <span className={`font-mono text-[0.88rem] font-semibold tabular-nums flex items-center gap-2 ${total === amount ? "text-ink" : "text-coral"}`}>
@@ -467,10 +468,11 @@ export function Timeline() {
               </div>
             </Reveal>
             <Reveal delay={240}>
-              <div className="mt-6 rounded-2xl bg-paper text-ink p-4.5 shadow-card rotate-[-1.2deg] transition-transform duration-500 hover:rotate-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Live total · {cat === "All" ? "all categories" : cat}</p>
-                <p className="mt-1 font-display font-bold text-[1.75rem] text-ink tabular-nums">{inr(list.reduce((s, t) => s + t.amt, 0))}</p>
-                <p className="font-mono text-[10.5px] text-ink/65">{list.length} expense{list.length === 1 ? "" : "s"} on the timeline</p>
+              <div className="relative overflow-hidden mt-6 rounded-2xl bg-paper text-ink p-4.5 shadow-card rotate-[-1.2deg] transition-transform duration-500 hover:rotate-0 border border-slate-200">
+                <CardPattern kind="waves" />
+                <p className="relative z-10 font-mono text-[10px] uppercase tracking-[0.2em] text-ink/65">Live total · {cat === "All" ? "all categories" : cat}</p>
+                <p className="relative z-10 mt-1 font-display font-bold text-[1.75rem] text-ink tabular-nums">{inr(list.reduce((s, t) => s + t.amt, 0))}</p>
+                <p className="relative z-10 font-mono text-[10.5px] text-ink/65">{list.length} expense{list.length === 1 ? "" : "s"} on the timeline</p>
               </div>
             </Reveal>
           </div>
@@ -521,7 +523,7 @@ export function Timeline() {
 }
 // 'use client';
 // import { useMemo, useState } from "react";
-// import { SectionHead, Reveal, Avatar, inr } from "../lib/ui";
+// import { SectionHead, Reveal, Avatar, CardPattern, inr } from "../lib/ui";
 // import { IconCalendar, IconArrow, IconCheck, IconCross, IconPlane } from "../lib/icons";
 
 // /* ================= TRIP PLANNER ================= */
