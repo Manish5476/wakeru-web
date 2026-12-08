@@ -32,7 +32,8 @@ const CATEGORIES = [
   'Other',
 ];
 
-const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Net Banking', 'Wallet', 'Other'];
+const PAYMENT_METHODS = ['Cash', 'Card', 'UPI', 'Net Banking', 'Wallet', 'Other'] as const;
+type PaymentMethodValue = (typeof PAYMENT_METHODS)[number];
 
 interface EditableTransaction {
   _id: string;
@@ -54,8 +55,10 @@ function TransactionEditInner({ transaction }: { transaction: EditableTransactio
   const [amount, setAmount] = useState<string>(String(transaction.amount ?? ''));
   const [title, setTitle] = useState<string>(transaction.title ?? '');
   const [category, setCategory] = useState<string>(transaction.category ?? 'Food');
-  const [paymentMethod, setPaymentMethod] = useState<string>(
-    transaction.paymentMethod ?? 'UPI',
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodValue>(
+    (PAYMENT_METHODS.includes(transaction.paymentMethod as PaymentMethodValue)
+      ? transaction.paymentMethod
+      : 'UPI') as PaymentMethodValue,
   );
   const [notes, setNotes] = useState<string>(transaction.notes ?? '');
   const [tags, setTags] = useState<string[]>(transaction.tags ?? []);
