@@ -133,7 +133,7 @@ export default function Hero() {
     <section id="top" className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden bg-cream text-ink noise">
       {/* Destination photography stays soft behind the light editorial layout. */}
       <div ref={bgRef} className="pointer-events-none absolute -inset-y-10 inset-x-0 overflow-hidden will-change-transform">
-        <Image src="/heroImg.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover" />
+        <Image src="/image.png" alt="" aria-hidden fill priority sizes="100vw" className="object-cover" />
         <div className="absolute inset-0 bg-gradient-to-r from-cream/96 via-cream/85 to-cream/60 lg:from-cream/94 lg:via-cream/55 lg:to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-b from-cream/25 via-transparent to-cream/25" />
       </div>
