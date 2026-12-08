@@ -143,6 +143,31 @@ html {
   display: none;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .expense-scroll-focus [data-expense-scroll-card] {
+      animation: expense-scroll-focus linear both;
+      animation-timeline: view(block);
+      animation-range: entry 0% exit 100%;
+    }
+
+    @keyframes expense-scroll-focus {
+      0%,
+      100% {
+        opacity: 0.78;
+        transform: scale(0.97);
+        filter: blur(0.5px);
+      }
+
+      50% {
+        opacity: 1;
+        transform: scale(1);
+        filter: blur(0);
+      }
+    }
+  }
+}
+
 body {
   font-family: var(--token-semantic-typography-body-family);
   color: var(--token-semantic-colors-text-primary);

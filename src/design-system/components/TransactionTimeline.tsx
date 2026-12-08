@@ -29,6 +29,7 @@ interface TransactionTimelineProps<T> {
   newestFirst?: boolean;
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
+  scrollFocusEffect?: boolean;
   onItemClick: (item: T) => void;
   onLoadMore?: () => void;
 }
@@ -114,6 +115,7 @@ export function TransactionTimeline<T>({
   newestFirst = false,
   hasNextPage = false,
   isFetchingNextPage = false,
+  scrollFocusEffect = false,
   onItemClick,
   onLoadMore,
 }: TransactionTimelineProps<T>) {
@@ -175,7 +177,7 @@ export function TransactionTimeline<T>({
 
   return (
     <div
-      className="relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-60"
+      className={`relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-60${scrollFocusEffect ? ' expense-scroll-focus' : ''}`}
       style={{
         ['--tw-border-opacity' as string]: 1,
       }}
@@ -233,6 +235,7 @@ export function TransactionTimeline<T>({
                   <button
                     type="button"
                     onClick={() => onItemClick(item.source)}
+                    data-expense-scroll-card={scrollFocusEffect ? '' : undefined}
                     className="flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-[18px] border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-3"
                     style={{
                       borderColor: 'var(--token-semantic-colors-border-subtle)',

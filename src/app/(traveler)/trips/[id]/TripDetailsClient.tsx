@@ -254,68 +254,164 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
     <div className="space-y-6">
       {/* Hero Banner */}
       <GlassCard padding="none" className="overflow-hidden">
-        <div className="relative h-48 sm:h-56 w-full">
+        <div className="relative h-[330px] w-full sm:h-[380px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={getTripCoverImage(trip)}
             alt={trip.title}
-            className="h-full w-full object-cover"
+            className="absolute inset-0 h-full w-full object-cover"
           />
           <div
-            className="absolute inset-0 flex flex-col justify-between p-4 sm:p-6"
+            className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to top, var(--token-semantic-colors-surface-scrim), transparent)',
+                'linear-gradient(180deg, rgba(8,16,22,0.38) 0%, transparent 38%, rgba(8,16,22,0.56) 100%)',
+            }}
+          />
+          <div className="absolute inset-x-4 top-4 flex items-center justify-between sm:inset-x-6 sm:top-6">
+            <Button
+              variant="glass"
+              size="sm"
+              onClick={() => router.push('/trips')}
+              leftIcon={<AppIcon name="arrow-left" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Trips
+            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="glass"
+                size="sm"
+                onClick={() => router.push(`/trips/${tripId}/settings`)}
+                leftIcon={<AppIcon name="settings" size={16} />}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+              >
+                Settings
+              </Button>
+              <Button
+                variant="glass"
+                size="sm"
+                onClick={handleArchiveToggle}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+              >
+                {trip.isArchived ? 'Restore' : 'Archive'}
+              </Button>
+            </div>
+          </div>
+
+          <section
+            aria-label={`${trip.title} trip summary`}
+            className="absolute inset-x-3 bottom-3 rounded-[24px] border p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-5"
+            style={{
+              borderColor: 'rgba(255,255,255,0.6)',
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 91%, transparent)',
+              boxShadow: '0 12px 40px rgba(0,0,0,0.2)',
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => router.push('/trips')}
-                leftIcon={<AppIcon name="arrow-left" size={16} />}
-              >
-                Trips
-              </Button>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => router.push(`/trips/${tripId}/settings`)}
-                  leftIcon={<AppIcon name="settings" size={16} />}
-                >
-                  Settings
-                </Button>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleArchiveToggle}
-                >
-                  {trip.isArchived ? 'Restore' : 'Archive'}
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
+            <div
+              aria-hidden="true"
+              className="mx-auto mb-3 h-1 w-9 rounded-full"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-border-strong)',
+              }}
+            />
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <div className="mb-1.5 flex flex-wrap items-center gap-1.5">
                   <Badge
                     variant={trip.status === 'active' ? 'success' : 'neutral'}
                     label={trip.status || 'planning'}
                   />
                   <Badge variant="neutral" label={baseCurrency} />
                 </div>
-                <Typography variant="h1" weight="bold" color="textInverse">
+                <Typography variant="h2" weight="bold" color="textPrimary">
                   {trip.title}
                 </Typography>
-                <Typography variant="caption" color="textInverse">
-                  {formatDateRange(trip.startDate, trip.endDate)}
-                </Typography>
+                <div className="mt-1 flex items-center gap-1.5">
+                  <AppIcon
+                    name="calendar"
+                    size={14}
+                    color="var(--token-semantic-colors-text-tertiary)"
+                  />
+                  <Typography variant="caption" color="textSecondary">
+                    {formatDateRange(trip.startDate, trip.endDate)}
+                  </Typography>
+                </div>
               </div>
-
-              {avatars.length > 0 ? <AvatarGroup urls={avatars} max={5} size="sm" /> : null}
+              {avatars.length > 0 ? (
+                <div
+                  className="shrink-0 rounded-full border p-1"
+                  style={{
+                    borderColor: 'var(--token-semantic-colors-border-subtle)',
+                    backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                  }}
+                >
+                  <AvatarGroup urls={avatars} max={4} size="sm" />
+                </div>
+              ) : (
+                <div
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full border"
+                  style={{
+                    borderColor: 'var(--token-semantic-colors-border-subtle)',
+                    backgroundColor: 'var(--token-semantic-colors-surface-background)',
+                    color: 'var(--token-semantic-colors-interaction-primary-default)',
+                  }}
+                  aria-label={`${members.length} trip members`}
+                >
+                  <AppIcon name="users" size={18} />
+                </div>
+              )}
             </div>
-          </div>
+            <div
+              className="mt-4 grid grid-cols-2 gap-2 border-t pt-3"
+              style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+                  style={{
+                    backgroundColor:
+                      'var(--token-semantic-colors-interaction-primary-soft)',
+                    color:
+                      'var(--token-semantic-colors-interaction-primary-default)',
+                  }}
+                >
+                  <AppIcon name="map-pin" size={16} />
+                </span>
+                <div className="min-w-0">
+                  <Typography variant="overline" color="textTertiary">
+                    Destinations
+                  </Typography>
+                  <Typography variant="caption" weight="bold" color="textPrimary" truncate>
+                    {stops.length
+                      ? stops.map((stop) => stop.city || stop.name).join(' · ')
+                      : trip.destination || 'Plan your route'}
+                  </Typography>
+                </div>
+              </div>
+              <div className="flex min-w-0 items-center justify-end gap-2">
+                <span
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+                  style={{
+                    backgroundColor:
+                      'var(--token-semantic-colors-surface-sunken)',
+                    color: 'var(--token-semantic-colors-text-secondary)',
+                  }}
+                >
+                  <AppIcon name="users" size={16} />
+                </span>
+                <div className="min-w-0">
+                  <Typography variant="overline" color="textTertiary">
+                    Travelers
+                  </Typography>
+                  <Typography variant="caption" weight="bold" color="textPrimary">
+                    {members.length}
+                  </Typography>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </GlassCard>
 
