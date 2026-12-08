@@ -45,6 +45,7 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { href: '/admin/plans', label: 'Plans & entitlements', shortLabel: 'Plans', icon: 'credit-card' },
       { href: '/admin/audit-logs', label: 'Audit logs', shortLabel: 'Logs', icon: 'file-text' },
+      { href: '/admin/api-docs', label: 'API documentation', shortLabel: 'API Docs', icon: 'globe' },
     ],
   },
 ];
