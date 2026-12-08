@@ -64,14 +64,14 @@ type TripTabId =
   | 'Settle'
   | 'Explore';
 
-const TABS: Array<{ key: TripTabId; label: string; accentColor: string }> = [
-  { key: 'Overview', label: 'Overview', accentColor: '#047857' },
-  { key: 'Planner', label: 'Planner', accentColor: '#1d4ed8' },
-  { key: 'Expenses', label: 'Expenses', accentColor: '#c2410c' },
-  { key: 'Stops', label: 'Stops', accentColor: '#be123c' },
-  { key: 'Members', label: 'Members', accentColor: '#6d28d9' },
-  { key: 'Settle', label: 'Settle', accentColor: '#0f766e' },
-  { key: 'Explore', label: 'Explore', accentColor: '#0369a1' },
+const TABS: Array<{ key: TripTabId; label: string }> = [
+  { key: 'Overview', label: 'Overview' },
+  { key: 'Planner', label: 'Planner' },
+  { key: 'Expenses', label: 'Expenses' },
+  { key: 'Stops', label: 'Stops' },
+  { key: 'Members', label: 'Members' },
+  { key: 'Settle', label: 'Settle' },
+  { key: 'Explore', label: 'Explore' },
 ];
 
 const OPEN_SETTLEMENT_STATUSES = new Set(['pending', 'initiated', 'disputed']);
@@ -319,11 +319,17 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         </div>
       </GlassCard>
 
-      {/* Deep-Link Subviews Bar */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Trip actions */}
+      <div
+        role="group"
+        aria-label="Trip actions"
+        className="chip-scroll-strip min-w-0 flex-nowrap gap-2 py-0.5"
+      >
         <Button
           variant="primary"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/expenses/add`)}
           leftIcon={<AppIcon name="plus" size={16} />}
         >
@@ -332,6 +338,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/map`)}
           leftIcon={<AppIcon name="map" size={16} />}
         >
@@ -340,6 +348,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/settlements/${tripId}`)}
           leftIcon={<AppIcon name="check-circle" size={16} />}
         >
@@ -348,6 +358,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/analytics`)}
           leftIcon={<AppIcon name="bar-chart-2" size={16} />}
         >
@@ -356,6 +368,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/insights`)}
           leftIcon={<AppIcon name="sparkles" size={16} />}
         >
@@ -364,6 +378,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/leaderboard`)}
           leftIcon={<AppIcon name="award" size={16} />}
         >
@@ -372,6 +388,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/story`)}
         >
           Story
@@ -379,6 +397,8 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         <Button
           variant="outline"
           size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/summary`)}
         >
           Summary
@@ -391,7 +411,6 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         activeKey={activeTab}
         onChange={setActiveTab}
         size="sm"
-        appearance="colorful"
         ariaLabel="Trip workspace sections"
       />
 

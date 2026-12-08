@@ -26,6 +26,18 @@ export interface SplitShare {
   shares?: number;
 }
 
+export function getExpenseSplitPresentation(
+  split: Partial<
+    Pick<ISplit, 'displayName' | 'userName' | 'amountLocal' | 'amountBase' | 'amount'>
+  >,
+  index: number,
+): { name: string; amount: number } {
+  return {
+    name: split.displayName || split.userName || `Participant ${index + 1}`,
+    amount: split.amountLocal ?? split.amountBase ?? split.amount ?? 0,
+  };
+}
+
 export const CURRENCY_CONFIGS: Record<string, CurrencyConfig> = {
   INR: { code: 'INR', symbol: '₹', decimals: 2, minorUnitName: 'paise' },
   USD: { code: 'USD', symbol: '$', decimals: 2, minorUnitName: 'cents' },

@@ -8,6 +8,8 @@ import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
+import { AppSidebar } from '@/design-system/components/AppSidebar';
+import { GlobalBackground } from '@/design-system/components/GlobalBackground';
 import { GlobalHeader } from '@/design-system/components/GlobalHeader';
 import { Modal } from '@/design-system/components/Modal';
 import { showToast } from '@/stores/toast.store';
@@ -48,6 +50,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
   const mobileRegionSelectId = useId();
   const [switchingToTraveler, setSwitchingToTraveler] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
 
   const openTravelerMode = async () => {
@@ -76,25 +79,29 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
 
   return (
     <RoleGuard allowedRoles={['VENDOR', 'ADMIN']} portalName="Vendor Partner Portal">
-      <div
-        data-shell="business"
-        data-density="compact"
-        data-vendor-theme={isDark ? 'dark' : 'light'}
-        className="vendor-portal-theme flex min-h-dvh flex-col md:flex-row"
-        style={{ backgroundColor: 'var(--token-semantic-colors-surface-background)' }}
-      >
+      <GlobalBackground>
+        <div data-density="compact" className="flex min-h-dvh flex-col md:flex-row">
+        <AppSidebar
+          collapsed={sidebarCollapsed}
+          onToggleCollapsed={() => setSidebarCollapsed((collapsed) => !collapsed)}
+          mobileOnly
+          mobileOpen={mobileDrawerOpen}
+          onMobileClose={() => setMobileDrawerOpen(false)}
+        />
+
         <aside
-          className="hidden min-h-0 shrink-0 flex-col overflow-hidden rounded-2xl border md:sticky md:flex"
+          className="glass-panel hidden min-h-0 shrink-0 flex-col overflow-hidden border md:sticky md:flex"
           style={{
             width: sidebarCollapsed
               ? 'var(--token-semantic-sizes-sidebar-collapsed)'
               : 'var(--token-semantic-sizes-sidebar-expanded)',
             height: 'calc(100dvh - var(--token-primitive-spacing-6))',
+            borderRadius: 'var(--token-semantic-radii-card)',
             marginBlock: 'var(--token-primitive-spacing-3)',
             marginInlineStart: 'var(--token-primitive-spacing-3)',
             top: 'var(--token-primitive-spacing-3)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
             borderColor: 'var(--token-semantic-colors-border-subtle)',
+            boxShadow: 'var(--token-semantic-shadows-trip-card)',
             transitionProperty: 'width',
             transitionDuration: 'var(--token-semantic-motion-duration-normal)',
           }}
@@ -183,7 +190,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                   href={link.href}
                   aria-current={active ? 'page' : undefined}
                   title={sidebarCollapsed ? link.label : undefined}
-                  className={`flex items-center rounded-lg font-semibold transition-colors ${
+                  className={`flex items-center rounded-xl font-semibold transition-colors ${
                     sidebarCollapsed ? 'justify-center' : ''
                   }`}
                   style={{
@@ -194,10 +201,10 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     gap: 'var(--token-primitive-spacing-2)',
                     fontSize: 'var(--token-semantic-typography-caption-size)',
                     backgroundColor: active
-                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      ? 'var(--token-semantic-colors-interaction-primary-soft)'
                       : 'transparent',
                     color: active
-                      ? 'var(--token-semantic-colors-interaction-on-primary)'
+                      ? 'var(--token-semantic-colors-interaction-primary-default)'
                       : 'var(--token-semantic-colors-text-secondary)',
                   }}
                 >
@@ -340,19 +347,34 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
               boxShadow: 'var(--token-semantic-shadows-raised)',
             }}
           >
-            <Link
-              href="/vendor"
-              className="inline-flex min-w-0 items-center font-bold"
-              style={{
-                minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-                gap: 'var(--token-primitive-spacing-2)',
-                fontSize: 'var(--token-semantic-typography-label-size)',
-                color: 'var(--token-semantic-colors-interaction-primary-default)',
-              }}
-            >
-              <AppIcon name="briefcase" size={18} />
-              <span className="truncate">Partner Portal</span>
-            </Link>
+            <div className="flex min-w-0 items-center" style={{ gap: 'var(--token-primitive-spacing-1)' }}>
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Open navigation menu"
+                className="inline-flex items-center justify-center rounded-xl cursor-pointer"
+                style={{
+                  minWidth: 'var(--token-semantic-sizes-touch-target-min)',
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name="menu" size={20} />
+              </button>
+              <Link
+                href="/vendor"
+                className="inline-flex min-w-0 items-center font-bold"
+                style={{
+                  minHeight: 'var(--token-semantic-sizes-touch-target-min)',
+                  gap: 'var(--token-primitive-spacing-2)',
+                  fontSize: 'var(--token-semantic-typography-label-size)',
+                  color: 'var(--token-semantic-colors-interaction-primary-default)',
+                }}
+              >
+                <AppIcon name="briefcase" size={18} />
+                <span className="truncate">Partner Portal</span>
+              </Link>
+            </div>
             <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-1-5)' }}>
               <button
                 type="button"
@@ -534,7 +556,8 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
         </Modal>
-      </div>
+        </div>
+      </GlobalBackground>
     </RoleGuard>
   );
 }

@@ -18,6 +18,7 @@ import {
   useVendorWallet,
 } from '@/hooks/useLocal';
 import { formatCurrency, formatDateRange } from '@/lib/formatters';
+import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest, Business } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -375,25 +376,40 @@ export default function VendorDashboardPage() {
       className="mx-auto max-w-7xl flex flex-col"
       style={{ gap: 'var(--token-semantic-spacing-layout-section)' }}
     >
-      <PageHeader
-        eyebrow="Partner workspace"
-        title="Vendor hub"
-        subtitle={
-          org?.displayName
-            ? `${org.displayName} · Manage listings and incoming requests`
-            : 'Manage listings and incoming requests.'
-        }
-        actions={
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => router.push('/vendor/businesses/create')}
-            leftIcon={<AppIcon name="plus" size={15} />}
-          >
-            Add listing
-          </Button>
-        }
-      />
+      <section
+        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        style={{
+          borderRadius: 'var(--token-semantic-radii-card)',
+          backgroundColor:
+            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          boxShadow: 'var(--token-semantic-shadows-card)',
+        }}
+      >
+        <HeroHorizonBackdrop />
+        <div className="relative z-10">
+          <PageHeader
+            eyebrow="Partner workspace"
+            title="Vendor hub"
+            subtitle={
+              org?.displayName
+                ? `${org.displayName} · Manage listings and incoming requests`
+                : 'Manage listings and incoming requests.'
+            }
+            actions={
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => router.push('/vendor/businesses/create')}
+                leftIcon={<AppIcon name="plus" size={15} />}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+              >
+                Add listing
+              </Button>
+            }
+          />
+        </div>
+      </section>
 
       <KpiStrip items={kpiItems} ariaLabel="Vendor performance summary" />
 

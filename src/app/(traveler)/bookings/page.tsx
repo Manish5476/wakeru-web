@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCancelBookingRequest, useTravelerBookings } from '@/hooks/useLocal';
 import { formatCurrency, formatDateRange, formatDateTime } from '@/lib/formatters';
+import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest } from '@/types/local.types';
@@ -205,28 +206,45 @@ export default function BookingsPage() {
 
   return (
     <div className="w-full min-w-0 space-y-5">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="min-w-0">
-          <Typography variant="caption" weight="semibold" color="textSecondary">
-            YOUR TRAVEL
-          </Typography>
-          <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-            Bookings & reservations
-          </Typography>
-          <Typography variant="body" color="textSecondary" className="mt-1">
-            Keep your plans, host updates, and reservation details together.
-          </Typography>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => router.push('/discover')}
-          leftIcon={<AppIcon name="compass" size={16} />}
-          className="self-start sm:self-auto"
-        >
-          Explore venues
-        </Button>
-      </header>
+      <section
+        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        style={{
+          borderRadius: 'var(--token-semantic-radii-card)',
+          backgroundColor:
+            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+          boxShadow: 'var(--token-semantic-shadows-card)',
+        }}
+      >
+        <HeroHorizonBackdrop />
+        <header className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <Typography
+              variant="caption"
+              weight="semibold"
+              style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+            >
+              YOUR TRAVEL
+            </Typography>
+            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
+              Bookings & reservations
+            </Typography>
+            <Typography variant="body" color="textSecondary" className="mt-1">
+              Keep your plans, host updates, and reservation details together.
+            </Typography>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push('/discover')}
+            leftIcon={<AppIcon name="compass" size={16} />}
+            className="self-start sm:self-auto"
+            style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+          >
+            Explore venues
+          </Button>
+        </header>
+      </section>
 
       <section aria-label="Booking overview" className="grid gap-3 sm:grid-cols-3">
         {[
@@ -234,7 +252,7 @@ export default function BookingsPage() {
           { label: 'Awaiting host', count: awaitingCount, icon: 'clock' as const },
           { label: 'Confirmed', count: confirmedCount, icon: 'check-circle' as const },
         ].map((item) => (
-          <Card key={item.label} variant="outlined" padding="md">
+          <Card key={item.label} variant="medium" padding="md">
             <div className="flex items-center justify-between gap-3">
               <div>
                 <Typography variant="caption" color="textSecondary">
@@ -324,7 +342,7 @@ export default function BookingsPage() {
               return (
                 <Card
                   key={booking.id}
-                  variant="outlined"
+                  variant="medium"
                   padding="none"
                   className="min-w-0 overflow-hidden"
                 >
