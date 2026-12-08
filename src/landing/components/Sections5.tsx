@@ -16,7 +16,7 @@ export function Insights() {
 
   return (
     <section id="insights" className="relative bg-cream text-ink border-t border-ink/8 noise overflow-hidden">
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
           kicker="Travel insights"
@@ -112,7 +112,7 @@ export function Achievements() {
   return (
     <section id="achievements" className="relative bg-paper text-ink border-t border-ink/8 noise overflow-hidden">
       <div className="absolute inset-0 topo" aria-hidden />
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="Gamification"
           title={[<>Turn every trip</>, <>into an <span className="text-coral">achievement.</span></>]}
@@ -300,7 +300,7 @@ export function YearReview() {
       <div className="absolute top-10 left-1/4 h-64 w-64 rounded-full bg-coral/10 blur-3xl" aria-hidden />
       <div className="absolute bottom-10 right-1/5 h-72 w-72 rounded-full bg-sun/8 blur-3xl" aria-hidden />
 
-      <div className="relative z-10 mx-auto max-w-7xl px-5 sm:px-8 py-16 lg:py-22 text-center">
+      <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16 text-center">
         <Reveal>
           <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-coral flex items-center justify-center gap-3">
             <IconCompass size={15} /> Year in review
@@ -334,7 +334,7 @@ export function YearReview() {
 
         <Reveal delay={300}>
           <div className="mt-12 flex justify-center">
-            <BtnLink href="#get-started" variant="primary">
+            <BtnLink href="/dashboard" variant="primary">
               Create Your Travel Year
               <IconArrow size={16} className="transition-transform duration-300 group-hover:translate-x-1" />
             </BtnLink>

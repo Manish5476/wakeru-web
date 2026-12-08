@@ -77,7 +77,7 @@ export default function Nav() {
               Log in
             </a>
             <a
-              href="#get-started"
+              href="/dashboard"
               className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-5 py-2.5 text-[0.9rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_8px_24px_-8px_var(--landing-primary-shadow)]"
             >
               Create a Trip
@@ -135,7 +135,7 @@ export default function Nav() {
           </nav>
           <div className="mt-auto space-y-3">
             <a
-              href="#get-started"
+              href="/dashboard"
               onClick={() => setOpen(false)}
               className="flex items-center justify-center gap-2 rounded-full bg-coral px-5 py-4 font-bold text-ink"
             >
@@ -164,7 +164,7 @@ export default function Nav() {
         }`}
       >
         <a
-          href="#get-started"
+          href="/dashboard"
           className="flex items-center justify-between gap-3 rounded-full bg-paper/95 backdrop-blur-xl border border-ink/10 px-5 py-3 shadow-[0_18px_50px_-12px_rgb(16_27_43/0.2)]"
         >
           <span className="flex items-center gap-2.5">

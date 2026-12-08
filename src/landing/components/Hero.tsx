@@ -189,7 +189,7 @@ export default function Hero() {
             <Reveal delay={380}>
               <div className="mt-6 flex flex-wrap items-center gap-3.5">
                 <a
-                  href="#get-started"
+                  href="/dashboard"
                   className="group inline-flex items-center gap-2 rounded-full bg-coral hover:bg-coral2 px-6 py-3.5 text-[0.92rem] font-bold text-ink transition-all duration-300 hover:-translate-y-0.5 shadow-[0_14px_38px_-10px_var(--landing-primary-shadow)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-coral"
                 >
                   Create Your Trip
