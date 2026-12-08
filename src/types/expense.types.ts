@@ -101,6 +101,11 @@ export interface IExpense {
     latitude?: number;
     longitude?: number;
     name?: string;
+    address?: string;
+    placeName?: string;
+    city?: string;
+    country?: string;
+    source?: 'gps' | 'manual' | 'unavailable';
   };
   createdAt: string;
   updatedAt: string;

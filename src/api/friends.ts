@@ -105,11 +105,11 @@ export const friendsApi = {
     return apiClient.post(`/friends/${friendUserId}/block`);
   },
 
-  muteFriend: (friendUserId: string): Promise<ApiResponse<void>> => {
+  muteFriend: (friendUserId: string, mute = true): Promise<ApiResponse<void>> => {
     if (!friendUserId || friendUserId === 'undefined') {
       throw new Error('friendUserId is required');
     }
-    return apiClient.post(`/friends/${friendUserId}/mute`);
+    return apiClient.post(`/friends/${friendUserId}/mute`, { mute });
   },
 
   sendTripInvite: (

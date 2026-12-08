@@ -24,6 +24,9 @@ export interface VerifiedAdminResult {
   isSuperAdmin: boolean;
   user: Record<string, unknown> | null;
   unreachable?: boolean;
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  setCookieHeaders?: string[];
 }
 
 function extractAdminStatus(user: Record<string, unknown> | null): {
@@ -105,6 +108,9 @@ export async function verifyAdminFromTokens(params: {
       role,
       isSuperAdmin,
       user,
+      accessToken: meRes.accessToken,
+      refreshToken: meRes.refreshToken,
+      setCookieHeaders: meRes.setCookieHeaders,
     };
   } catch {
     return {
@@ -153,5 +159,9 @@ export async function proxyAdminToWakeru(
     );
   }
 
-  return proxyToWakeru(req, explicitPath);
+  return proxyToWakeru(req, explicitPath, {
+    accessToken: check.accessToken ?? tokens.accessToken,
+    refreshToken: check.refreshToken ?? tokens.refreshToken,
+    initialSetCookies: check.setCookieHeaders,
+  });
 }

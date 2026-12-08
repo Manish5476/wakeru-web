@@ -1,20 +1,57 @@
 import apiClient, { ApiResponse } from './client';
 
+export type ReceiptStatus =
+  | 'UPLOADED'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'FAILED'
+  | 'REVIEWED';
+
+export interface ReceiptExtractedItem {
+  name: string;
+  category?: string;
+  price: number;
+  quantity?: number;
+  confidence?: number;
+}
+
+export interface ReceiptImage {
+  originalUrl?: string;
+  thumbnailUrl?: string;
+  processedUrl?: string;
+  mimeType?: string;
+  size?: number;
+  width?: number;
+  height?: number;
+}
+
+export interface ReceiptOcrData {
+  processed?: boolean;
+  confidence?: number;
+  rawText?: string;
+  extractedItems?: ReceiptExtractedItem[];
+  merchantName?: string;
+  merchantAddress?: string;
+  date?: string;
+  totalAmount?: number;
+  taxAmount?: number;
+  currency?: string;
+  paymentMethod?: string;
+  error?: string;
+}
+
 export interface ReceiptItem {
-  _id: string;
+  _id?: string;
   id?: string;
+  receiptId: string;
   userId?: string;
   tripId?: string;
   expenseId?: string;
-  imageUrl?: string;
-  merchant?: string;
-  totalAmount?: number;
-  currency?: string;
-  date?: string;
-  items?: Array<{ name: string; quantity?: number; price?: number }>;
-  status?: 'pending' | 'processed' | 'failed' | 'converted';
-  extractedData?: Record<string, unknown>;
+  image?: ReceiptImage;
+  ocrData?: ReceiptOcrData;
+  status: ReceiptStatus;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 async function resolveUploadBlob(
@@ -62,14 +99,22 @@ export const receiptsApi = {
 
   getTripReceipts: async (
     tripId: string,
-  ): Promise<ApiResponse<{ receipts: ReceiptItem[] }>> => {
-    return apiClient.get(`/receipts/trip/${tripId}`);
+    params?: { page?: number; limit?: number },
+  ): Promise<ApiResponse<{ receipts: ReceiptItem[]; pagination?: Record<string, unknown> }>> => {
+    return apiClient.get(`/receipts/trip/${tripId}`, { params });
   },
 
   getReceipt: async (
     receiptId: string,
   ): Promise<ApiResponse<{ receipt: ReceiptItem }>> => {
     return apiClient.get(`/receipts/${receiptId}`);
+  },
+
+  updateReceipt: async (
+    receiptId: string,
+    data: { ocrData?: Partial<ReceiptOcrData>; status?: ReceiptStatus; message?: string },
+  ): Promise<ApiResponse<{ receipt: ReceiptItem }>> => {
+    return apiClient.put(`/receipts/${receiptId}`, data);
   },
 
   deleteReceipt: async (receiptId: string): Promise<ApiResponse<void>> => {
@@ -85,8 +130,30 @@ export const receiptsApi = {
   convertToExpense: async (
     receiptId: string,
     tripId: string,
-  ): Promise<ApiResponse<Record<string, unknown>>> => {
+  ): Promise<ApiResponse<{ expenseData: Record<string, unknown> }>> => {
     return apiClient.post(`/receipts/${receiptId}/convert`, { tripId });
+  },
+
+  validateReceiptExpense: async (payload: {
+    tripId: string;
+    amountMinor?: number;
+    currency?: string;
+    splits?: Array<{ amountMinor?: number; amountLocal?: number }>;
+    receiptHash?: string;
+  }): Promise<
+    ApiResponse<{
+      valid: boolean;
+      duplicateDetected: boolean;
+      existingExpense: {
+        id: string;
+        title: string;
+        amountLocal: number;
+        date: string;
+      } | null;
+      tripCurrency?: string;
+    }>
+  > => {
+    return apiClient.post('/receipts/validate', payload);
   },
 };
 

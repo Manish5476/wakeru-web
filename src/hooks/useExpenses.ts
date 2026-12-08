@@ -219,6 +219,8 @@ export function useUpdateExpense() {
     }: {
       expenseId: string;
       data: Partial<IExpense> & Record<string, unknown>;
+      tripId?: string;
+      stopId?: string;
     }) => {
       const response = await expensesApi.updateExpense(expenseId, data);
       return response.data?.expense;
@@ -226,8 +228,8 @@ export function useUpdateExpense() {
     onSuccess: (expense, variables) => {
       invalidateExpenseRelations(
         queryClient,
-        expense?.tripId || (variables.data.tripId as string | undefined),
-        expense?.stopId || (variables.data.stopId as string | undefined),
+        expense?.tripId || variables.tripId || (variables.data.tripId as string | undefined),
+        expense?.stopId || variables.stopId || (variables.data.stopId as string | undefined),
         expense?._id || variables.expenseId,
       );
       showToast.success(

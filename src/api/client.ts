@@ -181,7 +181,8 @@ function shouldAttemptAuthRefresh(endpoint: string): boolean {
   if (logoutInFlight) return false;
   const clean = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
   if (clean.startsWith('/auth/')) return false;
-  if (clean.startsWith('/vendor/') || clean.startsWith('/admin/')) return false;
+  // Direct vendor email/password sessions have no traveler refresh token; BFF handles switched-mode vendor refresh.
+  if (clean.startsWith('/vendor/')) return false;
   return true;
 }
 

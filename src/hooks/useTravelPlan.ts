@@ -7,19 +7,30 @@ function planKey(tripId: string) {
   return [...queryKeys.trips.detail(tripId), 'plan'] as const;
 }
 
+function unwrapTravelPlanPayload(raw: unknown): ITravelPlan | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as { plan?: ITravelPlan; data?: ITravelPlan };
+  if (obj.plan && typeof obj.plan === 'object') return obj.plan;
+  if (obj.data && typeof obj.data === 'object') return obj.data;
+  return raw as ITravelPlan;
+}
+
+function unwrapDirectPayload<T>(raw: unknown): T | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'object' && !Array.isArray(raw) && 'data' in (raw as Record<string, unknown>)) {
+    const inner = (raw as { data?: T }).data;
+    if (inner !== undefined) return inner;
+  }
+  return raw as T;
+}
+
 export function useTravelPlan(tripId: string) {
   return useQuery({
     queryKey: planKey(tripId),
     queryFn: async (): Promise<ITravelPlan> => {
       const response = await tripsApi.getTravelPlan(tripId);
-      const raw = response.data as
-        | { plan?: ITravelPlan }
-        | ITravelPlan
-        | undefined;
-      if (raw && typeof raw === 'object' && 'plan' in raw && raw.plan) {
-        return raw.plan;
-      }
-      return raw as ITravelPlan;
+      const unwrapped = unwrapTravelPlanPayload(response.data);
+      return unwrapped ?? (response.data as ITravelPlan);
     },
     enabled: Boolean(tripId),
     staleTime: Infinity,
@@ -32,11 +43,25 @@ export function useUpdateTravelPlan(tripId: string) {
     mutationFn: (data: Partial<ITravelPlan> & Record<string, unknown>) =>
       tripsApi.updateTravelPlan(tripId, data),
     onSuccess: (response) => {
-      if (response.data?.plan) {
-        queryClient.setQueryData(planKey(tripId), response.data.plan);
+      const updatedPlan = unwrapTravelPlanPayload(response.data);
+      if (updatedPlan) {
+        queryClient.setQueryData(planKey(tripId), updatedPlan);
       }
       void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'progress'] });
+      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'summary'] });
     },
+  });
+}
+
+export function useBudgetAnalysis(tripId: string) {
+  return useQuery({
+    queryKey: [...planKey(tripId), 'budget'],
+    queryFn: async () => {
+      const response = await tripsApi.getBudgetAnalysis(tripId);
+      return unwrapDirectPayload<Record<string, unknown>>(response.data);
+    },
+    enabled: Boolean(tripId),
   });
 }
 
@@ -45,8 +70,15 @@ export function useUpdateBudget(tripId: string) {
   return useMutation({
     mutationFn: (data: Record<string, unknown>) =>
       tripsApi.updateBudget(tripId, data),
-    onSuccess: () => {
+    onSuccess: (response) => {
+      const updatedPlan = unwrapTravelPlanPayload(response.data);
+      if (updatedPlan) {
+        queryClient.setQueryData(planKey(tripId), updatedPlan);
+      }
       void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
+      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'budget'] });
+      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'progress'] });
+      void queryClient.invalidateQueries({ queryKey: [...planKey(tripId), 'summary'] });
     },
   });
 }
@@ -338,9 +370,10 @@ export function useVerifyDocument(tripId: string) {
 export function useGetContacts(tripId: string) {
   return useQuery({
     queryKey: [...planKey(tripId), 'contacts'],
-    queryFn: async () => {
+    queryFn: async (): Promise<IContact[]> => {
       const response = await tripsApi.getContacts(tripId);
-      return response.data?.data || [];
+      const unwrapped = unwrapDirectPayload<IContact[]>(response.data);
+      return Array.isArray(unwrapped) ? unwrapped : [];
     },
     enabled: Boolean(tripId),
   });
@@ -414,6 +447,7 @@ export function useActivateTrip(tripId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
     },
   });
@@ -427,6 +461,7 @@ export function useCompleteTrip(tripId: string) {
       void queryClient.invalidateQueries({
         queryKey: queryKeys.trips.detail(tripId),
       });
+      void queryClient.invalidateQueries({ queryKey: planKey(tripId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
     },
   });
@@ -437,7 +472,7 @@ export function usePlanningProgress(tripId: string) {
     queryKey: [...planKey(tripId), 'progress'],
     queryFn: async () => {
       const response = await tripsApi.getPlanningProgress(tripId);
-      return response.data?.data ?? null;
+      return unwrapDirectPayload<Record<string, unknown>>(response.data);
     },
     enabled: Boolean(tripId),
   });
@@ -448,7 +483,7 @@ export function usePlanSummary(tripId: string) {
     queryKey: [...planKey(tripId), 'summary'],
     queryFn: async () => {
       const response = await tripsApi.getPlanSummary(tripId);
-      return response.data?.data ?? null;
+      return unwrapDirectPayload<Record<string, unknown>>(response.data);
     },
     enabled: Boolean(tripId),
   });

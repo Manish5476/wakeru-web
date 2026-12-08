@@ -62,6 +62,10 @@ export function useReceipt(receiptId: string) {
       return response.data;
     },
     enabled: Boolean(receiptId),
+    refetchInterval: (query) => {
+      const status = query.state.data?.receipt?.status;
+      return status === 'UPLOADED' || status === 'PROCESSING' ? 2500 : false;
+    },
   });
 }
 

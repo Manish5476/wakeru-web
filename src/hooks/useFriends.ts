@@ -164,14 +164,19 @@ export function useMuteFriend() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (friendUserId: string) => {
-      return friendsApi.muteFriend(friendUserId);
+    mutationFn: async (
+      input: string | { friendUserId: string; mute?: boolean },
+    ) => {
+      const friendUserId = typeof input === 'string' ? input : input.friendUserId;
+      const mute = typeof input === 'string' ? true : (input.mute ?? true);
+      const response = await friendsApi.muteFriend(friendUserId, mute);
+      return { response, mute };
     },
-    onSuccess: () => {
+    onSuccess: ({ mute }) => {
       void queryClient.invalidateQueries({ queryKey: ['friends'] });
       void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      showToast.info('Friend Updated');
+      showToast.info(mute ? 'Friend Muted' : 'Friend Unmuted');
     },
   });
 }

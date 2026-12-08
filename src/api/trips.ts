@@ -231,14 +231,14 @@ export const tripsApi = {
 
   getTravelPlan: async (
     tripId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.get(`/trips/${tripId}/plan`);
   },
 
   updateTravelPlan: async (
     tripId: string,
     data: Partial<ITravelPlan> & Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan`, data);
   },
 
@@ -246,20 +246,20 @@ export const tripsApi = {
     tripId: string,
     section: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/section/${section}`, data);
   },
 
   getBudgetAnalysis: async (
     tripId: string,
-  ): Promise<ApiResponse<{ data: Record<string, unknown> }>> => {
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
     return apiClient.get(`/trips/${tripId}/plan/budget`);
   },
 
   updateBudget: async (
     tripId: string,
     data: Record<string, unknown>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/budget`, data);
   },
 
@@ -445,14 +445,14 @@ export const tripsApi = {
 
   getContacts: async (
     tripId: string,
-  ): Promise<ApiResponse<{ data: IContact[] }>> => {
+  ): Promise<ApiResponse<IContact[] | { data?: IContact[] }>> => {
     return apiClient.get(`/trips/${tripId}/plan/contacts`);
   },
 
   addContact: async (
     tripId: string,
     data: Partial<IContact>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.post(`/trips/${tripId}/plan/contacts`, data);
   },
 
@@ -460,14 +460,14 @@ export const tripsApi = {
     tripId: string,
     contactId: string,
     data: Partial<IContact>,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(`/trips/${tripId}/plan/contacts/${contactId}`, data);
   },
 
   deleteContact: async (
     tripId: string,
     contactId: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.delete(`/trips/${tripId}/plan/contacts/${contactId}`);
   },
 
@@ -475,7 +475,7 @@ export const tripsApi = {
     tripId: string,
     contactId: string,
     type: string,
-  ): Promise<ApiResponse<{ plan: ITravelPlan }>> => {
+  ): Promise<ApiResponse<ITravelPlan | { plan: ITravelPlan }>> => {
     return apiClient.patch(
       `/trips/${tripId}/plan/contacts/${contactId}/primary`,
       { type },
@@ -484,13 +484,13 @@ export const tripsApi = {
 
   getPlanningProgress: async (
     tripId: string,
-  ): Promise<ApiResponse<{ data: Record<string, unknown> }>> => {
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
     return apiClient.get(`/trips/${tripId}/plan/progress`);
   },
 
   getPlanSummary: async (
     tripId: string,
-  ): Promise<ApiResponse<{ data: Record<string, unknown> }>> => {
+  ): Promise<ApiResponse<Record<string, unknown>>> => {
     return apiClient.get(`/trips/${tripId}/plan/summary`);
   },
 

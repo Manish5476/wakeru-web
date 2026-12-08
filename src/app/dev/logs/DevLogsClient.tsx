@@ -77,28 +77,40 @@ export function DevLogsClient() {
     const start = performance.now();
     setHealth({ state: 'checking' });
     try {
-      const res = await fetch('/api/health');
+      const [healthRes, readinessRes, wsRes] = await Promise.all([
+        fetch('/api/health', { cache: 'no-store' }),
+        fetch('/api/readiness', { cache: 'no-store' }),
+        fetch('/api/ws-health', { cache: 'no-store' }),
+      ]);
       const latencyMs = Math.round(performance.now() - start);
-      const body = (await res.json().catch(() => ({}))) as {
-        status?: string;
-        service?: string;
-      };
-      if (res.ok) {
-        appLogger.info('bff-health', `Health check passed (${latencyMs}ms)`, {
-          status: res.status,
-          service: body.service || body.status,
+      const [healthBody, readinessBody, wsBody] = await Promise.all([
+        healthRes.json().catch(() => ({})),
+        readinessRes.json().catch(() => ({})),
+        wsRes.json().catch(() => ({})),
+      ]);
+      const summary = [
+        `health=${healthRes.ok ? (healthBody.status || 'ok') : healthRes.status}`,
+        `readiness=${readinessRes.ok ? (readinessBody.status || 'ok') : readinessRes.status}`,
+        `ws=${wsRes.ok ? (wsBody.status || 'ok') : wsRes.status}`,
+      ].join(' · ');
+
+      if (healthRes.ok) {
+        appLogger.info('bff-health', `Health probe passed (${latencyMs}ms): ${summary}`, {
+          health: healthBody,
+          readiness: readinessBody,
+          wsHealth: wsBody,
         });
         setHealth({
           state: 'connected',
           latencyMs,
-          detail: body.service || body.status || `HTTP ${res.status}`,
+          detail: summary,
         });
       } else {
-        appLogger.error('bff-health', `Health check failed HTTP ${res.status}`);
+        appLogger.error('bff-health', `Health probe degraded (${summary})`);
         setHealth({
           state: 'unreachable',
           latencyMs,
-          detail: `HTTP ${res.status}`,
+          detail: summary,
         });
       }
     } catch (err: unknown) {
@@ -213,19 +225,20 @@ export function DevLogsClient() {
                 : 'Guest / Unauthenticated'}
             </Typography>
           </div>
-          <Badge
-            variant={
-              health.state === 'connected'
-                ? 'success'
-                : health.state === 'unreachable'
-                  ? 'danger'
-                  : 'info'
-            }
-            size="sm"
-          >
-            BFF: {health.state.toUpperCase()}
-            {health.latencyMs !== undefined ? ` · ${health.latencyMs}ms` : ''}
-          </Badge>
+            <Badge
+              variant={
+                health.state === 'connected'
+                  ? 'success'
+                  : health.state === 'unreachable'
+                    ? 'danger'
+                    : 'info'
+              }
+              size="sm"
+            >
+              BFF: {health.state.toUpperCase()}
+              {health.latencyMs !== undefined ? ` · ${health.latencyMs}ms` : ''}
+              {health.detail ? ` (${health.detail})` : ''}
+            </Badge>
         </div>
       </GlassCard>
 

@@ -18,7 +18,6 @@ const ACCEPTED_TYPES = new Set([
   'image/png',
   'image/webp',
   'image/heic',
-  'application/pdf',
 ]);
 const MAX_SIZE_BYTES = 10 * 1024 * 1024;
 const PENDING_RECEIPT_STORAGE_KEY = 'wakeru_pending_receipt';
@@ -73,7 +72,7 @@ export function ReceiptUploadClient({ initialTripId }: { initialTripId?: string 
     setValidationError('');
 
     if (!ACCEPTED_TYPES.has(file.type)) {
-      setValidationError('Unsupported file format. Choose JPG, PNG, WebP, HEIC, or PDF.');
+      setValidationError('Unsupported file format. Choose JPG, PNG, WebP, or HEIC.');
       return;
     }
 
@@ -109,37 +108,23 @@ export function ReceiptUploadClient({ initialTripId }: { initialTripId?: string 
       { fileOrUri: selectedFile, tripId: selectedTripId || undefined },
       {
         onSuccess: (res) => {
-          const receiptObj = res?.receipt as
-            | {
-                _id?: string;
-                id?: string;
-                parsedData?: {
-                  merchant?: string;
-                  totalAmount?: number;
-                  taxAmount?: number;
-                  date?: string;
-                  category?: string;
-                  lineItems?: Array<{ name?: string; amount?: number; quantity?: number }>;
-                };
-              }
-            | undefined;
-
-          const receiptId = receiptObj?._id || receiptObj?.id || '';
-          const parsed = receiptObj?.parsedData;
+          const receiptObj = res?.receipt;
+          const receiptId =
+            receiptObj?.receiptId || receiptObj?._id || receiptObj?.id || '';
+          const ocr = receiptObj?.ocrData;
 
           const staged: StagedReceiptPayload = {
             receiptId: receiptId || undefined,
             tripId: selectedTripId || undefined,
             previewDataUrl: previewDataUrl || undefined,
             fileName: selectedFile.name,
-            merchant: parsed?.merchant,
-            totalAmount: parsed?.totalAmount,
-            taxAmount: parsed?.taxAmount,
-            date: parsed?.date,
-            category: parsed?.category,
-            items: (parsed?.lineItems || []).map((it) => ({
+            merchant: ocr?.merchantName,
+            totalAmount: ocr?.totalAmount,
+            taxAmount: ocr?.taxAmount,
+            date: ocr?.date,
+            items: (ocr?.extractedItems || []).map((it) => ({
               name: it.name || 'Line item',
-              price: it.amount ?? 0,
+              price: it.price ?? 0,
               quantity: it.quantity ?? 1,
             })),
           };
@@ -268,7 +253,7 @@ export function ReceiptUploadClient({ initialTripId }: { initialTripId?: string 
                 Capture or Select Receipt
               </Typography>
               <Typography variant="body" color="textSecondary">
-                Supports JPG, PNG, WebP, HEIC, or PDF up to 10 MB.
+                Supports JPG, PNG, WebP, or HEIC up to 10 MB.
               </Typography>
             </div>
 

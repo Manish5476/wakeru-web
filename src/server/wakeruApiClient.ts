@@ -191,6 +191,13 @@ export interface UpstreamCallOptions {
   queryString?: string;
 }
 
+export interface ProxyToWakeruOverrides {
+  accessToken?: string | null;
+  refreshToken?: string | null;
+  vendorToken?: string | null;
+  initialSetCookies?: string[];
+}
+
 export interface UpstreamCallResult<T = UpstreamApiEnvelope> {
   status: number;
   data: T;
@@ -306,18 +313,9 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
     });
   };
 
+  let activeRefreshToken = options.refreshToken || null;
   let tokenUsed = vendorScoped ? activeVendorToken : activeAccessToken;
   let upstreamRes = await executeFetch(tokenUsed);
-
-  // Retry once on vendor 401 by re-exchanging accessToken for a fresh vendorToken
-  if (upstreamRes.status === 401 && vendorScoped && activeAccessToken) {
-    const refreshed = await exchangeVendorToken(activeAccessToken, regionCode);
-    if (refreshed?.token) {
-      tokenUsed = refreshed.token;
-      setCookieHeaders.push(buildCookieHeader(VENDOR_TOKEN_COOKIE, refreshed.token));
-      upstreamRes = await executeFetch(tokenUsed);
-    }
-  }
 
   const refreshableAuthPaths = new Set([
     '/auth/login',
@@ -330,14 +328,47 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
     '/auth/send-verification-email',
     '/auth/2fa/verify-login',
   ]);
-  let activeRefreshToken = options.refreshToken || null;
+
+  // Retry once on vendor 401 by re-exchanging accessToken (refreshing traveler token if needed)
+  if (upstreamRes.status === 401 && vendorScoped) {
+    if (activeAccessToken) {
+      const exchanged = await exchangeVendorToken(activeAccessToken, regionCode);
+      if (exchanged?.token) {
+        tokenUsed = exchanged.token;
+        setCookieHeaders.push(buildCookieHeader(VENDOR_TOKEN_COOKIE, exchanged.token));
+        upstreamRes = await executeFetch(tokenUsed);
+      }
+    }
+
+    if (upstreamRes.status === 401 && activeRefreshToken) {
+      const refreshed = await refreshSessionTokens(activeRefreshToken, regionCode);
+      if (refreshed.tokens) {
+        activeAccessToken = refreshed.tokens.accessToken;
+        activeRefreshToken = refreshed.tokens.refreshToken || activeRefreshToken;
+        setCookieHeaders.push(buildCookieHeader(ACCESS_TOKEN_COOKIE, activeAccessToken));
+        if (refreshed.tokens.refreshToken) {
+          setCookieHeaders.push(buildCookieHeader(REFRESH_TOKEN_COOKIE, refreshed.tokens.refreshToken, 30 * 24 * 60 * 60));
+        }
+        const reExchanged = await exchangeVendorToken(activeAccessToken, regionCode);
+        if (reExchanged?.token) {
+          tokenUsed = reExchanged.token;
+          setCookieHeaders.push(buildCookieHeader(VENDOR_TOKEN_COOKIE, reExchanged.token));
+          upstreamRes = await executeFetch(tokenUsed);
+        }
+      } else if (refreshed.status === 401) {
+        setCookieHeaders.push(buildExpiredCookieHeader(ACCESS_TOKEN_COOKIE));
+        setCookieHeaders.push(buildExpiredCookieHeader(REFRESH_TOKEN_COOKIE));
+      }
+    }
+  }
+
   if (
     upstreamRes.status === 401 &&
     !vendorScoped &&
-    options.refreshToken &&
+    activeRefreshToken &&
     !refreshableAuthPaths.has(cleanPath)
   ) {
-    const refreshed = await refreshSessionTokens(options.refreshToken, regionCode);
+    const refreshed = await refreshSessionTokens(activeRefreshToken, regionCode);
     if (refreshed.tokens) {
       activeAccessToken = refreshed.tokens.accessToken;
       activeRefreshToken = refreshed.tokens.refreshToken || activeRefreshToken;
@@ -421,13 +452,23 @@ export const wakeruApiClient = {
 /**
  * Proxies an incoming Next.js App Router request transparently to `wakeru` Express API.
  */
-export async function proxyToWakeru(request: Request, explicitPath?: string): Promise<Response> {
+export async function proxyToWakeru(
+  request: Request,
+  explicitPath?: string,
+  overrides?: ProxyToWakeruOverrides,
+): Promise<Response> {
   try {
     const reqUrl = new URL(request.url);
     const derivedPath =
       explicitPath || reqUrl.pathname.replace(/^\/api\/v1/, '') || '/';
-    const { accessToken, refreshToken, vendorToken, regionCode } =
-      getSessionTokensFromRequest(request);
+    const extracted = getSessionTokensFromRequest(request);
+    const accessToken =
+      overrides?.accessToken !== undefined ? overrides.accessToken : extracted.accessToken;
+    const refreshToken =
+      overrides?.refreshToken !== undefined ? overrides.refreshToken : extracted.refreshToken;
+    const vendorToken =
+      overrides?.vendorToken !== undefined ? overrides.vendorToken : extracted.vendorToken;
+    const { regionCode } = extracted;
 
     const contentType = request.headers.get('content-type') || '';
     const idempotencyKey = request.headers.get('idempotency-key') || undefined;
@@ -476,6 +517,9 @@ export async function proxyToWakeru(request: Request, explicitPath?: string): Pr
     }
     if (upstream.cacheControl) {
       resHeaders.set('Cache-Control', upstream.cacheControl);
+    }
+    for (const cookieHdr of overrides?.initialSetCookies || []) {
+      resHeaders.append('Set-Cookie', cookieHdr);
     }
     for (const cookieHdr of upstream.setCookieHeaders) {
       resHeaders.append('Set-Cookie', cookieHdr);

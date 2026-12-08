@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useCreateExpense } from '@/hooks/useExpenses';
-import { useReceipt } from '@/hooks/useReceipts';
+import { useReceipt, useReprocessReceipt } from '@/hooks/useReceipts';
 import { useMyTrips, useTrip } from '@/hooks/useTrips';
 import { formatCurrency } from '@/lib/formatters';
 import { showToast } from '@/stores/toast.store';
@@ -32,11 +32,11 @@ interface EditableLineItem {
 
 const CATEGORIES: Array<{ key: ExpenseCategory; label: string }> = [
   { key: 'food', label: 'Food' },
-  { key: 'groceries', label: 'Groceries' },
   { key: 'transport', label: 'Transport' },
   { key: 'stay', label: 'Stay' },
   { key: 'activity', label: 'Activity' },
   { key: 'shopping', label: 'Shopping' },
+  { key: 'health', label: 'Health' },
   { key: 'other', label: 'Other' },
 ];
 
@@ -63,7 +63,13 @@ export function ReceiptConfirmClient({
 
   const [staged] = useState<StagedReceiptPayload | null>(() => readStagedReceipt());
 
-  const { data: fetchedReceipt, isLoading: receiptLoading } = useReceipt(receiptId || '');
+  const {
+    data: fetchedReceipt,
+    isLoading: receiptLoading,
+    refetch: refetchReceipt,
+  } = useReceipt(receiptId || '');
+  const { mutate: reprocessReceipt, isPending: isReprocessing } =
+    useReprocessReceipt();
   const { data: tripsPages } = useMyTrips();
   const trips = useMemo<ITrip[]>(
     () => tripsPages?.pages.flatMap((p) => p?.trips || []) ?? [],
@@ -86,19 +92,11 @@ export function ReceiptConfirmClient({
     [activeTrip],
   );
 
-  const receiptRecord = fetchedReceipt?.receipt as
-    | {
-        imageUrl?: string;
-        parsedData?: {
-          merchant?: string;
-          totalAmount?: number;
-          taxAmount?: number;
-          date?: string;
-          category?: string;
-          lineItems?: Array<{ name?: string; amount?: number; quantity?: number }>;
-        };
-      }
-    | undefined;
+  const receiptRecord = fetchedReceipt?.receipt;
+  const ocrData = receiptRecord?.ocrData;
+  const receiptStatus = receiptRecord?.status;
+  const isOcrPending =
+    receiptStatus === 'UPLOADED' || receiptStatus === 'PROCESSING';
 
   const [merchantOverride, setMerchantOverride] = useState<string | null>(null);
   const [totalOverride, setTotalOverride] = useState<string | null>(null);
@@ -114,35 +112,37 @@ export function ReceiptConfirmClient({
 
   const merchant =
     merchantOverride ??
-    receiptRecord?.parsedData?.merchant ??
+    ocrData?.merchantName ??
     staged?.merchant ??
     '';
   const totalStr =
     totalOverride ??
-    (receiptRecord?.parsedData?.totalAmount !== undefined
-      ? String(receiptRecord.parsedData.totalAmount)
+    (ocrData?.totalAmount !== undefined
+      ? String(ocrData.totalAmount)
       : staged?.totalAmount !== undefined
         ? String(staged.totalAmount)
         : '');
   const taxStr =
     taxOverride ??
-    (receiptRecord?.parsedData?.taxAmount !== undefined
-      ? String(receiptRecord.parsedData.taxAmount)
+    (ocrData?.taxAmount !== undefined
+      ? String(ocrData.taxAmount)
       : staged?.taxAmount !== undefined
         ? String(staged.taxAmount)
         : '');
   const dateStr =
     dateOverride ??
-    receiptRecord?.parsedData?.date?.slice(0, 10) ??
+    (ocrData?.date ? String(ocrData.date).slice(0, 10) : undefined) ??
     staged?.date?.slice(0, 10) ??
     new Date().toISOString().slice(0, 10);
 
   const rawCategory =
     categoryOverride ??
-    (receiptRecord?.parsedData?.category || staged?.category || 'food').toLowerCase();
+    (ocrData?.extractedItems?.[0]?.category || staged?.category || 'food').toLowerCase();
   const category: ExpenseCategory = CATEGORIES.some((c) => c.key === rawCategory)
     ? (rawCategory as ExpenseCategory)
-    : 'other';
+    : rawCategory === 'groceries'
+      ? 'food'
+      : 'other';
 
   const paidBy =
     paidByOverride ??
@@ -152,10 +152,10 @@ export function ReceiptConfirmClient({
 
   const lineItems = useMemo<EditableLineItem[]>(() => {
     if (customLineItems) return customLineItems;
-    const source = receiptRecord?.parsedData?.lineItems?.map((item, idx) => ({
+    const source = ocrData?.extractedItems?.map((item, idx) => ({
       id: `item_${idx}`,
       name: item.name || 'Item',
-      price: String(item.amount ?? 0),
+      price: String(item.price ?? 0),
       quantity: String(item.quantity ?? 1),
       assignedMemberIds: members.map((m) => m.userId),
     }));
@@ -167,9 +167,14 @@ export function ReceiptConfirmClient({
       quantity: String(item.quantity),
       assignedMemberIds: members.map((m) => m.userId),
     }));
-  }, [customLineItems, receiptRecord, staged, members]);
+  }, [customLineItems, ocrData, staged, members]);
 
-  const previewUrl = receiptRecord?.imageUrl || staged?.previewDataUrl || '';
+  const rawImageUrl =
+    receiptRecord?.image?.originalUrl || receiptRecord?.image?.thumbnailUrl || '';
+  const previewUrl =
+    (rawImageUrl.startsWith('http') ? rawImageUrl : '') ||
+    staged?.previewDataUrl ||
+    '';
   const currency = activeTrip?.baseCurrency || 'INR';
 
   if (receiptId && receiptLoading && !receiptRecord && !staged) {
@@ -224,9 +229,15 @@ export function ReceiptConfirmClient({
       return;
     }
 
-    const defaultStopId = activeTrip?.stops?.[0]?._id || `stop_${selectedTripId}`;
+    const defaultStopId = activeTrip?.stops?.[0]?._id;
+    if (!defaultStopId) {
+      showToast.warning(
+        'Stop Required',
+        'This trip has no stops yet. Add a stop first to log this receipt.',
+      );
+      return;
+    }
     const payload: Record<string, unknown> = {
-      tripId: selectedTripId,
       stopId: defaultStopId,
       title: merchant.trim() || 'Receipt Expense',
       category,
@@ -293,6 +304,54 @@ export function ReceiptConfirmClient({
           Scan Another
         </Button>
       </div>
+
+      {receiptId && (isOcrPending || receiptStatus === 'FAILED') && (
+        <Card variant="outlined" padding="md">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Badge
+                  variant={receiptStatus === 'FAILED' ? 'danger' : 'warning'}
+                  size="sm"
+                >
+                  {receiptStatus}
+                </Badge>
+                <Typography variant="bodySm" weight="semibold" color="textPrimary">
+                  {receiptStatus === 'FAILED'
+                    ? 'Automatic OCR scanning failed'
+                    : 'Reading receipt details in the background…'}
+                </Typography>
+              </div>
+              <Typography variant="caption" color="textSecondary">
+                {receiptStatus === 'FAILED'
+                  ? ocrData?.error || 'You can re-run OCR or fill in the fields manually below.'
+                  : 'Extracted merchant, totals, and items will auto-populate when OCR completes.'}
+              </Typography>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void refetchReceipt()}
+              >
+                Refresh Status
+              </Button>
+              {receiptStatus === 'FAILED' && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  isLoading={isReprocessing}
+                  onClick={() => reprocessReceipt(receiptId)}
+                >
+                  Retry OCR
+                </Button>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Preview Image */}
