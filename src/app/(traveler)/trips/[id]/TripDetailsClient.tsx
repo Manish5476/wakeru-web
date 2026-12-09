@@ -29,9 +29,11 @@ import { formatCurrency, formatDateRange, getInitials } from '@/lib/formatters';
 import { copyToClipboard, shareContent } from '@/lib/share';
 import { getTripCoverImage } from '@/lib/tripImage';
 import { isUserTripAdmin, isUserTripEditor } from '@/lib/tripPermissions';
+import { buildTripTextReport, printTripReportPdf } from '@/lib/tripReport';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import { BackgroundPattern } from '@/components/background-patterns';
+import { PublishBlueprintModal } from '@/components/community/PublishBlueprintModal';
 import { TravelPlanWorkspace } from './TravelPlanWorkspace';
 import { TripExpenseTimeline } from './TripExpenseTimeline';
 import { TripOverviewDashboard } from './TripOverviewDashboard';
@@ -92,6 +94,9 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<TripTabId>('Overview');
   const [addMemberModal, setAddMemberModal] = useState(false);
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false);
+  const [publishBlueprintOpen, setPublishBlueprintOpen] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
   const [memberQuery, setMemberQuery] = useState('');
   const debouncedQuery = useDebounce(memberQuery, 300);
 
@@ -238,6 +243,37 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
     if (res.copied) {
       showToast.success('Invite Link Copied', 'Share it with your group.');
     }
+  };
+
+  const handlePrintPdfReport = () => {
+    const opened = printTripReportPdf(trip);
+    if (!opened) {
+      showToast.warning(
+        'Popup Blocked',
+        'Allow popups for this site to print or save the PDF report.',
+      );
+      return;
+    }
+    setReportModalOpen(false);
+  };
+
+  const handleCopyTextReport = async () => {
+    const ok = await copyToClipboard(buildTripTextReport(trip));
+    if (ok) {
+      showToast.success('Report Copied', 'Trip text report copied to clipboard.');
+      setReportModalOpen(false);
+    }
+  };
+
+  const handleShareTextReport = async () => {
+    const res = await shareContent({
+      title: `${trip.title} — Trip Report`,
+      text: buildTripTextReport(trip),
+    });
+    if (res.copied) {
+      showToast.success('Report Copied', 'Trip text report copied to clipboard.');
+    }
+    setReportModalOpen(false);
   };
 
   const handleArchiveToggle = () => {
@@ -446,6 +482,46 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+          onClick={() => setAddMemberModal(true)}
+          leftIcon={<AppIcon name="user-plus" size={16} />}
+        >
+          Invite
+        </Button>
+        <Button
+          variant="glass"
+          size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+          onClick={() => setActiveTab('Planner')}
+          leftIcon={<AppIcon name="calendar" size={16} />}
+        >
+          Itinerary
+        </Button>
+        <Button
+          variant="glass"
+          size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+          onClick={() => setActiveTab('Overview')}
+          leftIcon={<AppIcon name="pie-chart" size={16} />}
+        >
+          Budget
+        </Button>
+        <Button
+          variant="glass"
+          size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+          onClick={() => setPublishBlueprintOpen(true)}
+          leftIcon={<AppIcon name="share-2" size={16} />}
+        >
+          Share Plan
+        </Button>
+        <Button
+          variant="glass"
+          size="sm"
+          className="shrink-0"
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           onClick={() => router.push(`/trips/${tripId}/map`)}
           leftIcon={<AppIcon name="map" size={16} />}
         >
@@ -466,48 +542,20 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-          onClick={() => router.push(`/trips/${tripId}/analytics`)}
-          leftIcon={<AppIcon name="bar-chart-2" size={16} />}
+          onClick={() => setReportModalOpen(true)}
+          leftIcon={<AppIcon name="file-text" size={16} />}
         >
-          Analytics
+          PDF Report
         </Button>
         <Button
           variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-          onClick={() => router.push(`/trips/${tripId}/insights`)}
-          leftIcon={<AppIcon name="sparkles" size={16} />}
+          onClick={() => setMoreToolsOpen(true)}
+          leftIcon={<AppIcon name="more-horizontal" size={16} />}
         >
-          Insights
-        </Button>
-        <Button
-          variant="glass"
-          size="sm"
-          className="shrink-0"
-          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-          onClick={() => router.push(`/trips/${tripId}/leaderboard`)}
-          leftIcon={<AppIcon name="award" size={16} />}
-        >
-          Leaderboard
-        </Button>
-        <Button
-          variant="glass"
-          size="sm"
-          className="shrink-0"
-          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-          onClick={() => router.push(`/trips/${tripId}/story`)}
-        >
-          Story
-        </Button>
-        <Button
-          variant="glass"
-          size="sm"
-          className="shrink-0"
-          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-          onClick={() => router.push(`/trips/${tripId}/summary`)}
-        >
-          Summary
+          More
         </Button>
       </div>
 
@@ -1181,14 +1229,68 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
         </GlassCard>
       ) : null}
 
-      {/* Add Member Modal */}
+      {/* Invite & Add Member Modal */}
       <Modal
         isOpen={addMemberModal}
         onClose={() => setAddMemberModal(false)}
-        title="Add Member to Trip"
+        title="Invite & Add Members"
         size="md"
       >
         <div className="space-y-4">
+          {inviteCodeStr ? (
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                borderColor: 'var(--token-semantic-colors-border-subtle)',
+              }}
+            >
+              <div className="min-w-0">
+                <Typography variant="overline" color="textTertiary">
+                  Invite Code
+                </Typography>
+                <Typography variant="subtitle" weight="bold" color="textPrimary">
+                  {inviteCodeStr}
+                </Typography>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCopyInvite()}
+                  leftIcon={<AppIcon name="copy" size={14} />}
+                >
+                  Copy
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleShareInvite()}
+                  leftIcon={<AppIcon name="share-2" size={14} />}
+                >
+                  Share Link
+                </Button>
+              </div>
+            </div>
+          ) : isAdmin ? (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <Typography variant="caption" color="textSecondary">
+                Generate a link so friends can join this trip.
+              </Typography>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={generateInviteMutation.isPending}
+                onClick={() => void generateInviteMutation.mutateAsync({ tripId })}
+              >
+                Create Invite Link
+              </Button>
+            </div>
+          ) : null}
+
           <Input
             label="Search users by name or email"
             placeholder="Start typing..."
@@ -1233,6 +1335,223 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           </div>
         </div>
       </Modal>
+
+      {/* Trip Actions & Tools Modal (Native Parity) */}
+      <Modal
+        isOpen={moreToolsOpen}
+        onClose={() => setMoreToolsOpen(false)}
+        title="Trip Actions & Tools"
+        size="md"
+      >
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-3">
+          {[
+            {
+              label: 'Settle Up',
+              icon: 'credit-card' as const,
+              bg: 'rgba(8, 127, 112, 0.12)',
+              color: '#087f70',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                router.push(`/settlements/${tripId}`);
+              },
+            },
+            {
+              label: 'Analytics',
+              icon: 'bar-chart-2' as const,
+              bg: 'rgba(59, 130, 246, 0.12)',
+              color: '#2563eb',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                router.push(`/trips/${tripId}/analytics`);
+              },
+            },
+            {
+              label: 'Rankings',
+              icon: 'award' as const,
+              bg: 'rgba(245, 158, 11, 0.14)',
+              color: '#d97706',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                router.push(`/trips/${tripId}/leaderboard`);
+              },
+            },
+            {
+              label: 'Trip Story',
+              icon: 'film' as const,
+              bg: 'rgba(168, 85, 247, 0.12)',
+              color: '#9333ea',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                router.push(`/trips/${tripId}/story`);
+              },
+            },
+            {
+              label: 'Map View',
+              icon: 'map-pin' as const,
+              bg: 'rgba(16, 185, 129, 0.12)',
+              color: '#059669',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                router.push(`/trips/${tripId}/map`);
+              },
+            },
+            {
+              label: 'Share Plan (Blueprint)',
+              icon: 'share-2' as const,
+              bg: 'var(--token-semantic-colors-interaction-primary-soft)',
+              color: 'var(--token-semantic-colors-interaction-primary-default)',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                setPublishBlueprintOpen(true);
+              },
+            },
+            {
+              label: 'PDF Report',
+              icon: 'file-text' as const,
+              bg: 'rgba(6, 182, 212, 0.12)',
+              color: '#0891b2',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                setReportModalOpen(true);
+              },
+            },
+            {
+              label: trip.isArchived ? 'Restore' : 'Archive',
+              icon: (trip.isArchived ? 'refresh-cw' : 'package') as 'refresh-cw' | 'package',
+              bg: 'rgba(239, 68, 68, 0.12)',
+              color: '#dc2626',
+              onClick: () => {
+                setMoreToolsOpen(false);
+                handleArchiveToggle();
+              },
+            },
+            {
+              label: 'Settings',
+              icon: 'settings' as const,
+              bg: 'var(--token-semantic-colors-surface-sunken)',
+              color: isAdmin
+                ? 'var(--token-semantic-colors-text-primary)'
+                : 'var(--token-semantic-colors-text-tertiary)',
+              hint: !isAdmin ? 'Admin only' : undefined,
+              disabled: !isAdmin,
+              onClick: () => {
+                if (!isAdmin) return;
+                setMoreToolsOpen(false);
+                router.push(`/trips/${tripId}/settings`);
+              },
+            },
+          ].map((tool) => (
+            <button
+              key={tool.label}
+              type="button"
+              disabled={tool.disabled}
+              onClick={tool.onClick}
+              className={`flex flex-col items-center justify-start gap-2 rounded-2xl border p-3 text-center transition-all ${
+                tool.disabled
+                  ? 'opacity-60 cursor-not-allowed'
+                  : 'hover:-translate-y-0.5 cursor-pointer'
+              }`}
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-subtle)',
+                backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+              }}
+            >
+              <span
+                className="grid h-11 w-11 place-items-center rounded-2xl"
+                style={{ backgroundColor: tool.bg, color: tool.color }}
+              >
+                <AppIcon name={tool.icon} size={20} />
+              </span>
+              <span
+                className="text-xs font-semibold leading-tight"
+                style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+              >
+                {tool.label}
+              </span>
+              {tool.hint ? (
+                <span
+                  className="text-[10px]"
+                  style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+                >
+                  {tool.hint}
+                </span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 flex flex-wrap justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setMoreToolsOpen(false);
+              router.push(`/trips/${tripId}/insights`);
+            }}
+            leftIcon={<AppIcon name="sparkles" size={14} />}
+          >
+            Insights
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setMoreToolsOpen(false);
+              router.push(`/trips/${tripId}/summary`);
+            }}
+            leftIcon={<AppIcon name="file-text" size={14} />}
+          >
+            Full Summary
+          </Button>
+        </div>
+      </Modal>
+
+      {/* PDF & Text Trip Report Modal */}
+      <Modal
+        isOpen={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        title="Trip Report & PDF Export"
+        description="Save a formatted PDF report via your browser print dialog or share a clean text summary."
+        size="sm"
+      >
+        <div className="space-y-2.5">
+          <Button
+            type="button"
+            variant="primary"
+            fullWidth
+            onClick={handlePrintPdfReport}
+            leftIcon={<AppIcon name="file-text" size={16} />}
+          >
+            Print / Save PDF Report
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            fullWidth
+            onClick={() => void handleShareTextReport()}
+            leftIcon={<AppIcon name="share-2" size={16} />}
+          >
+            Share Text Summary
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            fullWidth
+            onClick={() => void handleCopyTextReport()}
+            leftIcon={<AppIcon name="copy" size={16} />}
+          >
+            Copy Text Report
+          </Button>
+        </div>
+      </Modal>
+
+      {/* Native-Parity Share Plan (Blueprint) Modal */}
+      <PublishBlueprintModal
+        isOpen={publishBlueprintOpen}
+        onClose={() => setPublishBlueprintOpen(false)}
+        trip={trip}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
 } from '@/hooks/useCommunity';
 import { useAuth } from '@/features/auth/AuthContext';
 import { formatCurrency } from '@/lib/formatters';
+import { shareContent } from '@/lib/share';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BlueprintDay, BlueprintBudgetBenchmark } from '@/types/community.types';
@@ -141,6 +142,21 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
     });
   };
 
+  const handleShareBlueprint = async () => {
+    const url =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}/blueprint/${encodeURIComponent(blueprint.slug)}`
+        : undefined;
+    const res = await shareContent({
+      title: blueprint.title,
+      text: `Check out "${blueprint.title}" on TripSplit:`,
+      url,
+    });
+    if (res.copied) {
+      showToast.success('Link Copied', 'Blueprint share link copied.');
+    }
+  };
+
   return (
     <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -154,6 +170,14 @@ export function CommunityBlueprintDetailClient({ slug }: { slug: string }) {
         </Button>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleShareBlueprint()}
+            leftIcon={<AppIcon name="share-2" size={15} />}
+          >
+            Share Link
+          </Button>
           {isOwner ? (
             <>
               <Button
