@@ -20,12 +20,20 @@ const ROUTE_MAP: Record<string, RouteInfo> = {
   '/dashboard': { title: 'Dashboard', icon: 'grid' },
   '/trips': { title: 'Trips Portfolio', icon: 'plane', section: 'Travel' },
   '/expenses': { title: 'Expense Splits', icon: 'receipt', section: 'Finance' },
+  '/finance/transactions': { title: 'Transactions', icon: 'banknote', section: 'Finance' },
+  '/finance/timeline': { title: 'Timeline', icon: 'clock', section: 'Finance' },
+  '/finance/add': { title: 'Log Expense', icon: 'plus-circle', section: 'Finance' },
   '/finance': { title: 'Regular Expenses', icon: 'wallet', section: 'Finance' },
   '/balances': { title: 'Balances', icon: 'check-circle', section: 'Finance' },
   '/settlements': { title: 'Settlements', icon: 'check-circle', section: 'Finance' },
   '/discover': { title: 'Explore Local', icon: 'compass', section: 'Travel' },
+  '/bookings': { title: 'My Bookings', icon: 'calendar', section: 'Travel' },
+  '/reservations': { title: 'Reservation Pass', icon: 'ticket', section: 'Travel' },
+  '/requests': { title: 'Requests', icon: 'mail', section: 'Finance' },
   '/community': { title: 'Community Plans', icon: 'layers', section: 'Explore' },
   '/friends': { title: 'Friends & Social', icon: 'users', section: 'Social' },
+  '/achievements': { title: 'Achievements', icon: 'award', section: 'Social' },
+  '/invitations': { title: 'Invitations', icon: 'mail', section: 'Social' },
   '/analytics': { title: 'Analytics', icon: 'bar-chart-2', section: 'Analytics' },
   '/insights': { title: 'Insights', icon: 'sparkles', section: 'Analytics' },
   '/reminders': { title: 'Reminders', icon: 'bell', section: 'Productivity' },
@@ -44,7 +52,10 @@ const ROUTE_MAP: Record<string, RouteInfo> = {
 
 function getRouteInfo(pathname: string): RouteInfo {
   if (ROUTE_MAP[pathname]) return ROUTE_MAP[pathname];
-  for (const [key, info] of Object.entries(ROUTE_MAP)) {
+  const sortedEntries = Object.entries(ROUTE_MAP).sort(
+    ([a], [b]) => b.length - a.length,
+  );
+  for (const [key, info] of sortedEntries) {
     if (pathname.startsWith(`${key}/`)) return info;
   }
   return { title: 'TripSplit', icon: 'plane' };

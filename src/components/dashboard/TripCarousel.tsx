@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { DashboardTripPreview } from '@/api/dashboard';
 import type { ITrip } from '@/types/trip.types';
 import { formatCurrency, formatDateRange } from '@/lib/formatters';
-import { getTripCoverImage } from '@/lib/tripImage';
+import { getTripCoverImage, GUARANTEED_FALLBACK_COVER } from '@/lib/tripImage';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -108,7 +108,13 @@ export function TripCarousel({
 
   return (
     <section aria-labelledby="upcoming-trips-heading" className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2">
+      <div
+        className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 backdrop-blur-md"
+        style={{
+          backgroundColor: 'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 82%, transparent)',
+          borderColor: 'var(--token-semantic-colors-border-subtle)',
+        }}
+      >
         <div className="flex items-center gap-2 min-w-0">
           <AppIcon
             name="briefcase"
@@ -307,12 +313,27 @@ export function TripCarousel({
                           : 'var(--token-semantic-colors-border-default)',
                     }}
                   >
-                    <div className="relative h-40 shrink-0 overflow-hidden sm:h-48">
+                    <div
+                      className="relative h-40 shrink-0 overflow-hidden sm:h-48"
+                      style={{
+                        background:
+                          'linear-gradient(135deg, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 28%, var(--token-semantic-colors-surface-sunken)) 0%, color-mix(in oklab, var(--token-semantic-colors-aura-warm) 55%, var(--token-semantic-colors-surface-raised)) 100%)',
+                      }}
+                    >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                           src={coverUrl}
                           alt=""
                           aria-hidden="true"
+                          onError={(e) => {
+                            const target = e.currentTarget;
+                            if (target.dataset.fallbackApplied === '1') {
+                              target.style.display = 'none';
+                              return;
+                            }
+                            target.dataset.fallbackApplied = '1';
+                            target.src = GUARANTEED_FALLBACK_COVER;
+                          }}
                           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                       />
                       <div

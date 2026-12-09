@@ -7,7 +7,7 @@ import { usePendingInvitations } from '@/hooks/useInvitations';
 import { useAdminJoinRequests } from '@/hooks/useJoinRequests';
 import { useLatestTrip, useMyTrips } from '@/hooks/useTrips';
 import { formatCurrency, formatDateRange } from '@/lib/formatters';
-import { getTripCoverImage } from '@/lib/tripImage';
+import { getTripCoverImage, GUARANTEED_FALLBACK_COVER } from '@/lib/tripImage';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { BackgroundPattern } from '@/components/background-patterns';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
@@ -36,19 +36,6 @@ const FILTERS: Array<{
   { key: 'planning', label: 'Planning' },
   { key: 'completed', label: 'Completed' },
   { key: 'archived', label: 'Archived' },
-];
-
-const QUICK_ACTIONS: Array<{
-  icon: AppIconName;
-  label: string;
-  sub: string;
-  route: string;
-}> = [
-  { icon: 'camera', label: 'Split Bill', sub: 'Receipt OCR', route: '/receipts/upload' },
-  { icon: 'plus', label: 'New Trip', sub: 'Plan adventure', route: '/trips/create' },
-  { icon: 'map', label: 'Blueprints', sub: 'Clone plans', route: '/community' },
-  { icon: 'ticket', label: 'Passes', sub: 'Bookings', route: '/bookings' },
-  { icon: 'credit-card', label: 'Settle Up', sub: 'Clear balances', route: '/settlements' },
 ];
 
 const TRAVEL_VIBES: Array<{
@@ -107,18 +94,34 @@ export function TripsTabClient() {
 
   const pendingActionTotal = pendingInvitations.length + pendingRequests.length;
 
-  const spotlightBudget = latestTrip?.totalBudget || latestTrip?.budget || 0;
-  const spotlightSpent = latestTrip?.totalSpentBase || latestTrip?.spentBase || 0;
+  const spotlightTrip = useMemo(() => {
+    if (statusFilter !== 'all' || searchQuery.trim()) return null;
+    if (latestTrip) return latestTrip;
+    return trips.find((t) => (t.status || '').toLowerCase() === 'active') || null;
+  }, [latestTrip, trips, statusFilter, searchQuery]);
+
+  const spotlightId = spotlightTrip?._id || spotlightTrip?.id || '';
+  const gridTrips = useMemo(
+    () =>
+      spotlightId
+        ? trips.filter((t) => (t._id || t.id) !== spotlightId)
+        : trips,
+    [trips, spotlightId],
+  );
+
+  const spotlightBudget = spotlightTrip?.totalBudget || spotlightTrip?.budget || 0;
+  const spotlightSpent = spotlightTrip?.totalSpentBase || spotlightTrip?.spentBase || 0;
   const spotlightPercent =
     spotlightBudget > 0
       ? Math.min(100, Math.round((spotlightSpent / spotlightBudget) * 100))
       : 0;
-  const spotlightDateRange = latestTrip
-    ? formatDateRange(latestTrip.startDate, latestTrip.endDate)
+  const spotlightDateRange = spotlightTrip
+    ? formatDateRange(spotlightTrip.startDate, spotlightTrip.endDate)
     : '';
-  const spotlightCover = latestTrip ? getTripCoverImage(latestTrip) : '';
+  const spotlightCover = spotlightTrip ? getTripCoverImage(spotlightTrip) : '';
   const spotlightMemberCount =
-    latestTrip?.members?.length || 1;
+    spotlightTrip?.members?.length || 1;
+  const spotlightCurrency = spotlightTrip?.baseCurrency || spotlightTrip?.currency || 'INR';
 
   return (
     <div className="space-y-5">
@@ -217,52 +220,6 @@ export function TripsTabClient() {
         </div>
       </section>
 
-      {/* Compact 5-Item Quick Actions Strip */}
-      <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-        {QUICK_ACTIONS.map((action) => (
-          <GlassCard
-            key={action.label}
-            variant="medium"
-            padding="xs"
-            interactive
-            onPress={() => router.push(action.route)}
-            className="flex flex-col items-center justify-center gap-1.5 text-center sm:flex-row sm:justify-start sm:gap-2.5 sm:text-left sm:p-3"
-          >
-            <div
-              aria-hidden="true"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border sm:h-9 sm:w-9"
-              style={{
-                backgroundColor:
-                  'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 16%, transparent)',
-                borderColor:
-                  'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 28%, transparent)',
-                color: 'var(--token-semantic-colors-interaction-primary-default)',
-              }}
-            >
-              <AppIcon name={action.icon} size={16} />
-            </div>
-            <div className="min-w-0 w-full sm:flex-1">
-              <Typography
-                variant="caption"
-                weight="bold"
-                color="textPrimary"
-                truncate
-              >
-                {action.label}
-              </Typography>
-              <Typography
-                variant="caption"
-                color="textTertiary"
-                truncate
-                className="hidden sm:block"
-              >
-                {action.sub}
-              </Typography>
-            </div>
-          </GlassCard>
-        ))}
-      </div>
-
       {/* Compact 4-Column Trip Summary Metrics */}
       {stats ? (
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
@@ -326,12 +283,12 @@ export function TripsTabClient() {
       ) : null}
 
       {/* Featured Continue Journey Spotlight */}
-      {latestTrip && statusFilter === 'all' && !searchQuery.trim() ? (
+      {spotlightTrip ? (
         <GlassCard
           variant="prominent"
           padding="none"
           interactive
-          onPress={() => router.push(`/trips/${latestTrip._id || latestTrip.id}`)}
+          onPress={() => router.push(`/trips/${spotlightId}`)}
           className="relative overflow-hidden"
           style={{
             borderColor:
@@ -344,6 +301,8 @@ export function TripsTabClient() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-y-0 right-0 w-full sm:w-[68%] overflow-hidden"
               style={{
+                background:
+                  'linear-gradient(135deg, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 16%, var(--token-semantic-colors-surface-raised)) 0%, var(--token-semantic-colors-surface-sunken) 100%)',
                 maskImage:
                   'linear-gradient(to left, black 28%, rgba(0,0,0,0.45) 62%, transparent 98%)',
                 WebkitMaskImage:
@@ -354,6 +313,15 @@ export function TripsTabClient() {
               <img
                 src={spotlightCover}
                 alt=""
+                onError={(e) => {
+                  const target = e.currentTarget;
+                  if (target.dataset.fallbackApplied === '1') {
+                    target.style.display = 'none';
+                    return;
+                  }
+                  target.dataset.fallbackApplied = '1';
+                  target.src = GUARANTEED_FALLBACK_COVER;
+                }}
                 className="h-full w-full object-cover opacity-55 sm:opacity-75"
               />
               <div
@@ -380,7 +348,7 @@ export function TripsTabClient() {
                   color="textPrimary"
                   truncate
                 >
-                  {latestTrip.title}
+                  {spotlightTrip.title}
                 </Typography>
 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -406,17 +374,35 @@ export function TripsTabClient() {
                 </div>
               </div>
 
-              <div className="max-w-sm space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <Typography variant="caption" color="textSecondary" weight="medium">
-                    Budget Spent
-                  </Typography>
-                  <Typography variant="caption" weight="bold" color="textPrimary">
-                    {spotlightPercent}%
-                  </Typography>
+              {spotlightBudget > 0 ? (
+                <div className="max-w-sm space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <Typography variant="caption" color="textSecondary" weight="medium">
+                      Budget Spent · {formatCurrency(spotlightSpent, spotlightCurrency)} / {formatCurrency(spotlightBudget, spotlightCurrency)}
+                    </Typography>
+                    <Typography variant="caption" weight="bold" color="textPrimary">
+                      {spotlightPercent}%
+                    </Typography>
+                  </div>
+                  <ProgressBar progress={spotlightPercent / 100} variant="accent" />
                 </div>
-                <ProgressBar progress={spotlightPercent / 100} variant="accent" />
-              </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <Typography variant="caption" color="textSecondary" weight="medium">
+                    Spent: {formatCurrency(spotlightSpent, spotlightCurrency)}
+                  </Typography>
+                  <span
+                    className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                      borderColor: 'var(--token-semantic-colors-border-subtle)',
+                      color: 'var(--token-semantic-colors-text-secondary)',
+                    }}
+                  >
+                    No budget set
+                  </span>
+                </div>
+              )}
             </div>
 
             <Button
@@ -456,14 +442,17 @@ export function TripsTabClient() {
         </div>
 
         <div className="flex items-center gap-2 overflow-hidden">
-          <Typography
-            variant="caption"
-            color="textTertiary"
-            weight="semibold"
-            className="shrink-0"
+          <span
+            className="shrink-0 rounded-full border px-2.5 py-1 text-xs font-semibold backdrop-blur-md"
+            style={{
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 86%, transparent)',
+              borderColor: 'var(--token-semantic-colors-border-subtle)',
+              color: 'var(--token-semantic-colors-text-secondary)',
+            }}
           >
             Explore vibes:
-          </Typography>
+          </span>
           <div className="chip-scroll-strip flex-1 py-0.5">
             {TRAVEL_VIBES.map((vibe) => (
               <button
@@ -508,13 +497,15 @@ export function TripsTabClient() {
           }
           onRetry={() => void refetch()}
         />
-      ) : trips.length === 0 ? (
+      ) : gridTrips.length === 0 ? (
         <EmptyState
           icon="plane"
           title={
             searchQuery.trim()
               ? 'No matching trips'
-              : `No ${statusFilter === 'all' ? '' : `${statusFilter} `}trips yet`
+              : spotlightTrip
+                ? 'Featured trip shown above'
+                : `No ${statusFilter === 'all' ? '' : `${statusFilter} `}trips yet`
           }
           description="Create your first group trip or join an existing adventure using an invite code."
           actionLabel="Create Trip"
@@ -525,7 +516,7 @@ export function TripsTabClient() {
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {trips.map((trip) => (
+            {gridTrips.map((trip) => (
               <TripCard key={trip._id || trip.id} trip={trip} />
             ))}
           </div>

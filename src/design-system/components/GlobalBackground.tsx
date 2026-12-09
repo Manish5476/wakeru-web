@@ -122,7 +122,10 @@ export function GlobalBackground({
           />
           <div
             className="absolute inset-0"
-            style={{ backgroundColor: 'var(--token-semantic-colors-surface-scrim)' }}
+            style={{
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-background) 78%, var(--token-semantic-colors-surface-scrim))',
+            }}
           />
         </div>
       ) : resolvedVideoUri ? (
@@ -142,7 +145,10 @@ export function GlobalBackground({
           />
           <div
             className="absolute inset-0"
-            style={{ backgroundColor: 'var(--token-semantic-colors-surface-scrim)' }}
+            style={{
+              backgroundColor:
+                'color-mix(in oklab, var(--token-semantic-colors-surface-background) 78%, var(--token-semantic-colors-surface-scrim))',
+            }}
           />
         </div>
       ) : (

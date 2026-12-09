@@ -41,9 +41,16 @@ export function SimpleBarChart({
         style={{ height: `${height}px` }}
       >
         {data.map((item, index) => {
-          const pct = Math.max((item.value / max) * 100, item.value > 0 ? 6 : 2);
+          const ratio = max > 0 ? Math.max(0, Math.min(1, item.value / max)) : 0;
+          // Perceptual hybrid scale (linear + sqrt + floor) keeps low months readable beside large spikes
+          const pct =
+            item.value > 0
+              ? Math.max(16, Math.min(78, Math.round(ratio * 32 + Math.sqrt(ratio) * 46)))
+              : 4;
           const color =
-            item.color || 'var(--token-semantic-colors-interaction-primary-default)';
+            item.value > 0
+              ? item.color || 'var(--token-semantic-colors-interaction-primary-default)'
+              : 'var(--token-semantic-colors-border-default)';
 
           return (
             <div
@@ -51,24 +58,30 @@ export function SimpleBarChart({
               className="flex-1 flex flex-col items-center justify-end h-full min-w-0"
               style={{ gap: 'var(--token-primitive-spacing-1)' }}
             >
-              {showValues && item.value > 0 ? (
+              {showValues ? (
                 <span
                   className="text-xs font-semibold truncate"
                   style={{
-                    color: 'var(--token-semantic-colors-text-tertiary)',
+                    color:
+                      item.value > 0
+                        ? 'var(--token-semantic-colors-text-secondary)'
+                        : 'var(--token-semantic-colors-text-tertiary)',
                     fontVariantNumeric: 'var(--token-domain-typography-currency-variant)',
                   }}
                 >
-                  {formatCompactValue(item.value)}
+                  {item.value > 0 ? formatCompactValue(item.value) : '0'}
                 </span>
               ) : null}
               <div
                 className="w-full max-w-8 transition-all"
                 style={{
-                  height: `${Math.min(pct, 78)}%`,
+                  height: item.value > 0 ? `${pct}%` : '4px',
+                  minHeight: item.value > 0 ? '14px' : '4px',
                   backgroundColor: color,
                   borderTopLeftRadius: 'var(--token-semantic-radii-control)',
                   borderTopRightRadius: 'var(--token-semantic-radii-control)',
+                  borderBottomLeftRadius: item.value > 0 ? undefined : 'var(--token-semantic-radii-control)',
+                  borderBottomRightRadius: item.value > 0 ? undefined : 'var(--token-semantic-radii-control)',
                   transitionDuration: 'var(--token-semantic-motion-duration-normal)',
                 }}
               />

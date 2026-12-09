@@ -193,7 +193,12 @@ export function FinanceClient() {
   const left = Math.max(budgetCap - spent, 0);
   const over = Math.max(spent - budgetCap, 0);
   const percent = hasBudget ? (spent / budgetCap) * 100 : 0;
-  const txCount = Number(dashboard?.stats?.transactionCount ?? 0);
+  const rawTxCount = Number(dashboard?.stats?.transactionCount ?? 0);
+  const filteredRecentCount = (dashboard?.recentTransactions ?? []).length;
+  const txCount =
+    !includeTripExpenses && filteredRecentCount < 10
+      ? filteredRecentCount
+      : rawTxCount;
   const pendingDebtsCount = Number(
     dashboard?.stats?.pendingDebtsCount ?? dashboard?.debts?.length ?? 0,
   );
@@ -381,34 +386,18 @@ export function FinanceClient() {
             </Typography>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <Button
-              variant="outline"
+              variant="glass"
               size="sm"
+              className="w-9 px-0"
+              aria-label="Refresh finance data"
+              title="Refresh finance data"
               loading={isFetching}
               onClick={() => void refetch()}
-              leftIcon={<AppIcon name="refresh-cw" size={16} />}
               style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
             >
-              Refresh
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push('/finance/transactions')}
-              leftIcon={<AppIcon name="file-text" size={16} />}
-              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-            >
-              Transactions
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push('/finance/timeline')}
-              leftIcon={<AppIcon name="clock" size={16} />}
-              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-            >
-              Timeline
+              <AppIcon name="refresh-cw" size={16} />
             </Button>
             <Button
               variant="primary"
@@ -424,7 +413,7 @@ export function FinanceClient() {
       </section>
 
       {/* Period & Lens Controls */}
-      <div className="grid min-w-0 grid-cols-1 items-center gap-3 xl:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0">
           <ScrollableTabs
             tabs={FINANCE_TABS}
@@ -437,7 +426,7 @@ export function FinanceClient() {
         </div>
 
         {showPeriodControls ? (
-          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex flex-nowrap items-center gap-2 shrink-0 self-start lg:self-auto">
             <SegmentedTabs<'personal' | 'trips'>
               tabs={[
                 { key: 'personal', label: 'Personal' },
@@ -450,10 +439,12 @@ export function FinanceClient() {
             />
 
             <div
-              className="inline-flex items-center gap-1 rounded-xl border px-2 py-1"
+              className="inline-flex items-center gap-1 rounded-xl border px-2"
               style={{
-                backgroundColor: 'var(--token-semantic-colors-surface-elevated)',
+                backgroundColor: 'var(--token-semantic-colors-surface-raised)',
                 borderColor: 'var(--token-semantic-colors-border-default)',
+                boxShadow: 'var(--token-semantic-shadows-card)',
+                minHeight: 'var(--token-semantic-sizes-control-md)',
               }}
             >
               <button
@@ -463,12 +454,12 @@ export function FinanceClient() {
                 className="p-1.5 rounded-lg cursor-pointer"
                 style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
               >
-                <AppIcon name="chevron-left" size={16} />
+                <AppIcon name="chevron-left" size={15} />
               </button>
               <button
                 type="button"
                 onClick={() => setMonth(currentYM())}
-                className="px-2 text-xs font-bold cursor-pointer"
+                className="px-2 text-xs font-bold whitespace-nowrap cursor-pointer"
                 style={{ color: 'var(--token-semantic-colors-text-primary)' }}
               >
                 {monthLabel(month)}
@@ -480,7 +471,7 @@ export function FinanceClient() {
                 className="p-1.5 rounded-lg cursor-pointer"
                 style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
               >
-                <AppIcon name="chevron-right" size={16} />
+                <AppIcon name="chevron-right" size={15} />
               </button>
             </div>
           </div>
@@ -634,14 +625,14 @@ export function FinanceClient() {
 
       {/* Tab Content */}
       {activeTab === 'Overview' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          <div className="lg:col-span-7 space-y-5">
-            <GlassCard padding="lg" className="space-y-4">
-              <div className="flex items-center justify-between gap-2">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <div className="lg:col-span-7 flex">
+            <GlassCard padding="lg" className="flex flex-1 flex-col space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <Typography variant="subtitle" weight="bold" color="textPrimary">
                   Recent Transactions
                 </Typography>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
                   <Button
                     variant="outline"
                     size="sm"
@@ -649,6 +640,13 @@ export function FinanceClient() {
                     onClick={() => void syncTripsMutation.mutateAsync(undefined)}
                   >
                     Sync Trip Expenses
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => router.push('/finance/timeline')}
+                  >
+                    Timeline
                   </Button>
                   <Button
                     variant="ghost"
@@ -672,6 +670,7 @@ export function FinanceClient() {
                 <TransactionTimeline
                   items={recentTransactionItems}
                   newestFirst
+                  contained={false}
                   onItemClick={(transaction) =>
                     router.push(`/finance/transaction/${transaction._id}`)
                   }
@@ -680,7 +679,7 @@ export function FinanceClient() {
             </GlassCard>
           </div>
 
-          <div className="lg:col-span-5 space-y-5">
+          <div className="lg:col-span-5 flex flex-col gap-5">
             {streak ? (
               <Card variant="outlined" padding="md" className="flex items-center justify-between gap-3">
                 <div className="space-y-0.5">
@@ -691,7 +690,7 @@ export function FinanceClient() {
                     {streak.currentStreak} day{streak.currentStreak === 1 ? '' : 's'}
                   </Typography>
                   <Typography variant="caption" color="textSecondary">
-                    Longest streak: {streak.longestStreak} days
+                    Longest streak: {streak.longestStreak} day{streak.longestStreak === 1 ? '' : 's'}
                   </Typography>
                 </div>
                 <Badge
@@ -701,7 +700,7 @@ export function FinanceClient() {
               </Card>
             ) : null}
 
-            <Card variant="outlined" padding="lg" className="space-y-4">
+            <Card variant="outlined" padding="lg" className="flex-1 space-y-4">
               <Typography variant="subtitle" weight="bold" color="textPrimary">
                 Category Breakdown
               </Typography>

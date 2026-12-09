@@ -195,17 +195,21 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
       </div>
 
       {topPeople.length > 0 ? (
-        <div className="space-y-1 pt-0.5">
+        <div className="space-y-2 pt-0.5">
           <Typography variant="caption" weight="semibold" color="textTertiary">
             PEOPLE BREAKDOWN
           </Typography>
-          <div className="divide-y" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {topPeople.map((person, idx) => {
               const isOwed = person.direction === 'they_owe_you';
               return (
                 <div
                   key={person.userId || `${person.name}-${idx}`}
-                  className="flex items-center justify-between gap-3 py-1"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2"
+                  style={{
+                    backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                    borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  }}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
@@ -222,11 +226,16 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
                     >
                       {person.name.charAt(0).toUpperCase()}
                     </div>
-                    <Typography variant="caption" weight="medium" color="textPrimary" truncate>
-                      {person.name}
-                    </Typography>
+                    <div className="min-w-0">
+                      <Typography variant="caption" weight="semibold" color="textPrimary" truncate>
+                        {person.name}
+                      </Typography>
+                      <Typography variant="caption" color="textTertiary" truncate>
+                        {isOwed ? 'Owes you' : 'You owe'}
+                      </Typography>
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2 text-right">
+                  <div className="flex shrink-0 flex-col items-end gap-0.5 text-right">
                     <Typography
                       variant="caption"
                       weight="bold"
@@ -235,9 +244,14 @@ export function MoneyOverviewWidget({ month }: { month?: string }) {
                       {isOwed ? '+' : '-'}
                       {formatCurrency(Math.abs(person.net), currency)}
                     </Typography>
-                    <Typography variant="caption" color="textTertiary">
-                      {isOwed ? 'owes you' : 'you owe'}
-                    </Typography>
+                    <button
+                      type="button"
+                      onClick={() => router.push('/settlements')}
+                      className="text-[10px] font-semibold cursor-pointer hover:underline"
+                      style={{ color: 'var(--token-semantic-colors-text-link)' }}
+                    >
+                      {isOwed ? 'Remind →' : 'Settle →'}
+                    </button>
                   </div>
                 </div>
               );

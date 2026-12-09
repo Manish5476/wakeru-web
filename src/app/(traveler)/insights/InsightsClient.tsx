@@ -11,13 +11,14 @@ import {
 import { useMyTrips } from '@/hooks/useTrips';
 import { formatCurrency } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
-import { SimpleBarChart, SimpleDonut } from '@/components/charts/Charts';
+import { SimpleBarChart } from '@/components/charts/Charts';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { Typography } from '@/design-system/components/Typography';
 
 interface InsightsCategory {
@@ -25,6 +26,7 @@ interface InsightsCategory {
   _id?: string;
   totalAmount?: number;
   total?: number;
+  count?: number;
 }
 
 interface TrendPoint {
@@ -39,6 +41,61 @@ interface TrendPoint {
 type TopCategoryValue =
   | string
   | { category?: string; total?: number };
+
+function formatCategoryName(raw?: string): string {
+  return (raw || 'Other')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
+function formatTrendLabel(raw: string): string {
+  if (/^\d{4}-\d{2}$/.test(raw)) {
+    const dt = new Date(`${raw}-01T00:00:00Z`);
+    if (!Number.isNaN(dt.getTime())) {
+      return dt
+        .toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+        .replace(/\bSept\b/g, 'Sep');
+    }
+  }
+  return raw.replace(/\bSept\b/g, 'Sep').slice(0, 8);
+}
+
+function fillContinuousMonthTrends(points: TrendPoint[]): Array<{ label: string; value: number }> {
+  const monthKeys = points
+    .map((pt) => String(pt.month || pt.label || '').trim())
+    .filter((k) => /^\d{4}-\d{2}$/.test(k));
+
+  if (monthKeys.length >= 2 && monthKeys.length === points.length) {
+    const valueByKey = new Map<string, number>();
+    points.forEach((pt) => {
+      const k = String(pt.month || pt.label || '').trim();
+      valueByKey.set(k, Number(pt.amount ?? pt.totalAmount ?? pt.total ?? 0));
+    });
+    const sortedKeys = [...monthKeys].sort();
+    const [sy, sm] = sortedKeys[0].split('-').map(Number);
+    const [ey, em] = sortedKeys[sortedKeys.length - 1].split('-').map(Number);
+    const out: Array<{ label: string; value: number }> = [];
+    let y = sy;
+    let m = sm;
+    let guard = 0;
+    while ((y < ey || (y === ey && m <= em)) && guard < 36) {
+      const key = `${y}-${String(m).padStart(2, '0')}`;
+      out.push({ label: formatTrendLabel(key), value: valueByKey.get(key) ?? 0 });
+      m += 1;
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      guard += 1;
+    }
+    return out;
+  }
+
+  return points.map((pt) => ({
+    label: formatTrendLabel(String(pt.label || pt.month || pt.day || 'Period')),
+    value: Number(pt.amount ?? pt.totalAmount ?? pt.total ?? 0),
+  }));
+}
 
 export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
   const router = useRouter();
@@ -86,12 +143,8 @@ export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
     [analytics],
   );
 
-  const barData = useMemo(
-    () =>
-      trendPoints.map((pt) => ({
-        label: String(pt.label || pt.month || pt.day || '').slice(0, 8),
-        value: Number(pt.amount ?? pt.totalAmount ?? pt.total ?? 0),
-      })),
+  const velocityData = useMemo(
+    () => fillContinuousMonthTrends(trendPoints),
     [trendPoints],
   );
 
@@ -104,35 +157,32 @@ export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
     [analytics],
   );
 
-  const donutData = useMemo(() => {
-    const palette = [
-      'var(--token-semantic-colors-accent)',
-      'var(--token-semantic-colors-positive)',
-      'var(--token-semantic-colors-warning)',
-      'var(--token-semantic-colors-negative)',
-      'var(--token-semantic-colors-interaction-primary-default)',
-    ];
+  const peakDay = useMemo(() => {
+    if (dayPatternData.length === 0) return null;
+    return dayPatternData.reduce((best, cur) => (cur.value > best.value ? cur : best), dayPatternData[0]);
+  }, [dayPatternData]);
+
+  const rankedCategories = useMemo(() => {
     const slice = categories.slice(0, 5);
-    const sum =
-      slice.reduce((acc, c) => acc + Number(c.totalAmount ?? c.total ?? 0), 0) || 1;
-    return slice.map((cat, idx) => {
-      const value = Number(cat.totalAmount ?? cat.total ?? 0);
+    const total = slice.reduce((acc, c) => acc + Number(c.totalAmount ?? c.total ?? 0), 0) || 1;
+    return slice.map((c) => {
+      const value = Number(c.totalAmount ?? c.total ?? 0);
       return {
-        label: String(cat.category || cat._id || 'Other'),
+        label: formatCategoryName(c.category || c._id),
         value,
-        color: palette[idx % palette.length],
-        percentage: (value / sum) * 100,
+        percentage: Math.round((value / total) * 100),
       };
     });
   }, [categories]);
 
-  const topCategoryLabel = useMemo(() => {
+  const topCategoryRaw = useMemo(() => {
     const raw = quickStats?.topCategory;
     if (typeof raw === 'string' && raw.trim()) return raw;
     if (raw && typeof raw === 'object' && raw.category) return raw.category;
     return categories[0]?.category || 'General';
   }, [quickStats?.topCategory, categories]);
 
+  const topCategoryLabel = formatCategoryName(topCategoryRaw);
   const topCategoryTotal =
     typeof quickStats?.topCategory === 'object' && quickStats.topCategory
       ? quickStats.topCategory.total
@@ -145,7 +195,6 @@ export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
         averageSpending?: number;
         userShare?: number;
         groupAverage?: number;
-        percentile?: number;
       };
     } | undefined)?.data;
     if (!raw) return null;
@@ -163,8 +212,7 @@ export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
   } | undefined)?.data;
 
   const smartInsights = useMemo(() => {
-    const list: Array<{ title: string; desc: string; variant: 'info' | 'warning' | 'success' }> =
-      [];
+    const list: Array<{ title: string; desc: string; variant: 'info' | 'warning' | 'success' }> = [];
     const change = quickStats?.spendingChange ?? 0;
     if (change > 15) {
       list.push({
@@ -215,83 +263,91 @@ export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
   if (isLoading) {
     return (
       <div className="mx-auto max-w-6xl space-y-4">
-        <Skeleton height={48} />
+        <Skeleton height={120} />
         <Skeleton height={160} />
         <Skeleton height={260} />
       </div>
     );
   }
 
-  const totalSpent = analytics?.summary?.totalSpent ?? 0;
+  const changePct = quickStats?.spendingChange ?? 0;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <PageHeroBanner
+        eyebrow="INTELLIGENCE · PRO"
+        title="Spending Insights"
+        subtitle="Behavioral cadence, anomalies, and group benchmarks distinct from raw totals."
+        actions={
           <Button
-            variant="ghost"
+            variant="glass"
             size="sm"
-            onClick={() => router.back()}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
+            onClick={() => router.push('/analytics')}
+            leftIcon={<AppIcon name="bar-chart-2" size={14} />}
+            style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           >
-            Back
+            Full Analytics
           </Button>
-          <div>
-            <Typography variant="h1" weight="bold" color="textPrimary">
-              Spending Insights
-            </Typography>
-            <Typography variant="caption" color="textSecondary">
-              Smart trends, top spending categories, and group benchmarks.
-            </Typography>
-          </div>
-        </div>
+        }
+      />
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => router.push('/analytics')}
-        >
-          Full Analytics
-        </Button>
-      </div>
-
-      {/* KPI Hero */}
+      {/* Behavioral Summary Bar */}
       <GlassCard variant="prominent" padding="lg">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 tabular-nums">
           <div>
             <Typography variant="caption" color="textSecondary">
-              RECENT SPEND VOLUME
+              PEAK SPENDING DAY
             </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(totalSpent, currency)}
+            <Typography variant="h2" weight="bold" color="textPrimary" className="mt-1">
+              {peakDay && peakDay.value > 0
+                ? `${peakDay.label} · ${formatCurrency(peakDay.value, currency)}`
+                : 'No peak recorded'}
             </Typography>
           </div>
           <div>
             <Typography variant="caption" color="textSecondary">
-              TOP CATEGORY
+              DOMINANT CATEGORY
             </Typography>
-            <div className="mt-1">
+            <div className="mt-1.5 flex items-center gap-2">
               <Badge variant="info" size="md">
-                {topCategoryLabel.toUpperCase()}
+                {topCategoryLabel}
               </Badge>
+              {topCategoryTotal !== undefined && (
+                <Typography variant="bodySm" weight="bold" color="textPrimary">
+                  {formatCurrency(topCategoryTotal, currency)}
+                </Typography>
+              )}
             </div>
           </div>
           <div>
             <Typography variant="caption" color="textSecondary">
-              DAILY AVERAGE
+              MONTHLY VELOCITY VS PRIOR
             </Typography>
-            <Typography variant="h1" weight="bold" color="textPrimary" className="mt-1">
-              {formatCurrency(analytics?.summary?.averagePerDay ?? 0, currency)}
+            <Typography
+              variant="h2"
+              weight="bold"
+              color={changePct > 15 ? 'danger' : changePct < 0 ? 'success' : 'textPrimary'}
+              className="mt-1"
+            >
+              {changePct > 0 ? `+${changePct}%` : `${changePct}%`}
             </Typography>
           </div>
         </div>
       </GlassCard>
 
-      {/* Smart Callouts */}
+      {/* Actionable Callouts — balanced 3-col grid prevents orphan gap */}
       {smartInsights.length > 0 && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div
+          className={`grid grid-cols-1 gap-3 ${
+            smartInsights.length === 1
+              ? 'md:grid-cols-1'
+              : smartInsights.length === 2 || smartInsights.length === 4
+                ? 'md:grid-cols-2'
+                : 'md:grid-cols-3'
+          }`}
+        >
           {smartInsights.map((item) => (
-            <Card key={item.title} variant="outlined" padding="md" className="space-y-1">
+            <Card key={item.title} variant="outlined" padding="md" className="space-y-1.5">
               <Badge variant={item.variant} size="sm">
                 {item.title}
               </Badge>
@@ -303,56 +359,90 @@ export function InsightsClient({ initialTripId }: { initialTripId?: string }) {
         </div>
       )}
 
-      {/* Visual Breakdown */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Spending Velocity
-          </Typography>
-          {barData.length === 0 ? (
+      {/* Day-of-Week Habit Chart & Ranked Category Share + Monthly Velocity */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-stretch">
+        <Card variant="outlined" padding="md" className="lg:col-span-7 flex flex-col justify-between space-y-4">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Day-of-Week Pattern
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Which weekdays drive your highest trip and personal outflows
+            </Typography>
+          </div>
+          {dayPatternData.length === 0 ? (
             <EmptyState
-              icon="trending-up"
-              title="No Trend History"
-              description="Spending trends populate once monthly history accumulates."
+              icon="bar-chart-2"
+              title="No Day-of-Week Data"
+              description="Log dated expenses across the week to uncover spend habits."
             />
           ) : (
-            <SimpleBarChart data={barData} height={220} showValues />
+            <SimpleBarChart data={dayPatternData} height={220} showValues />
           )}
         </Card>
 
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Category Allocation
-          </Typography>
-          {donutData.length === 0 ? (
-            <EmptyState
-              icon="pie-chart"
-              title="No Category Insights"
-              description="Log categorized expenses to inspect spending habits."
-            />
-          ) : (
-            <SimpleDonut
-              data={donutData}
-              totalLabel="Spent"
-              totalValue={formatCurrency(totalSpent, currency)}
-              showLegend
-            />
+        <Card variant="outlined" padding="md" className="lg:col-span-5 flex flex-col justify-between space-y-4">
+          <div className="space-y-3">
+            <div>
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Category Drivers
+              </Typography>
+              <Typography variant="caption" color="textSecondary">
+                Top categories ranked by share
+              </Typography>
+            </div>
+            {rankedCategories.length === 0 ? (
+              <Typography variant="caption" color="textSecondary">
+                No category breakdown yet.
+              </Typography>
+            ) : (
+              <div className="space-y-2.5">
+                {rankedCategories.map((cat) => (
+                  <div key={cat.label} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs tabular-nums">
+                      <span className="font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+                        {cat.label}
+                      </span>
+                      <span style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+                        {formatCurrency(cat.value, currency)} ({cat.percentage}%)
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full"
+                      style={{ backgroundColor: 'var(--token-semantic-colors-surface-muted)' }}
+                    >
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${cat.percentage}%`,
+                          backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                        }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {velocityData.length > 0 && (
+            <div className="border-t pt-3 space-y-2" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+              <Typography variant="caption" weight="semibold" color="textSecondary">
+                MONTHLY PACE
+              </Typography>
+              <SimpleBarChart data={velocityData} height={110} showValues />
+            </div>
           )}
         </Card>
       </div>
 
-      {dayPatternData.length > 0 && (
-        <Card variant="outlined" padding="md" className="space-y-4">
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Day-of-Week Pattern
-          </Typography>
-          <SimpleBarChart data={dayPatternData} height={180} showValues />
-        </Card>
-      )}
-
       {/* Group & Trip Benchmarks */}
       {(groupComp || tripComp) && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 tabular-nums">
+        <div
+          className={`grid grid-cols-1 gap-4 tabular-nums ${
+            groupComp && tripComp ? 'sm:grid-cols-2' : 'sm:grid-cols-1'
+          }`}
+        >
           {groupComp && (
             <Card variant="outlined" padding="md" className="space-y-2">
               <Typography variant="h3" weight="bold" color="textPrimary">

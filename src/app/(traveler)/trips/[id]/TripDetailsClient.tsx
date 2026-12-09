@@ -306,7 +306,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
 
           <section
             aria-label={`${trip.title} trip summary`}
-            className="relative isolate overflow-hidden absolute inset-x-3 bottom-3 rounded-[24px] border p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-5"
+            className="absolute inset-x-3 bottom-3 isolate overflow-hidden rounded-[24px] border p-4 shadow-xl backdrop-blur-xl sm:inset-x-5 sm:bottom-5 sm:p-5"
             style={{
               borderColor: 'rgba(255,255,255,0.6)',
               backgroundColor:

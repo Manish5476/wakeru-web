@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useUserAnalytics, useYearlySummary } from '@/hooks/useAnalytics';
 import { useDashboard } from '@/hooks/useDashboard';
 import { formatCurrency } from '@/lib/formatters';
@@ -11,6 +10,7 @@ import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -85,17 +85,57 @@ interface YearlyData {
 }
 
 function formatMonthLabel(month: MonthMetric): string {
-  if (month.monthName || month.label) return String(month.monthName || month.label);
+  if (month.monthName || month.label) {
+    return String(month.monthName || month.label).replace(/\bSept\b/g, 'Sep');
+  }
   if (typeof month.month === 'string' && /^\d{4}-\d{2}$/.test(month.month)) {
-    const date = new Date(`${month.month}-01T00:00:00`);
-    return date.toLocaleDateString('en-US', { month: 'short' });
+    const date = new Date(`${month.month}-01T00:00:00Z`);
+    return date
+      .toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+      .replace(/\bSept\b/g, 'Sep');
   }
   if (typeof month.month === 'number' && month.month >= 1 && month.month <= 12) {
-    return new Date(2000, month.month - 1, 1).toLocaleDateString('en-US', {
-      month: 'short',
-    });
+    return new Date(Date.UTC(2000, month.month - 1, 1))
+      .toLocaleDateString('en-US', { month: 'short', timeZone: 'UTC' })
+      .replace(/\bSept\b/g, 'Sep');
   }
   return String(month.month || 'Month');
+}
+
+/**
+ * Inserts missing intermediate months with `totalAmount: 0` when series items
+ * carry `YYYY-MM` keys so gaps (e.g., Nov between Oct and Dec) render explicitly.
+ */
+function fillMissingMonths(series: MonthMetric[]): MonthMetric[] {
+  const keyed = series.filter(
+    (m): m is MonthMetric & { month: string } =>
+      typeof m.month === 'string' && /^\d{4}-\d{2}$/.test(m.month),
+  );
+  if (keyed.length < 2 || keyed.length !== series.length) return series;
+
+  const sorted = [...keyed].sort((a, b) => a.month.localeCompare(b.month));
+  const valueByKey = new Map<string, MonthMetric>(
+    sorted.map((item) => [item.month, item]),
+  );
+
+  const [startYear, startMonth] = sorted[0].month.split('-').map(Number);
+  const [endYear, endMonth] = sorted[sorted.length - 1].month.split('-').map(Number);
+
+  const result: MonthMetric[] = [];
+  let y = startYear;
+  let m = startMonth;
+  let guard = 0;
+  while ((y < endYear || (y === endYear && m <= endMonth)) && guard < 36) {
+    const key = `${y}-${String(m).padStart(2, '0')}`;
+    result.push(valueByKey.get(key) ?? { month: key, totalAmount: 0 });
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    guard += 1;
+  }
+  return result;
 }
 
 function formatCategoryLabel(category?: string): string {
@@ -120,7 +160,6 @@ function computeStartDateIso(range: TimeRange, anchorTimestamp: number): string 
 }
 
 export function AnalyticsClient() {
-  const router = useRouter();
   const [anchorTimestamp] = useState(() => Date.now());
   const [selectedYear, setSelectedYear] = useState(
     () => new Date(anchorTimestamp).getFullYear(),
@@ -234,7 +273,7 @@ export function AnalyticsClient() {
 
   const barData = useMemo(
     () =>
-      monthlySpending.map((m) => ({
+      fillMissingMonths(monthlySpending).map((m) => ({
         label: formatMonthLabel(m),
         value: Number(m.totalAmount || 0),
       })),
@@ -278,50 +317,38 @@ export function AnalyticsClient() {
 
   return (
     <div className="w-full space-y-5">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-start gap-2 sm:items-center sm:gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
-          >
-            Back
-          </Button>
-          <div className="min-w-0">
-            <Typography variant="h1" weight="bold" color="textPrimary">
-              Spending Analytics
-            </Typography>
-            <Typography variant="caption" color="textSecondary">
-              Analyze category distribution, monthly spend velocity, and trip comparisons.
-            </Typography>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {[currentYear - 1, currentYear].map((year) => (
+      <PageHeroBanner
+        eyebrow="SPEND ANALYTICS"
+        title="Spending Analytics"
+        subtitle="Analyze category distribution, monthly spend velocity, and trip comparisons."
+        actions={
+          <>
+            {[currentYear - 1, currentYear].map((year) => (
+              <Button
+                key={year}
+                variant={year === selectedYear ? 'primary' : 'glass'}
+                size="sm"
+                onClick={() => setSelectedYear(year)}
+                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+              >
+                {year}
+              </Button>
+            ))}
             <Button
-              key={year}
-              variant={year === selectedYear ? 'primary' : 'outline'}
+              variant="glass"
               size="sm"
-              onClick={() => setSelectedYear(year)}
+              onClick={() => {
+                void refetchAnalytics();
+                void refetchYearly();
+              }}
+              leftIcon={<AppIcon name="refresh-cw" size={14} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
             >
-              {year}
+              Refresh
             </Button>
-          ))}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void refetchAnalytics();
-              void refetchYearly();
-            }}
-            leftIcon={<AppIcon name="refresh-cw" size={14} />}
-          >
-            Refresh
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <SegmentedTabs<TimeRange>
         tabs={RANGE_TABS}

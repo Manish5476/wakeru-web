@@ -9,6 +9,7 @@ import {
 } from '@/hooks/useLocal';
 import { formatCurrency, formatDateRange, formatDateTime } from '@/lib/formatters';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
+import { BackgroundPattern } from '@/components/background-patterns';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest } from '@/types/local.types';
@@ -43,6 +44,183 @@ function matchesFilter(status: string, filter: FilterTab): boolean {
   if (filter === 'ACCEPTED') return status === 'ACCEPTED' || status === 'CONFIRMED';
   if (filter === 'CANCELLED') return CANCELLED_STATUSES.has(status);
   return status === filter;
+}
+
+type NormalizedCategory = 'STAY' | 'DINING' | 'TRANSPORT' | 'RENTAL' | 'ACTIVITY' | 'OTHER';
+
+const CATEGORY_ATTRIBUTE_WHITELIST: Record<Exclude<NormalizedCategory, 'OTHER'>, Set<string>> = {
+  STAY: new Set([
+    'roomtype',
+    'bedtype',
+    'maxguests',
+    'hasac',
+    'floorarea',
+    'viewtype',
+    'checkinout',
+    'checkintime',
+    'checkouttime',
+    'maxcapacity',
+    'roomcount',
+  ]),
+  DINING: new Set([
+    'cuisine',
+    'isveg',
+    'isvegan',
+    'mealperiod',
+    'dietaryoptions',
+    'seatingtype',
+    'maxguests',
+    'maxcapacity',
+  ]),
+  TRANSPORT: new Set([
+    'vehicletype',
+    'transmission',
+    'fueltype',
+    'seatingcapacity',
+    'driverincluded',
+    'luggagecapacity',
+    'maxcapacity',
+  ]),
+  RENTAL: new Set([
+    'vehicletype',
+    'transmission',
+    'fueltype',
+    'seatingcapacity',
+    'depositrequired',
+    'mileage',
+    'maxcapacity',
+  ]),
+  ACTIVITY: new Set([
+    'duration',
+    'grouptype',
+    'difficulty',
+    'language',
+    'maxguests',
+    'maxcapacity',
+    'meetingpoint',
+  ]),
+};
+
+function resolveNormalizedCategory(booking: BookingRequest): NormalizedCategory {
+  const raw = (
+    booking.businessCategory ||
+    booking.business?.category ||
+    booking.bookingType ||
+    booking.service?.serviceType ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  if (!raw) return 'OTHER';
+  if (
+    raw.includes('stay') ||
+    raw.includes('hotel') ||
+    raw.includes('room') ||
+    raw.includes('villa') ||
+    raw.includes('resort') ||
+    raw.includes('hostel')
+  ) {
+    return 'STAY';
+  }
+  if (
+    raw.includes('din') ||
+    raw.includes('rest') ||
+    raw.includes('food') ||
+    raw.includes('cafe') ||
+    raw.includes('table')
+  ) {
+    return 'DINING';
+  }
+  if (raw.includes('cab') || raw.includes('taxi') || raw.includes('trans')) {
+    return 'TRANSPORT';
+  }
+  if (raw.includes('rent') || raw.includes('bike') || raw.includes('car')) {
+    return 'RENTAL';
+  }
+  if (raw.includes('tour') || raw.includes('act') || raw.includes('pack') || raw.includes('exp')) {
+    return 'ACTIVITY';
+  }
+  return 'OTHER';
+}
+
+function getBookingCoverUrl(booking: BookingRequest): string | null {
+  const attrs = booking.service?.attributes;
+  if (!attrs) return null;
+  const candidate = attrs.imageUrl ?? attrs.imageurl;
+  return typeof candidate === 'string' && candidate.trim().length > 0 ? candidate.trim() : null;
+}
+
+function getServiceDetailsSubtitle(booking: BookingRequest, category: NormalizedCategory): string {
+  const rawType = booking.service?.serviceType?.trim().toLowerCase();
+  const rawUnit = booking.service?.priceUnit?.trim().toLowerCase();
+
+  // Prevent leaked dining descriptors ("Table · Per Person") on stay accommodations
+  if (category === 'STAY') {
+    const cleanType = !rawType || rawType === 'table' ? 'Room' : formatLabel(rawType);
+    const cleanUnit =
+      !rawUnit || rawUnit === 'per_person' ? 'Per Night' : formatLabel(rawUnit);
+    return `${cleanType} · ${cleanUnit}`;
+  }
+
+  return [
+    rawType ? formatLabel(rawType) : 'Reserved service',
+    rawUnit ? formatLabel(rawUnit) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function getFilteredServiceAttributes(
+  booking: BookingRequest,
+  category: NormalizedCategory,
+): Array<[string, unknown]> {
+  const excluded = new Set(['amenities', 'inclusions', 'imageurl', 'videourl']);
+  const allowlist = category === 'OTHER' ? null : CATEGORY_ATTRIBUTE_WHITELIST[category];
+
+  return Object.entries(booking.service?.attributes || {}).filter(([key, value]) => {
+    const lower = key.toLowerCase();
+    if (excluded.has(lower)) return false;
+    if (allowlist && !allowlist.has(lower)) return false;
+    return formatAttributeValue(value) !== null;
+  });
+}
+
+function BookingCardMedia({
+  imageUrl,
+  alt,
+  category,
+}: {
+  imageUrl: string | null;
+  alt: string;
+  category?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+
+  if (imageUrl && !failed) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={imageUrl}
+        alt={alt}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="h-11 w-11 shrink-0 rounded-2xl border object-cover"
+        style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}
+      />
+    );
+  }
+
+  return (
+    <span
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
+      style={{
+        color: 'var(--token-semantic-colors-interaction-primary-default)',
+        backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+      }}
+    >
+      <AppIcon name={getCategoryIcon(category)} size={20} />
+    </span>
+  );
 }
 
 function getStatusVariant(status: string): BadgeVariant {
@@ -212,16 +390,21 @@ export default function BookingsPage() {
   return (
     <div className="w-full min-w-0 space-y-5">
       <section
-        className="relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
-            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
+            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 90%, transparent)',
           borderColor: 'var(--token-semantic-colors-border-subtle)',
           boxShadow: 'var(--token-semantic-shadows-card)',
         }}
       >
         <HeroHorizonBackdrop />
+        <BackgroundPattern
+          variant="hero"
+          density="subtle"
+          className="absolute inset-0 z-0"
+        />
         <header className="relative z-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
             <Typography
@@ -282,22 +465,24 @@ export default function BookingsPage() {
       </section>
 
       <section className="space-y-4">
-        <div>
-          <Typography variant="h3" weight="bold" color="textPrimary">
-            Your reservations
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Select a booking to see its complete details and activity.
-          </Typography>
-        </div>
+        <Card variant="medium" padding="md" className="space-y-3">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Your reservations
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Select a booking to see its complete details and activity.
+            </Typography>
+          </div>
 
-        <ScrollableTabs<FilterTab>
-          tabs={filterTabs}
-          activeKey={activeTab}
-          onChange={setActiveTab}
-          size="sm"
-          ariaLabel="Filter bookings by status"
-        />
+          <ScrollableTabs<FilterTab>
+            tabs={filterTabs}
+            activeKey={activeTab}
+            onChange={setActiveTab}
+            size="sm"
+            ariaLabel="Filter bookings by status"
+          />
+        </Card>
 
         {isLoading && bookings.length === 0 ? (
           <div className="grid gap-4 xl:grid-cols-2">
@@ -326,6 +511,7 @@ export default function BookingsPage() {
           <div className="grid min-w-0 gap-4 xl:grid-cols-2">
             {filteredBookings.map((booking) => {
               const status = getStatus(booking);
+              const isCancelled = CANCELLED_STATUSES.has(status);
               const canCancel = status === 'REQUESTED' || status === 'PENDING';
               const category =
                 booking.businessCategory ||
@@ -343,24 +529,21 @@ export default function BookingsPage() {
                 0;
               const date = getBookingPeriod(booking);
               const city = booking.business?.city;
+              const coverImageUrl = getBookingCoverUrl(booking);
 
               return (
                 <Card
                   key={booking.id}
                   variant="medium"
                   padding="none"
-                  className="min-w-0 overflow-hidden"
+                  className={`min-w-0 overflow-hidden transition-opacity ${isCancelled ? 'opacity-80' : ''}`}
                 >
                   <div className="flex min-w-0 items-start gap-3 p-4 sm:p-5">
-                    <span
-                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
-                      style={{
-                        color: 'var(--token-semantic-colors-interaction-primary-default)',
-                        backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
-                      }}
-                    >
-                      <AppIcon name={getCategoryIcon(category)} size={20} />
-                    </span>
+                    <BookingCardMedia
+                      imageUrl={coverImageUrl}
+                      alt={serviceName}
+                      category={category}
+                    />
 
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -424,7 +607,7 @@ export default function BookingsPage() {
                         </Button>
                       ) : null}
                       <Button
-                        variant="primary"
+                        variant={isCancelled ? 'outline' : 'primary'}
                         size="sm"
                         onClick={() => setSelectedBooking(booking)}
                         leftIcon={<AppIcon name="arrow-right" size={14} />}
@@ -504,7 +687,19 @@ export default function BookingsPage() {
         footer={
           selectedBooking ? (
             <div className="flex w-full flex-wrap justify-end gap-2">
-              {selectedBooking.reservation?.id ? (
+              {CANCELLED_STATUSES.has(getStatus(selectedBooking)) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const bizId = selectedBooking.businessId;
+                    setSelectedBooking(null);
+                    router.push(bizId ? `/discover/business/${bizId}` : '/discover');
+                  }}
+                >
+                  Book again
+                </Button>
+              ) : selectedBooking.reservation?.id ? (
                 <Button
                   variant="outline"
                   size="sm"
@@ -544,7 +739,7 @@ export default function BookingsPage() {
         }
       >
         {selectedBooking ? (
-          <BookingDrawerContent booking={selectedBooking} />
+          <BookingDrawerContent key={selectedBooking.id} booking={selectedBooking} />
         ) : null}
       </Modal>
     </div>
@@ -552,7 +747,11 @@ export default function BookingsPage() {
 }
 
 function BookingDrawerContent({ booking }: { booking: BookingRequest }) {
+  const [showAllAmenities, setShowAllAmenities] = useState(false);
+  const [coverError, setCoverError] = useState(false);
   const status = getStatus(booking);
+  const isCancelled = CANCELLED_STATUSES.has(status);
+  const normalizedCategory = resolveNormalizedCategory(booking);
   const currency =
     booking.priceBreakdown?.currency || booking.currency || 'INR';
   const totalMinor =
@@ -560,13 +759,16 @@ function BookingDrawerContent({ booking }: { booking: BookingRequest }) {
     booking.priceBreakdown?.totalMinor ??
     booking.priceSnapshotMinor;
   const service = booking.service;
-  const attributes = Object.entries(service?.attributes || {}).filter(
-    ([key, value]) =>
-      !['amenities', 'inclusions', 'imageurl', 'videourl'].includes(key.toLowerCase()) &&
-      formatAttributeValue(value) !== null,
-  );
+  const attributes = getFilteredServiceAttributes(booking, normalizedCategory);
   const amenities = getStringValues(service?.attributes?.amenities);
+  const visibleAmenities = showAllAmenities ? amenities : amenities.slice(0, 6);
+  const hiddenAmenityCount = Math.max(0, amenities.length - 6);
   const inclusions = getStringValues(service?.attributes?.inclusions);
+  const coverImageUrl = getBookingCoverUrl(booking);
+  const cancelledTimestamp =
+    booking.cancelledAt || booking.declinedAt || booking.rejectedAt || booking.expiredAt;
+  const cancelReason =
+    booking.cancellationReason || booking.vendorNote || booking.rejectionReason || booking.reason;
   const dateStart =
     booking.checkInDate ||
     booking.requestedDates?.checkIn ||
@@ -599,8 +801,48 @@ function BookingDrawerContent({ booking }: { booking: BookingRequest }) {
 
   return (
     <div className="space-y-4">
-      <Card variant="outlined" padding="md">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      {isCancelled ? (
+        <div
+          role="status"
+          className="rounded-2xl border px-4 py-3"
+          style={{
+            borderColor: 'color-mix(in oklab, var(--token-semantic-colors-negative) 32%, transparent)',
+            backgroundColor: 'color-mix(in oklab, var(--token-semantic-colors-negative) 8%, var(--token-semantic-colors-surface-raised))',
+          }}
+        >
+          <div className="flex items-start gap-2.5">
+            <AppIcon
+              name="alert-circle"
+              size={16}
+              color="var(--token-semantic-colors-negative)"
+              className="mt-0.5 shrink-0"
+            />
+            <div className="min-w-0 space-y-0.5">
+              <Typography variant="bodySm" weight="bold" color="danger">
+                Booking {formatLabel(status)}
+                {cancelledTimestamp ? ` · ${formatDateTime(cancelledTimestamp)}` : ''}
+              </Typography>
+              <Typography variant="caption" color="textSecondary" className="block">
+                {cancelReason || 'This reservation is no longer active.'}
+              </Typography>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <Card variant="outlined" padding="none" className="overflow-hidden">
+        {coverImageUrl && !coverError ? (
+          <div className="h-36 w-full overflow-hidden border-b" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={coverImageUrl}
+              alt={service?.serviceName || booking.serviceName || 'Reserved service cover'}
+              onError={() => setCoverError(true)}
+              className="h-full w-full object-cover"
+            />
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-start justify-between gap-4 p-4">
           <div className="space-y-2">
             <Badge variant={getStatusVariant(status)} size="sm">
               {formatLabel(status)}
@@ -683,8 +925,7 @@ function BookingDrawerContent({ booking }: { booking: BookingRequest }) {
               Service details
             </Typography>
             <Typography variant="caption" color="textSecondary">
-              {service.serviceType ? formatLabel(service.serviceType) : 'Reserved service'}
-              {service.priceUnit ? ` · ${formatLabel(service.priceUnit)}` : ''}
+              {getServiceDetailsSubtitle(booking, normalizedCategory)}
             </Typography>
           </div>
 
@@ -716,12 +957,34 @@ function BookingDrawerContent({ booking }: { booking: BookingRequest }) {
               <Typography variant="caption" weight="semibold" color="textSecondary">
                 AMENITIES
               </Typography>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {amenities.map((amenity) => (
-                  <Badge key={amenity} variant="neutral" size="sm">
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {visibleAmenities.map((amenity) => (
+                  <span
+                    key={amenity}
+                    className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-border-subtle)',
+                      backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                      color: 'var(--token-semantic-colors-text-primary)',
+                    }}
+                  >
                     {amenity}
-                  </Badge>
+                  </span>
                 ))}
+                {hiddenAmenityCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllAmenities((prev) => !prev)}
+                    className="inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold cursor-pointer transition-colors"
+                    style={{
+                      borderColor: 'var(--token-semantic-colors-interaction-primary-default)',
+                      backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                      color: 'var(--token-semantic-colors-interaction-primary-default)',
+                    }}
+                  >
+                    {showAllAmenities ? 'Show less' : `+${hiddenAmenityCount} more`}
+                  </button>
+                )}
               </div>
             </div>
           ) : null}

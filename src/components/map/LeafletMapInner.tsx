@@ -159,7 +159,7 @@ export default function LeafletMapInner({
   const isDark = useThemeStore((s) => s.isDark);
   const [manualStyle, setManualStyle] = useState<LeafletMapStyle | null>(null);
 
-  const effectiveStyle = mapStyle || manualStyle || (isDark ? 'dark' : 'voyager');
+  const effectiveStyle = manualStyle || mapStyle || (isDark ? 'dark' : 'voyager');
   const tile = TILE_URLS[effectiveStyle] || TILE_URLS.voyager;
 
   const center = useMemo<[number, number]>(() => {
@@ -249,14 +249,16 @@ export default function LeafletMapInner({
             boxShadow: 'var(--token-semantic-shadows-raised)',
           }}
         >
-          {(['voyager', 'dark', 'satellite'] as const).map((styleKey) => {
+          {(['positron', 'voyager', 'dark', 'satellite'] as const).map((styleKey) => {
             const selected = effectiveStyle === styleKey;
             const iconName =
               styleKey === 'dark'
                 ? 'moon'
                 : styleKey === 'satellite'
                   ? 'layers'
-                  : 'globe';
+                  : styleKey === 'positron'
+                    ? 'map-pin'
+                    : 'globe';
             return (
               <button
                 key={styleKey}

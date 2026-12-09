@@ -583,6 +583,7 @@ export interface BookingRequest {
   reason?: string;
   confirmedAt?: string;
   declinedAt?: string;
+  cancelledAt?: string | null;
   rejectedAt?: string;
   expiredAt?: string;
   completedAt?: string;

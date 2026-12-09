@@ -60,6 +60,8 @@ export function TripExpenseTimeline({
           currency: expense.localCurrency || expense.currency,
           category: expense.category,
           categoryLabel,
+          payerLabel: payerName,
+          splitCount: Array.isArray(expense.splits) ? expense.splits.length : undefined,
           detail: `${payerName} · ${categoryLabel}`,
           statusLabel: expense.isSettled ? 'Settled' : 'Unsettled',
           statusVariant: (expense.isSettled ? 'success' : 'warning') as 'success' | 'warning',

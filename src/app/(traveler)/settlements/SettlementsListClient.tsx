@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import type { CounterpartyBalance } from '@/api/ledger';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useLedgerBalances, useMySettlements } from '@/hooks/useSettlements';
 import { formatCurrency, getInitials } from '@/lib/formatters';
@@ -12,10 +13,11 @@ import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { SegmentedTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
-type TabType = 'receivable' | 'payable';
+type TabType = 'receivable' | 'payable' | 'settled';
 
 interface SettlementTransaction {
   _id?: string;
@@ -38,27 +40,91 @@ interface SettlementTransaction {
   note?: string;
 }
 
+interface CounterpartyRow {
+  key: string;
+  counterpartyId?: string;
+  name: string;
+  email?: string;
+  subtitle: string;
+  amount: number;
+  currency: string;
+  direction: 'owes_you' | 'you_owe' | 'settled';
+  statusKey: string;
+  primaryTripId: string;
+}
+
 const STATUS_BADGE: Record<
   string,
   { label: string; variant: 'default' | 'success' | 'warning' | 'danger' | 'info' }
 > = {
   pending: { label: 'Pending', variant: 'warning' },
   initiated: { label: 'Initiated', variant: 'info' },
+  partially_paid: { label: 'Partially Paid', variant: 'info' },
+  paid: { label: 'Settled', variant: 'success' },
   confirmed: { label: 'Confirmed', variant: 'success' },
   disputed: { label: 'Disputed', variant: 'danger' },
   rejected: { label: 'Rejected', variant: 'danger' },
 };
+
+function mapCounterpartyRow(
+  cp: CounterpartyBalance,
+  currency: string,
+): CounterpartyRow {
+  const tripCount = Array.isArray(cp.tripIds) ? cp.tripIds.length : 0;
+  const tripLabel =
+    tripCount > 0
+      ? `${tripCount} ${tripCount === 1 ? 'trip' : 'trips'}`
+      : 'Cross-trip ledger';
+
+  const clearedVolume = Math.max(cp.settledReceived || 0, cp.settledPaid || 0, cp.grossTheyOwe || 0);
+  const subtitle =
+    cp.direction === 'settled' || cp.status === 'paid'
+      ? clearedVolume > 0
+        ? `${tripLabel} · Cleared ${formatCurrency(clearedVolume, currency)}`
+        : `${tripLabel} · All balances cleared`
+      : cp.status === 'partially_paid'
+        ? `${tripLabel} · Partially settled`
+        : tripLabel;
+
+  return {
+    key: cp.counterpartyId || cp.counterpartyName,
+    counterpartyId: cp.counterpartyId,
+    name: cp.counterpartyName || 'Traveler',
+    email: cp.counterpartyEmail,
+    subtitle,
+    amount: Math.abs(cp.netAmount || 0),
+    currency,
+    direction: cp.direction,
+    statusKey: (cp.status || (cp.direction === 'settled' ? 'paid' : 'pending')).toLowerCase(),
+    primaryTripId: cp.tripIds?.[0] || '',
+  };
+}
 
 export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
   const router = useRouter();
   const { user } = useAuth();
   const regionCurrency = useRegionStore((s) => s.currency) || 'INR';
   const [activeTab, setActiveTab] = useState<TabType>(
-    initialTab === 'payable' ? 'payable' : 'receivable',
+    initialTab === 'payable'
+      ? 'payable'
+      : initialTab === 'settled'
+        ? 'settled'
+        : 'receivable',
   );
 
-  const { data, isLoading, isError, refetch } = useMySettlements();
-  const { data: ledgerBalances } = useLedgerBalances();
+  const {
+    data,
+    isLoading,
+    isFetching: isFetchingSettlements,
+    isError,
+    refetch,
+  } = useMySettlements();
+  const {
+    data: ledgerBalances,
+    isLoading: isLoadingLedger,
+    isFetching: isFetchingLedger,
+    refetch: refetchLedger,
+  } = useLedgerBalances();
 
   const identitySet = useMemo(
     () =>
@@ -70,7 +136,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
     [user?._id, user?.id, user?.firebaseUid],
   );
 
-  const receivables = useMemo<SettlementTransaction[]>(() => {
+  const legacyReceivables = useMemo<SettlementTransaction[]>(() => {
     const raw = (data as { toReceive?: SettlementTransaction[]; transactions?: Array<SettlementTransaction & { from?: string; to?: string }> } | undefined);
     if (Array.isArray(raw?.toReceive) && raw.toReceive.length > 0) return raw.toReceive;
     if (Array.isArray(raw?.transactions)) {
@@ -79,7 +145,7 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
     return [];
   }, [data, identitySet]);
 
-  const payables = useMemo<SettlementTransaction[]>(() => {
+  const legacyPayables = useMemo<SettlementTransaction[]>(() => {
     const raw = (data as { toPay?: SettlementTransaction[]; transactions?: Array<SettlementTransaction & { from?: string; to?: string }> } | undefined);
     if (Array.isArray(raw?.toPay) && raw.toPay.length > 0) return raw.toPay;
     if (Array.isArray(raw?.transactions)) {
@@ -92,40 +158,128 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
     summary?: { totalToReceive?: number; totalToPay?: number; netPosition?: number };
   } | undefined)?.summary;
 
-  const totalReceivable = useMemo(
-    () =>
-      typeof summary?.totalToReceive === 'number'
-        ? summary.totalToReceive
-        : receivables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0),
-    [receivables, summary],
-  );
-  const totalPayable = useMemo(
-    () =>
-      typeof summary?.totalToPay === 'number'
-        ? summary.totalToPay
-        : payables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0),
-    [payables, summary],
-  );
-  const netBalance =
-    typeof summary?.netPosition === 'number'
-      ? summary.netPosition
-      : totalReceivable - totalPayable;
+  const displayCurrency = ledgerBalances?.baseCurrency || regionCurrency;
+
+  // Drive all summary figures from AuthoritativeBalances first so header metrics & counterparty rows never contradict.
+  const totalReceivable = useMemo(() => {
+    if (typeof ledgerBalances?.netReceivable === 'number') {
+      return ledgerBalances.netReceivable;
+    }
+    if (typeof summary?.totalToReceive === 'number') {
+      return summary.totalToReceive;
+    }
+    return legacyReceivables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0);
+  }, [ledgerBalances, legacyReceivables, summary]);
+
+  const totalPayable = useMemo(() => {
+    if (typeof ledgerBalances?.netPayable === 'number') {
+      return ledgerBalances.netPayable;
+    }
+    if (typeof summary?.totalToPay === 'number') {
+      return summary.totalToPay;
+    }
+    return legacyPayables.reduce((sum, tx) => sum + (tx.amountBase ?? tx.amount ?? 0), 0);
+  }, [ledgerBalances, legacyPayables, summary]);
+
+  const netBalance = useMemo(() => {
+    if (typeof ledgerBalances?.netBalance === 'number') {
+      return ledgerBalances.netBalance;
+    }
+    if (typeof summary?.netPosition === 'number') {
+      return summary.netPosition;
+    }
+    return totalReceivable - totalPayable;
+  }, [ledgerBalances, summary, totalReceivable, totalPayable]);
+
   const isPositiveNet = netBalance >= 0;
+  const isSettledNet = Math.abs(netBalance) < 0.01;
 
-  const pendingCount = useMemo(
-    () =>
-      [...receivables, ...payables].filter((tx) => {
-        const st = (tx.status || 'pending').toLowerCase();
-        return st === 'pending' || st === 'initiated';
-      }).length,
-    [receivables, payables],
-  );
+  const pendingCount = useMemo(() => {
+    if (typeof ledgerBalances?.pendingSettlementCount === 'number') {
+      return ledgerBalances.pendingSettlementCount;
+    }
+    return [...legacyReceivables, ...legacyPayables].filter((tx) => {
+      const st = (tx.status || 'pending').toLowerCase();
+      return st === 'pending' || st === 'initiated';
+    }).length;
+  }, [ledgerBalances, legacyReceivables, legacyPayables]);
 
-  const hasCached = Boolean(data);
+  const { receivableRows, payableRows, settledRows } = useMemo(() => {
+    if (ledgerBalances && Array.isArray(ledgerBalances.counterparties)) {
+      const rec: CounterpartyRow[] = [];
+      const pay: CounterpartyRow[] = [];
+      const set: CounterpartyRow[] = [];
 
-  if (isLoading && !hasCached) {
+      for (const cp of ledgerBalances.counterparties) {
+        const row = mapCounterpartyRow(cp, displayCurrency);
+        if (cp.direction === 'owes_you' && row.amount >= 0.01) {
+          rec.push(row);
+        } else if (cp.direction === 'you_owe' && row.amount >= 0.01) {
+          pay.push(row);
+        } else if (cp.direction === 'settled' || cp.status === 'paid') {
+          set.push(row);
+        }
+      }
+
+      return { receivableRows: rec, payableRows: pay, settledRows: set };
+    }
+
+    const toLegacyRow = (
+      tx: SettlementTransaction,
+      direction: 'owes_you' | 'you_owe',
+      idx: number,
+    ): CounterpartyRow => {
+      const isRec = direction === 'owes_you';
+      const tripId = typeof tx.tripId === 'string' ? tx.tripId : tx.tripId?._id || '';
+      const rawName =
+        (isRec ? tx.fromName || tx.fromUser?.displayName : tx.toName || tx.toUser?.displayName) ||
+        'Traveler';
+      const tripTitle =
+        tx.tripName ||
+        tx.tripTitle ||
+        (typeof tx.tripId === 'object' ? tx.tripId?.title : '') ||
+        '';
+      // Avoid repeating the person's own name as the trip subtitle.
+      const contextLabel =
+        tripTitle && tripTitle.trim().toLowerCase() !== rawName.trim().toLowerCase()
+          ? tripTitle
+          : '1 trip';
+
+      return {
+        key: tx._id || tx.id || `${tripId}_${idx}`,
+        name: rawName,
+        email: isRec ? tx.fromEmail || tx.fromUser?.email : tx.toEmail || tx.toUser?.email,
+        subtitle: tx.reason || tx.note ? `${contextLabel} · ${tx.reason || tx.note}` : contextLabel,
+        amount: tx.amountBase ?? tx.amount ?? 0,
+        currency: tx.baseCurrency || tx.currency || displayCurrency,
+        direction,
+        statusKey: (tx.status || 'pending').toLowerCase(),
+        primaryTripId: tripId,
+      };
+    };
+
+    const allLegacyRec = legacyReceivables.map((tx, i) => toLegacyRow(tx, 'owes_you', i));
+    const allLegacyPay = legacyPayables.map((tx, i) => toLegacyRow(tx, 'you_owe', i));
+
+    return {
+      receivableRows: allLegacyRec.filter((r) => r.statusKey !== 'confirmed' && r.statusKey !== 'paid'),
+      payableRows: allLegacyPay.filter((r) => r.statusKey !== 'confirmed' && r.statusKey !== 'paid'),
+      settledRows: [
+        ...allLegacyRec.filter((r) => r.statusKey === 'confirmed' || r.statusKey === 'paid'),
+        ...allLegacyPay.filter((r) => r.statusKey === 'confirmed' || r.statusKey === 'paid'),
+      ],
+    };
+  }, [ledgerBalances, displayCurrency, legacyReceivables, legacyPayables]);
+
+  const handleRefresh = () => {
+    void Promise.all([refetch(), refetchLedger()]);
+  };
+
+  const hasCached = Boolean(ledgerBalances || data);
+
+  if ((isLoading || isLoadingLedger) && !hasCached) {
     return (
-      <div className="space-y-4">
+      <div className="mx-auto max-w-4xl space-y-4">
         <Skeleton height={160} />
         <Skeleton height={44} />
         <Skeleton height={110} />
@@ -134,47 +288,66 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
     );
   }
 
-  if (isError && !data) {
+  if (isError && !hasCached) {
     return (
       <RetryErrorState
         title="Unable to Load Settlements"
         message="Could not retrieve your trip settlements right now."
-        onRetry={() => void refetch()}
+        onRetry={handleRefresh}
       />
     );
   }
 
-  const displayedList = activeTab === 'receivable' ? receivables : payables;
+  const displayedList =
+    activeTab === 'receivable'
+      ? receivableRows
+      : activeTab === 'payable'
+        ? payableRows
+        : settledRows;
+
+  const ledgerStatus = ledgerBalances?.status || (isSettledNet ? 'settled' : isPositiveNet ? 'in_credit' : 'in_debt');
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Settlements
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Authoritative cross-trip balances and pending settlement transfers.
-          </Typography>
-        </div>
+      <PageHeroBanner
+        eyebrow="SETTLEMENT LEDGER"
+        title="Settlements"
+        subtitle="Authoritative cross-trip balances and counterparty settlements."
+        actions={
+          <Button
+            variant="glass"
+            size="sm"
+            loading={isFetchingSettlements || isFetchingLedger}
+            onClick={handleRefresh}
+            leftIcon={<AppIcon name="refresh-cw" size={16} />}
+            style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+          >
+            Refresh
+          </Button>
+        }
+      />
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void refetch()}
-          leftIcon={<AppIcon name="refresh-cw" size={16} />}
-        >
-          Refresh
-        </Button>
-      </div>
-
-      {/* Executive Summary Hero */}
+      {/* Unified Settlement & Ledger Summary Card */}
       <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle">
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge variant="info" size="sm">
-              EXECUTIVE SETTLEMENT
-            </Badge>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant={
+                  ledgerStatus === 'settled'
+                    ? 'success'
+                    : ledgerStatus === 'in_credit'
+                      ? 'info'
+                      : 'warning'
+                }
+                size="sm"
+              >
+                {ledgerStatus.replace('_', ' ').toUpperCase()}
+              </Badge>
+              <Badge variant="default" size="sm">
+                {displayCurrency}
+              </Badge>
+            </div>
             {pendingCount > 0 && (
               <Badge variant="warning" size="sm">
                 {pendingCount} Pending Settlement{pendingCount === 1 ? '' : 's'}
@@ -189,29 +362,47 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
             <p
               className="mt-1 text-3xl font-extrabold"
               style={{
-                color: isPositiveNet
-                  ? 'var(--token-semantic-colors-positive)'
-                  : 'var(--token-semantic-colors-negative)',
+                color: isSettledNet
+                  ? 'var(--token-semantic-colors-text-primary)'
+                  : isPositiveNet
+                    ? 'var(--token-semantic-colors-positive)'
+                    : 'var(--token-semantic-colors-negative)',
               }}
             >
-              {isPositiveNet ? '+' : '−'}
-              {formatCurrency(Math.abs(netBalance), regionCurrency)}
+              {isSettledNet ? '' : isPositiveNet ? '+' : '−'}
+              {formatCurrency(Math.abs(netBalance), displayCurrency)}
             </p>
           </div>
 
           <div
-            className="grid grid-cols-2 gap-4 border-t pt-4 tabular-nums"
+            className="grid grid-cols-2 gap-4 border-t pt-4 sm:grid-cols-4 tabular-nums"
             style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
           >
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                TOTAL TRIP SPEND
+              </Typography>
+              <Typography variant="body" weight="bold" color="textPrimary">
+                {formatCurrency(ledgerBalances?.totalTripSpend ?? 0, displayCurrency)}
+              </Typography>
+            </div>
+            <div>
+              <Typography variant="caption" color="textSecondary">
+                YOUR SHARE
+              </Typography>
+              <Typography variant="body" weight="bold" color="textPrimary">
+                {formatCurrency(ledgerBalances?.myShare ?? 0, displayCurrency)}
+              </Typography>
+            </div>
             <div>
               <Typography variant="caption" color="textSecondary">
                 YOU&apos;LL RECEIVE
               </Typography>
               <p
-                className="text-lg font-bold"
+                className="text-base font-bold"
                 style={{ color: 'var(--token-semantic-colors-positive)' }}
               >
-                {formatCurrency(totalReceivable, regionCurrency)}
+                {formatCurrency(totalReceivable, displayCurrency)}
               </p>
             </div>
             <div>
@@ -219,84 +410,28 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
                 YOU OWE
               </Typography>
               <p
-                className="text-lg font-bold"
+                className="text-base font-bold"
                 style={{ color: 'var(--token-semantic-colors-negative)' }}
               >
-                {formatCurrency(totalPayable, regionCurrency)}
+                {formatCurrency(totalPayable, displayCurrency)}
               </p>
             </div>
           </div>
         </div>
       </GlassCard>
 
-      {/* Authoritative Ledger Summary (API-288) */}
-      {ledgerBalances && (
-        <Card variant="outlined" padding="md" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Typography variant="subtitle" weight="bold" color="textPrimary">
-              Cross-Trip Ledger Balances ({ledgerBalances.baseCurrency || regionCurrency})
-            </Typography>
-            <Badge
-              variant={
-                ledgerBalances.status === 'settled'
-                  ? 'success'
-                  : ledgerBalances.status === 'in_credit'
-                    ? 'info'
-                    : 'warning'
-              }
-              size="sm"
-            >
-              {ledgerBalances.status.replace('_', ' ').toUpperCase()}
-            </Badge>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 tabular-nums">
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                TOTAL TRIP SPEND
-              </Typography>
-              <Typography variant="bodySm" weight="bold" color="textPrimary">
-                {formatCurrency(ledgerBalances.totalTripSpend, ledgerBalances.baseCurrency || regionCurrency)}
-              </Typography>
-            </div>
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                YOUR SHARE
-              </Typography>
-              <Typography variant="bodySm" weight="bold" color="textPrimary">
-                {formatCurrency(ledgerBalances.myShare, ledgerBalances.baseCurrency || regionCurrency)}
-              </Typography>
-            </div>
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                NET RECEIVABLE
-              </Typography>
-              <Typography variant="bodySm" weight="bold" color="success">
-                {formatCurrency(ledgerBalances.netReceivable, ledgerBalances.baseCurrency || regionCurrency)}
-              </Typography>
-            </div>
-            <div>
-              <Typography variant="caption" color="textSecondary">
-                NET PAYABLE
-              </Typography>
-              <Typography variant="bodySm" weight="bold" color="danger">
-                {formatCurrency(ledgerBalances.netPayable, ledgerBalances.baseCurrency || regionCurrency)}
-              </Typography>
-            </div>
-          </div>
-        </Card>
-      )}
-
       {/* Segmented Control */}
       <SegmentedTabs<TabType>
         tabs={[
-          { key: 'receivable', label: `To Receive (${receivables.length})` },
-          { key: 'payable', label: `To Pay (${payables.length})` },
+          { key: 'receivable', label: `To Receive (${receivableRows.length})` },
+          { key: 'payable', label: `To Pay (${payableRows.length})` },
+          { key: 'settled', label: `Settled (${settledRows.length})` },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
       />
 
-      {/* Settlement List */}
+      {/* Counterparty List */}
       {displayedList.length === 0 ? (
         <Card variant="outlined" padding="lg">
           <EmptyState
@@ -304,12 +439,16 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
             title={
               activeTab === 'receivable'
                 ? 'No Receivables Pending'
-                : 'Nothing to Pay'
+                : activeTab === 'payable'
+                  ? 'Nothing to Pay'
+                  : 'No Settled Balances Yet'
             }
             description={
               activeTab === 'receivable'
                 ? 'Everyone has settled up what they owe you across active trips.'
-                : 'You do not owe any pending trip transfers right now.'
+                : activeTab === 'payable'
+                  ? 'You do not owe any pending trip transfers right now.'
+                  : 'Completed settlements across your trips will appear here.'
             }
             actionLabel="Browse Trips"
             onAction={() => router.push('/trips')}
@@ -317,89 +456,106 @@ export function SettlementsListClient({ initialTab }: { initialTab?: string }) {
         </Card>
       ) : (
         <div className="space-y-3">
-          {displayedList.map((tx, idx) => {
-            const isReceivable = activeTab === 'receivable';
-            const personName =
-              (isReceivable
-                ? tx.fromName || tx.fromUser?.displayName
-                : tx.toName || tx.toUser?.displayName) || 'Traveler';
-            const personEmail = isReceivable
-              ? tx.fromEmail || tx.fromUser?.email
-              : tx.toEmail || tx.toUser?.email;
-            const tripId =
-              typeof tx.tripId === 'string' ? tx.tripId : tx.tripId?._id || '';
-            const tripTitle =
-              tx.tripName ||
-              tx.tripTitle ||
-              (typeof tx.tripId === 'object' ? tx.tripId?.title : '') ||
-              'Trip Ledger';
-            const amount = tx.amountBase ?? tx.amount ?? 0;
-            const currency = tx.baseCurrency || tx.currency || regionCurrency;
-            const statusKey = (tx.status || 'pending').toLowerCase();
-            const badge = STATUS_BADGE[statusKey] || STATUS_BADGE.pending;
-            const key = tx._id || tx.id || `${tripId}_${idx}`;
+          {displayedList.map((row) => {
+            const isReceivable = row.direction === 'owes_you';
+            const isSettled = row.direction === 'settled' || activeTab === 'settled';
+            const badge = STATUS_BADGE[row.statusKey] || STATUS_BADGE.pending;
+
+            const navigateToDetail = () => {
+              if (row.primaryTripId) {
+                router.push(`/settlements/${row.primaryTripId}`);
+              } else {
+                router.push('/trips');
+              }
+            };
 
             return (
-              <Card key={key} variant="outlined" padding="md">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (tripId) router.push(`/settlements/${tripId}`);
-                  }}
-                  className="flex w-full flex-wrap items-center justify-between gap-4 text-left"
-                >
-                  <div className="flex items-center gap-3">
+              <Card key={row.key} variant="outlined" padding="md">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <button
+                    type="button"
+                    onClick={navigateToDetail}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                  >
                     <span
-                      className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-bold"
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-bold"
                       style={{
                         backgroundColor: 'var(--token-semantic-colors-accent-soft)',
                         color: 'var(--token-semantic-colors-accent)',
                       }}
                     >
-                      {getInitials(personName)}
+                      {getInitials(row.name)}
                     </span>
-                    <div className="space-y-0.5">
+                    <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <Typography variant="body" weight="bold" color="textPrimary">
-                          {personName}
+                          {row.name}
                         </Typography>
-                        {personEmail && (
+                        {row.email && (
                           <Badge variant="default" size="sm">
-                            {personEmail}
+                            {row.email}
                           </Badge>
                         )}
                       </div>
-                      <Typography variant="caption" color="textSecondary">
-                        {tripTitle}
-                        {tx.reason || tx.note ? ` · ${tx.reason || tx.note}` : ''}
+                      <Typography variant="caption" color="textSecondary" truncate>
+                        {row.subtitle}
                       </Typography>
                     </div>
-                  </div>
+                  </button>
 
-                  <div className="flex items-center gap-3">
-                    <div className="text-right tabular-nums">
-                      <p
-                        className="text-base font-bold"
-                        style={{
-                          color: isReceivable
-                            ? 'var(--token-semantic-colors-positive)'
-                            : 'var(--token-semantic-colors-negative)',
+                  <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    {isReceivable && row.counterpartyId && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        leftIcon={<AppIcon name="bell" size={14} />}
+                        onClick={() => {
+                          const params = new URLSearchParams({
+                            create: '1',
+                            type: 'settlement',
+                            targetUserId: row.counterpartyId || '',
+                            amount: String(row.amount),
+                            ...(row.primaryTripId ? { tripId: row.primaryTripId } : {}),
+                          });
+                          router.push(`/reminders?${params.toString()}`);
                         }}
                       >
-                        {isReceivable ? '+' : '−'}
-                        {formatCurrency(amount, currency)}
-                      </p>
-                      <Badge variant={badge.variant} size="sm">
-                        {badge.label}
-                      </Badge>
-                    </div>
-                    <AppIcon
-                      name="chevron-right"
-                      size={18}
-                      color="var(--token-semantic-colors-text-tertiary)"
-                    />
+                        Remind
+                      </Button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={navigateToDetail}
+                      className="flex items-center gap-2 text-right cursor-pointer"
+                    >
+                      <div className="tabular-nums">
+                        <p
+                          className="text-base font-bold"
+                          style={{
+                            color: isSettled
+                              ? 'var(--token-semantic-colors-positive)'
+                              : isReceivable
+                                ? 'var(--token-semantic-colors-positive)'
+                                : 'var(--token-semantic-colors-negative)',
+                          }}
+                        >
+                          {isSettled
+                            ? formatCurrency(0, row.currency)
+                            : `${isReceivable ? '+' : '−'}${formatCurrency(row.amount, row.currency)}`}
+                        </p>
+                        <Badge variant={badge.variant} size="sm">
+                          {badge.label}
+                        </Badge>
+                      </div>
+                      <AppIcon
+                        name="chevron-right"
+                        size={18}
+                        color="var(--token-semantic-colors-text-tertiary)"
+                      />
+                    </button>
                   </div>
-                </button>
+                </div>
               </Card>
             );
           })}

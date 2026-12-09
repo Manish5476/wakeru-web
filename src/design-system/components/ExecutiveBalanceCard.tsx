@@ -295,10 +295,14 @@ export function ExecutiveBalanceCard({
               <span>How was this calculated?</span>
             </button>
             <span
-              className="text-xs font-mono shrink-0"
-              style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+              className="rounded-full border px-2 py-0.5 text-[11px] font-medium shrink-0"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                borderColor: 'var(--token-semantic-colors-border-subtle)',
+                color: 'var(--token-semantic-colors-text-secondary)',
+              }}
             >
-              Min-Cash-Flow Alg
+              Auto-Simplified
             </span>
           </div>
         </div>

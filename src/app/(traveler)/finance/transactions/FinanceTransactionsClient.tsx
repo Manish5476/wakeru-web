@@ -11,7 +11,7 @@ import {
   useInfiniteTransactions,
   useRestoreTransaction,
 } from '@/hooks/useFinance';
-import { formatCurrency } from '@/lib/formatters';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import { useRegionStore } from '@/stores/region.store';
@@ -21,9 +21,22 @@ import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
+import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/components/Table';
 import { TransactionTimeline } from '@/design-system/components/TransactionTimeline';
 import { Typography } from '@/design-system/components/Typography';
+import {
+  ViewModeToggle,
+  type LedgerViewMode,
+} from '@/design-system/components/ViewModeToggle';
 
 type TransactionType = 'all' | 'regular' | 'trip_expense' | 'income' | 'lent' | 'borrowed';
 type DatePreset = 'all' | 'today' | 'this_week' | 'this_month' | 'this_year' | 'custom';
@@ -113,6 +126,7 @@ export function FinanceTransactionsClient() {
 
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<LedgerViewMode>('timeline');
   const [archivedItems, setArchivedItems] = useState<
     Array<{ id: string; title: string; amount: number; currency: string }>
   >([]);
@@ -323,64 +337,62 @@ export function FinanceTransactionsClient() {
 
   return (
     <div className="w-full min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.back()}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
-          >
-            Back
-          </Button>
-          <div>
-            <Typography variant="h1" weight="bold" color="textPrimary">
-              All Transactions
-            </Typography>
-            <Typography variant="caption" color="textSecondary">
-              Unified ledger spanning regular expenses, trip splits, income, and lending.
-            </Typography>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            loading={exportMutation.isPending}
-            onClick={() => void handleExport('csv')}
-            leftIcon={<AppIcon name="download" size={16} />}
-          >
-            Export CSV
-          </Button>
-          <Button
-            variant={selectMode ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => {
-              setSelectMode((prev) => !prev);
-              setSelectedIds([]);
-            }}
-            leftIcon={<AppIcon name="check-circle" size={16} />}
-          >
-            {selectMode ? 'Cancel Select' : 'Select'}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => router.push('/finance/add')}
-            leftIcon={<AppIcon name="plus" size={16} />}
-          >
-            Add Transaction
-          </Button>
-        </div>
-      </div>
+      <PageHeroBanner
+        eyebrow="FINANCE LEDGER"
+        title="All Transactions"
+        subtitle="Unified ledger spanning regular expenses, trip splits, income, and lending."
+        actions={
+          <>
+            <Button
+              variant="glass"
+              size="sm"
+              loading={exportMutation.isPending}
+              onClick={() => void handleExport('csv')}
+              leftIcon={<AppIcon name="download" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Export CSV
+            </Button>
+            <Button
+              variant={selectMode ? 'secondary' : 'glass'}
+              size="sm"
+              onClick={() => {
+                setSelectMode((prev) => !prev);
+                setSelectedIds([]);
+              }}
+              leftIcon={<AppIcon name="check-circle" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              {selectMode ? 'Cancel Select' : 'Select'}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push('/finance/add')}
+              leftIcon={<AppIcon name="plus" size={16} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Add Transaction
+            </Button>
+          </>
+        }
+      />
 
       <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
-        <Input
-          placeholder="Search title, category, person, or trip..."
-          value={search}
-          onChangeText={setSearch}
-        />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1">
+            <Input
+              placeholder="Search title, category, person, or trip..."
+              value={search}
+              onChangeText={setSearch}
+            />
+          </div>
+          <ViewModeToggle
+            value={viewMode}
+            onChange={setViewMode}
+            ariaLabel="Switch transactions view"
+          />
+        </div>
 
         <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
           <div className="min-w-0 space-y-2">
@@ -433,6 +445,7 @@ export function FinanceTransactionsClient() {
           <div className="flex flex-wrap items-center gap-2 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
             {categoryOptions.map((cat) => {
               const active = categoryFilter === cat;
+              const formattedLabel = cat.replace(/\b\w/g, (ch) => ch.toUpperCase());
               return (
                 <button
                   key={`cat-${cat}`}
@@ -445,13 +458,13 @@ export function FinanceTransactionsClient() {
                       : 'var(--token-semantic-colors-border-default)',
                     backgroundColor: active
                       ? 'var(--token-semantic-colors-interaction-primary-default)'
-                      : 'var(--token-semantic-colors-surface-base)',
+                      : 'var(--token-semantic-colors-surface-raised)',
                     color: active
                       ? 'var(--token-semantic-colors-text-inverse)'
                       : 'var(--token-semantic-colors-text-secondary)',
                   }}
                 >
-                  {cat}
+                  {formattedLabel}
                 </button>
               );
             })}
@@ -623,6 +636,111 @@ export function FinanceTransactionsClient() {
             onAction={() => router.push('/finance/add')}
           />
         </Card>
+      ) : viewMode === 'table' ? (
+        <div className="space-y-3">
+          <Card variant="outlined" padding="none" className="overflow-hidden">
+            <Table containerClassName="border-0 rounded-none">
+              <TableHeader>
+                <TableRow>
+                  {selectMode ? <TableHead className="w-10" /> : null}
+                  <TableHead>Date</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {transactions.map((tx, idx) => {
+                  const id = tx._id || tx.id || '';
+                  const checked = Boolean(id && selectedIds.includes(id));
+                  const isCredit =
+                    tx.type === 'income' || tx.type === 'repayment' || tx.type === 'lent';
+                  const typeLabel = (tx.type || 'expense')
+                    .replace(/_/g, ' ')
+                    .replace(/^\w/, (letter) => letter.toUpperCase());
+                  const categoryLabel = (tx.category || 'other')
+                    .replace(/[_-]+/g, ' ')
+                    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+                  const currency = tx.localCurrency || tx.currency || regionCurrency;
+                  const amount = tx.myShare ?? tx.amount ?? 0;
+
+                  return (
+                    <TableRow
+                      key={id || `tx-row-${idx}`}
+                      onClick={() => {
+                        if (selectMode && id) {
+                          handleToggleSelect(id);
+                        } else if (id) {
+                          router.push(`/finance/transaction/${id}`);
+                        }
+                      }}
+                      className="cursor-pointer hover:bg-black/[0.025]"
+                    >
+                      {selectMode ? (
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => id && handleToggleSelect(id)}
+                            aria-label={`Select ${tx.title || 'transaction'}`}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        </TableCell>
+                      ) : null}
+                      <TableCell className="whitespace-nowrap text-xs text-text-secondary">
+                        {tx.date ? formatDate(tx.date) : '—'}
+                      </TableCell>
+                      <TableCell className="max-w-[260px]">
+                        <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                          {tx.title || tx.personName || tx.category || 'Transaction'}
+                        </Typography>
+                        {(tx.personName || tx.tripName) ? (
+                          <Typography variant="caption" color="textSecondary" truncate>
+                            {[tx.personName, tx.tripName].filter(Boolean).join(' · ')}
+                          </Typography>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant="default" size="sm">
+                          {categoryLabel}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge variant={isCredit ? 'success' : 'info'} size="sm">
+                          {typeLabel}
+                        </Badge>
+                      </TableCell>
+                      <TableCell
+                        className="whitespace-nowrap text-right font-bold tabular-nums"
+                        style={{
+                          color: isCredit
+                            ? 'var(--token-semantic-colors-positive)'
+                            : 'var(--token-semantic-colors-text-primary)',
+                        }}
+                      >
+                        {isCredit ? '+' : '−'}
+                        {formatCurrency(Math.abs(amount), currency)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </Card>
+          {hasNextPage ? (
+            <div className="flex justify-center pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                loading={isFetchingNextPage}
+                onClick={() => void fetchNextPage()}
+              >
+                Load More
+              </Button>
+            </div>
+          ) : null}
+        </div>
       ) : selectMode ? (
         <div className="space-y-2">
           {transactions.map((tx, idx) => {

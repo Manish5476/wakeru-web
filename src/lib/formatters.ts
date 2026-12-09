@@ -47,7 +47,7 @@ export function formatCurrency(
     return new Intl.NumberFormat(resolveCurrencyLocale(resolvedCurrency, localeOverride), {
       style: 'currency',
       currency: resolvedCurrency,
-      minimumFractionDigits: cfg.decimals === 0 ? 0 : 0,
+      minimumFractionDigits: cfg.decimals,
       maximumFractionDigits: cfg.decimals,
     }).format(safeAmount);
   } catch {
@@ -89,12 +89,13 @@ export function formatDate(
     const d = new Date(dateString);
     if (Number.isNaN(d.getTime())) return dateString;
     const { locale, timeZone } = resolveDateLocaleAndZone(opts);
-    return new Intl.DateTimeFormat(locale, {
+    const formatted = new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
       ...(timeZone ? { timeZone } : {}),
     }).format(d);
+    return formatted.replace(/\bSept\b/g, 'Sep');
   } catch {
     return dateString;
   }
@@ -109,7 +110,7 @@ export function formatDateTime(
     const d = new Date(dateString);
     if (Number.isNaN(d.getTime())) return dateString;
     const { locale, timeZone } = resolveDateLocaleAndZone(opts);
-    return new Intl.DateTimeFormat(locale, {
+    const formatted = new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -117,6 +118,7 @@ export function formatDateTime(
       minute: '2-digit',
       ...(timeZone ? { timeZone } : {}),
     }).format(d);
+    return formatted.replace(/\bSept\b/g, 'Sep');
   } catch {
     return dateString;
   }
@@ -131,11 +133,12 @@ export function formatShortDate(
     const d = new Date(dateString);
     if (Number.isNaN(d.getTime())) return dateString;
     const { locale, timeZone } = resolveDateLocaleAndZone(opts);
-    return new Intl.DateTimeFormat(locale, {
+    const formatted = new Intl.DateTimeFormat(locale, {
       month: 'short',
       day: 'numeric',
       ...(timeZone ? { timeZone } : {}),
     }).format(d);
+    return formatted.replace(/\bSept\b/g, 'Sep');
   } catch {
     return dateString;
   }

@@ -67,6 +67,19 @@ function isLegacyCloudImage(url?: string): boolean {
   return LEGACY_DEFAULT_CLOUDS.some(hash => url.includes(hash));
 }
 
+function isUsableCoverUrl(url?: string): url is string {
+  if (!url) return false;
+  const trimmed = url.trim();
+  if (!trimmed || trimmed === 'null' || trimmed === 'undefined') return false;
+  if (isLegacyCloudImage(trimmed)) return false;
+  return (
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://') ||
+    trimmed.startsWith('data:image/') ||
+    trimmed.startsWith('/')
+  );
+}
+
 function simpleHash(str: string): number {
   let hash = 0;
   for (let i = 0; i < str.length; i++) {
@@ -78,7 +91,7 @@ function simpleHash(str: string): number {
 
 /**
  * Resolves a stunning, relevant, and visually varied cover image for any trip.
- * Automatically replaces the old generic cloud placeholder with vibrant travel photography.
+ * Automatically replaces the old generic cloud placeholder or invalid URLs with vibrant travel photography.
  */
 export function getTripCoverImage(trip?: {
   _id?: string;
@@ -89,7 +102,7 @@ export function getTripCoverImage(trip?: {
 }): string {
   const customCover = trip?.coverImage?.trim();
 
-  if (customCover && !isLegacyCloudImage(customCover)) {
+  if (isUsableCoverUrl(customCover)) {
     return customCover;
   }
 

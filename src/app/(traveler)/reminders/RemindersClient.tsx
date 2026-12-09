@@ -1,7 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useFriends } from '@/hooks/useFriends';
 import {
   useCancelReminder,
@@ -17,7 +16,7 @@ import {
   useTripReminders,
 } from '@/hooks/useReminders';
 import { useMyTrips } from '@/hooks/useTrips';
-import { formatDate } from '@/lib/formatters';
+import { formatCurrency, formatDate } from '@/lib/formatters';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { ReminderItem } from '@/api/reminders';
@@ -29,6 +28,7 @@ import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
+import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { Typography } from '@/design-system/components/Typography';
 
@@ -62,22 +62,78 @@ function isReminderOverdue(rem: ReminderItem): boolean {
   return !Number.isNaN(ts) && ts < Date.now();
 }
 
-export function RemindersClient() {
-  const router = useRouter();
+/**
+ * Formats raw currency code substrings like "INR 5000" inside reminder copy
+ * using Wakeru's standard currency formatter (e.g. "₹5,000.00").
+ */
+function formatReminderMessage(message: string): string {
+  if (!message) return '';
+  return message.replace(
+    /\b(INR|USD|EUR|GBP|AED|THB|SGD|AUD|CAD)\s+(\d+(?:,\d+)*(?:\.\d+)?)\b/gi,
+    (_full, code: string, rawAmount: string) => {
+      const numeric = Number(rawAmount.replace(/,/g, ''));
+      if (!Number.isFinite(numeric)) return _full;
+      return formatCurrency(numeric, code.toUpperCase());
+    },
+  );
+}
+
+export interface RemindersClientProps {
+  initialCreate?: boolean;
+  initialType?: string;
+  initialTargetUserId?: string;
+  initialAmount?: string;
+  initialTripId?: string;
+}
+
+export function RemindersClient({
+  initialCreate = false,
+  initialType,
+  initialTargetUserId = '',
+  initialAmount = '',
+  initialTripId = '',
+}: RemindersClientProps = {}) {
   const [filter, setFilter] = useState<FilterKey>('all');
   const [tripFilterId, setTripFilterId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(initialCreate);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const menuContainerRef = useRef<HTMLDivElement | null>(null);
 
   const [newTitle, setNewTitle] = useState('');
   const [newMessage, setNewMessage] = useState('');
-  const [newType, setNewType] = useState<'custom' | 'settlement' | 'budget'>('custom');
+  const [newType, setNewType] = useState<'custom' | 'settlement' | 'budget'>(
+    initialType === 'settlement' || initialType === 'budget' || initialType === 'custom'
+      ? initialType
+      : 'custom',
+  );
   const [newFrequency, setNewFrequency] = useState<string>('once');
-  const [selectedTripId, setSelectedTripId] = useState('');
-  const [selectedFriendId, setSelectedFriendId] = useState('');
-  const [settlementAmount, setSettlementAmount] = useState('');
+  const [selectedTripId, setSelectedTripId] = useState(initialTripId);
+  const [selectedFriendId, setSelectedFriendId] = useState(initialTargetUserId);
+  const [settlementAmount, setSettlementAmount] = useState(initialAmount);
   const [budgetCategory, setBudgetCategory] = useState('Food');
   const [budgetPercent, setBudgetPercent] = useState('85');
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(e.target as Node)
+      ) {
+        setOpenMenuId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenMenuId(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuId]);
 
   const { data: myReminders, isLoading: loadingMine } = useReminders();
   const { data: incomingReminders, isLoading: loadingIncoming } = useIncomingReminders();
@@ -265,35 +321,22 @@ export function RemindersClient() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <PageHeroBanner
+        eyebrow="PRODUCTIVITY"
+        title="Reminders & Payment Pings"
+        subtitle="Manage settlement nudges, budget alerts, and custom travel reminders."
+        actions={
           <Button
-            variant="ghost"
+            variant="primary"
             size="sm"
-            onClick={() => router.back()}
-            leftIcon={<AppIcon name="arrow-left" size={18} />}
+            onClick={() => setCreateOpen(true)}
+            leftIcon={<AppIcon name="plus" size={16} />}
+            style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
           >
-            Back
+            New Reminder
           </Button>
-          <div>
-            <Typography variant="h1" weight="bold" color="textPrimary">
-              Reminders &amp; Payment Pings
-            </Typography>
-            <Typography variant="caption" color="textSecondary">
-              Manage settlement nudges, budget alerts, and custom travel reminders.
-            </Typography>
-          </div>
-        </div>
-
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setCreateOpen(true)}
-          leftIcon={<AppIcon name="plus" size={16} />}
-        >
-          New Reminder
-        </Button>
-      </div>
+        }
+      />
 
       {/* KPIs */}
       <GlassCard variant="prominent" padding="md">
@@ -349,11 +392,12 @@ export function RemindersClient() {
               aria-label="Filter by trip"
               value={tripFilterId}
               onChange={(e) => setTripFilterId(e.target.value)}
-              className="min-h-10 rounded-xl border px-3 py-2 text-sm"
+              className="min-h-10 rounded-xl border px-3 py-2 text-sm font-medium cursor-pointer"
               style={{
                 borderColor: 'var(--token-semantic-colors-border-default)',
-                backgroundColor: 'var(--token-semantic-colors-surface-base)',
+                backgroundColor: 'var(--token-semantic-colors-surface-raised)',
                 color: 'var(--token-semantic-colors-text-primary)',
+                boxShadow: 'var(--token-semantic-shadows-card)',
               }}
             >
               <option value="">All Trips & Personal</option>
@@ -432,7 +476,7 @@ export function RemindersClient() {
                           {rem.title}
                         </Typography>
                         <Typography variant="caption" color="textSecondary">
-                          {rem.message}
+                          {formatReminderMessage(rem.message)}
                         </Typography>
                         {rem.nextSendAt && (
                           <Typography variant="caption" color="textSecondary" className="mt-1">
@@ -453,40 +497,81 @@ export function RemindersClient() {
                           </Button>
                         )}
                         {rem.status !== 'completed' && (
-                          <>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              isLoading={completeMutation.isPending}
-                              onClick={() =>
-                                completeMutation.mutate(rem._id, {
-                                  onSuccess: () =>
-                                    showToast.success('Completed', 'Reminder marked complete.'),
-                                })
-                              }
-                            >
-                              Complete
-                            </Button>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                isPaused
-                                  ? resumeMutation.mutate(rem._id)
-                                  : pauseMutation.mutate(rem._id)
-                              }
-                            >
-                              {isPaused ? 'Resume' : 'Pause'}
-                            </Button>
-                          </>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            isLoading={completeMutation.isPending}
+                            onClick={() =>
+                              completeMutation.mutate(rem._id, {
+                                onSuccess: () =>
+                                  showToast.success('Completed', 'Reminder marked complete.'),
+                              })
+                            }
+                          >
+                            Complete
+                          </Button>
                         )}
-                        <Button
-                          variant="danger"
-                          size="sm"
-                          onClick={() => handleCancel(rem._id)}
+                        <div
+                          ref={openMenuId === rem._id ? menuContainerRef : null}
+                          className="relative"
                         >
-                          Remove
-                        </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-9 px-0"
+                            aria-label={`More actions for ${rem.title}`}
+                            aria-expanded={openMenuId === rem._id}
+                            aria-haspopup="menu"
+                            onClick={() =>
+                              setOpenMenuId((prev) => (prev === rem._id ? null : rem._id))
+                            }
+                          >
+                            <AppIcon name="more-horizontal" size={16} />
+                          </Button>
+                          {openMenuId === rem._id && (
+                            <div
+                              role="menu"
+                              className="absolute right-0 top-full z-20 mt-1.5 min-w-[144px] rounded-xl border p-1 shadow-lg"
+                              style={{
+                                backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+                                borderColor: 'var(--token-semantic-colors-border-default)',
+                              }}
+                            >
+                              {rem.status !== 'completed' && (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-black/5"
+                                  style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                                  onClick={() => {
+                                    setOpenMenuId(null);
+                                    if (isPaused) {
+                                      resumeMutation.mutate(rem._id);
+                                    } else {
+                                      pauseMutation.mutate(rem._id);
+                                    }
+                                  }}
+                                >
+                                  <AppIcon name="clock" size={14} />
+                                  <span>{isPaused ? 'Resume' : 'Pause'}</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium cursor-pointer transition-colors hover:bg-red-500/10"
+                                style={{ color: 'var(--token-semantic-colors-negative)' }}
+                                onClick={() => {
+                                  setOpenMenuId(null);
+                                  handleCancel(rem._id);
+                                }}
+                              >
+                                <AppIcon name="trash-2" size={14} />
+                                <span>Remove</span>
+                              </button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </Card>

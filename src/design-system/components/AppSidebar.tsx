@@ -149,10 +149,25 @@ export function AppSidebar({
     setOpenSections((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
   };
 
+  const allVisibleRoutes = [
+    ...primaryItems.map((i) => i.route),
+    ...visibleSections.flatMap((s) => s.items.map((i) => i.route)),
+  ];
+
   const isItemActive = (item: NavItem): boolean => {
     if (item.route === '/vendor') return pathname === '/vendor';
     if (pathname === item.route) return true;
-    if (item.route !== '/' && pathname.startsWith(`${item.route}/`)) return true;
+    if (item.route !== '/' && pathname.startsWith(`${item.route}/`)) {
+      // Do not mark a parent route active when a dedicated sibling nav item owns a more specific match
+      const hasMoreSpecificRoute = allVisibleRoutes.some(
+        (route) =>
+          route !== item.route &&
+          route.length > item.route.length &&
+          route.startsWith(`${item.route}/`) &&
+          (pathname === route || pathname.startsWith(`${route}/`)),
+      );
+      return !hasMoreSpecificRoute;
+    }
     if (item.match) return item.match.some((m) => pathname.startsWith(m));
     return false;
   };

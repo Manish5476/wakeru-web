@@ -24,7 +24,19 @@ import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/components/Table';
 import { Typography } from '@/design-system/components/Typography';
+import {
+  ViewModeToggle,
+  type LedgerViewMode,
+} from '@/design-system/components/ViewModeToggle';
 
 type ExpenseFilterType = 'all' | 'you_owe' | 'you_paid' | 'unsettled' | 'settled';
 type DatePreset =
@@ -130,6 +142,15 @@ function getPayerName(expense: IExpense): string | undefined {
   return undefined;
 }
 
+function getTripLabel(expense: IExpense): string | undefined {
+  const raw: unknown = expense.tripId;
+  if (typeof raw === 'object' && raw !== null) {
+    const obj = raw as PopulatedRef;
+    return obj.title || obj.name;
+  }
+  return undefined;
+}
+
 export function ExpensesTabClient() {
   const router = useRouter();
   const { user } = useAuth();
@@ -148,6 +169,7 @@ export function ExpensesTabClient() {
   const [customStartDate, setCustomStartDate] = useState('');
   const [customEndDate, setCustomEndDate] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('date_desc');
+  const [viewMode, setViewMode] = useState<LedgerViewMode>('timeline');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedExpense, setSelectedExpense] = useState<IExpense | null>(null);
 
@@ -421,10 +443,10 @@ export function ExpensesTabClient() {
         </GlassCard>
       </div>
 
-      {/* Search + Date & Status Filters */}
+      {/* Search + Compact Filters & Sort */}
       <div className="space-y-3">
-        <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-12">
-          <div className="md:col-span-5">
+        <div className="grid grid-cols-1 items-center gap-2.5 lg:grid-cols-12">
+          <div className="lg:col-span-4">
             <Input
               placeholder="Search expenses by description, trip, or category..."
               value={searchQuery}
@@ -432,7 +454,7 @@ export function ExpensesTabClient() {
               leftIcon={<AppIcon name="search" size={16} />}
             />
           </div>
-          <div className="md:col-span-5">
+          <div className="lg:col-span-4">
             <ScrollableTabs
               tabs={FILTER_TABS}
               activeKey={filterType}
@@ -441,12 +463,30 @@ export function ExpensesTabClient() {
               ariaLabel="Filter expenses"
             />
           </div>
-          <div className="md:col-span-2">
+          <div className="flex flex-wrap items-center gap-2 lg:col-span-4 lg:flex-nowrap">
+            <select
+              aria-label="Filter expenses by date range"
+              value={datePreset}
+              onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+              className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs font-semibold"
+              style={{
+                borderColor: 'var(--token-semantic-colors-border-default)',
+                backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+                color: 'var(--token-semantic-colors-text-primary)',
+                minHeight: 'var(--token-semantic-sizes-control-md)',
+              }}
+            >
+              {DATE_PRESETS.map((preset) => (
+                <option key={preset.key} value={preset.key}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
             <select
               aria-label="Sort expenses"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="w-full rounded-xl border px-3 py-2 text-xs font-semibold"
+              className="min-w-0 flex-1 rounded-xl border px-3 py-2 text-xs font-semibold"
               style={{
                 borderColor: 'var(--token-semantic-colors-border-default)',
                 backgroundColor: 'var(--token-semantic-colors-surface-raised)',
@@ -458,16 +498,13 @@ export function ExpensesTabClient() {
               <option value="amount_desc">Highest Amount</option>
               <option value="amount_asc">Lowest Amount</option>
             </select>
+            <ViewModeToggle
+              value={viewMode}
+              onChange={setViewMode}
+              ariaLabel="Switch expenses view"
+            />
           </div>
         </div>
-
-        <ScrollableTabs
-          tabs={DATE_PRESETS}
-          activeKey={datePreset}
-          onChange={setDatePreset}
-          size="sm"
-          ariaLabel="Filter by date preset"
-        />
 
         {datePreset === 'custom' && (
           <Card variant="outlined" padding="sm">
@@ -490,51 +527,142 @@ export function ExpensesTabClient() {
       </div>
 
       {/* Expense List */}
-      {isLoading ? (
-        <div className="space-y-3">
-          <Skeleton height={86} />
-          <Skeleton height={86} />
-          <Skeleton height={86} />
-        </div>
-      ) : isError ? (
-        <RetryErrorState
-          title="Unable to load expenses"
-          message={
-            error instanceof Error
-              ? error.message
-              : 'Check your connection and try again.'
-          }
-          onRetry={() => void refetch()}
-        />
-      ) : filteredExpenses.length === 0 ? (
-        <EmptyState
-          icon="receipt"
-          title="No expenses match these filters"
-          description="Try clearing a filter or create a new shared trip expense."
-          actionLabel="Add Expense"
-          onAction={() => router.push('/expenses/create')}
-          secondaryActionLabel={filterType !== 'all' ? 'Reset Filters' : undefined}
-          onSecondaryAction={
-            filterType !== 'all'
-              ? () => {
-                  setFilterType('all');
-                  setDatePreset('all');
-                  setSearchQuery('');
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <TripExpenseTimeline
-          expenses={filteredExpenses}
-          newestFirst
-          scrollFocusEffect
-          hasNextPage={Boolean(hasNextPage)}
-          isFetchingNextPage={isFetchingNextPage}
-          onExpenseClick={setSelectedExpense}
-          onLoadMore={() => void fetchNextPage()}
-        />
-      )}
+      <div className={viewMode === 'table' ? 'w-full' : 'max-w-5xl'}>
+        {isLoading ? (
+          <div className="space-y-3">
+            <Skeleton height={86} />
+            <Skeleton height={86} />
+            <Skeleton height={86} />
+          </div>
+        ) : isError ? (
+          <RetryErrorState
+            title="Unable to load expenses"
+            message={
+              error instanceof Error
+                ? error.message
+                : 'Check your connection and try again.'
+            }
+            onRetry={() => void refetch()}
+          />
+        ) : filteredExpenses.length === 0 ? (
+          <EmptyState
+            icon="receipt"
+            title="No expenses match these filters"
+            description="Try clearing a filter or create a new shared trip expense."
+            actionLabel="Add Expense"
+            onAction={() => router.push('/expenses/create')}
+            secondaryActionLabel={filterType !== 'all' || datePreset !== 'all' ? 'Reset Filters' : undefined}
+            onSecondaryAction={
+              filterType !== 'all' || datePreset !== 'all'
+                ? () => {
+                    setFilterType('all');
+                    setDatePreset('all');
+                    setSearchQuery('');
+                  }
+                : undefined
+            }
+          />
+        ) : viewMode === 'table' ? (
+          <div className="space-y-3">
+            <Card variant="outlined" padding="none" className="overflow-hidden">
+              <Table containerClassName="border-0 rounded-none">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead>Paid By</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredExpenses.map((exp, idx) => {
+                    const rowId = exp._id || exp.id || `exp-${idx}`;
+                    const payerId = getPayerId(exp);
+                    const isYouPaid = Boolean(payerId && identityIds.has(payerId));
+                    const rawPayer = getPayerName(exp);
+                    const payerLabel = isYouPaid
+                      ? 'You'
+                      : rawPayer && rawPayer !== payerId
+                        ? rawPayer
+                        : 'Member';
+                    const tripLabel = getTripLabel(exp);
+                    const categoryLabel = (exp.category || 'General')
+                      .replace(/[_-]+/g, ' ')
+                      .replace(/\b\w/g, (c) => c.toUpperCase());
+                    const currency = exp.localCurrency || exp.currency || baseCurrency;
+                    const amount = exp.amountLocal ?? exp.amountBase ?? exp.amount ?? 0;
+
+                    return (
+                      <TableRow
+                        key={rowId}
+                        onClick={() => setSelectedExpense(exp)}
+                        className="cursor-pointer hover:bg-black/[0.025]"
+                      >
+                        <TableCell className="whitespace-nowrap text-xs text-text-secondary">
+                          {exp.date ? formatDate(exp.date) : '—'}
+                        </TableCell>
+                        <TableCell className="max-w-[260px]">
+                          <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                            {exp.title || exp.description || 'Expense'}
+                          </Typography>
+                          {tripLabel ? (
+                            <Typography variant="caption" color="textSecondary" truncate>
+                              {tripLabel}
+                            </Typography>
+                          ) : null}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs">
+                          <Badge variant="default" size="sm">
+                            {categoryLabel}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-xs text-text-secondary">
+                          {payerLabel}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap">
+                          <Badge
+                            variant={exp.isSettled ? 'success' : 'warning'}
+                            size="sm"
+                          >
+                            {exp.isSettled ? 'Settled' : 'Unsettled'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right font-bold tabular-nums">
+                          {formatCurrency(amount, currency)}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })}
+                </TableBody>
+              </Table>
+            </Card>
+            {hasNextPage ? (
+              <div className="flex justify-center pt-1">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={isFetchingNextPage}
+                  onClick={() => void fetchNextPage()}
+                >
+                  Load More
+                </Button>
+              </div>
+            ) : null}
+          </div>
+        ) : (
+          <TripExpenseTimeline
+            expenses={filteredExpenses}
+            newestFirst
+            scrollFocusEffect
+            hasNextPage={Boolean(hasNextPage)}
+            isFetchingNextPage={isFetchingNextPage}
+            onExpenseClick={setSelectedExpense}
+            onLoadMore={() => void fetchNextPage()}
+          />
+        )}
+      </div>
 
       {/* Quick Expense Inspection Modal (mirrors native ExpenseDetailsModal) */}
       <Modal

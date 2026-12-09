@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { formatCurrency } from '@/lib/formatters';
-import { getTripCoverImage } from '@/lib/tripImage';
+import { getTripCoverImage, GUARANTEED_FALLBACK_COVER } from '@/lib/tripImage';
 import { GlassCard } from './GlassCard';
 import { Badge, type BadgeVariant } from './Badge';
 import { AvatarGroup } from './Primitives';
@@ -97,13 +97,24 @@ export function TripCard({ trip, className = '' }: TripCardProps) {
       >
         <div
           className="relative h-44 w-full overflow-hidden"
-          style={{ backgroundColor: 'var(--token-semantic-colors-surface-fixed-dark)' }}
+          style={{
+            background:
+              'linear-gradient(135deg, color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 28%, var(--token-semantic-colors-surface-sunken)) 0%, color-mix(in oklab, var(--token-semantic-colors-aura-warm) 55%, var(--token-semantic-colors-surface-raised)) 100%)',
+          }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={imgSrc}
             alt={title}
-            onError={() => setImgSrc(getTripCoverImage({ title }))}
+            onError={(e) => {
+              const target = e.currentTarget;
+              if (target.dataset.fallbackApplied === '1') {
+                target.style.display = 'none';
+                return;
+              }
+              target.dataset.fallbackApplied = '1';
+              setImgSrc(GUARANTEED_FALLBACK_COVER);
+            }}
             className="w-full h-full object-cover transition-transform group-hover:scale-105"
             style={{ transitionDuration: 'var(--token-semantic-motion-duration-slow)' }}
           />
@@ -156,22 +167,40 @@ export function TripCard({ trip, className = '' }: TripCardProps) {
           }}
         >
           <div>
-            <ProgressBar
-              progress={budget > 0 ? spent / budget : 0}
-              variant={progressVariant}
-              label="Budget Spent"
-              showLabel
-            />
-            <div className="flex items-center justify-between text-xs mt-1.5">
-              <Typography variant="caption" color="textSecondary">
-                Spent: {formatCurrency(spent, currency)}
-              </Typography>
-              {budget > 0 ? (
-                <Typography variant="caption" color="textSecondary">
-                  Cap: {formatCurrency(budget, currency)}
+            {budget > 0 ? (
+              <>
+                <ProgressBar
+                  progress={spent / budget}
+                  variant={progressVariant}
+                  label="Budget Spent"
+                  showLabel
+                />
+                <div className="flex items-center justify-between text-xs mt-1.5">
+                  <Typography variant="caption" color="textSecondary">
+                    Spent: {formatCurrency(spent, currency)}
+                  </Typography>
+                  <Typography variant="caption" color="textSecondary">
+                    Cap: {formatCurrency(budget, currency)}
+                  </Typography>
+                </div>
+              </>
+            ) : (
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <Typography variant="caption" color="textSecondary" weight="medium">
+                  Spent: {formatCurrency(spent, currency)}
                 </Typography>
-              ) : null}
-            </div>
+                <span
+                  className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                  style={{
+                    backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                    borderColor: 'var(--token-semantic-colors-border-subtle)',
+                    color: 'var(--token-semantic-colors-text-secondary)',
+                  }}
+                >
+                  No budget set
+                </span>
+              </div>
+            )}
           </div>
 
           <div

@@ -406,7 +406,14 @@ export function DashboardClient() {
               aria-labelledby="quick-actions-heading"
               className="flex flex-col gap-3 lg:col-span-5"
             >
-              <div className="flex items-center justify-between gap-2">
+              <div
+                className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 backdrop-blur-md"
+                style={{
+                  backgroundColor:
+                    'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 82%, transparent)',
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                }}
+              >
                 <div className="flex items-center gap-2">
                   <AppIcon
                     name="zap"
@@ -496,7 +503,14 @@ export function DashboardClient() {
 
           {/* Insights, Recent Activity & Spending Analytics Tabs */}
           <section className="space-y-3">
-            <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+            <div
+              className="flex flex-col items-start justify-between gap-3 rounded-2xl border px-4 py-3 backdrop-blur-md sm:flex-row sm:items-center"
+              style={{
+                backgroundColor:
+                  'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 84%, transparent)',
+                borderColor: 'var(--token-semantic-colors-border-subtle)',
+              }}
+            >
               <div>
                 <Typography variant="h3" weight="bold" color="textPrimary">
                   Your dashboard
@@ -525,9 +539,9 @@ export function DashboardClient() {
             </div>
 
             {dashboardTab === 'spending' ? (
-              <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+              <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
                 <div className="lg:col-span-7">
-                  <GlassCard padding="md" pattern="card" patternDensity="subtle" className="h-full space-y-3">
+                  <GlassCard padding="md" pattern="card" patternDensity="subtle" className="flex h-full flex-col justify-between space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <Typography variant="subtitle" weight="bold" color="textPrimary">
                         Monthly Spending Trend
@@ -543,14 +557,65 @@ export function DashboardClient() {
                     </div>
                     {monthlyTrend.length > 0 ? (
                       <SimpleBarChart
-                        data={monthlyTrend.slice(-6).map((month) => ({
-                          label:
-                            month.monthName ||
-                            (month.month ? month.month.slice(5) : ''),
-                          value: month.total || 0,
-                          color:
-                            'var(--token-semantic-colors-interaction-primary-default)',
-                        }))}
+                        data={(() => {
+                          const byKey = new Map<string, { label: string; total: number }>();
+                          const parsedMonths: Array<{ year: number; month: number }> = [];
+                          for (const entry of monthlyTrend) {
+                            const raw = entry.month || '';
+                            const match = /^(\d{4})-(\d{2})/.exec(raw);
+                            const label =
+                              entry.monthName || (raw ? raw.slice(5) : '');
+                            if (match) {
+                              const year = Number(match[1]);
+                              const m = Number(match[2]);
+                              byKey.set(`${year}-${String(m).padStart(2, '0')}`, {
+                                label:
+                                  entry.monthName ||
+                                  new Date(year, m - 1, 1).toLocaleString('en-US', {
+                                    month: 'short',
+                                  }),
+                                total: entry.total || 0,
+                              });
+                              parsedMonths.push({ year, month: m });
+                            } else if (label) {
+                              byKey.set(label, { label, total: entry.total || 0 });
+                            }
+                          }
+                          if (parsedMonths.length >= 2) {
+                            parsedMonths.sort((a, b) => a.year * 12 + a.month - (b.year * 12 + b.month));
+                            const end = parsedMonths[parsedMonths.length - 1];
+                            const filled: Array<{ label: string; value: number; color: string }> = [];
+                            const startIdx = Math.max(
+                              parsedMonths[0].year * 12 + parsedMonths[0].month,
+                              end.year * 12 + end.month - 5,
+                            );
+                            for (let idx = startIdx; idx <= end.year * 12 + end.month; idx += 1) {
+                              const y = Math.floor((idx - 1) / 12);
+                              const m = ((idx - 1) % 12) + 1;
+                              const key = `${y}-${String(m).padStart(2, '0')}`;
+                              const hit = byKey.get(key);
+                              filled.push({
+                                label:
+                                  hit?.label ||
+                                  new Date(y, m - 1, 1).toLocaleString('en-US', {
+                                    month: 'short',
+                                  }),
+                                value: hit?.total || 0,
+                                color:
+                                  'var(--token-semantic-colors-interaction-primary-default)',
+                              });
+                            }
+                            return filled;
+                          }
+                          return monthlyTrend.slice(-6).map((month) => ({
+                            label:
+                              month.monthName ||
+                              (month.month ? month.month.slice(5) : ''),
+                            value: month.total || 0,
+                            color:
+                              'var(--token-semantic-colors-interaction-primary-default)',
+                          }));
+                        })()}
                         height={150}
                       />
                     ) : (
@@ -565,8 +630,8 @@ export function DashboardClient() {
                   </GlassCard>
                 </div>
 
-                <div className="space-y-5 lg:col-span-5">
-                  <Card variant="soft" padding="md" className="space-y-3">
+                <div className="lg:col-span-5">
+                  <Card variant="soft" padding="md" className="flex h-full flex-col justify-between space-y-3">
                     <Typography variant="subtitle" weight="bold" color="textPrimary">
                       Spending Breakdown
                     </Typography>
@@ -650,6 +715,7 @@ export function DashboardClient() {
                   <TransactionTimeline
                     items={activityItems}
                     newestFirst
+                    contained={false}
                     onItemClick={(expense) => {
                       const id = expense._id || expense.id;
                       if (id) router.push(`/expenses/${id}`);

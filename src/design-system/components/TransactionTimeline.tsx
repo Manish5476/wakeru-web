@@ -18,6 +18,8 @@ export interface TransactionTimelineItem<T> {
   detail?: string;
   emoji?: string;
   direction?: 'credit' | 'debit';
+  payerLabel?: string;
+  splitCount?: number;
   statusLabel?: string;
   statusVariant?: BadgeVariant;
 }
@@ -30,6 +32,7 @@ interface TransactionTimelineProps<T> {
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   scrollFocusEffect?: boolean;
+  contained?: boolean;
   onItemClick: (item: T) => void;
   onLoadMore?: () => void;
 }
@@ -64,12 +67,13 @@ function formatGroupLabel(dateKey: string, locale: string): string {
   const date = new Date(`${dateKey}T12:00:00Z`);
   if (Number.isNaN(date.getTime())) return dateKey;
   try {
-    return new Intl.DateTimeFormat(locale, {
+    const formatted = new Intl.DateTimeFormat(locale, {
       weekday: 'short',
       month: 'short',
       day: 'numeric',
       timeZone: 'UTC',
     }).format(date);
+    return formatted.replace(/\bSept\b/g, 'Sep');
   } catch {
     return dateKey;
   }
@@ -116,6 +120,7 @@ export function TransactionTimeline<T>({
   hasNextPage = false,
   isFetchingNextPage = false,
   scrollFocusEffect = false,
+  contained = true,
   onItemClick,
   onLoadMore,
 }: TransactionTimelineProps<T>) {
@@ -175,9 +180,9 @@ export function TransactionTimeline<T>({
       });
   }, [items, locale, newestFirst, rangeEnd, rangeStart, timeZone]);
 
-  return (
+  const timelineBody = (
     <div
-      className={`relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-60${scrollFocusEffect ? ' expense-scroll-focus' : ''}`}
+      className={`relative w-full space-y-6 before:absolute before:bottom-3 before:left-[6px] before:top-3 before:border-l before:border-dashed before:opacity-60${!contained && scrollFocusEffect ? ' expense-scroll-focus' : ''}`}
       style={{
         ['--tw-border-opacity' as string]: 1,
       }}
@@ -188,7 +193,7 @@ export function TransactionTimeline<T>({
           aria-label={`${group.dayNumber ? `Day ${group.dayNumber}, ` : ''}${group.label}`}
         >
           <h3
-            className="mb-3 pl-7 font-mono text-[10px] font-semibold uppercase tracking-[0.2em]"
+            className="mb-3 pl-7 font-mono text-[11px] font-bold uppercase tracking-[0.18em]"
             style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
           >
             {group.dayNumber ? (
@@ -215,7 +220,7 @@ export function TransactionTimeline<T>({
               return (
                 <li
                   key={item.id}
-                  className="relative grid grid-cols-[90px_minmax(0,1fr)] items-center gap-2.5 sm:grid-cols-[112px_minmax(0,1fr)] sm:gap-3.5"
+                  className="relative grid grid-cols-[84px_minmax(0,1fr)] items-center gap-2.5 sm:grid-cols-[104px_minmax(0,1fr)] sm:gap-3.5"
                 >
                   <span
                     className="absolute left-0 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 rounded-full border-[3px]"
@@ -226,8 +231,8 @@ export function TransactionTimeline<T>({
                     aria-hidden="true"
                   />
                   <time
-                    className="whitespace-nowrap pl-6 pr-2 text-right font-mono text-[10px] sm:text-[11px]"
-                    style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
+                    className="whitespace-nowrap pl-6 pr-1.5 text-right font-mono text-[11px] font-medium"
+                    style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
                     dateTime={item.date}
                   >
                     {time}
@@ -236,7 +241,7 @@ export function TransactionTimeline<T>({
                     type="button"
                     onClick={() => onItemClick(item.source)}
                     data-expense-scroll-card={scrollFocusEffect ? '' : undefined}
-                    className="flex min-h-[62px] min-w-0 items-center gap-2.5 rounded-[18px] border px-3 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-3"
+                    className="flex min-h-[62px] min-w-0 items-center justify-between gap-3 rounded-[18px] border px-3.5 py-2.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-md cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 sm:gap-4"
                     style={{
                       borderColor: 'var(--token-semantic-colors-border-subtle)',
                       backgroundColor: 'var(--token-semantic-colors-surface-raised)',
@@ -248,29 +253,71 @@ export function TransactionTimeline<T>({
                       item.currency,
                     )}. ${item.detail || item.categoryLabel || meta.label}.`}
                   >
-                    <span
-                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg sm:h-10 sm:w-10"
-                      style={{
-                        backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-                      }}
-                      aria-hidden="true"
-                    >
-                      {item.emoji || meta.emoji}
-                    </span>
-                    <span className="min-w-0 flex-1">
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                       <span
-                        className="block truncate text-[13px] font-bold sm:text-sm"
-                        style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-lg sm:h-10 sm:w-10"
+                        style={{
+                          backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                        }}
+                        aria-hidden="true"
                       >
-                        {item.title}
+                        {item.emoji || meta.emoji}
                       </span>
-                      <span
-                        className="mt-0.5 block truncate text-[10px] sm:text-[11px]"
-                        style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}
-                      >
-                        {item.detail || item.categoryLabel || meta.label}
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className="block truncate text-[13px] font-bold sm:text-sm"
+                          style={{ color: 'var(--token-semantic-colors-text-primary)' }}
+                        >
+                          {item.title}
+                        </span>
+                        <span
+                          className="mt-0.5 block truncate text-[11px]"
+                          style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
+                        >
+                          {item.detail || item.categoryLabel || meta.label}
+                        </span>
                       </span>
-                    </span>
+                    </div>
+
+                    <div className="hidden md:flex shrink-0 items-center gap-1.5">
+                      {item.payerLabel ? (
+                        <span
+                          className="rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                          style={{
+                            backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            color: 'var(--token-semantic-colors-text-secondary)',
+                          }}
+                        >
+                          Paid by {item.payerLabel}
+                        </span>
+                      ) : null}
+                      {item.categoryLabel ? (
+                        <span
+                          className="rounded-full border px-2.5 py-0.5 text-[11px] font-medium"
+                          style={{
+                            backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                            borderColor: 'color-mix(in oklab, var(--token-semantic-colors-interaction-primary-default) 20%, transparent)',
+                            color: 'var(--token-semantic-colors-interaction-primary-default)',
+                          }}
+                        >
+                          {item.categoryLabel}
+                        </span>
+                      ) : null}
+                      {typeof item.splitCount === 'number' && item.splitCount > 1 ? (
+                        <span
+                          className="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                          style={{
+                            backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                            borderColor: 'var(--token-semantic-colors-border-subtle)',
+                            color: 'var(--token-semantic-colors-text-tertiary)',
+                          }}
+                        >
+                          {item.splitCount} split
+                        </span>
+                      ) : null}
+                    </div>
+
                     <span className="flex shrink-0 flex-col items-end gap-1 text-right">
                       <span
                         className="text-sm font-extrabold tracking-tight sm:text-base"
@@ -311,6 +358,23 @@ export function TransactionTimeline<T>({
           </Button>
         </div>
       ) : null}
+    </div>
+  );
+
+  if (!contained) {
+    return timelineBody;
+  }
+
+  return (
+    <div
+      className={`relative w-full rounded-2xl border p-4 sm:p-5 backdrop-blur-md${scrollFocusEffect ? ' expense-scroll-focus' : ''}`}
+      style={{
+        backgroundColor: 'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 86%, transparent)',
+        borderColor: 'var(--token-semantic-colors-border-subtle)',
+        boxShadow: 'var(--token-semantic-shadows-card)',
+      }}
+    >
+      {timelineBody}
     </div>
   );
 }
