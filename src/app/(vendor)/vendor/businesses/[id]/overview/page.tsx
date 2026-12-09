@@ -10,7 +10,13 @@ import {
   useUpdateBusinessMasterItems,
   useVendorCompleteness,
   useVendorOverview,
+  useVendorSetupChecklist,
 } from '@/hooks/useLocal';
+import { SetupChecklistCard } from '@/features/vendor/SetupChecklistCard';
+import {
+  lifecycleToneToBadgeVariant,
+  resolveUnifiedBusinessLifecycle,
+} from '@/features/vendor/statusModel';
 import { showToast } from '@/stores/toast.store';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
@@ -58,6 +64,7 @@ export default function OverviewPage() {
   const { data: overviewRaw, isLoading } = useVendorOverview(id);
   const { data: completenessRaw } = useVendorCompleteness(id);
   const { data: verification } = useBusinessVerification(id);
+  const { data: setupChecklist } = useVendorSetupChecklist(id);
   const { data: freshness } = useBusinessFreshness(id);
   const { data: businessMasterItems = [] } = useBusinessMasterItems(id);
   const { data: masterAmenities = [] } = useMasterAmenities();
@@ -114,7 +121,24 @@ export default function OverviewPage() {
       overview.verificationStatus ||
       'PENDING',
   );
-  const isVerified = verifStatus.toUpperCase() === 'VERIFIED';
+  const rejectionReason =
+    (verification as { rejectionReason?: string | null } | null)?.rejectionReason ||
+    (overview as { rejectionReason?: string | null }).rejectionReason ||
+    null;
+  const unifiedLifecycle = resolveUnifiedBusinessLifecycle({
+    status: (overview as { status?: string | null }).status,
+    kycState:
+      (verification as { kycState?: string | null } | null)?.kycState ??
+      (overview as { kycState?: string | null }).kycState,
+    verificationStatus: verifStatus,
+    isOpen: (overview as { isOpen?: boolean | null }).isOpen,
+    rejectionReason,
+  });
+  const isVerified = unifiedLifecycle.isLiveOrApproved;
+  const isUnderReview =
+    unifiedLifecycle.stage === 'under_review' || unifiedLifecycle.stage === 'submitted';
+  const isRejected = unifiedLifecycle.stage === 'changes_requested';
+  const isSuspended = unifiedLifecycle.stage === 'suspended';
   const servicesCount = overview.counts?.services ?? 0;
   const mediaCount = overview.counts?.media ?? 0;
   const bookingCount =
@@ -138,35 +162,74 @@ export default function OverviewPage() {
             Business Overview
           </h1>
         </div>
-        <Button variant="secondary" onClick={() => window.open(`/discover/business/${id}`, '_blank')}>
-          View Traveler Page
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/vendor/businesses/${id}/preview`)}
+          >
+            Preview Listing
+          </Button>
+          {isVerified ? (
+            <Button variant="secondary" onClick={() => window.open(`/discover/business/${id}`, '_blank')}>
+              View Public Page
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       <BusinessNavTabs businessId={id} activeTab="overview" />
 
+      {setupChecklist ? <SetupChecklistCard checklist={setupChecklist} compact /> : null}
+
       <div
-        className={`p-4 rounded-xl border flex items-center justify-between ${
+        className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
           isVerified
             ? 'bg-success/10 border-success/30 text-primary'
-            : 'bg-warning/10 border-warning/30 text-primary'
+            : isRejected || isSuspended
+              ? 'bg-error/10 border-error/30 text-primary'
+              : 'bg-warning/10 border-warning/30 text-primary'
         }`}
       >
         <div className="flex items-center gap-3">
           <div>
             <h3 className="font-bold text-sm">
-              {isVerified ? 'Verified Local Partner' : 'Verification Under Review'}
+              {isVerified
+                ? 'Verified Local Partner'
+                : isUnderReview
+                  ? 'Verification Under Review'
+                  : isRejected
+                    ? 'Action Needed — Verification Rejected'
+                    : isSuspended
+                      ? 'Listing Paused / Suspended'
+                      : 'Verification Not Submitted'}
             </h3>
             <p className="text-xs text-secondary">
               {isVerified
                 ? 'Your business is officially verified and actively prioritized in traveler trip search and concierge alerts.'
-                : 'Our operations team reviews submissions within 24 hours. Keep your services and photos up to date!'}
+                : isUnderReview
+                  ? 'Our operations team reviews submissions within 24 hours. Keep your services and photos up to date!'
+                  : isRejected
+                    ? rejectionReason || 'Update flagged KYC documents and resubmit for verification.'
+                    : isSuspended
+                      ? rejectionReason || 'Contact Partner Support or renew expired compliance documents.'
+                      : 'Upload mandatory KYC documents so our verification team can approve your listing.'}
             </p>
           </div>
         </div>
-        <Badge variant={isVerified ? 'default' : 'secondary'}>
-          {verifStatus}
-        </Badge>
+        <div className="flex items-center gap-2">
+          {!isVerified ? (
+            <Button
+              size="sm"
+              variant={isRejected ? 'danger' : 'primary'}
+              onClick={() => router.push(`/vendor/businesses/${id}/verification`)}
+            >
+              {isRejected ? 'Fix & Resubmit KYC' : isUnderReview ? 'View KYC Status' : 'Upload KYC Documents'}
+            </Button>
+          ) : null}
+          <Badge variant={lifecycleToneToBadgeVariant(unifiedLifecycle.tone)}>
+            {unifiedLifecycle.label}
+          </Badge>
+        </div>
       </div>
 
       {freshness && (

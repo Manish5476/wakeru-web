@@ -8,8 +8,35 @@ import { callWakeruUpstream, getUpstreamPayload } from '@/server/wakeruApiClient
 import { jsonError } from '@/server/response';
 
 export async function GET(req: NextRequest) {
-  const { accessToken, refreshToken, regionCode } = getSessionTokensFromRequest(req);
+  const { accessToken, refreshToken, vendorToken, regionCode } = getSessionTokensFromRequest(req);
   if (!accessToken) {
+    if (vendorToken) {
+      const meRes = await callWakeruUpstream('/vendor/me', {
+        method: 'GET',
+        vendorToken,
+        regionCode,
+      });
+      if (meRes.status < 400 && meRes.data?.success) {
+        const vendorPayload = getUpstreamPayload(meRes.data);
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              hasVendorAccount: true,
+              vendor: vendorPayload,
+              vendorRegistrationEnabled: true,
+            },
+          }),
+          {
+            status: 200,
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Region-Code': regionCode,
+            },
+          },
+        );
+      }
+    }
     return jsonError('UNAUTHORIZED', 'User authentication required', 401);
   }
 

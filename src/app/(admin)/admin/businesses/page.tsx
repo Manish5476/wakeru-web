@@ -10,13 +10,17 @@ import {
   useAdminBusinessesPaged,
   useAdminBusinessSection,
   useAdminOverview,
+  useAdminServices,
+  useReinstateVendor,
+  useReviewAdminService,
   useReviewMedia,
   useSuspendVendor,
   useVerifyBusiness,
 } from '@/hooks/useLocal';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
-import type { Business, BusinessMedia, VendorProfile } from '@/types/local.types';
+import type { AdminServiceQueueItem, Business, BusinessMedia, VendorProfile } from '@/types/local.types';
+import { formatCurrency } from '@/lib/formatters';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -35,8 +39,9 @@ import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
 
-type AdminTab = 'VERIFY' | 'MEDIA' | 'VENDORS';
+type AdminTab = 'VERIFY' | 'SERVICES' | 'MEDIA' | 'VENDORS';
 type BizFilter = 'ALL' | 'PENDING' | 'VERIFIED' | 'REJECTED';
+type ServiceQueueFilter = 'pending_review' | 'rejected' | 'published' | 'ALL';
 type InspectSection = 'overview' | 'services' | 'media' | 'verifications';
 
 function normalizeStatus(status?: string): 'VERIFIED' | 'REJECTED' | 'PENDING' {
@@ -61,6 +66,11 @@ export default function AdminBusinessesPage() {
   const [bizPage, setBizPage] = useState(1);
 
   const [mediaPage, setMediaPage] = useState(1);
+  const [serviceFilter, setServiceFilter] = useState<ServiceQueueFilter>('pending_review');
+  const [serviceSearch, setServiceSearch] = useState('');
+  const debouncedServiceSearch = useDebouncedValue(serviceSearch.trim(), 250);
+  const [rejectServiceId, setRejectServiceId] = useState<string | null>(null);
+  const [rejectServiceReason, setRejectServiceReason] = useState('');
   const [vendorSearch, setVendorSearch] = useState('');
   const debouncedVendorSearch = useDebouncedValue(vendorSearch.trim(), 250);
   const [vendorPage, setVendorPage] = useState(1);
@@ -69,6 +79,8 @@ export default function AdminBusinessesPage() {
   const [inspectSection, setInspectSection] = useState<InspectSection>('overview');
   const [rejectBizId, setRejectBizId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState('');
+  const [rejectDocId, setRejectDocId] = useState<string | null>(null);
+  const [rejectDocNote, setRejectDocNote] = useState('');
 
   const overviewQuery = useAdminOverview();
   const overview = overviewQuery.data?.data;
@@ -115,7 +127,20 @@ export default function AdminBusinessesPage() {
 
   const verifyBusiness = useVerifyBusiness();
   const reviewMedia = useReviewMedia();
+  const reviewAdminService = useReviewAdminService();
   const suspendVendor = useSuspendVendor();
+  const reinstateVendor = useReinstateVendor();
+
+  const servicesQueueQuery = useAdminServices(
+    {
+      status: serviceFilter,
+      search: debouncedServiceSearch || undefined,
+      page: 1,
+      limit: 25,
+    },
+    activeTab === 'SERVICES',
+  );
+  const servicesQueue: AdminServiceQueueItem[] = servicesQueueQuery.data ?? [];
 
   const businesses = businessesQuery.data?.data ?? [];
   const bizPagination = businessesQuery.data?.pagination;
@@ -143,6 +168,11 @@ export default function AdminBusinessesPage() {
         tone: (overview?.pendingMedia ?? 0) > 0 ? 'warning' : 'neutral',
       },
       {
+        label: 'Service Queue',
+        value: overview?.pendingServices ?? 0,
+        tone: (overview?.pendingServices ?? 0) > 0 ? 'warning' : 'neutral',
+      },
+      {
         label: 'Vendors',
         value: overview?.totalVendors ?? (vendorPagination?.total ?? vendors.length),
         tone: 'accent',
@@ -154,8 +184,30 @@ export default function AdminBusinessesPage() {
   const handleRefresh = () => {
     void overviewQuery.refetch();
     if (activeTab === 'VERIFY') void businessesQuery.refetch();
+    if (activeTab === 'SERVICES') void servicesQueueQuery.refetch();
     if (activeTab === 'MEDIA') void mediaQuery.refetch();
     if (activeTab === 'VENDORS') void vendorsQuery.refetch();
+  };
+
+  const handleServiceDecision = async (
+    serviceId: string,
+    action: 'approve' | 'reject',
+    reason?: string,
+  ) => {
+    try {
+      await reviewAdminService.mutateAsync({ serviceId, action, reason });
+      showToast.success(
+        action === 'approve' ? 'Service Approved' : 'Service Rejected',
+        action === 'approve'
+          ? 'Service is approved and eligible for live booking.'
+          : 'Vendor notified with requested changes.',
+      );
+      void servicesQueueQuery.refetch();
+      void overviewQuery.refetch();
+      if (inspectId) void sectionQuery.refetch();
+    } catch (err) {
+      showToast.fromError(err, 'Service review failed');
+    }
   };
 
   const handleApproveBiz = useCallback(
@@ -217,20 +269,41 @@ export default function AdminBusinessesPage() {
       const currentlySuspended = String(v.status || '').toUpperCase() === 'SUSPENDED';
       showConfirmDialog({
         title: currentlySuspended ? 'Reinstate Vendor?' : 'Suspend Vendor?',
-        message: `Confirm updating standing for ${v.email || v.id}.`,
+        message: currentlySuspended
+          ? `Reinstate partner access and restore verified listings for ${v.email || v.id}.`
+          : `Suspend partner access and hide active listings for ${v.email || v.id}.`,
         confirmLabel: currentlySuspended ? 'Reinstate' : 'Suspend',
         destructive: !currentlySuspended,
         onConfirm: () => {
-          suspendVendor.mutate(v.id, {
-            onSuccess: () => {
-              showToast.info('Updated', 'Vendor status updated.');
-              void vendorsQuery.refetch();
-            },
-          });
+          if (currentlySuspended) {
+            reinstateVendor.mutate(
+              { id: v.id },
+              {
+                onSuccess: () => {
+                  showToast.success('Reinstated', 'Vendor access and verified listings restored.');
+                  void vendorsQuery.refetch();
+                  void businessesQuery.refetch();
+                },
+                onError: (err) => showToast.fromError(err, 'Reinstate Failed'),
+              },
+            );
+          } else {
+            suspendVendor.mutate(
+              { id: v.id },
+              {
+                onSuccess: () => {
+                  showToast.info('Suspended', 'Vendor suspended and active listings hidden.');
+                  void vendorsQuery.refetch();
+                  void businessesQuery.refetch();
+                },
+                onError: (err) => showToast.fromError(err, 'Suspend Failed'),
+              },
+            );
+          }
         },
       });
     },
-    [suspendVendor, vendorsQuery],
+    [suspendVendor, reinstateVendor, vendorsQuery, businessesQuery],
   );
 
   const bizColumns = useMemo<ResponsiveColumn<Business>[]>(
@@ -390,12 +463,108 @@ export default function AdminBusinessesPage() {
       <ScrollableTabs<AdminTab>
         tabs={[
           { key: 'VERIFY', label: `Businesses (${overview?.totalBusinesses ?? businesses.length})` },
+          { key: 'SERVICES', label: `Services (${overview?.pendingServices ?? servicesQueue.length})` },
           { key: 'MEDIA', label: `Media (${overview?.pendingMedia ?? mediaQueue.length})` },
           { key: 'VENDORS', label: `Vendors (${overview?.totalVendors ?? vendors.length})` },
         ]}
         activeKey={activeTab}
         onChange={setActiveTab}
       />
+
+      {activeTab === 'SERVICES' ? (
+        <div className="space-y-3">
+          <FilterBar
+            searchValue={serviceSearch}
+            onSearchChange={setServiceSearch}
+            searchPlaceholder="Search services or business name..."
+          />
+          <ChipFilterStrip<ServiceQueueFilter>
+            ariaLabel="Service review status"
+            options={[
+              { key: 'pending_review', label: 'Pending Review' },
+              { key: 'rejected', label: 'Rejected' },
+              { key: 'published', label: 'Published' },
+              { key: 'ALL', label: 'All Services' },
+            ]}
+            activeKey={serviceFilter}
+            onChange={setServiceFilter}
+          />
+          {servicesQueueQuery.isLoading ? (
+            <Skeleton height={160} />
+          ) : servicesQueue.length === 0 ? (
+            <Card variant="outlined" padding="md">
+              <EmptyState
+                compact
+                contained={false}
+                icon="tag"
+                title="Service Queue Clear"
+                description="No services match the selected review filter."
+              />
+            </Card>
+          ) : (
+            <div className="space-y-2">
+              {servicesQueue.map((svc) => (
+                <Card key={svc.id} variant="outlined" padding="sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Typography variant="body" weight="semibold" color="textPrimary">
+                          {svc.serviceName || svc.name}
+                        </Typography>
+                        <Badge
+                          variant={
+                            svc.status === 'published'
+                              ? 'success'
+                              : svc.status === 'rejected'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                          size="sm"
+                        >
+                          {String(svc.status || 'pending_review').replace(/_/g, ' ')}
+                        </Badge>
+                      </div>
+                      <Typography variant="caption" color="textSecondary">
+                        {svc.business?.businessName || svc.businessId} ({svc.business?.city || '—'}) ·{' '}
+                        {svc.serviceType || 'other'} ·{' '}
+                        {formatCurrency((svc.basePriceMinor ?? 0) / 100, svc.currency || 'INR')}{' '}
+                        {svc.priceUnit || ''}
+                      </Typography>
+                      {svc.rejectionReason ? (
+                        <p className="text-xs text-error">Reason: {svc.rejectionReason}</p>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {svc.status !== 'published' ? (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          isLoading={reviewAdminService.isPending}
+                          onClick={() => void handleServiceDecision(svc.id, 'approve')}
+                        >
+                          Approve
+                        </Button>
+                      ) : null}
+                      {svc.status !== 'rejected' ? (
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => {
+                            setRejectServiceId(svc.id);
+                            setRejectServiceReason('');
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {activeTab === 'VERIFY' ? (
         <div className="space-y-3">
@@ -694,75 +863,254 @@ export default function AdminBusinessesPage() {
             />
           ) : (
             <div className="space-y-2">
-              {(sectionQuery.data?.data ?? []).map((entry, idx) => (
+              {(sectionQuery.data?.data ?? []).map((entry, idx) => {
+                const entryDocs = Array.isArray(entry.documents)
+                  ? (entry.documents as Array<Record<string, unknown>>)
+                  : [];
+                return (
                 <div
                   key={String(entry.id || idx)}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2.5 text-xs"
+                  className="space-y-2 rounded-lg border p-2.5 text-xs"
                   style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
                 >
-                  <div>
-                    <Typography variant="body" weight="semibold" color="textPrimary">
-                      {String(
-                        entry.title ||
-                          entry.name ||
-                          entry.mediaType ||
-                          entry.verificationType ||
-                          entry.status ||
-                          `Entry ${idx + 1}`,
-                      )}
-                    </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      {String(entry.status || entry.moderationStatus || entry.url || 'Recorded')}
-                    </Typography>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <Typography variant="body" weight="semibold" color="textPrimary">
+                        {String(
+                          entry.serviceName ||
+                            entry.title ||
+                            entry.name ||
+                            entry.mediaType ||
+                            entry.verificationType ||
+                            entry.status ||
+                            `Entry ${idx + 1}`,
+                        )}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {String(entry.status || entry.moderationStatus || entry.url || 'Recorded')}
+                        {entry.rejectionReason ? ` · ${String(entry.rejectionReason)}` : ''}
+                      </Typography>
+                    </div>
+                    {inspectSection === 'services' && typeof entry.id === 'string' ? (
+                      <div className="flex gap-1.5">
+                        {String(entry.status || '') !== 'published' ? (
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            isLoading={reviewAdminService.isPending}
+                            onClick={() => void handleServiceDecision(String(entry.id), 'approve')}
+                          >
+                            Approve Service
+                          </Button>
+                        ) : null}
+                        {String(entry.status || '') !== 'rejected' ? (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            onClick={() => {
+                              setRejectServiceId(String(entry.id));
+                              setRejectServiceReason('');
+                            }}
+                          >
+                            Reject Service
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                    {inspectSection === 'verifications' && typeof entry.id === 'string' ? (
+                      <div className="flex gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={async () => {
+                            try {
+                              await localAdminApi.reviewVerification(String(entry.id), {
+                                action: 'verify',
+                                documentsVerified: true,
+                                locationVerified: true,
+                              });
+                              showToast.success('Verified', 'Verification record approved.');
+                              void sectionQuery.refetch();
+                              void businessesQuery.refetch();
+                            } catch (err: unknown) {
+                              showToast.fromError(err, 'Verification review failed');
+                            }
+                          }}
+                        >
+                          Approve Audit
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={async () => {
+                            try {
+                              await localAdminApi.reviewVerification(String(entry.id), {
+                                action: 'reject',
+                                reason: 'Verification check rejected by admin.',
+                              });
+                              showToast.info('Rejected', 'Verification record rejected.');
+                              void sectionQuery.refetch();
+                              void businessesQuery.refetch();
+                            } catch (err: unknown) {
+                              showToast.fromError(err, 'Verification review failed');
+                            }
+                          }}
+                        >
+                          Reject Audit
+                        </Button>
+                      </div>
+                    ) : null}
                   </div>
-                  {inspectSection === 'verifications' && typeof entry.id === 'string' ? (
-                    <div className="flex gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={async () => {
-                          try {
-                            await localAdminApi.reviewVerification(String(entry.id), {
-                              action: 'verify',
-                              documentsVerified: true,
-                              locationVerified: true,
-                            });
-                            showToast.success('Verified', 'Verification record approved.');
-                            void sectionQuery.refetch();
-                            void businessesQuery.refetch();
-                          } catch (err: unknown) {
-                            showToast.fromError(err, 'Verification review failed');
-                          }
-                        }}
-                      >
-                        Approve Audit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={async () => {
-                          try {
-                            await localAdminApi.reviewVerification(String(entry.id), {
-                              action: 'reject',
-                              reason: 'Verification check rejected by admin.',
-                            });
-                            showToast.info('Rejected', 'Verification record rejected.');
-                            void sectionQuery.refetch();
-                            void businessesQuery.refetch();
-                          } catch (err: unknown) {
-                            showToast.fromError(err, 'Verification review failed');
-                          }
-                        }}
-                      >
-                        Reject Audit
-                      </Button>
+                  {inspectSection === 'verifications' && entryDocs.length > 0 ? (
+                    <div className="space-y-1.5 border-t pt-2" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+                      {entryDocs.map((doc, dIdx) => {
+                        const docId = String(doc.id || dIdx);
+                        const docStatus = String(doc.status || 'pending').toLowerCase();
+                        return (
+                          <div key={docId} className="flex flex-wrap items-center justify-between gap-2 rounded bg-surface-muted px-2.5 py-1.5">
+                            <div className="min-w-0">
+                              <span className="font-semibold text-text-primary">{String(doc.documentType || 'document')}</span>
+                              <span className="ml-2 text-text-secondary">({docStatus})</span>
+                              {doc.rejectionNote ? (
+                                <p className="text-[11px] text-error">Note: {String(doc.rejectionNote)}</p>
+                              ) : null}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {typeof doc.id === 'string' ? (
+                                <>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={async () => {
+                                      try {
+                                        const signedRes = await localAdminApi.getVerificationDocumentSignedUrl(String(doc.id));
+                                        if (signedRes.data?.signedUrl) {
+                                          window.open(signedRes.data.signedUrl, '_blank', 'noopener,noreferrer');
+                                        }
+                                      } catch (err: unknown) {
+                                        showToast.fromError(err, 'Unable to open document');
+                                      }
+                                    }}
+                                  >
+                                    View File
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="primary"
+                                    disabled={docStatus === 'verified'}
+                                    onClick={async () => {
+                                      try {
+                                        await localAdminApi.reviewVerificationDocument(String(doc.id), {
+                                          status: 'verified',
+                                        });
+                                        showToast.success('Verified', `${String(doc.documentType)} marked verified.`);
+                                        void sectionQuery.refetch();
+                                      } catch (err: unknown) {
+                                        showToast.fromError(err, 'Document review failed');
+                                      }
+                                    }}
+                                  >
+                                    Verify Doc
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="danger"
+                                    disabled={docStatus === 'rejected'}
+                                    onClick={() => {
+                                      setRejectDocId(String(doc.id));
+                                      setRejectDocNote('Document is blurry or expired.');
+                                    }}
+                                  >
+                                    Reject Doc
+                                  </Button>
+                                </>
+                              ) : null}
+                            </div>
+                            {rejectDocId === String(doc.id) ? (
+                              <div className="mt-1.5 flex w-full flex-wrap items-center gap-2 border-t pt-2" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
+                                <input
+                                  type="text"
+                                  value={rejectDocNote}
+                                  onChange={(e) => setRejectDocNote(e.target.value)}
+                                  placeholder="Enter document rejection reason..."
+                                  className="min-w-[200px] flex-1 rounded-md border border-default bg-surface px-2.5 py-1 text-xs text-primary"
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="danger"
+                                  onClick={async () => {
+                                    if (!rejectDocNote.trim()) {
+                                      showToast.warning('Reason required', 'Enter a rejection note first.');
+                                      return;
+                                    }
+                                    try {
+                                      await localAdminApi.reviewVerificationDocument(String(doc.id), {
+                                        status: 'rejected',
+                                        rejectionNote: rejectDocNote.trim(),
+                                      });
+                                      showToast.info('Rejected', `${String(doc.documentType)} rejected.`);
+                                      setRejectDocId(null);
+                                      void sectionQuery.refetch();
+                                    } catch (err: unknown) {
+                                      showToast.fromError(err, 'Document review failed');
+                                    }
+                                  }}
+                                >
+                                  Confirm Reject
+                                </Button>
+                                <Button size="sm" variant="outline" onClick={() => setRejectDocId(null)}>
+                                  Cancel
+                                </Button>
+                              </div>
+                            ) : null}
+                          </div>
+                        );
+                      })}
                     </div>
                   ) : null}
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
+      </Modal>
+
+      {/* Reject Service Modal */}
+      <Modal
+        isOpen={Boolean(rejectServiceId)}
+        onClose={() => setRejectServiceId(null)}
+        title="Reject Service Offering"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!rejectServiceId) return;
+            await handleServiceDecision(
+              rejectServiceId,
+              'reject',
+              rejectServiceReason.trim() || 'Pricing, billing unit, or description needs updates.',
+            );
+            setRejectServiceId(null);
+            setRejectServiceReason('');
+          }}
+          className="space-y-4"
+        >
+          <Input
+            label="Rejection Reason"
+            placeholder="Explain required changes to pricing, photos, or description..."
+            value={rejectServiceReason}
+            onChangeText={setRejectServiceReason}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setRejectServiceId(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" isLoading={reviewAdminService.isPending}>
+              Confirm Reject
+            </Button>
+          </div>
+        </form>
       </Modal>
 
       {/* Reject Reason Modal */}

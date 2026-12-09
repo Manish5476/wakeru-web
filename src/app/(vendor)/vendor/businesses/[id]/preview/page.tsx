@@ -1,0 +1,371 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import Image from 'next/image';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  useBusinessMasterItems,
+  useVendorBusinessDetail,
+  useVendorManageServices,
+  useVendorMedia,
+  useVendorSetupChecklist,
+} from '@/hooks/useLocal';
+import { extractServiceDisplayFields } from '@/constants/serviceCatalog';
+import { formatCurrency } from '@/lib/formatters';
+import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+import {
+  lifecycleToneToBadgeVariant,
+  resolveServiceStatusPresentation,
+  resolveUnifiedBusinessLifecycle,
+} from '@/features/vendor/statusModel';
+import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
+import { Button } from '@/design-system/components/Button';
+import { Card } from '@/design-system/components/Card';
+import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
+import { Typography } from '@/design-system/components/Typography';
+
+export default function BusinessListingPreviewPage() {
+  const params = useParams();
+  const router = useRouter();
+  const businessId = typeof params.id === 'string' ? params.id : '';
+
+  const { data: business, isLoading: loadingBiz } = useVendorBusinessDetail(businessId);
+  const { data: services = [], isLoading: loadingServices } = useVendorManageServices(businessId);
+  const { data: mediaList = [] } = useVendorMedia(businessId);
+  const { data: amenities = [] } = useBusinessMasterItems(businessId);
+  const { data: checklist } = useVendorSetupChecklist(businessId);
+
+  const coverImage = useMemo(() => {
+    const coverMedia = mediaList.find((m) => m.mediaType === 'cover') || mediaList[0];
+    return business?.coverImageUrl || coverMedia?.url || null;
+  }, [business?.coverImageUrl, mediaList]);
+
+  if (loadingBiz && !business) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4 p-6">
+        <Skeleton height={56} />
+        <Skeleton height={240} />
+        <Skeleton height={180} />
+      </div>
+    );
+  }
+
+  if (!business) {
+    return (
+      <div className="mx-auto max-w-4xl p-6">
+        <EmptyState
+          icon="building"
+          title="Listing Not Found"
+          description="Unable to load listing preview."
+          actionLabel="Back to Vendor Hub"
+          onAction={() => router.push('/vendor')}
+        />
+      </div>
+    );
+  }
+
+  const lifecycle = resolveUnifiedBusinessLifecycle({
+    status: business.status,
+    kycState: business.kycState,
+    verificationStatus: business.verificationStatus,
+    isOpen: business.isOpen,
+    rejectionReason: business.rejectionReason,
+  });
+
+  const activeServices = services.filter((s) => s.status !== 'archived');
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+      <PageHeader
+        pattern
+        eyebrow="Customer View Simulation"
+        title={`Preview: ${business.businessName}`}
+        subtitle="See how travelers will view your listing before submitting for admin approval."
+        backLabel="Business"
+        onBack={() => router.push(`/vendor/businesses/${businessId}`)}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {lifecycle.isLiveOrApproved ? (
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => window.open(`/discover/business/${businessId}`, '_blank')}
+              >
+                Open Public URL
+              </Button>
+            ) : null}
+            {!lifecycle.isLiveOrApproved ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => router.push(`/vendor/businesses/${businessId}/verification`)}
+              >
+                {lifecycle.stage === 'changes_requested'
+                  ? 'Fix & Submit Verification'
+                  : 'Go to KYC Submission'}
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
+
+      <BusinessNavTabs businessId={businessId} activeTab="preview" />
+
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+        style={{
+          borderColor: 'var(--token-semantic-colors-border-light)',
+          backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+        }}
+      >
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant={lifecycleToneToBadgeVariant(lifecycle.tone)} size="sm">
+              {lifecycle.label}
+            </Badge>
+            {checklist ? (
+              <Badge variant="neutral" size="sm">
+                Setup {checklist.completedCount} / {checklist.totalCount} complete
+              </Badge>
+            ) : null}
+          </div>
+          <p className="text-xs text-secondary">{lifecycle.description}</p>
+        </div>
+        {checklist?.nextStep ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => router.push(checklist.nextStep!.href)}
+          >
+            Next: {checklist.nextStep.ctaLabel}
+          </Button>
+        ) : null}
+      </div>
+
+      {/* Hero Preview Card */}
+      <Card variant="outlined" padding="none" className="overflow-hidden">
+        {coverImage ? (
+          <div className="relative h-64 w-full bg-surface-muted">
+            <Image
+              src={coverImage}
+              alt={business.businessName}
+              fill
+              unoptimized
+              className="object-cover"
+            />
+          </div>
+        ) : (
+          <div className="flex h-48 w-full flex-col items-center justify-center gap-2 bg-surface-muted text-secondary">
+            <AppIcon name="image" size={28} />
+            <p className="text-xs">No cover photo uploaded yet</p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => router.push(`/vendor/businesses/${businessId}/media`)}
+            >
+              Upload Cover Photo
+            </Button>
+          </div>
+        )}
+
+        <div className="space-y-4 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="neutral" size="sm">
+                  {String(business.category || 'Stay').toUpperCase()}
+                </Badge>
+                {lifecycle.isPubliclyVisible ? (
+                  <Badge variant="success" size="sm">
+                    Verified Direct Host
+                  </Badge>
+                ) : null}
+              </div>
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {business.businessName}
+              </Typography>
+              <p className="text-xs text-secondary flex items-center gap-1.5">
+                <AppIcon name="map-pin" size={14} />
+                <span>
+                  {[business.address, business.city, business.state, business.country]
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+              </p>
+            </div>
+            <div className="text-right text-xs text-secondary space-y-1">
+              {business.phone ? <p>Phone: {business.phone}</p> : null}
+              {business.email ? <p>Email: {business.email}</p> : null}
+            </div>
+          </div>
+
+          <p className="text-sm leading-relaxed text-primary">
+            {business.description || 'No description added yet. Add a clear summary for travelers.'}
+          </p>
+
+          {amenities.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 pt-2">
+              {amenities.map((a) => (
+                <span
+                  key={a.id}
+                  className="rounded-full bg-surface-muted px-2.5 py-1 text-xs text-secondary"
+                >
+                  {a.name}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </Card>
+
+      {/* Gallery Preview */}
+      {mediaList.length > 0 ? (
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <div className="flex items-center justify-between">
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Venue Media ({mediaList.length})
+            </Typography>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => router.push(`/vendor/businesses/${businessId}/media`)}
+            >
+              Manage Media
+            </Button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {mediaList.map((m) => (
+              <div key={m.id} className="space-y-1">
+                <div className="relative h-28 w-full overflow-hidden rounded-lg border border-default">
+                  <Image
+                    src={m.url}
+                    alt={m.altText || m.mediaType}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-1 text-[10px]">
+                  <span className="capitalize text-secondary">{m.mediaType}</span>
+                  <Badge
+                    variant={
+                      m.moderationStatus === 'APPROVED'
+                        ? 'success'
+                        : m.moderationStatus === 'REJECTED'
+                          ? 'danger'
+                          : 'warning'
+                    }
+                    size="sm"
+                  >
+                    {m.moderationStatus || 'PENDING'}
+                  </Badge>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      {/* Services Preview */}
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            Bookable Services ({activeServices.length})
+          </Typography>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => router.push(`/vendor/businesses/${businessId}/services`)}
+          >
+            Manage Services
+          </Button>
+        </div>
+
+        {loadingServices ? (
+          <Skeleton height={100} />
+        ) : activeServices.length === 0 ? (
+          <EmptyState
+            compact
+            contained={false}
+            icon="tag"
+            title="No Services Added"
+            description="Travelers cannot send booking inquiries until at least one service is configured."
+            actionLabel="Add Service"
+            onAction={() => router.push(`/vendor/businesses/${businessId}/services?create=1`)}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {activeServices.map((svc) => {
+              const { imageUrl, facilities } = extractServiceDisplayFields(svc);
+              const presentation = resolveServiceStatusPresentation(svc);
+              return (
+                <div
+                  key={svc.id}
+                  className="rounded-xl border p-3.5 space-y-2"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm text-primary truncate">
+                        {svc.serviceName || svc.name}
+                      </p>
+                      <p className="text-xs text-secondary">
+                        {svc.serviceType || 'other'}
+                        {svc.maxCapacity ? ` · Up to ${svc.maxCapacity} guests` : ''}
+                      </p>
+                    </div>
+                    <Badge variant={presentation.variant} size="sm">
+                      {presentation.label}
+                    </Badge>
+                  </div>
+                  {imageUrl ? (
+                    <div className="relative h-32 w-full overflow-hidden rounded-lg">
+                      <Image
+                        src={imageUrl}
+                        alt={svc.serviceName || svc.name || 'Service'}
+                        fill
+                        unoptimized
+                        className="object-cover"
+                      />
+                    </div>
+                  ) : null}
+                  <p className="text-xs text-secondary line-clamp-2">
+                    {svc.description || 'No description provided.'}
+                  </p>
+                  {facilities.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {facilities.slice(0, 4).map((f) => (
+                        <span
+                          key={f}
+                          className="rounded bg-surface-muted px-2 py-0.5 text-[10px] text-secondary"
+                        >
+                          {f}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                  <div className="flex items-center justify-between pt-1 border-t border-default">
+                    <span className="font-bold text-sm text-primary tabular-nums">
+                      {formatCurrency(
+                        (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100,
+                        svc.currency || 'INR',
+                      )}
+                      <span className="ml-1 text-xs font-normal text-secondary">
+                        {svc.priceUnit || 'per unit'}
+                      </span>
+                    </span>
+                    <span className="text-[11px] text-tertiary">
+                      {svc.instantBook ? 'Instant Book' : 'Request to Book'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

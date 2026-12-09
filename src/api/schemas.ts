@@ -374,6 +374,7 @@ export const AdminOverviewSchema = z
     pendingCampaigns: z.coerce.number().int().min(0).default(0),
     activeCampaigns: z.coerce.number().int().min(0).default(0),
     pendingMedia: z.coerce.number().int().min(0).default(0),
+    pendingServices: z.coerce.number().int().min(0).default(0),
     openReviewReports: z.coerce.number().int().min(0).default(0),
     pendingBookings: z.coerce.number().int().min(0).default(0),
     recentAudits: z.coerce.number().int().min(0).default(0),

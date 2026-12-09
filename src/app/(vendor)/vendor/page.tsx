@@ -17,8 +17,14 @@ import {
   useVendorDashboardSummary,
   useVendorOrganization,
   useVendorSession,
+  useVendorSetupChecklist,
   useVendorWallet,
 } from '@/hooks/useLocal';
+import { SetupChecklistCard } from '@/features/vendor/SetupChecklistCard';
+import {
+  lifecycleToneToBadgeVariant,
+  resolveUnifiedBusinessLifecycle,
+} from '@/features/vendor/statusModel';
 import { formatCurrency, formatDateRange } from '@/lib/formatters';
 import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
 import { BackgroundPattern } from '@/components/background-patterns';
@@ -47,20 +53,6 @@ function isVerified(business: Business) {
   return status === 'VERIFIED' || status === 'APPROVED' || Boolean(business.verifiedAt);
 }
 
-function verificationVariant(status: string) {
-  const normalized = status.toUpperCase();
-  if (normalized === 'VERIFIED' || normalized === 'APPROVED') return 'success' as const;
-  if (normalized === 'REJECTED' || normalized === 'REVOKED') return 'danger' as const;
-  return 'warning' as const;
-}
-
-function businessStatusVariant(status: string) {
-  const normalized = status.toLowerCase();
-  if (normalized === 'active') return 'success' as const;
-  if (normalized === 'suspended' || normalized === 'closed') return 'danger' as const;
-  return 'neutral' as const;
-}
-
 function readableStatus(status: string) {
   return status.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
@@ -68,7 +60,7 @@ function readableStatus(status: string) {
 export default function VendorDashboardPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { hasVendorAccount: authHasVendor, user } = useAuth();
+  const { hasVendorAccount: authHasVendor, user, refreshUser } = useAuth();
   const { vendorRegistrationEnabled: globalVendorRegEnabled } = usePlatformFlags();
   const [filter, setFilter] = useState<BizFilter>('ALL');
   const [businessSearch, setBusinessSearch] = useState('');
@@ -114,6 +106,16 @@ export default function VendorDashboardPage() {
   const updateStatus = useUpdateBookingRequestStatus();
 
   const businesses = useMemo(() => bizPage?.items ?? [], [bizPage?.items]);
+  const primaryIncompleteBusiness = useMemo(
+    () =>
+      businesses.find(
+        (b) => !resolveUnifiedBusinessLifecycle(b).isLiveOrApproved,
+      ) ?? businesses[0],
+    [businesses],
+  );
+  const { data: primaryChecklist } = useVendorSetupChecklist(
+    hasVendor ? primaryIncompleteBusiness?.id : undefined,
+  );
   const pagination = bizPage?.pagination;
 
   const totalCount = dashSummary?.businessesCount ?? pagination?.total ?? businesses.length;
@@ -238,6 +240,7 @@ export default function VendorDashboardPage() {
                       onSuccess: () => {
                         showToast.success('Registered', 'Vendor partner account created.');
                         setShowRegisterForm(false);
+                        void refreshUser();
                         void refetchSession();
                       },
                       onError: (err) => showToast.fromError(err, 'Registration Failed'),
@@ -446,25 +449,25 @@ export default function VendorDashboardPage() {
     },
     {
       key: 'verification',
-      header: 'Verification',
+      header: 'Lifecycle',
       renderCell: (business) => {
-        const status = String(business.verificationStatus || 'PENDING');
+        const life = resolveUnifiedBusinessLifecycle(business);
         return (
-          <Badge variant={verificationVariant(status)} size="sm">
-            {readableStatus(status)}
+          <Badge variant={lifecycleToneToBadgeVariant(life.tone)} size="sm">
+            {life.label}
           </Badge>
         );
       },
     },
     {
       key: 'status',
-      header: 'Status',
+      header: 'Visibility',
       hideBelowLg: true,
       renderCell: (business) => {
-        const listingStatus = String(business.status || 'draft');
+        const life = resolveUnifiedBusinessLifecycle(business);
         return (
-          <Badge variant={businessStatusVariant(listingStatus)} size="sm">
-            {readableStatus(listingStatus)}
+          <Badge variant={life.isPubliclyVisible ? 'success' : 'neutral'} size="sm">
+            {life.isPubliclyVisible ? 'Public' : 'Hidden'}
           </Badge>
         );
       },
@@ -534,6 +537,10 @@ export default function VendorDashboardPage() {
       </section>
 
       <KpiStrip items={kpiItems} ariaLabel="Vendor performance summary" />
+
+      {primaryChecklist && !primaryChecklist.lifecycle.isLiveOrApproved ? (
+        <SetupChecklistCard checklist={primaryChecklist} compact />
+      ) : null}
 
       {incomingBookings.length > 0 ? (
         <section className="space-y-2">
@@ -653,15 +660,14 @@ export default function VendorDashboardPage() {
             onAction: totalCount === 0 ? () => router.push('/vendor/businesses/create') : undefined,
           }}
           renderMobileRow={(business) => {
-            const verificationStatus = String(business.verificationStatus || 'PENDING');
-            const listingStatus = String(business.status || 'draft');
+            const life = resolveUnifiedBusinessLifecycle(business);
             return {
               title: business.businessName,
               subtitle: [business.city, business.country].filter(Boolean).join(', ') || readableStatus(String(business.category || 'Business')),
-              meta: `${readableStatus(String(business.category || 'Business'))} · ${readableStatus(listingStatus)}`,
+              meta: `${readableStatus(String(business.category || 'Business'))} · ${life.isPubliclyVisible ? 'Public' : 'Hidden'}`,
               status: (
-                <Badge variant={verificationVariant(verificationStatus)} size="sm">
-                  {readableStatus(verificationStatus)}
+                <Badge variant={lifecycleToneToBadgeVariant(life.tone)} size="sm">
+                  {life.label}
                 </Badge>
               ),
               actions: (

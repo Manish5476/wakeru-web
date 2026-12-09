@@ -9,10 +9,8 @@ import {
 } from '@/features/vendor/GeoCascadingSelects';
 import {
   useCreateVendorOffer,
-  useCreateVendorService,
   useDuplicateVendorService,
   useReplyToReview,
-  useRequestBusinessVerification,
   useUpdateBookingRequestStatus,
   useUpdateVendorBusiness,
   useVendorBookingRequests,
@@ -43,11 +41,6 @@ export default function VendorBusinessManagePage() {
   const businessId = typeof params.id === 'string' ? params.id : '';
 
   const [tab, setTab] = useState<PortalTab>('overview');
-  const [serviceModalOpen, setServiceModalOpen] = useState(false);
-  const [svcName, setSvcName] = useState('');
-  const [svcPrice, setSvcPrice] = useState('');
-  const [svcDesc, setSvcDesc] = useState('');
-
   const [offerModalOpen, setOfferModalOpen] = useState(false);
   const [offerTitle, setOfferTitle] = useState('');
   const [offerDiscount, setOfferDiscount] = useState('15');
@@ -88,9 +81,7 @@ export default function VendorBusinessManagePage() {
     tab === 'leads',
   );
 
-  const requestVerify = useRequestBusinessVerification();
   const updateBusiness = useUpdateVendorBusiness();
-  const createService = useCreateVendorService();
   const duplicateService = useDuplicateVendorService();
   const createOffer = useCreateVendorOffer();
   const replyReview = useReplyToReview();
@@ -146,33 +137,6 @@ export default function VendorBusinessManagePage() {
       </Card>
     );
   }
-
-  const handleAddService = (e: React.FormEvent) => {
-    e.preventDefault();
-    const major = Number.parseFloat(svcPrice || '0') || 0;
-    createService.mutate(
-      {
-        businessId,
-        data: {
-          name: svcName.trim(),
-          serviceName: svcName.trim(),
-          description: svcDesc.trim() || undefined,
-          basePriceMinor: Math.round(major * 100),
-          priceMinor: Math.round(major * 100),
-          currency: 'INR',
-        },
-      },
-      {
-        onSuccess: () => {
-          setServiceModalOpen(false);
-          setSvcName('');
-          setSvcPrice('');
-          setSvcDesc('');
-          showToast.success('Service Added', 'Published to listing services.');
-        },
-      },
-    );
-  };
 
   const handleAddOffer = (e: React.FormEvent) => {
     e.preventDefault();
@@ -303,7 +267,7 @@ export default function VendorBusinessManagePage() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => router.push(`/discover/business/${business.id}?preview=vendor`)}
+              onClick={() => router.push(`/vendor/businesses/${business.id}/preview`)}
             >
               Preview
             </Button>
@@ -311,20 +275,13 @@ export default function VendorBusinessManagePage() {
               <Button
                 variant="primary"
                 size="sm"
-                isLoading={requestVerify.isPending}
-                onClick={() =>
-                  requestVerify.mutate(
-                    { businessId: business.id },
-                    {
-                      onSuccess: () => {
-                        showToast.success('Verification Submitted', 'KYC review requested.');
-                        void refetch();
-                      },
-                    },
-                  )
-                }
+                onClick={() => router.push(`/vendor/businesses/${business.id}/verification`)}
               >
-                Verify KYC
+                {String(business.verificationStatus || '').toUpperCase() === 'REJECTED'
+                  ? 'Fix & Resubmit KYC'
+                  : String(business.verificationStatus || '').toUpperCase() === 'UNDER_REVIEW'
+                    ? 'KYC Status'
+                    : 'Upload KYC Docs'}
               </Button>
             ) : null}
           </div>
@@ -376,7 +333,11 @@ export default function VendorBusinessManagePage() {
             <Typography variant="h3" weight="bold" color="textPrimary">
               Bookable Services ({services.length})
             </Typography>
-            <Button variant="primary" size="sm" onClick={() => setServiceModalOpen(true)}>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push(`/vendor/businesses/${businessId}/services?create=1`)}
+            >
               + Add Service
             </Button>
           </div>
@@ -390,7 +351,7 @@ export default function VendorBusinessManagePage() {
               title="No Services Published"
               description="Add rooms, menus, rentals, or tour packages for travelers to book."
               actionLabel="Add Service"
-              onAction={() => setServiceModalOpen(true)}
+              onAction={() => router.push(`/vendor/businesses/${businessId}/services?create=1`)}
             />
           ) : (
             <div className="space-y-2">
@@ -598,26 +559,6 @@ export default function VendorBusinessManagePage() {
           </div>
         )
       ) : null}
-
-      <Modal
-        isOpen={serviceModalOpen}
-        onClose={() => setServiceModalOpen(false)}
-        title="Add Service Package"
-      >
-        <form onSubmit={handleAddService} className="space-y-4">
-          <Input label="Service Name" value={svcName} onChangeText={setSvcName} />
-          <Input label="Price (INR)" type="number" min="0" value={svcPrice} onChangeText={setSvcPrice} />
-          <Input label="Description" value={svcDesc} onChangeText={setSvcDesc} />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setServiceModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" isLoading={createService.isPending}>
-              Create Service
-            </Button>
-          </div>
-        </form>
-      </Modal>
 
       <Modal
         isOpen={offerModalOpen}

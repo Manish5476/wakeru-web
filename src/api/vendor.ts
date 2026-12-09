@@ -34,6 +34,9 @@ import type {
   VendorWalletLedgerEntry,
   VendorWalletSummary,
   VerificationDocumentInput,
+  VendorSetupChecklistSummary,
+  PhoneOtpSendResponse,
+  PhoneOtpVerifyResponse,
 } from '@/types/local.types';
 
 function unwrap<T>(res: { data?: T } | T): T {
@@ -187,6 +190,23 @@ export const localVendorApi = {
       data: { score: number; missingFields: string[] };
     }>(`/vendor/businesses/${id}/completeness`),
 
+  getSetupChecklist: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: VendorSetupChecklistSummary }>(
+      `/vendor/businesses/${businessId}/setup-checklist`,
+    ),
+
+  sendPhoneOtp: (phone: string) =>
+    apiClient.post<{ success: boolean; data: PhoneOtpSendResponse }>(
+      '/vendor/phone/otp/send',
+      { phone },
+    ),
+
+  verifyPhoneOtp: (code: string, phone?: string) =>
+    apiClient.post<{ success: boolean; data: PhoneOtpVerifyResponse }>(
+      '/vendor/phone/otp/verify',
+      { code, ...(phone ? { phone } : {}) },
+    ),
+
   requestVerification: (
     businessId: string,
     documents: Array<{
@@ -204,9 +224,80 @@ export const localVendorApi = {
     ),
 
   getVerification: (businessId: string) =>
-    apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
-      `/vendor/businesses/${businessId}/verification`,
-    ),
+    apiClient.get<{
+      success: boolean;
+      data: {
+        businessId: string;
+        status: string;
+        kycState?: string | null;
+        rejectionReason?: string | null;
+        lastVerifiedAt?: string | null;
+        requiredKycDocs?: string[];
+        requiredDocuments?: Array<{
+          key: string;
+          label: string;
+          hint: string;
+          isRequired: boolean;
+        }>;
+        verificationRecord?: {
+          id: string;
+          status: string;
+          rejectionReason?: string | null;
+          verifiedAt?: string | null;
+          reviewedBy?: string | null;
+          documents?: Array<{
+            id: string;
+            documentType: string;
+            documentUrl: string;
+            status: string;
+            rejectionNote?: string | null;
+            issuedAt?: string | null;
+            expiresAt?: string | null;
+            metadataJson?: Record<string, unknown>;
+            createdAt?: string;
+          }>;
+          history?: Array<{
+            id: string;
+            fromStatus: string;
+            toStatus: string;
+            changedBy: string;
+            reason?: string | null;
+            createdAt: string;
+          }>;
+        } | null;
+        signals?: Record<string, unknown>;
+      };
+    }>(`/vendor/businesses/${businessId}/verification`),
+
+  uploadKycDocumentFile: (
+    businessId: string,
+    file: File,
+    opts: { documentType: string; issuedAt?: string; expiresAt?: string },
+  ) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('documentType', opts.documentType);
+    if (opts.issuedAt) formData.append('issuedAt', opts.issuedAt);
+    if (opts.expiresAt) formData.append('expiresAt', opts.expiresAt);
+    return apiClient.post<{
+      success: boolean;
+      data: {
+        documentType: string;
+        documentUrl: string;
+        issuedAt?: string;
+        expiresAt?: string;
+        metadataJson?: Record<string, unknown>;
+        signedPreviewUrl?: string;
+        signedExpiresAt?: string;
+      };
+    }>(`/vendor/businesses/${businessId}/verification/documents/upload`, formData);
+  },
+
+  getKycDocumentSignedUrl: (businessId: string, documentId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { signedUrl: string; expiresAt: string; isPrivate: boolean };
+    }>(`/vendor/businesses/${businessId}/verification/documents/${documentId}/signed-url`),
 
   getMedia: (businessId: string) =>
     apiClient.get<{ success: boolean; data: BusinessMedia[] }>(
@@ -218,6 +309,22 @@ export const localVendorApi = {
       `/vendor/businesses/${businessId}/media`,
       data,
     ),
+
+  uploadMediaFile: (
+    businessId: string,
+    file: File,
+    opts?: { mediaType?: string; isCover?: boolean; altText?: string },
+  ) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (opts?.mediaType) formData.append('mediaType', opts.mediaType);
+    if (opts?.isCover !== undefined) formData.append('isCover', String(opts.isCover));
+    if (opts?.altText?.trim()) formData.append('altText', opts.altText.trim());
+    return apiClient.post<{ success: boolean; data: BusinessMedia }>(
+      `/vendor/businesses/${businessId}/media/upload`,
+      formData,
+    );
+  },
 
   deleteMedia: (mediaId: string) =>
     apiClient.delete<{ success: boolean }>(`/vendor/media/${mediaId}`),
@@ -305,6 +412,11 @@ export const localVendorApi = {
   duplicateService: (serviceId: string) =>
     apiClient.post<{ success: boolean; data: BusinessService }>(
       `/vendor/services/${serviceId}/duplicate`,
+    ),
+
+  submitServiceForReview: (serviceId: string) =>
+    apiClient.post<{ success: boolean; data: BusinessService }>(
+      `/vendor/services/${serviceId}/submit`,
     ),
 
   getLeads: (businessId: string) =>

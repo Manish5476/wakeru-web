@@ -6,11 +6,14 @@ import {
   useCreateVendorBusiness,
   useMasterBootstrap,
   useMasterCountries,
+  useVendorSession,
 } from '@/hooks/useLocal';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   GeoCascadingSelects,
   type GeoLocationSelection,
 } from '@/features/vendor/GeoCascadingSelects';
+import { normalizeApiError } from '@/lib/error';
 import { useTranslation } from '@/lib/i18n';
 import { getDefaultCountryIsoForRegion } from '@/lib/phone';
 import { useRegionStore } from '@/stores/region.store';
@@ -63,6 +66,8 @@ const selectStyle: React.CSSProperties = {
 
 export default function VendorBusinessCreatePage() {
   const router = useRouter();
+  const { user } = useAuth();
+  const { data: vendorSession } = useVendorSession();
   const { tMaster } = useTranslation();
   const regionCode = useRegionStore((s) => s.regionCode);
   const { activeBusinessCategories } = useMasterBootstrap(regionCode);
@@ -93,9 +98,22 @@ export default function VendorBusinessCreatePage() {
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
-  const [phone, setPhone] = useState('');
-  const [email, setEmail] = useState('');
+  const [phoneInput, setPhoneInput] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState<string | null>(null);
   const [googleMapsUrl, setGoogleMapsUrl] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const userRecord = user as (typeof user & { phone?: string; phoneNumber?: string }) | null;
+  const defaultEmail =
+    (typeof vendorSession?.vendor?.email === 'string' ? vendorSession.vendor.email : '') ||
+    (typeof user?.email === 'string' ? user.email : '');
+  const defaultPhone =
+    (typeof vendorSession?.vendor?.phone === 'string' ? vendorSession.vendor.phone : '') ||
+    (typeof userRecord?.phone === 'string' ? userRecord.phone : '') ||
+    (typeof userRecord?.phoneNumber === 'string' ? userRecord.phoneNumber : '');
+  const email = emailInput ?? defaultEmail;
+  const phone = phoneInput ?? defaultPhone;
 
   const effectiveCategory =
     category && categoryOptions.some((c) => c.key === category)
@@ -109,16 +127,45 @@ export default function VendorBusinessCreatePage() {
   const effectiveCountryName =
     geo.countryName.trim() || resolvedCountryObj?.name || 'India';
 
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!businessName.trim() || !address.trim() || !geo.city.trim()) {
-      showToast.warning(
-        'Missing Required Fields',
-        'Business name, street address, and city are required.',
-      );
+    setFormError(null);
+    const nextErrors: Record<string, string> = {};
+
+    if (businessName.trim().length < 2) {
+      nextErrors.businessName = 'Business name must be at least 2 characters.';
+    }
+    if (!address.trim()) {
+      nextErrors.address = 'Street address is required.';
+    }
+    if (!geo.city.trim()) {
+      nextErrors.city = 'City is required.';
+    }
+    if (phone.trim().length < 5) {
+      nextErrors.phone = 'Mobile / phone number is required (at least 5 characters).';
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = 'A valid contact email address is required.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      const firstMsg = Object.values(nextErrors)[0];
+      setFormError(firstMsg);
+      showToast.warning('Missing Required Fields', firstMsg);
       return;
     }
 
+    setFieldErrors({});
     const extracted = googleMapsUrl.trim()
       ? extractCoordsFromGoogleMapsUrl(googleMapsUrl)
       : {};
@@ -134,8 +181,8 @@ export default function VendorBusinessCreatePage() {
         city: geo.city.trim(),
         state: geo.stateName.trim() || undefined,
         country: effectiveCountryName,
-        phone: phone.trim() || undefined,
-        email: email.trim() || undefined,
+        phone: phone.trim(),
+        email: email.trim(),
         googleMapsUrl: googleMapsUrl.trim() || undefined,
         latitude: lat,
         longitude: lng,
@@ -153,10 +200,12 @@ export default function VendorBusinessCreatePage() {
           }
         },
         onError: (err: unknown) => {
-          showToast.error(
-            'Create Failed',
-            err instanceof Error ? err.message : 'Unable to create business listing.',
-          );
+          const normalized = normalizeApiError(err);
+          if (normalized.fieldErrors) {
+            setFieldErrors(normalized.fieldErrors);
+          }
+          setFormError(normalized.message);
+          showToast.error('Create Failed', normalized.message);
         },
       },
     );
@@ -176,16 +225,35 @@ export default function VendorBusinessCreatePage() {
         className="lg:col-span-2"
       />
 
+      {formError ? (
+        <div
+          role="alert"
+          className="rounded-xl border px-3.5 py-2.5 text-sm lg:col-span-2"
+          style={{
+            borderColor: 'var(--token-semantic-colors-feedback-error-text)',
+            backgroundColor: 'var(--token-semantic-colors-feedback-error-bg)',
+            color: 'var(--token-semantic-colors-feedback-error-text)',
+          }}
+        >
+          {formError}
+        </div>
+      ) : null}
+
       <Card variant="soft" padding="md" className="space-y-3">
         <Typography variant="h3" weight="bold" color="textPrimary">
           1. Identity &amp; Category
         </Typography>
 
         <Input
-          label="Business / Property Name *"
+          label="Business / Property Name"
+          required
           placeholder="e.g. Palms Heritage Villa"
           value={businessName}
-          onChangeText={setBusinessName}
+          error={fieldErrors.businessName}
+          onChangeText={(v) => {
+            setBusinessName(v);
+            clearFieldError('businessName');
+          }}
         />
 
         <div className="space-y-1">
@@ -231,13 +299,29 @@ export default function VendorBusinessCreatePage() {
         </Typography>
 
         <Input
-          label="Street Address *"
+          label="Street Address"
+          required
           placeholder="House / Street / Landmark"
           value={address}
-          onChangeText={setAddress}
+          error={fieldErrors.address}
+          onChangeText={(v) => {
+            setAddress(v);
+            clearFieldError('address');
+          }}
         />
 
-        <GeoCascadingSelects value={geo} onChange={setGeo} />
+        <GeoCascadingSelects
+          value={geo}
+          onChange={(nextGeo) => {
+            setGeo(nextGeo);
+            if (nextGeo.city.trim()) clearFieldError('city');
+          }}
+        />
+        {fieldErrors.city ? (
+          <p className="text-xs font-medium" style={{ color: 'var(--token-semantic-colors-feedback-error-text)' }}>
+            {fieldErrors.city}
+          </p>
+        ) : null}
 
         <Input
           label="Map / Location Link (Optional — OpenStreetMap or Google Maps URL)"
@@ -248,12 +332,27 @@ export default function VendorBusinessCreatePage() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <PhoneInput
-            label="Phone (Optional)"
+            label="Phone"
+            required
             value={phone}
-            onChange={setPhone}
+            error={fieldErrors.phone}
+            onChange={(v) => {
+              setPhoneInput(v);
+              clearFieldError('phone');
+            }}
             defaultIso2={geo.countryIso2}
           />
-          <Input label="Contact Email (Optional)" type="email" value={email} onChangeText={setEmail} />
+          <Input
+            label="Contact Email"
+            type="email"
+            required
+            value={email}
+            error={fieldErrors.email}
+            onChangeText={(v) => {
+              setEmailInput(v);
+              clearFieldError('email');
+            }}
+          />
         </div>
       </Card>
 

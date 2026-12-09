@@ -8,7 +8,9 @@ import {
   useReorderVendorMedia,
   useSetMediaCover,
   useUpdateMediaOrder,
+  useUploadBusinessMediaFile,
 } from '@/hooks/useLocal';
+import { normalizeApiError } from '@/lib/error';
 import type { BusinessMedia } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
@@ -35,6 +37,8 @@ export default function BusinessMediaPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [showAddForm, setShowAddForm] = useState(false);
+  const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [mediaUrl, setMediaUrl] = useState('');
   const [mediaType, setMediaType] = useState<'image' | 'cover' | 'logo' | 'video'>('image');
   const [altText, setAltText] = useState('');
@@ -44,6 +48,7 @@ export default function BusinessMediaPage() {
   const updateMediaOrderMutation = useUpdateMediaOrder();
   const setMediaCoverMutation = useSetMediaCover();
   const reorderMediaMutation = useReorderVendorMedia();
+  const uploadMediaFileMutation = useUploadBusinessMediaFile();
 
   const reloadMedia = useCallback(async () => {
     setLoading(true);
@@ -85,17 +90,41 @@ export default function BusinessMediaPage() {
 
   const handleUploadMedia = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mediaUrl.trim()) return;
+    setError(null);
+
+    if (uploadMode === 'file') {
+      if (!selectedFile) {
+        setError('Please choose an image or MP4 video file (max 10MB).');
+        return;
+      }
+      if (selectedFile.size > 10 * 1024 * 1024) {
+        setError('Selected file exceeds the 10MB limit.');
+        return;
+      }
+    } else if (!mediaUrl.trim() || !/^https:\/\/\S+/i.test(mediaUrl.trim())) {
+      setError('External media URLs must start with https://.');
+      return;
+    }
 
     setIsSubmitting(true);
-    setError(null);
     try {
-      await vendorApi.uploadMedia(id, {
-        url: mediaUrl.trim(),
-        mediaType: isCover ? 'cover' : mediaType,
-        altText: altText.trim() || undefined,
-        isCover,
-      });
+      if (uploadMode === 'file' && selectedFile) {
+        await uploadMediaFileMutation.mutateAsync({
+          businessId: id,
+          file: selectedFile,
+          mediaType: isCover ? 'cover' : mediaType,
+          altText: altText.trim() || undefined,
+          isCover,
+        });
+      } else {
+        await vendorApi.uploadMedia(id, {
+          url: mediaUrl.trim(),
+          mediaType: isCover ? 'cover' : mediaType,
+          altText: altText.trim() || undefined,
+          isCover,
+        });
+      }
+      setSelectedFile(null);
       setMediaUrl('');
       setAltText('');
       setIsCover(false);
@@ -104,7 +133,7 @@ export default function BusinessMediaPage() {
       await reloadMedia();
     } catch (err: unknown) {
       console.error(err);
-      setError(extractErrMessage(err, 'Failed to upload media.'));
+      setError(normalizeApiError(err).message);
     } finally {
       setIsSubmitting(false);
     }
@@ -183,14 +212,49 @@ export default function BusinessMediaPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleUploadMedia} className="space-y-4">
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={uploadMode === 'file' ? 'primary' : 'outline'}
+                  onClick={() => setUploadMode('file')}
+                >
+                  Upload File
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={uploadMode === 'url' ? 'primary' : 'outline'}
+                  onClick={() => setUploadMode('url')}
+                >
+                  External HTTPS URL
+                </Button>
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <Input
-                  label="Media URL *"
-                  value={mediaUrl}
-                  onChange={(e) => setMediaUrl(e.target.value)}
-                  placeholder="https://images.unsplash.com/photo-..."
-                  required
-                />
+                {uploadMode === 'file' ? (
+                  <div>
+                    <label htmlFor="vendor-media-file" className="block text-sm font-medium mb-1">
+                      Media File (JPEG, PNG, WEBP, MP4 — Max 10MB) *
+                    </label>
+                    <input
+                      id="vendor-media-file"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,video/mp4"
+                      onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                      className="w-full px-3 py-2 border border-default rounded-md bg-surface text-primary text-sm"
+                      required
+                    />
+                  </div>
+                ) : (
+                  <Input
+                    label="Secure Media URL (https://) *"
+                    type="url"
+                    value={mediaUrl}
+                    onChange={(e) => setMediaUrl(e.target.value)}
+                    placeholder="https://images.unsplash.com/photo-..."
+                    required
+                  />
+                )}
                 <div>
                   <label className="block text-sm font-medium mb-1">Media Type</label>
                   <select
@@ -245,7 +309,7 @@ export default function BusinessMediaPage() {
         <CardHeader className="flex flex-row justify-between items-center">
           <CardTitle>Photos &amp; Videos ({media.length})</CardTitle>
           <p className="text-xs text-secondary">
-            New photos are submitted for moderation and approved within minutes.
+            New uploads start as PENDING moderation before appearing on your public listing.
           </p>
         </CardHeader>
         <CardContent>
@@ -299,52 +363,59 @@ export default function BusinessMediaPage() {
                       </div>
                     </div>
 
-                    <div className="p-3 flex items-center justify-between bg-surface">
-                      <div className="truncate pr-2">
-                        <p className="text-xs font-medium truncate text-primary">
-                          {item.altText || item.mediaType}
-                        </p>
-                      </div>
+                    <div className="p-3 space-y-2 bg-surface">
+                      <div className="flex items-center justify-between">
+                        <div className="truncate pr-2">
+                          <p className="text-xs font-medium truncate text-primary">
+                            {item.altText || item.mediaType}
+                          </p>
+                        </div>
 
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={idx === 0 || reorderMediaMutation.isPending}
-                          onClick={() => void handleMoveMedia(idx, -1)}
-                          className="text-xs px-2 py-1"
-                        >
-                          Up
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          disabled={idx === media.length - 1 || reorderMediaMutation.isPending}
-                          onClick={() => void handleMoveMedia(idx, 1)}
-                          className="text-xs px-2 py-1"
-                        >
-                          Down
-                        </Button>
-                        {!isItemCover && (
+                        <div className="flex flex-wrap items-center gap-1">
                           <Button
                             size="sm"
-                            variant="secondary"
-                            loading={setMediaCoverMutation.isPending}
-                            onClick={() => handleSetCover(item.id)}
+                            variant="ghost"
+                            disabled={idx === 0 || reorderMediaMutation.isPending}
+                            onClick={() => void handleMoveMedia(idx, -1)}
                             className="text-xs px-2 py-1"
                           >
-                            Set Cover
+                            Up
                           </Button>
-                        )}
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDeleteMedia(item.id)}
-                          className="text-xs px-2 py-1"
-                        >
-                          Delete
-                        </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={idx === media.length - 1 || reorderMediaMutation.isPending}
+                            onClick={() => void handleMoveMedia(idx, 1)}
+                            className="text-xs px-2 py-1"
+                          >
+                            Down
+                          </Button>
+                          {!isItemCover && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={setMediaCoverMutation.isPending}
+                              onClick={() => handleSetCover(item.id)}
+                              className="text-xs px-2 py-1"
+                            >
+                              Set Cover
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            onClick={() => handleDeleteMedia(item.id)}
+                            className="text-xs px-2 py-1"
+                          >
+                            Delete
+                          </Button>
+                        </div>
                       </div>
+                      {item.moderationStatus === 'REJECTED' && item.rejectionReason ? (
+                        <p className="text-xs text-error">
+                          Rejected: {item.rejectionReason}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
                 );

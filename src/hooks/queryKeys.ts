@@ -128,6 +128,8 @@ export const queryKeys = {
       ['local', 'vendor', 'business', id, 'overview'] as const,
     vendorCompleteness: (id: string) =>
       ['local', 'vendor', 'business', id, 'completeness'] as const,
+    vendorSetupChecklist: (id: string) =>
+      ['local', 'vendor', 'business', id, 'setup-checklist'] as const,
     vendorMedia: (businessId: string) =>
       ['local', 'vendor', 'business', businessId, 'media'] as const,
     vendorOffers: (businessId: string) =>
@@ -154,6 +156,8 @@ export const queryKeys = {
       ['local', 'admin', 'business', id, 'section', section, page ?? 1] as const,
     adminMediaQueue: (filters?: Record<string, unknown>) =>
       ['local', 'admin', 'media', filters ?? {}] as const,
+    adminServicesQueue: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'services', filters ?? {}] as const,
     adminReviewReports: (filters?: Record<string, unknown>) =>
       ['local', 'admin', 'review-reports', filters ?? {}] as const,
     adminVendors: (page?: number, filters?: Record<string, unknown>) =>

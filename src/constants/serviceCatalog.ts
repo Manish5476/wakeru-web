@@ -624,3 +624,119 @@ export function getServiceFallbackImage(
 
   return 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80';
 }
+
+const SERVICE_TO_BLUEPRINT_SLUG: Record<string, string> = {
+  room: 'hotel',
+  table: 'restaurant',
+  menu_item: 'restaurant',
+  rental_unit: 'car_rental',
+  activity: 'activity_provider',
+  tour: 'tour_guide',
+  package: 'tour_operator',
+};
+
+const BUSINESS_TO_BLUEPRINT_SLUG: Record<string, string> = {
+  stay: 'hotel',
+  hotel: 'hotel',
+  resort: 'resort',
+  homestay: 'homestay',
+  hostel: 'homestay',
+  dining: 'restaurant',
+  restaurant: 'restaurant',
+  cafe: 'restaurant',
+  bakery: 'restaurant',
+  transport: 'taxi',
+  cab: 'taxi',
+  taxi: 'taxi',
+  rental: 'car_rental',
+  car_rental: 'car_rental',
+  bike_rental: 'bike_rental',
+  activity: 'tour_guide',
+  tour: 'tour_guide',
+  tour_guide: 'tour_guide',
+  tour_operator: 'tour_operator',
+  activity_provider: 'tour_guide',
+  photographer: 'photographer',
+  travel_agent: 'tour_operator',
+  shop: 'shop',
+};
+
+/** Resolves a canonical ServiceBlueprint slug aligned with backend ServiceBlueprintService. */
+export function resolveServiceBlueprintSlug(
+  serviceType?: string,
+  businessCategory?: string,
+): string {
+  const catSlug = String(businessCategory || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (catSlug && BUSINESS_TO_BLUEPRINT_SLUG[catSlug]) {
+    return BUSINESS_TO_BLUEPRINT_SLUG[catSlug];
+  }
+  const svcSlug = String(serviceType || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (svcSlug && svcSlug !== 'other' && SERVICE_TO_BLUEPRINT_SLUG[svcSlug]) {
+    return SERVICE_TO_BLUEPRINT_SLUG[svcSlug];
+  }
+  return catSlug || 'hotel';
+}
+
+export interface CreateServiceFormInput {
+  serviceName: string;
+  serviceType: string;
+  basePriceMinor: number;
+  currency?: string;
+  priceUnit: string;
+  description?: string;
+  maxCapacity?: number;
+  imageUrl?: string;
+  facilities?: string[];
+  blueprintAttributes?: Record<string, unknown>;
+}
+
+/** Builds a strict createServiceSchema-compatible payload (images + attributes.facilities). */
+export function buildCreateServicePayload(input: CreateServiceFormInput) {
+  const trimmedImage = input.imageUrl?.trim();
+  const cleanFacilities = (input.facilities || [])
+    .map((f) => f.trim())
+    .filter(Boolean);
+  const mergedAttributes: Record<string, unknown> = {
+    ...(input.blueprintAttributes || {}),
+    ...(cleanFacilities.length > 0 ? { facilities: cleanFacilities } : {}),
+  };
+
+  return {
+    serviceName: input.serviceName.trim(),
+    serviceType: (input.serviceType || 'other').trim(),
+    basePriceMinor: input.basePriceMinor,
+    currency: input.currency || 'INR',
+    priceUnit: input.priceUnit.trim(),
+    ...(input.description?.trim() ? { description: input.description.trim() } : {}),
+    ...(input.maxCapacity !== undefined ? { maxCapacity: input.maxCapacity } : {}),
+    ...(trimmedImage ? { images: [{ url: trimmedImage }] } : {}),
+    ...(Object.keys(mergedAttributes).length > 0 ? { attributes: mergedAttributes } : {}),
+  };
+}
+
+/** Extracts displayable imageUrl and facilities from both legacy top-level and canonical JSON fields. */
+export function extractServiceDisplayFields(service: {
+  imageUrl?: string;
+  images?: Array<{ url?: string }>;
+  facilities?: string[];
+  attributes?: Record<string, unknown>;
+}) {
+  const imageUrl =
+    service.imageUrl ||
+    (Array.isArray(service.images) &&
+    service.images.length > 0 &&
+    typeof service.images[0]?.url === 'string'
+      ? service.images[0].url
+      : undefined);
+
+  const attrFacilities =
+    service.attributes && Array.isArray(service.attributes.facilities)
+      ? service.attributes.facilities.map(String)
+      : [];
+  const facilities =
+    Array.isArray(service.facilities) && service.facilities.length > 0
+      ? service.facilities
+      : attrFacilities;
+
+  return { imageUrl, facilities };
+}

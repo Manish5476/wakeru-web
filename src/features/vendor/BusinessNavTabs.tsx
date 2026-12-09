@@ -7,6 +7,8 @@ import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 export type BusinessTabKey =
   | 'overview'
   | 'details'
+  | 'verification'
+  | 'preview'
   | 'services'
   | 'availability'
   | 'media'
@@ -30,7 +32,9 @@ const TABS: {
   href: (id: string) => string;
   icon: AppIconName;
 }[] = [
-  { key: 'details', label: 'Details & KYC', href: (id) => `/vendor/businesses/${id}`, icon: 'building' },
+  { key: 'details', label: 'Details', href: (id) => `/vendor/businesses/${id}`, icon: 'building' },
+  { key: 'verification', label: 'KYC & Docs', href: (id) => `/vendor/businesses/${id}/verification`, icon: 'shield-check' },
+  { key: 'preview', label: 'Preview', href: (id) => `/vendor/businesses/${id}/preview`, icon: 'eye' },
   { key: 'overview', label: 'Overview', href: (id) => `/vendor/businesses/${id}/overview`, icon: 'bar-chart-2' },
   { key: 'services', label: 'Services', href: (id) => `/vendor/businesses/${id}/services`, icon: 'tag' },
   { key: 'availability', label: 'Availability', href: (id) => `/vendor/businesses/${id}/availability`, icon: 'calendar' },

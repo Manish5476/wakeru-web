@@ -1,0 +1,450 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { localVendorApi } from '@/api/vendor';
+import {
+  useBusinessVerification,
+  useRequestBusinessVerification,
+  useUploadKycDocumentFile,
+  useVendorBusinessDetail,
+} from '@/hooks/useLocal';
+import { normalizeApiError } from '@/lib/error';
+import { showToast } from '@/stores/toast.store';
+import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
+import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
+import { Button } from '@/design-system/components/Button';
+import { Badge } from '@/design-system/components/Badge';
+import { Input } from '@/design-system/components/Input';
+import { Skeleton } from '@/design-system/components/Feedback';
+
+interface RequiredDocItem {
+  key: string;
+  label: string;
+  hint: string;
+  isRequired: boolean;
+}
+
+interface ExistingVerificationDoc {
+  id: string;
+  documentType: string;
+  documentUrl: string;
+  status: string;
+  rejectionNote?: string | null;
+  issuedAt?: string | null;
+  expiresAt?: string | null;
+  metadataJson?: Record<string, unknown>;
+}
+
+interface PendingDocUpload {
+  documentType: string;
+  documentUrl: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  metadataJson?: Record<string, unknown>;
+  fileName?: string;
+}
+
+function docStatusVariant(status: string) {
+  const s = status.toLowerCase();
+  if (s === 'verified') return 'success' as const;
+  if (s === 'rejected' || s === 'expired') return 'danger' as const;
+  return 'warning' as const;
+}
+
+export default function BusinessVerificationPage() {
+  const params = useParams();
+  const router = useRouter();
+  const id = params.id as string;
+
+  const { data: business } = useVendorBusinessDetail(id);
+  const { data: verificationRaw, isLoading, refetch } = useBusinessVerification(id);
+  const uploadDocMutation = useUploadKycDocumentFile();
+  const submitVerificationMutation = useRequestBusinessVerification();
+
+  const [stagedDocs, setStagedDocs] = useState<Record<string, PendingDocUpload>>({});
+  const [expiryDates, setExpiryDates] = useState<Record<string, string>>({});
+  const [uploadingKey, setUploadingKey] = useState<string | null>(null);
+  const [openingDocId, setOpeningDocId] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const verificationData = (verificationRaw || {}) as {
+    status?: string;
+    kycState?: string | null;
+    rejectionReason?: string | null;
+    requiredDocuments?: RequiredDocItem[];
+    verificationRecord?: {
+      id?: string;
+      status?: string;
+      rejectionReason?: string | null;
+      documents?: ExistingVerificationDoc[];
+      history?: Array<{
+        id: string;
+        fromStatus: string;
+        toStatus: string;
+        changedBy: string;
+        reason?: string | null;
+        createdAt: string;
+      }>;
+    } | null;
+  };
+
+  const requiredDocs = useMemo<RequiredDocItem[]>(() => {
+    if (
+      Array.isArray(verificationData.requiredDocuments) &&
+      verificationData.requiredDocuments.length > 0
+    ) {
+      return verificationData.requiredDocuments;
+    }
+    return [
+      {
+        key: 'id_proof',
+        label: 'Government Photo ID',
+        hint: 'Passport / National ID / Aadhaar / PAN',
+        isRequired: true,
+      },
+      {
+        key: 'payout_kyc',
+        label: 'Bank / Payout KYC',
+        hint: 'Cancelled cheque, bank statement or Tax/PAN verification',
+        isRequired: true,
+      },
+    ];
+  }, [verificationData.requiredDocuments]);
+
+  const existingDocs = useMemo(
+    () => verificationData.verificationRecord?.documents ?? [],
+    [verificationData.verificationRecord?.documents],
+  );
+  const historyList = verificationData.verificationRecord?.history ?? [];
+
+  const verifStatus = String(
+    verificationData.status || business?.verificationStatus || 'pending',
+  ).toLowerCase();
+  const kycState = String(verificationData.kycState || business?.kycState || '').toUpperCase();
+  const isVerified = verifStatus === 'verified' || kycState === 'APPROVED_LIVE';
+  const isUnderReview = verifStatus === 'under_review' || kycState === 'UNDER_REVIEW';
+  const isRejected = verifStatus === 'rejected' || kycState === 'REJECTED';
+  const rejectionReason =
+    verificationData.rejectionReason ||
+    verificationData.verificationRecord?.rejectionReason ||
+    business?.rejectionReason;
+
+  const latestExistingByType = useMemo(() => {
+    const map = new Map<string, ExistingVerificationDoc>();
+    for (const doc of existingDocs) {
+      const k = String(doc.documentType || '').toLowerCase();
+      if (!map.has(k)) {
+        map.set(k, doc);
+      }
+    }
+    return map;
+  }, [existingDocs]);
+
+  const missingDocKeys = useMemo(() => {
+    const now = new Date();
+    return requiredDocs
+      .filter((reqDoc) => {
+        if (stagedDocs[reqDoc.key]) return false;
+        const existing = latestExistingByType.get(reqDoc.key);
+        if (!existing) return true;
+        const st = String(existing.status || '').toLowerCase();
+        if (st === 'rejected' || st === 'expired') return true;
+        if (existing.expiresAt && new Date(existing.expiresAt) <= now) return true;
+        return false;
+      })
+      .map((d) => d.key);
+  }, [requiredDocs, stagedDocs, latestExistingByType]);
+
+  const handleFileSelected = async (docKey: string, file: File | null) => {
+    if (!file) return;
+    setFormError(null);
+
+    if (file.size > 10 * 1024 * 1024) {
+      setFormError('Document exceeds 10MB limit. Please upload a smaller PDF or image.');
+      return;
+    }
+
+    const expiryRaw = expiryDates[docKey]?.trim();
+    let expiresIso: string | undefined;
+    if (expiryRaw) {
+      const exp = new Date(`${expiryRaw}T23:59:59Z`);
+      if (Number.isNaN(exp.getTime()) || exp <= new Date()) {
+        setFormError('Expiry date must be in the future.');
+        return;
+      }
+      expiresIso = exp.toISOString();
+    }
+
+    setUploadingKey(docKey);
+    try {
+      const res = await uploadDocMutation.mutateAsync({
+        businessId: id,
+        file,
+        documentType: docKey,
+        expiresAt: expiresIso,
+      });
+      const payload = res.data;
+      setStagedDocs((prev) => ({
+        ...prev,
+        [docKey]: {
+          documentType: payload.documentType || docKey,
+          documentUrl: payload.documentUrl,
+          issuedAt: payload.issuedAt,
+          expiresAt: payload.expiresAt || expiresIso,
+          metadataJson: payload.metadataJson,
+          fileName: file.name,
+        },
+      }));
+      showToast.success('Document Staged', `${file.name} uploaded securely.`);
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      setFormError(normalized.message);
+      showToast.error('Upload Failed', normalized.message);
+    } finally {
+      setUploadingKey(null);
+    }
+  };
+
+  const handleOpenSignedDoc = async (documentId: string) => {
+    setOpeningDocId(documentId);
+    try {
+      const res = await localVendorApi.getKycDocumentSignedUrl(id, documentId);
+      const url = res.data?.signedUrl;
+      if (url) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      }
+    } catch (err) {
+      showToast.fromError(err, 'Preview Failed');
+    } finally {
+      setOpeningDocId(null);
+    }
+  };
+
+  const handleSubmitKyc = async () => {
+    setFormError(null);
+    const docsPayload = Object.values(stagedDocs).map((d) => ({
+      documentType: d.documentType,
+      documentUrl: d.documentUrl,
+      ...(d.issuedAt ? { issuedAt: d.issuedAt } : {}),
+      ...(d.expiresAt ? { expiresAt: d.expiresAt } : {}),
+      ...(d.metadataJson ? { metadataJson: d.metadataJson } : {}),
+    }));
+
+    if (missingDocKeys.length > 0) {
+      const labels = requiredDocs
+        .filter((r) => missingDocKeys.includes(r.key))
+        .map((r) => r.label)
+        .join(', ');
+      const msg = `Upload all required KYC documents before submitting: ${labels}`;
+      setFormError(msg);
+      showToast.warning('Incomplete KYC Checklist', msg);
+      return;
+    }
+
+    try {
+      await submitVerificationMutation.mutateAsync({
+        businessId: id,
+        documents: docsPayload,
+        enforceRequiredDocs: true,
+      });
+      setStagedDocs({});
+      showToast.success('Submitted for Review', 'Mandatory KYC documents sent to compliance team.');
+      void refetch();
+    } catch (err) {
+      const normalized = normalizeApiError(err);
+      setFormError(normalized.message);
+      showToast.error('Submission Failed', normalized.message);
+    }
+  };
+
+  if (isLoading && !verificationRaw) {
+    return (
+      <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+        <Skeleton height={48} />
+        <Skeleton height={160} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+      <PageHeader
+        eyebrow={business?.category ? String(business.category).toUpperCase() : 'KYB / KYC'}
+        title="KYC & Verification Documents"
+        subtitle="Upload private verification files matching your category requirements. Stored privately using signed access links."
+        backLabel="Details"
+        onBack={() => router.push(`/vendor/businesses/${id}`)}
+      />
+
+      <BusinessNavTabs businessId={id} activeTab="verification" />
+
+      <Card variant="soft" padding="md">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <h2 className="text-sm font-bold text-primary">
+              {isVerified
+                ? 'Verified Partner Listing'
+                : isUnderReview
+                  ? 'Verification Under Review (24h SLA)'
+                  : isRejected
+                    ? 'Action Required: Updates Requested'
+                    : 'Not Submitted Yet'}
+            </h2>
+            <p className="text-xs text-secondary">
+              {isVerified
+                ? 'All compliance checks passed and your business is live in traveler discovery.'
+                : isUnderReview
+                  ? 'Our verification team is reviewing your documents and business details.'
+                  : isRejected
+                    ? rejectionReason || 'Replace any flagged documents below and resubmit for verification.'
+                    : 'Upload every required document below, then click Submit for Verification.'}
+            </p>
+          </div>
+          <Badge variant={isVerified ? 'success' : isRejected ? 'danger' : 'warning'} size="sm">
+            {verifStatus.toUpperCase()}
+          </Badge>
+        </div>
+      </Card>
+
+      {formError ? (
+        <div role="alert" className="rounded-xl border border-error/30 bg-error/10 p-3 text-sm text-error">
+          {formError}
+        </div>
+      ) : null}
+
+      <div className="space-y-3">
+        <h3 className="text-sm font-bold text-primary">
+          Mandatory Document Checklist ({requiredDocs.length - missingDocKeys.length} / {requiredDocs.length} ready)
+        </h3>
+
+        {requiredDocs.map((reqDoc) => {
+          const existing = latestExistingByType.get(reqDoc.key);
+          const staged = stagedDocs[reqDoc.key];
+          const existingRejected =
+            existing &&
+            ['rejected', 'expired'].includes(String(existing.status || '').toLowerCase());
+          const uploading = uploadingKey === reqDoc.key;
+
+          return (
+            <Card key={reqDoc.key} variant="outlined" padding="md" className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-semibold text-primary">
+                    {reqDoc.label} <span className="text-error">*</span>
+                  </h4>
+                  <p className="text-xs text-secondary">{reqDoc.hint}</p>
+                </div>
+                {staged ? (
+                  <Badge variant="success" size="sm">
+                    Staged: {staged.fileName || 'Uploaded'}
+                  </Badge>
+                ) : existing ? (
+                  <Badge variant={docStatusVariant(existing.status)} size="sm">
+                    {existing.status.toUpperCase()}
+                  </Badge>
+                ) : (
+                  <Badge variant="neutral" size="sm">
+                    MISSING
+                  </Badge>
+                )}
+              </div>
+
+              {existingRejected && existing?.rejectionNote ? (
+                <div className="rounded-lg border border-error/25 bg-error/10 px-3 py-2 text-xs text-error">
+                  Reviewer Note: {existing.rejectionNote}
+                </div>
+              ) : null}
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_180px_auto] sm:items-end">
+                <div>
+                  <label
+                    htmlFor={`kyc-file-${reqDoc.key}`}
+                    className="mb-1 block text-xs font-medium text-secondary"
+                  >
+                    Upload PDF / JPG / PNG / WEBP (Max 10MB)
+                  </label>
+                  <input
+                    id={`kyc-file-${reqDoc.key}`}
+                    type="file"
+                    accept="application/pdf,image/jpeg,image/png,image/webp"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      void handleFileSelected(reqDoc.key, f);
+                    }}
+                    className="block w-full rounded-lg border border-default bg-surface px-3 py-1.5 text-xs text-primary"
+                  />
+                </div>
+
+                <Input
+                  label="Expiry Date (if applicable)"
+                  type="date"
+                  value={expiryDates[reqDoc.key] || ''}
+                  onChange={(e) =>
+                    setExpiryDates((prev) => ({ ...prev, [reqDoc.key]: e.target.value }))
+                  }
+                />
+
+                {existing?.id ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    isLoading={openingDocId === existing.id}
+                    onClick={() => void handleOpenSignedDoc(existing.id)}
+                  >
+                    View Secure Copy
+                  </Button>
+                ) : null}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs text-secondary">
+          {missingDocKeys.length > 0
+            ? `Remaining required document(s): ${missingDocKeys.join(', ')}`
+            : 'All required documents are ready to submit.'}
+        </p>
+        <Button
+          variant="primary"
+          isLoading={submitVerificationMutation.isPending}
+          disabled={missingDocKeys.length > 0 || uploadingKey !== null}
+          onClick={() => void handleSubmitKyc()}
+        >
+          {isRejected ? 'Resubmit Verification' : 'Submit for Verification'}
+        </Button>
+      </div>
+
+      {historyList.length > 0 ? (
+        <Card variant="outlined" padding="none">
+          <CardHeader>
+            <CardTitle>Verification Review History</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {historyList.map((item) => (
+              <div
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-default p-2.5 text-xs"
+              >
+                <div>
+                  <span className="font-semibold text-primary">
+                    {item.fromStatus} &rarr; {item.toStatus}
+                  </span>
+                  {item.reason ? <p className="mt-0.5 text-secondary">{item.reason}</p> : null}
+                </div>
+                <span className="text-tertiary">
+                  {new Date(item.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      ) : null}
+    </div>
+  );
+}

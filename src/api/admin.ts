@@ -16,6 +16,7 @@ import type {
   RegionLaunchConfig,
   Reservation,
   VendorProfile,
+  AdminServiceQueueItem,
 } from '@/types/local.types';
 
 function unwrap<T>(res: { data?: T } | T): T {
@@ -139,6 +140,11 @@ export const localAdminApi = {
       phoneVerified?: boolean;
       locationVerified?: boolean;
       documentsVerified?: boolean;
+      documentDecisions?: Array<{
+        documentId: string;
+        status: 'verified' | 'rejected';
+        rejectionNote?: string;
+      }>;
     },
   ) =>
     fetchClient<Record<string, unknown>>(
@@ -148,6 +154,21 @@ export const localAdminApi = {
         body: payload,
       },
     ),
+
+  reviewVerificationDocument: (
+    documentId: string,
+    data: { status: 'verified' | 'rejected'; rejectionNote?: string },
+  ) =>
+    apiClient.patch<{ success: boolean; data: Record<string, unknown> }>(
+      `/admin/verifications/documents/${documentId}/review`,
+      data,
+    ),
+
+  getVerificationDocumentSignedUrl: (documentId: string) =>
+    apiClient.get<{
+      success: boolean;
+      data: { signedUrl: string; expiresAt: string; isPrivate: boolean };
+    }>(`/admin/verifications/documents/${documentId}/signed-url`),
 
   getMediaQueue: (params?: { page?: number; limit?: number; status?: string; view?: 'summary' | 'full'; signal?: AbortSignal }) =>
     apiClient.get<{ success: boolean; data: BusinessMedia[]; pagination?: AdminPagination }>('/admin/media', {
@@ -159,6 +180,42 @@ export const localAdminApi = {
       },
       ...(params?.signal ? { signal: params.signal } : {}),
     }),
+
+  getServicesQueue: (params?: {
+    page?: number;
+    limit?: number;
+    status?: string;
+    businessId?: string;
+    search?: string;
+    signal?: AbortSignal;
+  }) =>
+    apiClient.get<{
+      success: boolean;
+      data: AdminServiceQueueItem[];
+      pagination?: AdminPagination;
+    }>('/admin/services', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        ...(params?.status ? { status: params.status } : {}),
+        ...(params?.businessId ? { businessId: params.businessId } : {}),
+        ...(params?.search ? { search: params.search } : {}),
+      },
+      ...(params?.signal ? { signal: params.signal } : {}),
+    }),
+
+  reviewService: (
+    serviceId: string,
+    action: 'approve' | 'reject',
+    reason?: string,
+  ) =>
+    apiClient.patch<{ success: boolean; data: AdminServiceQueueItem }>(
+      `/admin/services/${serviceId}/review`,
+      {
+        action,
+        ...(reason ? { reason } : {}),
+      },
+    ),
 
   reviewMedia: (
     id: string,
@@ -237,9 +294,25 @@ export const localAdminApi = {
     });
   },
 
-  suspendVendor: (id: string) =>
-    apiClient.patch<{ success: boolean }>(`/admin/vendors/${id}/suspend`, {
+  suspendVendor: (id: string, reason?: string) =>
+    apiClient.patch<{
+      success: boolean;
+      data?: {
+        cascadedBusinessesCount?: number;
+        activeReservationsCount?: number;
+      };
+    }>(`/admin/vendors/${id}/suspend`, {
       action: 'suspend',
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
+    }),
+
+  reinstateVendor: (id: string, reason?: string) =>
+    apiClient.patch<{
+      success: boolean;
+      data?: { restoredBusinessesCount?: number };
+    }>(`/admin/vendors/${id}/reinstate`, {
+      action: 'reinstate',
+      ...(reason?.trim() ? { reason: reason.trim() } : {}),
     }),
 
   getBookingQueue: (pageOrParams: number | AdminListParams = 1, limit = 20) => {

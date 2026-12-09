@@ -2,6 +2,7 @@ export interface NormalizedError {
   code: string;
   message: string;
   field?: string;
+  fieldErrors?: Record<string, string>;
   details?: unknown;
   status: number;
   isNetworkError: boolean;
@@ -223,6 +224,36 @@ export function normalizeApiError(err: unknown): NormalizedError {
     field = detailsRec.field;
   }
 
+  let fieldErrors: Record<string, string> | undefined;
+  let detailsSummary = '';
+  if (Array.isArray(details) && details.length > 0) {
+    const parsedMsgs: string[] = [];
+    const mappedFields: Record<string, string> = {};
+    for (const entry of details) {
+      if (typeof entry === 'string' && entry.trim()) {
+        parsedMsgs.push(entry.trim());
+        continue;
+      }
+      const rec = asRecord(entry);
+      if (!rec) continue;
+      const msg = typeof rec.message === 'string' ? rec.message.trim() : '';
+      const fld = typeof rec.field === 'string' ? rec.field.trim() : '';
+      if (fld && msg && !mappedFields[fld]) {
+        mappedFields[fld] = msg;
+      }
+      if (msg) {
+        parsedMsgs.push(msg);
+      }
+    }
+    if (Object.keys(mappedFields).length > 0) {
+      fieldErrors = mappedFields;
+      if (!field) field = Object.keys(mappedFields)[0];
+    }
+    if (parsedMsgs.length > 0) {
+      detailsSummary = parsedMsgs.join(' · ');
+    }
+  }
+
   if (!rawMessage && typeof errRec.message === 'string') {
     rawMessage = errRec.message;
   }
@@ -280,12 +311,17 @@ export function normalizeApiError(err: unknown): NormalizedError {
   let resolvedMessage = friendlyMessage;
   if (!resolvedMessage) {
     const cleanedRaw = sanitizeUserErrorMessage(rawMessage, status);
-    if (
+    if (detailsSummary && (!cleanedRaw || /^invalid input$/i.test(cleanedRaw))) {
+      resolvedMessage = detailsSummary;
+    } else if (
       cleanedRaw &&
       !rawMessage.startsWith('Firebase: Error') &&
       !rawMessage.startsWith('Request failed with status code')
     ) {
-      resolvedMessage = cleanedRaw;
+      resolvedMessage =
+        detailsSummary && (status === 400 || status === 422) && !cleanedRaw.includes(detailsSummary)
+          ? `${cleanedRaw}: ${detailsSummary}`
+          : cleanedRaw;
     } else if (code && CODE_TO_FRIENDLY_MESSAGE[code]) {
       resolvedMessage = CODE_TO_FRIENDLY_MESSAGE[code];
     } else if (status === 404) {
@@ -303,6 +339,7 @@ export function normalizeApiError(err: unknown): NormalizedError {
     code: code || 'UNKNOWN_ERROR',
     message: resolvedMessage,
     field,
+    ...(fieldErrors ? { fieldErrors } : {}),
     details,
     status,
     isNetworkError,

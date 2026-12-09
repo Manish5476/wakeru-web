@@ -175,12 +175,21 @@ export async function refreshSessionTokens(
   }
 }
 
-export function isVendorScopedPath(apiPath: string): boolean {
+export function isVendorScopedPath(apiPath: string, method = 'GET'): boolean {
   const normalized = apiPath.startsWith('/') ? apiPath : `/${apiPath}`;
-  return (
-    normalized.startsWith('/vendor/') ||
-    normalized === '/vendor'
-  );
+  if (normalized === '/vendor' || normalized.startsWith('/vendor/')) {
+    return true;
+  }
+  if (normalized.startsWith('/master/vendor/')) {
+    return true;
+  }
+  if (normalized.startsWith('/services/')) {
+    const upper = method.toUpperCase();
+    if (upper !== 'GET' || normalized.endsWith('/manage')) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function isPublicVendorAuthPath(apiPath: string): boolean {
@@ -189,7 +198,8 @@ export function isPublicVendorAuthPath(apiPath: string): boolean {
     normalized === '/vendor/login' ||
     normalized === '/vendor/register' ||
     normalized === '/vendor/session' ||
-    normalized === '/vendor/onboard'
+    normalized === '/vendor/onboard' ||
+    normalized.startsWith('/vendor/assets/kyc/download')
   );
 }
 
@@ -279,7 +289,7 @@ export async function callWakeruUpstream<T = UpstreamApiEnvelope>(
   const targetUrl = `${baseUrl}${cleanPath}${options.queryString || ''}`;
 
   const setCookieHeaders: string[] = [];
-  const vendorScoped = isVendorScopedPath(cleanPath) && !isPublicVendorAuthPath(cleanPath);
+  const vendorScoped = isVendorScopedPath(cleanPath, method) && !isPublicVendorAuthPath(cleanPath);
 
   let activeVendorToken = options.vendorToken || null;
   let activeAccessToken = options.accessToken || null;
@@ -565,6 +575,28 @@ export async function proxyToWakeru(
         status: upstream.status,
         headers: resHeaders,
       });
+    }
+
+    if (
+      (derivedPath === '/vendor/register' || derivedPath === '/vendor/login') &&
+      upstream.status < 400
+    ) {
+      const payload = getUpstreamPayload(upstream.data);
+      if (typeof payload.token === 'string' && payload.token) {
+        resHeaders.append('Set-Cookie', buildCookieHeader(VENDOR_TOKEN_COOKIE, payload.token));
+        const safeData = { ...payload };
+        delete safeData.token;
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: { ...safeData, hasVendorAccount: true },
+          }),
+          {
+            status: upstream.status,
+            headers: resHeaders,
+          },
+        );
+      }
     }
 
     return new Response(JSON.stringify(upstream.data ?? {}), {

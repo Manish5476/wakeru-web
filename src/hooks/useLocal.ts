@@ -994,6 +994,18 @@ export function useVendorCompleteness(id?: string) {
   });
 }
 
+export function useVendorSetupChecklist(businessId?: string) {
+  return useQuery({
+    queryKey: queryKeys.local.vendorSetupChecklist(businessId || ''),
+    queryFn: async () => {
+      if (!businessId) return null;
+      const res = await localVendorApi.getSetupChecklist(businessId);
+      return res.data ?? null;
+    },
+    enabled: Boolean(businessId),
+  });
+}
+
 export function useVendorMedia(businessId?: string) {
   return useQuery({
     queryKey: queryKeys.local.vendorMedia(businessId || ''),
@@ -1308,6 +1320,7 @@ export function useRequestBusinessVerification() {
     mutationFn: ({
       businessId,
       documents = [],
+      enforceRequiredDocs = true,
     }: {
       businessId: string;
       documents?: Array<{
@@ -1317,13 +1330,72 @@ export function useRequestBusinessVerification() {
         expiresAt?: string;
         metadataJson?: Record<string, unknown>;
       }>;
-    }) => localVendorApi.requestVerification(businessId, documents),
+      enforceRequiredDocs?: boolean;
+    }) => localVendorApi.requestVerification(businessId, documents, enforceRequiredDocs),
     onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'vendor', 'verification', variables.businessId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorOverview(variables.businessId),
+      });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusiness(variables.businessId),
       });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusinesses,
+      });
+    },
+  });
+}
+
+export function useUploadKycDocumentFile() {
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      file,
+      documentType,
+      issuedAt,
+      expiresAt,
+    }: {
+      businessId: string;
+      file: File;
+      documentType: string;
+      issuedAt?: string;
+      expiresAt?: string;
+    }) =>
+      localVendorApi.uploadKycDocumentFile(businessId, file, {
+        documentType,
+        issuedAt,
+        expiresAt,
+      }),
+  });
+}
+
+export function useUploadBusinessMediaFile() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      businessId,
+      file,
+      mediaType,
+      isCover,
+      altText,
+    }: {
+      businessId: string;
+      file: File;
+      mediaType?: string;
+      isCover?: boolean;
+      altText?: string;
+    }) =>
+      localVendorApi.uploadMediaFile(businessId, file, {
+        mediaType,
+        isCover,
+        altText,
+      }),
+    onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorBusiness(variables.businessId),
       });
     },
   });
@@ -1345,6 +1417,9 @@ export function useCreateVendorService() {
       });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.local.services(variables.businessId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'services', 'manage', variables.businessId],
       });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorOverview(variables.businessId),
@@ -1381,6 +1456,9 @@ export function useUpdateVendorService() {
         queryKey: queryKeys.local.services(variables.businessId),
       });
       void queryClient.invalidateQueries({
+        queryKey: ['local', 'services', 'manage', variables.businessId],
+      });
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusiness(variables.businessId),
       });
       void queryClient.invalidateQueries({
@@ -1403,6 +1481,9 @@ export function useDeleteVendorService() {
         queryKey: queryKeys.local.services(variables.businessId),
       });
       void queryClient.invalidateQueries({
+        queryKey: ['local', 'services', 'manage', variables.businessId],
+      });
+      void queryClient.invalidateQueries({
         queryKey: queryKeys.local.vendorBusinesses,
       });
     },
@@ -1420,6 +1501,34 @@ export function useDuplicateVendorService() {
       });
       void queryClient.invalidateQueries({
         queryKey: queryKeys.local.services(variables.businessId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'services', 'manage', variables.businessId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorSetupChecklist(variables.businessId),
+      });
+    },
+  });
+}
+
+export function useSubmitVendorService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ serviceId }: { businessId: string; serviceId: string }) =>
+      localVendorApi.submitServiceForReview(serviceId),
+    onSuccess: (_res, variables) => {
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorServices(variables.businessId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.services(variables.businessId),
+      });
+      void queryClient.invalidateQueries({
+        queryKey: ['local', 'services', 'manage', variables.businessId],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.local.vendorSetupChecklist(variables.businessId),
       });
     },
   });
@@ -1645,6 +1754,41 @@ export function useAdminMediaQueue(filters?: { page?: number; limit?: number; st
   });
 }
 
+export function useAdminServices(
+  filters?: { page?: number; limit?: number; status?: string; businessId?: string; search?: string },
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: queryKeys.local.adminServicesQueue(filters),
+    queryFn: async ({ signal }) => {
+      const res = await localAdminApi.getServicesQueue({ ...filters, signal });
+      return res.data || [];
+    },
+    placeholderData: keepPreviousData,
+    enabled,
+  });
+}
+
+export function useReviewAdminService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      serviceId,
+      action,
+      reason,
+    }: {
+      serviceId: string;
+      action: 'approve' | 'reject';
+      reason?: string;
+    }) => localAdminApi.reviewService(serviceId, action, reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['local', 'admin', 'services'] });
+      void queryClient.invalidateQueries({ queryKey: ['local', 'admin', 'business'] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.local.adminOverview });
+    },
+  });
+}
+
 export function useAdminVendors(page = 1, filters?: { limit?: number; search?: string; status?: string }, enabled = true) {
   return useQuery({
     queryKey: queryKeys.local.adminVendors(page, filters),
@@ -1728,9 +1872,27 @@ export function useReviewMedia() {
 export function useSuspendVendor() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => localAdminApi.suspendVendor(id),
+    mutationFn: (input: string | { id: string; reason?: string }) =>
+      typeof input === 'string'
+        ? localAdminApi.suspendVendor(input)
+        : localAdminApi.suspendVendor(input.id, input.reason),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+      void queryClient.invalidateQueries({ queryKey: ['local', 'discover'] });
+    },
+  });
+}
+
+export function useReinstateVendor() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: string | { id: string; reason?: string }) =>
+      typeof input === 'string'
+        ? localAdminApi.reinstateVendor(input)
+        : localAdminApi.reinstateVendor(input.id, input.reason),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['local', 'admin'] });
+      void queryClient.invalidateQueries({ queryKey: ['local', 'discover'] });
     },
   });
 }
@@ -2280,6 +2442,7 @@ export function useRegisterVendor() {
       localVendorApi.register(data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] });
     },
   });
 }
@@ -2289,6 +2452,23 @@ export function useUpdateVendorProfile() {
   return useMutation({
     mutationFn: (data: Partial<VendorProfile>) =>
       localVendorApi.updateProfile(data),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
+    },
+  });
+}
+
+export function useSendVendorPhoneOtp() {
+  return useMutation({
+    mutationFn: (phone: string) => localVendorApi.sendPhoneOtp(phone),
+  });
+}
+
+export function useVerifyVendorPhoneOtp() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ code, phone }: { code: string; phone?: string }) =>
+      localVendorApi.verifyPhoneOtp(code, phone),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['local', 'vendor'] });
     },

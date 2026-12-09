@@ -76,6 +76,7 @@ export interface BusinessMedia {
   isCover?: boolean;
   sortOrder: number;
   moderationStatus: MediaModerationStatus;
+  rejectionReason?: string | null;
   createdAt: string;
   updatedAt?: string;
 }
@@ -96,7 +97,13 @@ export interface BusinessOffer {
   createdAt?: string;
 }
 
-export type ServiceStatus = 'draft' | 'published' | 'paused' | 'archived';
+export type ServiceStatus =
+  | 'draft'
+  | 'pending_review'
+  | 'rejected'
+  | 'published'
+  | 'paused'
+  | 'archived';
 
 export interface BusinessServiceAttributes {
   roomType?: string;
@@ -138,6 +145,9 @@ export interface BusinessService {
   status?: ServiceStatus;
   isAvailable?: boolean;
   archivedAt?: string | null;
+  rejectionReason?: string | null;
+  reviewedBy?: string | null;
+  reviewedAt?: string | null;
   videoUrl?: string;
   imageUrl?: string;
   imageUrls?: string[];
@@ -903,6 +913,7 @@ export interface VendorProfile {
   email: string;
   name: string;
   phone?: string;
+  phoneVerifiedAt?: string | null;
   status: 'ACTIVE' | 'SUSPENDED' | 'active' | 'suspended';
   createdAt?: string;
 }
@@ -1113,4 +1124,82 @@ export interface PlatformFlags {
     }
   >;
   updatedAt?: string;
+}
+
+
+export type CanonicalBusinessLifecycle =
+  | 'draft'
+  | 'submitted'
+  | 'under_review'
+  | 'changes_requested'
+  | 'approved'
+  | 'live'
+  | 'suspended'
+  | 'closed';
+
+export interface UnifiedBusinessLifecycleState {
+  stage: CanonicalBusinessLifecycle;
+  label: string;
+  description: string;
+  tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger';
+  isPubliclyVisible: boolean;
+  canSubmitForReview: boolean;
+  isLiveOrApproved: boolean;
+}
+
+export interface SetupChecklistStep {
+  key:
+    | 'account_verified'
+    | 'business_profile'
+    | 'documents'
+    | 'services'
+    | 'payout_details'
+    | 'submitted';
+  title: string;
+  description: string;
+  status: 'done' | 'action_required' | 'in_review' | 'optional';
+  completed: boolean;
+  href: string;
+  ctaLabel: string;
+  missingItems: string[];
+}
+
+export interface VendorSetupChecklistSummary {
+  businessId: string;
+  businessName: string;
+  lifecycle: UnifiedBusinessLifecycleState;
+  completedCount: number;
+  totalCount: number;
+  progressPercent: number;
+  allPrerequisitesReady: boolean;
+  canSubmitForReview: boolean;
+  nextStep: SetupChecklistStep | null;
+  steps: SetupChecklistStep[];
+}
+
+export interface PhoneOtpSendResponse {
+  sent: boolean;
+  phone: string;
+  maskedPhone: string;
+  channel: 'sms' | 'email';
+  expiresInSeconds: number;
+  devOtp?: string;
+}
+
+export interface PhoneOtpVerifyResponse {
+  verified: boolean;
+  phone: string;
+  phoneVerifiedAt: string;
+}
+
+export interface AdminServiceQueueItem extends BusinessService {
+  business?: {
+    id: string;
+    businessName: string;
+    city: string;
+    category: string;
+    kycState?: string | null;
+    verificationStatus?: string | null;
+    vendorId: string;
+  } | null;
 }

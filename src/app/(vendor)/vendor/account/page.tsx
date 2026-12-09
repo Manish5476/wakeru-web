@@ -4,10 +4,12 @@ import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
 import {
+  useSendVendorPhoneOtp,
   useUpdateVendorProfile,
   useVendorOrganization,
   useVendorProfile,
   useVendorSession,
+  useVerifyVendorPhoneOtp,
 } from '@/hooks/useLocal';
 import { useRegionStore } from '@/stores/region.store';
 import { RegionalSettingsCard } from '@/components/regional/RegionalSettingsCard';
@@ -28,10 +30,21 @@ export default function VendorAccountPage() {
   const { data: vendorProfile } = useVendorProfile();
   const { data: org } = useVendorOrganization();
   const updateProfileMutation = useUpdateVendorProfile();
+  const sendOtpMutation = useSendVendorPhoneOtp();
+  const verifyOtpMutation = useVerifyVendorPhoneOtp();
 
   const [phoneInput, setPhoneInput] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState('');
+  const [otpChallengeInfo, setOtpChallengeInfo] = useState<{
+    maskedPhone: string;
+    channel: 'sms' | 'email';
+    devOtp?: string;
+  } | null>(null);
   const effectivePhone =
     phoneInput ?? vendorProfile?.phone ?? sessionData?.vendor?.phone ?? '';
+  const isPhoneOtpVerified = Boolean(
+    vendorProfile?.phoneVerifiedAt || sessionData?.vendor?.phoneVerifiedAt,
+  );
 
   const handleSavePhone = (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,6 +57,48 @@ export default function VendorAccountPage() {
         onError: (err) => showToast.fromError(err, 'Update Failed'),
       },
     );
+  };
+
+  const handleSendOtp = async () => {
+    if (!effectivePhone.trim()) {
+      showToast.warning('Phone Required', 'Enter your mobile number with country code first.');
+      return;
+    }
+    try {
+      const res = await sendOtpMutation.mutateAsync(effectivePhone.trim());
+      if (res.data) {
+        setOtpChallengeInfo({
+          maskedPhone: res.data.maskedPhone,
+          channel: res.data.channel,
+          devOtp: res.data.devOtp,
+        });
+        showToast.success(
+          'Verification Code Sent',
+          `6-digit OTP sent via ${res.data.channel.toUpperCase()} for ${res.data.maskedPhone}.`,
+        );
+      }
+    } catch (err) {
+      showToast.fromError(err, 'Could not send OTP');
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      showToast.warning('Invalid Code', 'Enter the 6-digit numeric OTP code.');
+      return;
+    }
+    try {
+      await verifyOtpMutation.mutateAsync({
+        code: otpCode.trim(),
+        phone: effectivePhone.trim() || undefined,
+      });
+      setOtpChallengeInfo(null);
+      setOtpCode('');
+      showToast.success('Phone Verified', 'Your partner mobile number is verified via OTP.');
+    } catch (err) {
+      showToast.fromError(err, 'OTP verification failed');
+    }
   };
 
   return (
@@ -91,24 +146,81 @@ export default function VendorAccountPage() {
             </div>
           </div>
 
-          <form onSubmit={handleSavePhone} className="flex flex-wrap items-end gap-2 border-t pt-3" style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}>
-            <div className="flex-1 min-w-48">
-              <Input
-                label="Partner Contact Phone"
-                placeholder="+91 9876543210"
-                value={effectivePhone}
-                onChangeText={setPhoneInput}
-              />
+          <form
+            id="phone-otp"
+            onSubmit={handleSavePhone}
+            className="space-y-3 border-t pt-3"
+            style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-primary">Mobile Verification</span>
+                <Badge variant={isPhoneOtpVerified ? 'success' : 'warning'} size="sm">
+                  {isPhoneOtpVerified ? 'OTP Verified' : 'OTP Pending'}
+                </Badge>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                isLoading={sendOtpMutation.isPending}
+                onClick={() => void handleSendOtp()}
+              >
+                {otpChallengeInfo ? 'Resend 6-Digit OTP' : 'Send OTP Code'}
+              </Button>
             </div>
-            <Button
-              type="submit"
-              variant="primary"
-              size="sm"
-              isLoading={updateProfileMutation.isPending}
-            >
-              Save Contact
-            </Button>
+
+            <div className="flex flex-wrap items-end gap-2">
+              <div className="flex-1 min-w-48">
+                <Input
+                  label="Partner Contact Phone"
+                  placeholder="+91 9876543210"
+                  value={effectivePhone}
+                  onChangeText={setPhoneInput}
+                />
+              </div>
+              <Button
+                type="submit"
+                variant="secondary"
+                size="sm"
+                isLoading={updateProfileMutation.isPending}
+              >
+                Save Contact
+              </Button>
+            </div>
           </form>
+
+          {otpChallengeInfo ? (
+            <form
+              onSubmit={(e) => void handleVerifyOtp(e)}
+              className="rounded-lg border p-3 space-y-2 bg-surface-muted"
+              style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+            >
+              <Typography variant="caption" color="textSecondary">
+                Enter the 6-digit verification code sent via {otpChallengeInfo.channel.toUpperCase()} for{' '}
+                <strong>{otpChallengeInfo.maskedPhone}</strong>.
+                {otpChallengeInfo.devOtp ? ` (Dev code: ${otpChallengeInfo.devOtp})` : ''}
+              </Typography>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="w-44">
+                  <Input
+                    label="6-Digit OTP"
+                    placeholder="123456"
+                    value={otpCode}
+                    onChangeText={setOtpCode}
+                  />
+                </div>
+                <Button
+                  type="submit"
+                  variant="primary"
+                  size="sm"
+                  isLoading={verifyOtpMutation.isPending}
+                >
+                  Verify Phone
+                </Button>
+              </div>
+            </form>
+          ) : null}
         </div>
       </Card>
 

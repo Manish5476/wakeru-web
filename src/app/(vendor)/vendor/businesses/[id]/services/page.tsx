@@ -1,22 +1,36 @@
 'use client';
 
-import React, { useCallback, useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import Image from 'next/image';
-import { vendorApi } from '@/api/vendor';
 import { masterApi } from '@/api/master';
 import {
-  useCreateServiceCatalogItem,
-  useDeleteServiceCatalogItem,
+  useCreateVendorService,
+  useDeleteVendorService,
   useMasterAmenities,
   useMasterCategoryItems,
   useMasterPriceUnits,
   useServiceBlueprints,
   useServiceTypes,
-  useUpdateServiceCatalogItem,
+  useSubmitVendorService,
   useUpdateVendorService,
+  useVendorBusinessDetail,
   useVendorManageServices,
+  useVendorServices,
 } from '@/hooks/useLocal';
 import type { BusinessService, ServiceBlueprint } from '@/types/api';
+import {
+  resolveServiceStatusPresentation,
+  resolveUnifiedBusinessLifecycle,
+} from '@/features/vendor/statusModel';
+import {
+  buildCreateServicePayload,
+  extractServiceDisplayFields,
+  getPriceUnitsForServiceType,
+  getServiceTypeOptionsForCategory,
+  resolveServiceBlueprintSlug,
+  type MasterUnitOption,
+} from '@/constants/serviceCatalog';
+import { normalizeApiError } from '@/lib/error';
 import { DynamicSchemaForm, validateWebSchemaForm } from '@/features/vendor/DynamicSchemaForm';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
@@ -24,7 +38,7 @@ import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
 import { AppIcon } from '@/design-system/components/AppIcon';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 import { formatCurrency } from '@/lib/formatters';
 
@@ -95,39 +109,29 @@ const CATEGORY_FACILITIES_MAP: Record<string, string[]> = {
   ],
 };
 
-function extractErrMsg(err: unknown, fallback: string): string {
-  if (err instanceof Error && err.message) return err.message;
-  if (err && typeof err === 'object' && 'response' in err) {
-    const resp = (err as { response?: { data?: { message?: string } } }).response;
-    if (resp?.data?.message) return resp.data.message;
-  }
-  return fallback;
-}
-
 export default function ServicesPage() {
   const params = useParams();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const id = params.id as string;
-  const [services, setServices] = useState<BusinessService[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [serviceName, setServiceName] = useState('');
-  const [serviceType, setServiceType] = useState('room');
+  const [selectedServiceType, setSelectedServiceType] = useState<string | null>(null);
   const [price, setPrice] = useState('');
-  const [priceUnit, setPriceUnit] = useState('per night');
+  const [priceUnit, setPriceUnit] = useState('');
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [previewFailed, setPreviewFailed] = useState(false);
   const [maxCapacity, setMaxCapacity] = useState('2');
   const [selectedFacilities, setSelectedFacilities] = useState<string[]>([]);
   const [customFacility, setCustomFacility] = useState('');
-  const [blueprint, setBlueprint] = useState<ServiceBlueprint | null>(null);
+  const [fetchedBlueprint, setFetchedBlueprint] = useState<ServiceBlueprint | null>(null);
   const [blueprintAttrs, setBlueprintAttrs] = useState<Record<string, unknown>>({});
   const [schemaErrors, setSchemaErrors] = useState<Record<string, string>>({});
-  const [isCreating, setIsCreating] = useState(false);
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCreateForm, setShowCreateForm] = useState(() => searchParams?.get('create') === '1');
   const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
   const [editingService, setEditingService] = useState(false);
   const [editSvcName, setEditSvcName] = useState('');
@@ -136,58 +140,145 @@ export default function ServicesPage() {
   const [editSvcDesc, setEditSvcDesc] = useState('');
   const [editSvcCapacity, setEditSvcCapacity] = useState('');
   const [editSvcAvailable, setEditSvcAvailable] = useState(true);
+  const [editFieldErrors, setEditFieldErrors] = useState<Record<string, string>>({});
 
-  const { data: availableServiceTypes = [] } = useServiceTypes();
-  const { data: masterPriceUnits = [] } = useMasterPriceUnits(serviceType);
+  const { data: business } = useVendorBusinessDetail(id);
+  const businessCategory = business?.category;
+  const businessBlueprintId = business?.blueprintId;
+  const {
+    data: services = [],
+    isLoading: loadingServices,
+    error: servicesLoadError,
+  } = useVendorServices(id);
+  const { data: managedServices = [], isLoading: loadingManaged } =
+    useVendorManageServices(id);
+  const { data: availableServiceTypes = [] } = useServiceTypes(businessCategory);
+  const serviceTypeOptions = useMemo(
+    () => getServiceTypeOptionsForCategory(businessCategory, availableServiceTypes),
+    [businessCategory, availableServiceTypes],
+  );
+  const serviceType = useMemo(() => {
+    if (
+      selectedServiceType &&
+      serviceTypeOptions.some((opt) => opt.value === selectedServiceType)
+    ) {
+      return selectedServiceType;
+    }
+    return serviceTypeOptions[0]?.value || 'room';
+  }, [selectedServiceType, serviceTypeOptions]);
+
+  const { data: masterPriceUnits = [] } = useMasterPriceUnits(serviceType, businessCategory);
   const { data: masterAmenities = [] } = useMasterAmenities();
   const { data: masterCategoryItems = [] } = useMasterCategoryItems('amenities');
   const { data: serviceBlueprints = [] } = useServiceBlueprints();
-  const { data: managedServices = [], refetch: refetchManaged } =
-    useVendorManageServices(id);
-  const createCatalogServiceMutation = useCreateServiceCatalogItem();
+  const createVendorServiceMutation = useCreateVendorService();
   const updateVendorServiceMutation = useUpdateVendorService();
-  const updateCatalogServiceMutation = useUpdateServiceCatalogItem();
-  const deleteCatalogServiceMutation = useDeleteServiceCatalogItem();
+  const submitVendorServiceMutation = useSubmitVendorService();
+  const deleteVendorServiceMutation = useDeleteVendorService();
+  const [saveAsDraft, setSaveAsDraft] = useState(false);
+
+  const bizLifecycle = useMemo(
+    () =>
+      resolveUnifiedBusinessLifecycle({
+        status: business?.status,
+        kycState: business?.kycState,
+        verificationStatus: business?.verificationStatus,
+        isOpen: business?.isOpen,
+        rejectionReason: business?.rejectionReason,
+      }),
+    [business],
+  );
+
+  const backendPriceUnits = useMemo<MasterUnitOption[]>(() => {
+    return masterPriceUnits.map((u) => {
+      const meta = (u.metadata && typeof u.metadata === 'object' ? u.metadata : {}) as {
+        serviceTypes?: string[];
+        categories?: string[];
+      };
+      return {
+        slug: u.slug,
+        name: u.name,
+        description: u.description || '',
+        serviceTypes: Array.isArray(meta.serviceTypes) ? meta.serviceTypes : [serviceType],
+        ...(Array.isArray(meta.categories) ? { categories: meta.categories } : {}),
+      };
+    });
+  }, [masterPriceUnits, serviceType]);
+
+  const priceUnitOptions = useMemo(
+    () => getPriceUnitsForServiceType(serviceType, businessCategory, backendPriceUnits),
+    [serviceType, businessCategory, backendPriceUnits],
+  );
+
+  const localBlueprint = useMemo(() => {
+    const slug = resolveServiceBlueprintSlug(serviceType, businessCategory);
+    return (
+      serviceBlueprints.find(
+        (bp) =>
+          (businessBlueprintId && bp.id === businessBlueprintId && serviceType === 'other') ||
+          bp.masterItemSlug === slug,
+      ) || null
+    );
+  }, [serviceType, businessCategory, businessBlueprintId, serviceBlueprints]);
 
   useEffect(() => {
-    const slugMap: Record<string, string> = {
-      room: 'hotel',
-      table: 'restaurant',
-      rental_unit: 'bike_rental',
-      activity: 'activity_provider',
-      tour: 'tour_guide',
-    };
-    const slug = slugMap[serviceType] || serviceType || 'hotel';
+    if (localBlueprint) return;
+    let active = true;
+    const slug = resolveServiceBlueprintSlug(serviceType, businessCategory);
     masterApi
       .getBlueprintBySlug(slug)
       .then((res: unknown) => {
+        if (!active) return;
         const bp =
           res && typeof res === 'object' && 'data' in res
             ? (res as { data: ServiceBlueprint | null }).data
             : (res as ServiceBlueprint | null);
-        setBlueprint(bp || null);
+        setFetchedBlueprint(bp || null);
       })
-      .catch(() => setBlueprint(null));
-  }, [serviceType]);
+      .catch(() => {
+        if (active) setFetchedBlueprint(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [localBlueprint, serviceType, businessCategory]);
+
+  const blueprint = localBlueprint || fetchedBlueprint;
+
+  const clearFieldError = (key: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   const handleTypeChange = (newType: string) => {
-    setServiceType(newType);
-    if (newType === 'room') setPriceUnit('per night');
-    else if (newType === 'rental_unit') setPriceUnit('per day');
-    else if (newType === 'table') setPriceUnit('cover charge');
-    else if (newType === 'activity' || newType === 'tour') setPriceUnit('per person');
-    else if (newType === 'menu_item') setPriceUnit('per portion');
-    else setPriceUnit('per unit');
-
+    setSelectedServiceType(newType);
+    setPriceUnit('');
+    setBlueprintAttrs({});
+    setSchemaErrors({});
     setSelectedFacilities([]);
+    clearFieldError('priceUnit');
+    clearFieldError('serviceType');
   };
 
   const availableFacilities = useMemo(() => {
     return CATEGORY_FACILITIES_MAP[serviceType] || CATEGORY_FACILITIES_MAP.other;
   }, [serviceType]);
   const displayServices = services.length > 0 ? services : managedServices;
+  const loading = loadingServices && loadingManaged && displayServices.length === 0;
   const selectedService = displayServices.find(
     (service) => service.id === selectedServiceId,
+  );
+  const editPriceUnitOptions = useMemo(
+    () =>
+      getPriceUnitsForServiceType(
+        selectedService?.serviceType || serviceType,
+        business?.category,
+      ),
+    [selectedService?.serviceType, serviceType, business?.category],
   );
 
   const toggleFacility = (facility: string) => {
@@ -205,90 +296,75 @@ export default function ServicesPage() {
     setCustomFacility('');
   };
 
-  const reloadServices = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await vendorApi.getServices(id);
-      setServices(res.data || []);
-    } catch (err) {
-      console.error(err);
-      setError('Failed to load services.');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
-  useEffect(() => {
-    let active = true;
-    vendorApi
-      .getServices(id)
-      .then(res => {
-        if (!active) return;
-        setServices(res.data || []);
-      })
-      .catch(err => {
-        console.error(err);
-        if (active) setError('Failed to load services.');
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [id]);
-
   const handleCreateService = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!serviceName.trim() || !price.trim()) return;
+    setError(null);
+    setSuccess(null);
+
+    const nextFieldErrors: Record<string, string> = {};
+    if (serviceName.trim().length < 2) {
+      nextFieldErrors.serviceName = 'Service name must be at least 2 characters.';
+    }
+    const parsedPrice = Number.parseFloat(price);
+    if (!price.trim() || !Number.isFinite(parsedPrice) || parsedPrice < 0) {
+      nextFieldErrors.price = 'Enter a valid non-negative price.';
+    }
+    if (!priceUnit.trim()) {
+      nextFieldErrors.priceUnit = 'Select a standardized billing unit.';
+    }
+    const capNum = maxCapacity.trim() ? Number.parseInt(maxCapacity, 10) : undefined;
+    if (capNum !== undefined && (!Number.isFinite(capNum) || capNum < 1)) {
+      nextFieldErrors.maxCapacity = 'Capacity must be at least 1.';
+    }
+    if (imageUrl.trim() && !/^https?:\/\/\S+/i.test(imageUrl.trim())) {
+      nextFieldErrors.imageUrl = 'Enter a valid http:// or https:// photo URL.';
+    }
 
     const sErrs = validateWebSchemaForm(blueprint?.vendorFormSchema, blueprintAttrs);
     setSchemaErrors(sErrs);
-    if (Object.keys(sErrs).length > 0) {
-      setError('Please complete the required blueprint fields.');
+
+    if (Object.keys(nextFieldErrors).length > 0 || Object.keys(sErrs).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      const firstErr = Object.values(nextFieldErrors)[0] || Object.values(sErrs)[0];
+      setError(firstErr || 'Please review the highlighted fields.');
       return;
     }
 
-    setIsCreating(true);
-    setError(null);
-    setSuccess(null);
+    setFieldErrors({});
     try {
-      const priceMinor = Math.round(parseFloat(price) * 100);
-      const capacityNum = maxCapacity ? parseInt(maxCapacity, 10) : undefined;
+      const priceMinor = Math.round(parsedPrice * 100);
+      const basePayload = buildCreateServicePayload({
+        serviceName,
+        serviceType: serviceType || 'other',
+        basePriceMinor: priceMinor,
+        currency: 'INR',
+        priceUnit,
+        description,
+        maxCapacity: capNum,
+        imageUrl,
+        facilities: selectedFacilities,
+        blueprintAttributes: blueprintAttrs,
+      });
+      const payload = saveAsDraft ? { ...basePayload, status: 'draft' as const, isAvailable: false } : basePayload;
 
-      await vendorApi
-        .createService(id, {
-          serviceName: serviceName.trim(),
-          name: serviceName.trim(),
-          serviceType: serviceType || 'other',
-          basePriceMinor: priceMinor,
-          priceMinor,
-          currency: 'INR',
-          priceUnit: priceUnit.trim() || 'per unit',
-          description: description.trim() || undefined,
-          imageUrl: imageUrl.trim() || undefined,
-          maxCapacity: Number.isNaN(capacityNum as number) ? undefined : capacityNum,
-          facilities: selectedFacilities.length > 0 ? selectedFacilities : undefined,
-          attributes: Object.keys(blueprintAttrs).length > 0 ? blueprintAttrs : undefined,
-        })
-        .catch(() =>
-          createCatalogServiceMutation.mutateAsync({
-            businessId: id,
-            data: {
-              serviceName: serviceName.trim(),
-              serviceType: serviceType || 'other',
-              basePriceMinor: priceMinor,
-              currency: 'INR',
-              priceUnit: priceUnit.trim() || 'per unit',
-              description: description.trim() || undefined,
-            },
-          }),
-        );
+      const createdRes = await createVendorServiceMutation.mutateAsync({
+        businessId: id,
+        data: payload,
+      });
+      const resultingStatus = String(createdRes?.data?.status || '').toLowerCase();
 
-      setSuccess(`Service "${serviceName.trim()}" added successfully!`);
+      setSuccess(
+        resultingStatus === 'draft'
+          ? `Service "${serviceName.trim()}" saved as draft.`
+          : resultingStatus === 'pending_review'
+            ? `Service "${serviceName.trim()}" submitted for moderation review (auto-publishes once your listing is approved live).`
+            : `Service "${serviceName.trim()}" published to your catalog.`,
+      );
+      setSaveAsDraft(false);
       setShowCreateForm(false);
       setServiceName('');
       setPrice('');
+      setPriceUnit('');
       setDescription('');
       setImageUrl('');
       setPreviewFailed(false);
@@ -296,27 +372,24 @@ export default function ServicesPage() {
       setSelectedFacilities([]);
       setBlueprintAttrs({});
       setSchemaErrors({});
-      await reloadServices();
     } catch (err: unknown) {
-      console.error(err);
-      setError(extractErrMsg(err, 'Failed to create service.'));
-    } finally {
-      setIsCreating(false);
+      const normalized = normalizeApiError(err);
+      if (normalized.fieldErrors) {
+        setFieldErrors(normalized.fieldErrors);
+      }
+      setError(normalized.message);
     }
   };
 
   const handleDelete = async (serviceId: string) => {
     if (!confirm('Are you sure you want to delete this service?')) return;
+    setError(null);
     try {
-      await deleteCatalogServiceMutation
-        .mutateAsync({ serviceId, businessId: id })
-        .catch(() => vendorApi.deleteService(serviceId));
+      await deleteVendorServiceMutation.mutateAsync({ serviceId, businessId: id });
       setSelectedServiceId(null);
-      await reloadServices();
-      void refetchManaged();
+      setSuccess('Service removed cleanly.');
     } catch (err: unknown) {
-      console.error(err);
-      setError(extractErrMsg(err, 'Failed to delete service.'));
+      setError(normalizeApiError(err).message);
     }
   };
 
@@ -346,9 +419,23 @@ export default function ServicesPage() {
 
       <BusinessNavTabs businessId={id} activeTab="services" />
 
-      {error && (
-        <div className="p-3 bg-error/10 text-error rounded-md border border-error/20">
-          {error}
+      {!bizLifecycle.isLiveOrApproved && business ? (
+        <div
+          className="rounded-xl border p-3 text-xs text-secondary"
+          style={{
+            borderColor: 'var(--token-semantic-colors-border-light)',
+            backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+          }}
+        >
+          <strong className="text-primary">Approval Policy:</strong>{' '}
+          This listing is currently <strong>{bizLifecycle.label}</strong>. New services save as{' '}
+          <strong>Draft</strong> or enter <strong>Pending Review</strong> and become publicly bookable once verified.
+        </div>
+      ) : null}
+
+      {(error || servicesLoadError) && (
+        <div role="alert" className="p-3 bg-error/10 text-error rounded-md border border-error/20 text-sm">
+          {error || normalizeApiError(servicesLoadError).message}
         </div>
       )}
 
@@ -371,64 +458,102 @@ export default function ServicesPage() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input
-            label="Service Name *"
-            value={serviceName}
-            onChange={e => setServiceName(e.target.value)}
-            placeholder="e.g. Deluxe Sea-View Room, Yamaha Aerox 155, Scuba Intro Dive"
+            label="Service Name"
             required
+            value={serviceName}
+            error={fieldErrors.serviceName}
+            onChange={(e) => {
+              setServiceName(e.target.value);
+              clearFieldError('serviceName');
+            }}
+            placeholder="e.g. Deluxe Sea-View Room, Yamaha Aerox 155, Scuba Intro Dive"
           />
 
           <div>
-            <label className="block text-sm font-medium mb-1">Service Type / Category *</label>
+            <label htmlFor="create-service-type" className="block text-sm font-medium mb-1">
+              Service Type / Category *
+            </label>
             <select
+              id="create-service-type"
               value={serviceType}
-              onChange={e => handleTypeChange(e.target.value)}
+              onChange={(e) => handleTypeChange(e.target.value)}
               className="w-full px-3 py-2 border border-default rounded-md bg-surface text-primary text-sm"
             >
-              <option value="room">Room / Accommodation</option>
-              <option value="table">Table Reservation / Dining</option>
-              <option value="rental_unit">Rental Unit (Bike, Scooter, Car)</option>
-              <option value="activity">Water Sports / Outdoor Activity</option>
-              <option value="tour">Guided Tour / Sightseeing</option>
-              <option value="package">Complete Experience Package</option>
-              <option value="menu_item">Special Menu Item / Tasting</option>
-              <option value="other">Other Custom Service</option>
+              {serviceTypeOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
+            {fieldErrors.serviceType ? (
+              <p className="mt-1 text-xs text-error">{fieldErrors.serviceType}</p>
+            ) : null}
           </div>
 
           <Input
-            label="Price (INR ₹) *"
+            label="Price (INR ₹)"
+            required
             type="number"
             step="1"
             min="0"
             value={price}
-            onChange={e => setPrice(e.target.value)}
+            error={fieldErrors.price || fieldErrors.basePriceMinor}
+            onChange={(e) => {
+              setPrice(e.target.value);
+              clearFieldError('price');
+              clearFieldError('basePriceMinor');
+            }}
             placeholder="e.g. 2400"
-            required
           />
 
-          <Input
-            label="Price Unit"
-            value={priceUnit}
-            onChange={e => setPriceUnit(e.target.value)}
-            placeholder="e.g. per night, per person, per 24 hours"
-          />
+          <div>
+            <label htmlFor="create-price-unit" className="block text-sm font-medium mb-1">
+              Price Unit *
+            </label>
+            <select
+              id="create-price-unit"
+              value={priceUnit}
+              onChange={(e) => {
+                setPriceUnit(e.target.value);
+                clearFieldError('priceUnit');
+              }}
+              aria-invalid={fieldErrors.priceUnit ? 'true' : undefined}
+              className="w-full px-3 py-2 border border-default rounded-md bg-surface text-primary text-sm"
+            >
+              <option value="">Select billing unit...</option>
+              {priceUnitOptions.map((unit) => (
+                <option key={unit.slug} value={unit.name}>
+                  {unit.name}{unit.description ? ` — ${unit.description}` : ''}
+                </option>
+              ))}
+            </select>
+            {fieldErrors.priceUnit ? (
+              <p className="mt-1 text-xs text-error">{fieldErrors.priceUnit}</p>
+            ) : null}
+          </div>
 
           <Input
             label="Max Guests / Capacity"
             type="number"
             min="1"
             value={maxCapacity}
-            onChange={e => setMaxCapacity(e.target.value)}
+            error={fieldErrors.maxCapacity}
+            onChange={(e) => {
+              setMaxCapacity(e.target.value);
+              clearFieldError('maxCapacity');
+            }}
             placeholder="e.g. 2"
           />
 
           <Input
             label="Service Photo URL (optional)"
             value={imageUrl}
-            onChange={e => {
+            error={fieldErrors.imageUrl || fieldErrors['images.0.url']}
+            onChange={(e) => {
               setImageUrl(e.target.value);
               setPreviewFailed(false);
+              clearFieldError('imageUrl');
+              clearFieldError('images.0.url');
             }}
             placeholder="https://images.unsplash.com/..."
           />
@@ -522,9 +647,26 @@ export default function ServicesPage() {
           errors={schemaErrors}
         />
 
-        <div className="flex justify-end pt-3">
-          <Button type="submit" variant="primary" disabled={isCreating}>
-            {isCreating ? 'Adding Service...' : 'Add Service to Catalogue'}
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-3">
+          <Button
+            type="submit"
+            variant="outline"
+            onClick={() => setSaveAsDraft(true)}
+            disabled={createVendorServiceMutation.isPending}
+          >
+            Save Draft
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            onClick={() => setSaveAsDraft(false)}
+            disabled={createVendorServiceMutation.isPending}
+          >
+            {createVendorServiceMutation.isPending
+              ? 'Saving Service...'
+              : bizLifecycle.isLiveOrApproved
+                ? 'Publish Service'
+                : 'Submit Service for Review'}
           </Button>
         </div>
       </form>
@@ -585,6 +727,7 @@ export default function ServicesPage() {
                 displayServices.map(service => {
                   const sName = service.serviceName || service.name || 'Unnamed';
                   const pMinor = service.basePriceMinor ?? service.priceMinor ?? 0;
+                  const { imageUrl: rowImageUrl } = extractServiceDisplayFields(service);
 
                   return (
                     <TableRow
@@ -608,9 +751,9 @@ export default function ServicesPage() {
                     >
                       <TableCell className="!px-3 !py-2">
                         <div className="flex items-center gap-3">
-                          {service.imageUrl ? (
+                          {rowImageUrl ? (
                             <Image
-                              src={service.imageUrl}
+                              src={rowImageUrl}
                               alt={sName}
                               width={30}
                               height={30}
@@ -647,12 +790,21 @@ export default function ServicesPage() {
                         {service.maxCapacity ?? service.capacity ?? '—'}
                       </TableCell>
                       <TableCell className="!px-3 !py-2">
-                        <Badge
-                          variant={service.status === 'paused' || service.isAvailable === false ? 'warning' : 'success'}
-                          size="sm"
-                        >
-                          {service.status || (service.isAvailable === false ? 'Paused' : 'Available')}
-                        </Badge>
+                        {(() => {
+                          const presentation = resolveServiceStatusPresentation(service);
+                          return (
+                            <div className="space-y-0.5">
+                              <Badge variant={presentation.variant} size="sm">
+                                {presentation.label}
+                              </Badge>
+                              {service.status === 'rejected' && service.rejectionReason ? (
+                                <p className="max-w-44 truncate text-[10px] text-error">
+                                  {service.rejectionReason}
+                                </p>
+                              ) : null}
+                            </div>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell className="!px-2 !py-2">
                         <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-tertiary)" />
@@ -676,12 +828,14 @@ export default function ServicesPage() {
             setSelectedServiceId(null);
           }}
           headerActions={
-            <Badge
-              variant={selectedService.status === 'paused' || selectedService.isAvailable === false ? 'warning' : 'success'}
-              size="sm"
-            >
-              {selectedService.status || (selectedService.isAvailable === false ? 'Paused' : 'Available')}
-            </Badge>
+            (() => {
+              const presentation = resolveServiceStatusPresentation(selectedService);
+              return (
+                <Badge variant={presentation.variant} size="sm">
+                  {presentation.label}
+                </Badge>
+              );
+            })()
           }
           footer={
             <>
@@ -695,6 +849,30 @@ export default function ServicesPage() {
               >
                 Close
               </Button>
+              {resolveServiceStatusPresentation(selectedService).canSubmit ? (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={submitVendorServiceMutation.isPending}
+                  onClick={async () => {
+                    try {
+                      await submitVendorServiceMutation.mutateAsync({
+                        businessId: id,
+                        serviceId: selectedService.id,
+                      });
+                      setSuccess('Service submitted for moderation review.');
+                    } catch (err) {
+                      setError(normalizeApiError(err).message);
+                    }
+                  }}
+                >
+                  {selectedService.status === 'rejected'
+                    ? 'Resubmit for Review'
+                    : bizLifecycle.isLiveOrApproved
+                      ? 'Publish Service'
+                      : 'Submit for Review'}
+                </Button>
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
@@ -703,7 +881,7 @@ export default function ServicesPage() {
                   setEditSvcPrice(
                     String((selectedService.basePriceMinor ?? selectedService.priceMinor ?? 0) / 100),
                   );
-                  setEditSvcPriceUnit(selectedService.priceUnit || 'per unit');
+                  setEditSvcPriceUnit(selectedService.priceUnit || '');
                   setEditSvcDesc(selectedService.description || '');
                   setEditSvcCapacity(
                     String(selectedService.maxCapacity ?? selectedService.capacity ?? ''),
@@ -711,6 +889,7 @@ export default function ServicesPage() {
                   setEditSvcAvailable(
                     selectedService.isAvailable !== false && selectedService.status !== 'paused',
                   );
+                  setEditFieldErrors({});
                   setEditingService((v) => !v);
                 }}
               >
@@ -726,14 +905,28 @@ export default function ServicesPage() {
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                setError(null);
+                const nextErrs: Record<string, string> = {};
                 const numericPrice = Number.parseFloat(editSvcPrice);
+                if (!editSvcName.trim() || editSvcName.trim().length < 2) {
+                  nextErrs.serviceName = 'Service title must be at least 2 characters.';
+                }
+                if (!Number.isFinite(numericPrice) || numericPrice < 0) {
+                  nextErrs.basePriceMinor = 'Enter a valid non-negative price.';
+                }
+                if (!editSvcPriceUnit.trim()) {
+                  nextErrs.priceUnit = 'Select a billing unit.';
+                }
+                if (Object.keys(nextErrs).length > 0) {
+                  setEditFieldErrors(nextErrs);
+                  return;
+                }
+                setEditFieldErrors({});
                 const capNum = editSvcCapacity ? Number.parseInt(editSvcCapacity, 10) : undefined;
                 const payload = {
-                  serviceName: editSvcName.trim() || undefined,
-                  basePriceMinor: Number.isFinite(numericPrice)
-                    ? Math.round(numericPrice * 100)
-                    : undefined,
-                  priceUnit: editSvcPriceUnit.trim() || undefined,
+                  serviceName: editSvcName.trim(),
+                  basePriceMinor: Math.round(numericPrice * 100),
+                  priceUnit: editSvcPriceUnit.trim(),
                   description: editSvcDesc.trim() || undefined,
                   maxCapacity:
                     capNum !== undefined && Number.isFinite(capNum) && capNum > 0
@@ -743,50 +936,60 @@ export default function ServicesPage() {
                   status: (editSvcAvailable ? 'published' : 'paused') as BusinessService['status'],
                 };
                 try {
-                  await updateVendorServiceMutation
-                    .mutateAsync({
-                      serviceId: selectedService.id,
-                      businessId: id,
-                      data: payload,
-                    })
-                    .catch(() =>
-                      updateCatalogServiceMutation.mutateAsync({
-                        serviceId: selectedService.id,
-                        businessId: id,
-                        data: payload,
-                      }),
-                    );
+                  await updateVendorServiceMutation.mutateAsync({
+                    serviceId: selectedService.id,
+                    businessId: id,
+                    data: payload,
+                  });
                   setEditingService(false);
                   setSuccess('Service updated successfully.');
-                  await reloadServices();
-                  void refetchManaged();
                 } catch (err) {
-                  setError(extractErrMsg(err, 'Failed to update service.'));
+                  const normalized = normalizeApiError(err);
+                  if (normalized.fieldErrors) setEditFieldErrors(normalized.fieldErrors);
+                  setError(normalized.message);
                 }
               }}
               className="space-y-3"
             >
               <Input
                 label="Service Title"
-                value={editSvcName}
-                onChangeText={setEditSvcName}
                 required
+                value={editSvcName}
+                error={editFieldErrors.serviceName}
+                onChangeText={setEditSvcName}
               />
               <div className="grid grid-cols-2 gap-3">
                 <Input
                   label="Price (INR)"
+                  required
                   type="number"
                   min="0"
                   step="0.01"
                   value={editSvcPrice}
+                  error={editFieldErrors.basePriceMinor}
                   onChangeText={setEditSvcPrice}
-                  required
                 />
-                <Input
-                  label="Price Unit"
-                  value={editSvcPriceUnit}
-                  onChangeText={setEditSvcPriceUnit}
-                />
+                <div>
+                  <label htmlFor="edit-price-unit" className="mb-1 block text-xs font-semibold text-secondary">
+                    Price Unit *
+                  </label>
+                  <select
+                    id="edit-price-unit"
+                    value={editSvcPriceUnit}
+                    onChange={(e) => setEditSvcPriceUnit(e.target.value)}
+                    className="w-full rounded-md border border-default bg-surface px-3 py-2 text-sm text-primary"
+                  >
+                    <option value="">Select billing unit...</option>
+                    {editPriceUnitOptions.map((unit) => (
+                      <option key={unit.slug} value={unit.name}>
+                        {unit.name}
+                      </option>
+                    ))}
+                  </select>
+                  {editFieldErrors.priceUnit ? (
+                    <p className="mt-1 text-xs text-error">{editFieldErrors.priceUnit}</p>
+                  ) : null}
+                </div>
               </div>
               <Input
                 label="Max Capacity"
@@ -813,10 +1016,7 @@ export default function ServicesPage() {
                   type="submit"
                   variant="primary"
                   size="sm"
-                  loading={
-                    updateVendorServiceMutation.isPending ||
-                    updateCatalogServiceMutation.isPending
-                  }
+                  loading={updateVendorServiceMutation.isPending}
                 >
                   Save Service
                 </Button>
@@ -824,85 +1024,102 @@ export default function ServicesPage() {
             </form>
           ) : (
           <div className="space-y-4">
-            {selectedService.imageUrl ? (
-              <Image
-                src={selectedService.imageUrl}
-                alt={selectedService.serviceName || selectedService.name || 'Service'}
-                width={800}
-                height={420}
-                unoptimized
-                className="h-44 w-full rounded-xl border border-default object-cover"
-              />
-            ) : null}
+            {(() => {
+              const { imageUrl: drawerImg, facilities: drawerFacilities } =
+                extractServiceDisplayFields(selectedService);
+              const extraAttrs = Object.entries(selectedService.attributes || {}).filter(
+                ([k]) => k !== 'facilities',
+              );
+              return (
+                <>
+                  {drawerImg ? (
+                    <Image
+                      src={drawerImg}
+                      alt={selectedService.serviceName || selectedService.name || 'Service'}
+                      width={800}
+                      height={420}
+                      unoptimized
+                      className="h-44 w-full rounded-xl border border-default object-cover"
+                    />
+                  ) : null}
 
-            <dl className="grid grid-cols-2 gap-2">
-              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Price</dt>
-                <dd className="mt-1 text-sm font-bold text-primary">
-                  {formatCurrency(
-                    (selectedService.basePriceMinor ?? selectedService.priceMinor ?? 0) / 100,
-                    selectedService.currency || 'INR',
-                  )}
-                  <span className="ml-1 text-xs font-normal text-secondary">
-                    {selectedService.priceUnit || 'per unit'}
-                  </span>
-                </dd>
-              </div>
-              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Capacity</dt>
-                <dd className="mt-1 text-sm font-semibold text-primary">
-                  {selectedService.maxCapacity ?? selectedService.capacity ?? 'Not specified'}
-                </dd>
-              </div>
-              {selectedService.totalInventory !== undefined ? (
-                <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                  <dt className="text-[10px] uppercase tracking-wide text-tertiary">Inventory</dt>
-                  <dd className="mt-1 text-sm font-semibold text-primary">{selectedService.totalInventory}</dd>
-                </div>
-              ) : null}
-              <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                <dt className="text-[10px] uppercase tracking-wide text-tertiary">Booking</dt>
-                <dd className="mt-1 text-sm font-semibold text-primary">
-                  {selectedService.instantBook ? 'Instant booking' : 'Request to book'}
-                </dd>
-              </div>
-            </dl>
+                  {selectedService.status === 'rejected' && selectedService.rejectionReason ? (
+                    <div role="alert" className="rounded-lg border border-error/30 bg-error/10 p-3 text-xs text-error">
+                      <strong>Changes Requested by Admin:</strong> {selectedService.rejectionReason}
+                    </div>
+                  ) : null}
 
-            <section>
-              <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Description</h3>
-              <p className="whitespace-pre-wrap rounded-xl border p-3 text-sm leading-relaxed text-primary"
-                style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                {selectedService.description || 'No description provided.'}
-              </p>
-            </section>
-
-            {Array.isArray(selectedService.facilities) && selectedService.facilities.length > 0 ? (
-              <section>
-                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Facilities &amp; amenities</h3>
-                <div className="flex flex-wrap gap-1.5">
-                  {selectedService.facilities.map((facility) => (
-                    <Badge key={facility} variant="secondary" size="sm">{facility}</Badge>
-                  ))}
-                </div>
-              </section>
-            ) : null}
-
-            {selectedService.attributes && Object.keys(selectedService.attributes).length > 0 ? (
-              <section>
-                <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Additional attributes</h3>
-                <dl className="space-y-2 rounded-xl border p-3"
-                  style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-                  {Object.entries(selectedService.attributes).map(([label, value]) => (
-                    <div key={label} className="flex items-start justify-between gap-4 text-xs">
-                      <dt className="capitalize text-secondary">{label.replace(/([A-Z])/g, ' $1')}</dt>
-                      <dd className="text-right font-medium text-primary">
-                        {Array.isArray(value) ? value.join(', ') : String(value)}
+                  <dl className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                      <dt className="text-[10px] uppercase tracking-wide text-tertiary">Price</dt>
+                      <dd className="mt-1 text-sm font-bold text-primary">
+                        {formatCurrency(
+                          (selectedService.basePriceMinor ?? selectedService.priceMinor ?? 0) / 100,
+                          selectedService.currency || 'INR',
+                        )}
+                        <span className="ml-1 text-xs font-normal text-secondary">
+                          {selectedService.priceUnit || 'per unit'}
+                        </span>
                       </dd>
                     </div>
-                  ))}
-                </dl>
-              </section>
-            ) : null}
+                    <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                      <dt className="text-[10px] uppercase tracking-wide text-tertiary">Capacity</dt>
+                      <dd className="mt-1 text-sm font-semibold text-primary">
+                        {selectedService.maxCapacity ?? selectedService.capacity ?? 'Not specified'}
+                      </dd>
+                    </div>
+                    {selectedService.totalInventory !== undefined ? (
+                      <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                        <dt className="text-[10px] uppercase tracking-wide text-tertiary">Inventory</dt>
+                        <dd className="mt-1 text-sm font-semibold text-primary">{selectedService.totalInventory}</dd>
+                      </div>
+                    ) : null}
+                    <div className="rounded-lg border p-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                      <dt className="text-[10px] uppercase tracking-wide text-tertiary">Booking</dt>
+                      <dd className="mt-1 text-sm font-semibold text-primary">
+                        {selectedService.instantBook ? 'Instant booking' : 'Request to book'}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  <section>
+                    <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Description</h3>
+                    <p className="whitespace-pre-wrap rounded-xl border p-3 text-sm leading-relaxed text-primary"
+                      style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                      {selectedService.description || 'No description provided.'}
+                    </p>
+                  </section>
+
+                  {drawerFacilities.length > 0 ? (
+                    <section>
+                      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Facilities &amp; amenities</h3>
+                      <div className="flex flex-wrap gap-1.5">
+                        {drawerFacilities.map((facility) => (
+                          <Badge key={facility} variant="secondary" size="sm">{facility}</Badge>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+
+                  {extraAttrs.length > 0 ? (
+                    <section>
+                      <h3 className="mb-2 text-[10px] font-bold uppercase tracking-wider text-tertiary">Additional attributes</h3>
+                      <dl className="space-y-2 rounded-xl border p-3"
+                        style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+                        {extraAttrs.map(([label, value]) => (
+                          <div key={label} className="flex items-start justify-between gap-4 text-xs">
+                            <dt className="capitalize text-secondary">{label.replace(/([A-Z])/g, ' $1')}</dt>
+                            <dd className="text-right font-medium text-primary">
+                              {Array.isArray(value) ? value.join(', ') : String(value)}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </section>
+                  ) : null}
+                </>
+              );
+            })()}
           </div>
           )}
         </BusinessDetailDrawer>

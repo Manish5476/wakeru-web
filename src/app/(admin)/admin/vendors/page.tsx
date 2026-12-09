@@ -5,17 +5,17 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { localAdminApi } from '@/api/admin';
 import { queryKeys } from '@/hooks/queryKeys';
 import { useDebouncedValue } from '@/hooks/useDebounce';
-import { useAdminOverview, useSuspendVendor } from '@/hooks/useLocal';
+import { useAdminOverview, useReinstateVendor, useSuspendVendor } from '@/hooks/useLocal';
 import {
   useAdminUpdatePlatformFlags,
   usePlatformFlags,
 } from '@/hooks/usePlatformFlags';
-import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { VendorProfile } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
+import { Modal } from '@/design-system/components/Modal';
 import {
   ChipFilterStrip,
   FilterBar,
@@ -33,6 +33,11 @@ export default function VendorsPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebouncedValue(search.trim(), 250);
   const [page, setPage] = useState(1);
+  const [standingTarget, setStandingTarget] = useState<{
+    vendor: VendorProfile;
+    mode: 'suspend' | 'reinstate';
+  } | null>(null);
+  const [standingReason, setStandingReason] = useState('');
 
   const overviewQuery = useAdminOverview();
   const overview = overviewQuery.data?.data;
@@ -57,29 +62,61 @@ export default function VendorsPage() {
   });
 
   const suspendVendor = useSuspendVendor();
+  const reinstateVendor = useReinstateVendor();
+  const standingPending = suspendVendor.isPending || reinstateVendor.isPending;
   const vendors = vendorsQuery.data?.data ?? [];
   const pagination = vendorsQuery.data?.pagination;
 
-  const handleToggleSuspend = useCallback(
-    (vendor: VendorProfile) => {
-      const isSuspended = String(vendor.status || '').toUpperCase() === 'SUSPENDED';
-      showConfirmDialog({
-        title: isSuspended ? 'Reinstate Vendor?' : 'Suspend Vendor?',
-        message: `Confirm standing update for ${vendor.email || vendor.id}.`,
-        confirmLabel: isSuspended ? 'Reinstate' : 'Suspend',
-        destructive: !isSuspended,
-        onConfirm: () => {
-          suspendVendor.mutate(vendor.id, {
-            onSuccess: () => {
-              showToast.success('Updated', 'Vendor standing updated.');
+  const openStandingModal = useCallback((vendor: VendorProfile) => {
+    const isSuspended = String(vendor.status || '').toUpperCase() === 'SUSPENDED';
+    setStandingTarget({ vendor, mode: isSuspended ? 'reinstate' : 'suspend' });
+    setStandingReason('');
+  }, []);
+
+  const handleConfirmStanding = useCallback(
+    (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!standingTarget) return;
+      const { vendor, mode } = standingTarget;
+      const trimmedReason = standingReason.trim() || undefined;
+      if (mode === 'suspend') {
+        suspendVendor.mutate(
+          { id: vendor.id, reason: trimmedReason },
+          {
+            onSuccess: (res) => {
+              const hiddenCount = res?.data?.cascadedBusinessesCount ?? 0;
+              const openRes = res?.data?.activeReservationsCount ?? 0;
+              showToast.success(
+                'Partner Suspended',
+                `Account suspended; ${hiddenCount} listing(s) hidden.${openRes > 0 ? ` (${openRes} active reservation(s) preserved.)` : ''}`,
+              );
+              setStandingTarget(null);
               void vendorsQuery.refetch();
               void overviewQuery.refetch();
             },
-          });
-        },
-      });
+            onError: (err) => showToast.fromError(err, 'Suspend Failed'),
+          },
+        );
+      } else {
+        reinstateVendor.mutate(
+          { id: vendor.id, reason: trimmedReason },
+          {
+            onSuccess: (res) => {
+              const restoredCount = res?.data?.restoredBusinessesCount ?? 0;
+              showToast.success(
+                'Partner Reinstated',
+                `Account reinstated; ${restoredCount} verified listing(s) restored.`,
+              );
+              setStandingTarget(null);
+              void vendorsQuery.refetch();
+              void overviewQuery.refetch();
+            },
+            onError: (err) => showToast.fromError(err, 'Reinstate Failed'),
+          },
+        );
+      }
     },
-    [suspendVendor, vendorsQuery, overviewQuery],
+    [standingTarget, standingReason, suspendVendor, reinstateVendor, vendorsQuery, overviewQuery],
   );
 
   const kpis = useMemo<KpiStripItem[]>(
@@ -141,16 +178,16 @@ export default function VendorsPage() {
             <Button
               size="sm"
               variant={suspended ? 'outline' : 'danger'}
-              disabled={suspended || suspendVendor.isPending}
-              onClick={() => handleToggleSuspend(vendor)}
+              disabled={standingPending}
+              onClick={() => openStandingModal(vendor)}
             >
-              {suspended ? 'Suspended' : 'Suspend Partner'}
+              {suspended ? 'Reinstate Partner' : 'Suspend Partner'}
             </Button>
           );
         },
       },
     ],
-    [suspendVendor.isPending, handleToggleSuspend],
+    [standingPending, openStandingModal],
   );
 
   return (
@@ -290,15 +327,63 @@ export default function VendorsPage() {
               <Button
                 size="sm"
                 variant={suspended ? 'outline' : 'danger'}
-                disabled={suspended || suspendVendor.isPending}
-                onClick={() => handleToggleSuspend(vendor)}
+                disabled={standingPending}
+                onClick={() => openStandingModal(vendor)}
               >
-                {suspended ? 'Suspended' : 'Suspend'}
+                {suspended ? 'Reinstate' : 'Suspend'}
               </Button>
             ),
           };
         }}
       />
+
+      <Modal
+        isOpen={Boolean(standingTarget)}
+        onClose={() => setStandingTarget(null)}
+        title={
+          standingTarget?.mode === 'suspend'
+            ? 'Suspend Vendor Partner'
+            : 'Reinstate Vendor Partner'
+        }
+      >
+        <form onSubmit={handleConfirmStanding} className="space-y-4">
+          <Typography variant="body" color="textSecondary">
+            {standingTarget?.mode === 'suspend'
+              ? `Suspending ${standingTarget.vendor.email || standingTarget.vendor.id} will block partner access and hide their active listings from traveler discovery.`
+              : `Reinstating ${standingTarget?.vendor.email || standingTarget?.vendor.id} restores partner access and re-enables previously verified live listings.`}
+          </Typography>
+          <div className="space-y-1">
+            <label htmlFor="vendor-standing-reason" className="block text-xs font-semibold text-secondary">
+              Reason (logged in audit history &amp; emailed to partner)
+            </label>
+            <textarea
+              id="vendor-standing-reason"
+              rows={3}
+              value={standingReason}
+              onChange={(e) => setStandingReason(e.target.value)}
+              placeholder={
+                standingTarget?.mode === 'suspend'
+                  ? 'e.g. Policy compliance review or expired mandatory trade license'
+                  : 'e.g. Compliance documents verified and accepted'
+              }
+              className="w-full rounded-xl border border-default bg-surface p-2.5 text-sm text-primary"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setStandingTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant={standingTarget?.mode === 'suspend' ? 'danger' : 'primary'}
+              isLoading={standingPending}
+            >
+              {standingTarget?.mode === 'suspend' ? 'Confirm Suspend' : 'Confirm Reinstate'}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
