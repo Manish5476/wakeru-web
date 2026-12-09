@@ -166,12 +166,24 @@ export function useTransactions(params?: TransactionsQueryParams) {
   });
 }
 
+export function unwrapTransactionPayload(payload: unknown): Transaction | null {
+  if (!payload || typeof payload !== 'object') return null;
+  const record = payload as Record<string, unknown>;
+  if (record.transaction && typeof record.transaction === 'object') {
+    return record.transaction as Transaction;
+  }
+  if ('_id' in record || 'id' in record || 'amount' in record) {
+    return record as unknown as Transaction;
+  }
+  return null;
+}
+
 export function useTransaction(id: string) {
   return useQuery({
     queryKey: financeKeys.transaction(id),
     queryFn: async () => {
       const response = await financeApi.getTransactionById(id);
-      return response.data?.transaction ?? null;
+      return unwrapTransactionPayload(response.data);
     },
     enabled: Boolean(id),
   });

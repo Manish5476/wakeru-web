@@ -1065,9 +1065,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setVendor(normalizeVendor(payload.vendor));
     setHasVendorAccount(true);
     writePersistedActiveMode('vendor');
-    setUserState((current) =>
-      current ? { ...current, activeMode: 'vendor' } : current,
-    );
+    setUserState((current) => {
+      if (!current) return current;
+      const existingRoles = Array.isArray(current.roles) ? current.roles : [];
+      const nextRoles = Array.from(
+        new Set<typeof existingRoles[number]>([...existingRoles, 'vendor']),
+      );
+      const nextRole =
+        current.role === 'user' || current.role === 'customer'
+          ? 'business'
+          : current.role;
+      return {
+        ...current,
+        role: nextRole,
+        roles: nextRoles,
+        activeMode: 'vendor',
+      };
+    });
   };
 
   const setRegionCode = async (region: RegionCode) => {

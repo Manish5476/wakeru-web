@@ -123,19 +123,22 @@ export const localMasterApi = {
       `/master/blueprints/${encodeURIComponent(slug)}`,
     ),
 
-  getGeoCountries: () =>
+  getGeoCountries: (includeInactive = false) =>
     apiClient.get<{ success: boolean; data: MasterCountry[] }>(
       '/master/geo/countries',
+      includeInactive ? { params: { includeInactive: 'true' } } : undefined,
     ),
 
-  getGeoStates: (iso2: string) =>
+  getGeoStates: (iso2: string, includeInactive = false) =>
     apiClient.get<{ success: boolean; data: MasterState[] }>(
       `/master/geo/countries/${encodeURIComponent(iso2)}/states`,
+      includeInactive ? { params: { includeInactive: 'true' } } : undefined,
     ),
 
-  getGeoCities: (iso2: string, stateCode: string) =>
+  getGeoCities: (iso2: string, stateCode: string, includeInactive = false) =>
     apiClient.get<{ success: boolean; data: MasterCity[] }>(
       `/master/geo/countries/${encodeURIComponent(iso2)}/states/${encodeURIComponent(stateCode)}/cities`,
+      includeInactive ? { params: { includeInactive: 'true' } } : undefined,
     ),
 
   getFxRates: (base = 'INR', symbols?: string[]) =>
@@ -314,6 +317,11 @@ export const masterAdminApi = {
     apiClient.patch<MasterItem>(
       `/master/admin/items/${encodeURIComponent(id)}/status`,
       { isActive },
+    ),
+
+  deleteItem: (id: string) =>
+    apiClient.delete<{ success: boolean; message?: string }>(
+      `/master/admin/items/${encodeURIComponent(id)}`,
     ),
 
   createCategoryMapping: (data: MasterAdminCategoryMappingInput) =>

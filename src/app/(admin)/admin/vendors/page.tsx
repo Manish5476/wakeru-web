@@ -6,6 +6,10 @@ import { localAdminApi } from '@/api/admin';
 import { queryKeys } from '@/hooks/queryKeys';
 import { useDebouncedValue } from '@/hooks/useDebounce';
 import { useAdminOverview, useSuspendVendor } from '@/hooks/useLocal';
+import {
+  useAdminUpdatePlatformFlags,
+  usePlatformFlags,
+} from '@/hooks/usePlatformFlags';
 import { showConfirmDialog } from '@/stores/dialog.store';
 import { showToast } from '@/stores/toast.store';
 import type { VendorProfile } from '@/types/local.types';
@@ -32,6 +36,8 @@ export default function VendorsPage() {
 
   const overviewQuery = useAdminOverview();
   const overview = overviewQuery.data?.data;
+  const { vendorRegistrationEnabled, isLoading: flagsLoading } = usePlatformFlags();
+  const updateFlags = useAdminUpdatePlatformFlags();
 
   const vendorsQuery = useQuery({
     queryKey: queryKeys.local.adminVendors(page, {
@@ -167,6 +173,54 @@ export default function VendorsPage() {
           </Button>
         }
       />
+
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4"
+        style={{
+          borderColor: 'var(--token-semantic-colors-border-light)',
+          backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+        }}
+      >
+        <div className="space-y-0.5">
+          <div className="flex items-center gap-2">
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              New Vendor Registration &amp; Self-Onboarding
+            </Typography>
+            <Badge
+              variant={vendorRegistrationEnabled ? 'success' : 'warning'}
+              size="sm"
+            >
+              {vendorRegistrationEnabled ? 'Open' : 'Paused'}
+            </Badge>
+          </div>
+          <Typography variant="caption" color="textSecondary">
+            {vendorRegistrationEnabled
+              ? 'Travelers can switch to Business mode and register new partner listings across Web & Mobile.'
+              : 'New vendor signups and Business mode onboarding are blocked. Existing vendors keep access.'}
+          </Typography>
+        </div>
+        <Button
+          size="sm"
+          variant={vendorRegistrationEnabled ? 'danger' : 'primary'}
+          isLoading={updateFlags.isPending}
+          disabled={flagsLoading}
+          onClick={() =>
+            updateFlags.mutate({
+              vendorRegistrationEnabled: !vendorRegistrationEnabled,
+            })
+          }
+          leftIcon={
+            <AppIcon
+              name={vendorRegistrationEnabled ? 'pause-circle' : 'play-circle'}
+              size={14}
+            />
+          }
+        >
+          {vendorRegistrationEnabled
+            ? 'Pause Vendor Registration'
+            : 'Enable Vendor Registration'}
+        </Button>
+      </div>
 
       <KpiStrip items={kpis} columnsClass="grid-cols-1 sm:grid-cols-3" ariaLabel="Vendor stats" />
 

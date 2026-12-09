@@ -666,64 +666,80 @@ export function useMasterDestinations() {
   });
 }
 
-export function useMasterCountries() {
+export function useMasterCountries(includeInactive = false) {
   const cacheKey = `${GEO_STORAGE_PREFIX}countries`;
   const placeholder = useMemo(
-    () => readStorageJson<MasterCountry[]>(cacheKey) || getOfflineGeoCountries(),
-    [cacheKey],
+    () =>
+      includeInactive
+        ? undefined
+        : readStorageJson<MasterCountry[]>(cacheKey) || getOfflineGeoCountries(),
+    [cacheKey, includeInactive],
   );
   return useQuery<MasterCountry[]>({
-    queryKey: queryKeys.local.geoCountries,
+    queryKey: [...queryKeys.local.geoCountries, includeInactive ? 'all' : 'active'],
     queryFn: async () => {
       try {
-        const res = await localMasterApi.getGeoCountries();
+        const res = await localMasterApi.getGeoCountries(includeInactive);
         if (Array.isArray(res?.data) && res.data.length > 0) {
-          writeStorageJson(cacheKey, res.data);
+          if (!includeInactive) {
+            writeStorageJson(cacheKey, res.data);
+          }
           return res.data;
         }
       } catch {
         // Fallback below
       }
-      return placeholder;
+      return placeholder || getOfflineGeoCountries();
     },
     placeholderData: placeholder,
-    staleTime: GEO_STALE_TIME_MS,
+    staleTime: includeInactive ? 10_000 : GEO_STALE_TIME_MS,
   });
 }
 
-export function useMasterStates(countryIso2?: string) {
+export function useMasterStates(countryIso2?: string, includeInactive = false) {
   const iso2 = String(countryIso2 || '')
     .trim()
     .toUpperCase();
   const cacheKey = `${GEO_STORAGE_PREFIX}states:${iso2}`;
   const placeholder = useMemo(
     () =>
-      (iso2 && readStorageJson<MasterState[]>(cacheKey)) ||
-      getOfflineGeoStates(iso2),
-    [iso2, cacheKey],
+      includeInactive
+        ? undefined
+        : (iso2 && readStorageJson<MasterState[]>(cacheKey)) ||
+          getOfflineGeoStates(iso2),
+    [iso2, cacheKey, includeInactive],
   );
   return useQuery<MasterState[]>({
-    queryKey: queryKeys.local.geoStates(iso2 || 'IN'),
+    queryKey: [
+      ...queryKeys.local.geoStates(iso2 || 'IN'),
+      includeInactive ? 'all' : 'active',
+    ],
     queryFn: async () => {
       if (!iso2) return [];
       try {
-        const res = await localMasterApi.getGeoStates(iso2);
+        const res = await localMasterApi.getGeoStates(iso2, includeInactive);
         if (Array.isArray(res?.data) && res.data.length > 0) {
-          writeStorageJson(cacheKey, res.data);
+          if (!includeInactive) {
+            writeStorageJson(cacheKey, res.data);
+          }
           return res.data;
         }
       } catch {
         // Fallback below
       }
-      return placeholder;
+      return placeholder || getOfflineGeoStates(iso2);
     },
     enabled: Boolean(iso2),
     placeholderData: placeholder,
-    staleTime: GEO_STALE_TIME_MS,
+    staleTime: includeInactive ? 10_000 : GEO_STALE_TIME_MS,
   });
 }
 
-export function useMasterCities(countryIso2?: string, stateCode?: string) {
+export function useMasterCities(
+  countryIso2?: string,
+  stateCode?: string,
+  includeInactive = false,
+) {
   const iso2 = String(countryIso2 || '')
     .trim()
     .toUpperCase();
@@ -733,29 +749,40 @@ export function useMasterCities(countryIso2?: string, stateCode?: string) {
   const cacheKey = `${GEO_STORAGE_PREFIX}cities:${iso2}:${sCode}`;
   const placeholder = useMemo(
     () =>
-      (iso2 && sCode && readStorageJson<MasterCity[]>(cacheKey)) ||
-      getOfflineGeoCities(iso2, sCode),
-    [iso2, sCode, cacheKey],
+      includeInactive
+        ? undefined
+        : (iso2 && sCode && readStorageJson<MasterCity[]>(cacheKey)) ||
+          getOfflineGeoCities(iso2, sCode),
+    [iso2, sCode, cacheKey, includeInactive],
   );
 
   return useQuery<MasterCity[]>({
-    queryKey: queryKeys.local.geoCities(iso2 || 'IN', sCode || 'GA'),
+    queryKey: [
+      ...queryKeys.local.geoCities(iso2 || 'IN', sCode || 'GA'),
+      includeInactive ? 'all' : 'active',
+    ],
     queryFn: async () => {
       if (!iso2 || !sCode) return [];
       try {
-        const res = await localMasterApi.getGeoCities(iso2, sCode);
+        const res = await localMasterApi.getGeoCities(
+          iso2,
+          sCode,
+          includeInactive,
+        );
         if (Array.isArray(res?.data) && res.data.length > 0) {
-          writeStorageJson(cacheKey, res.data);
+          if (!includeInactive) {
+            writeStorageJson(cacheKey, res.data);
+          }
           return res.data;
         }
       } catch {
         // Fallback below
       }
-      return placeholder;
+      return placeholder || getOfflineGeoCities(iso2, sCode);
     },
     enabled: Boolean(iso2 && sCode),
     placeholderData: placeholder,
-    staleTime: GEO_STALE_TIME_MS,
+    staleTime: includeInactive ? 10_000 : GEO_STALE_TIME_MS,
   });
 }
 

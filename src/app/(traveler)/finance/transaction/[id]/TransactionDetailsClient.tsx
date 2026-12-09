@@ -162,11 +162,15 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
   const isBorrowed = tx.type === 'borrowed';
   const isRepayment = tx.type === 'repayment';
   const isLendingTx = isLent || isBorrowed || isRepayment || Boolean(relationshipId);
-  const isExpense = tx.type === 'expense' || tx.type === 'trip_expense';
+  const isExpense = tx.type === 'expense' || tx.type === 'trip_expense' || tx.type === 'settlement_paid';
   const shareAmount = tx.myShare ?? tx.amount ?? 0;
   const currency = tx.localCurrency || tx.currency || 'INR';
   const isDebit = isExpense || isBorrowed;
   const outstandingAmount = debt ? debt.outstandingAmount : tx.amount || 0;
+  const resolvedTripId =
+    typeof tx.tripId === 'string' ? tx.tripId : tx.tripId?._id;
+  const resolvedTripTitle =
+    typeof tx.tripId === 'object' && tx.tripId !== null ? tx.tripId.title : undefined;
 
   const handleArchive = () => {
     showConfirmDialog({
@@ -316,7 +320,7 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
           >
             Copy
           </Button>
-          {tx.type !== 'trip_expense' && (
+          {tx.type !== 'trip_expense' ? (
             <Button
               variant="outline"
               size="sm"
@@ -325,7 +329,16 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
             >
               Edit
             </Button>
-          )}
+          ) : resolvedTripId ? (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/trips/${resolvedTripId}`)}
+              leftIcon={<AppIcon name="map" size={16} />}
+            >
+              Open Trip
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             size="sm"
@@ -433,6 +446,19 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
               <span className="font-semibold text-text-primary">{tx.paymentMethod}</span>
             </div>
           )}
+          {resolvedTripId && (
+            <div className="flex justify-between py-2.5 text-sm">
+              <span className="text-text-secondary">Trip</span>
+              <button
+                type="button"
+                onClick={() => router.push(`/trips/${resolvedTripId}`)}
+                className="font-semibold underline-offset-2 hover:underline"
+                style={{ color: 'var(--token-semantic-colors-interaction-primary-default)' }}
+              >
+                {resolvedTripTitle || 'View Trip'}
+              </button>
+            </div>
+          )}
           {tx.personName && (
             <div className="flex justify-between py-2.5 text-sm">
               <span className="text-text-secondary">Counterparty</span>
@@ -495,7 +521,7 @@ export function TransactionDetailsClient({ transactionId }: { transactionId: str
                 {isLent && (
                   <a
                     href={`https://wa.me/${(debt?.phone || tx.personPhone || '').replace(/\D/g, '')}?text=${encodeURIComponent(
-                      `Hi ${debt?.personName || tx.personName || 'there'}, quick reminder regarding ${formatCurrency(outstandingAmount, currency)} (${tx.title || 'IOU'}) on TripSplit.`,
+                      `Hi ${debt?.personName || tx.personName || 'there'}, quick reminder regarding ${formatCurrency(outstandingAmount, currency)} (${tx.title || 'IOU'}) on Wakeru.`,
                     )}`}
                     target="_blank"
                     rel="noreferrer"

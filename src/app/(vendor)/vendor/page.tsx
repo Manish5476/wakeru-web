@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthContext';
+import { usePlatformFlags } from '@/hooks/usePlatformFlags';
 import { localVendorApi } from '@/api/vendor';
 import { queryKeys } from '@/hooks/queryKeys';
 import { useDebouncedValue } from '@/hooks/useDebounce';
@@ -67,7 +68,8 @@ function readableStatus(status: string) {
 export default function VendorDashboardPage() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { hasVendorAccount: authHasVendor } = useAuth();
+  const { hasVendorAccount: authHasVendor, user } = useAuth();
+  const { vendorRegistrationEnabled: globalVendorRegEnabled } = usePlatformFlags();
   const [filter, setFilter] = useState<BizFilter>('ALL');
   const [businessSearch, setBusinessSearch] = useState('');
   const [page, setPage] = useState(1);
@@ -140,6 +142,46 @@ export default function VendorDashboardPage() {
   }
 
   if (!hasVendor) {
+    const canSelfOnboard =
+      globalVendorRegEnabled && sessionData?.vendorRegistrationEnabled !== false;
+    const roleStr = String(user?.role || '').toLowerCase();
+    const isAdminUser =
+      roleStr === 'admin' ||
+      roleStr === 'superadmin' ||
+      (Array.isArray(user?.roles) &&
+        user.roles.some((r) => {
+          const n = String(r).toLowerCase();
+          return n === 'admin' || n === 'superadmin';
+        }));
+
+    if (!canSelfOnboard && !isAdminUser) {
+      return (
+        <div className="mx-auto max-w-2xl">
+          <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle">
+            <div className="space-y-4 text-center">
+              <AppIcon
+                name="shield-alert"
+                size={40}
+                color="var(--token-semantic-colors-status-warning-text)"
+              />
+              <Typography variant="h1" weight="bold" color="textPrimary">
+                Vendor Registration Paused
+              </Typography>
+              <Typography variant="body" color="textSecondary">
+                New partner registrations are currently closed by the platform administrator.
+                Please contact support or check back later.
+              </Typography>
+              <div className="flex justify-center">
+                <Button variant="outline" onClick={() => router.push('/dashboard')}>
+                  Return to Dashboard
+                </Button>
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+      );
+    }
+
     return (
       <div className="mx-auto max-w-2xl">
         <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle">
@@ -154,7 +196,7 @@ export default function VendorDashboardPage() {
             </Typography>
             <Typography variant="body" color="textSecondary">
               List stays, restaurants, transport fleets, or guided experiences and accept bookings
-              directly from TripSplit itineraries.
+              directly from Wakeru itineraries.
             </Typography>
             <div className="flex flex-wrap justify-center gap-2">
               <Button

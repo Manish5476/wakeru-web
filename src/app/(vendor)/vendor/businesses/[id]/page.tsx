@@ -4,6 +4,10 @@ import React, { useMemo, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 import {
+  GeoCascadingSelects,
+  type GeoLocationSelection,
+} from '@/features/vendor/GeoCascadingSelects';
+import {
   useCreateVendorOffer,
   useCreateVendorService,
   useDuplicateVendorService,
@@ -50,6 +54,17 @@ export default function VendorBusinessManagePage() {
 
   const [replyReviewId, setReplyReviewId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState('');
+  const [editDetailsOpen, setEditDetailsOpen] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editGeo, setEditGeo] = useState<GeoLocationSelection>({
+    countryIso2: '',
+    countryName: '',
+    stateCode: '',
+    stateName: '',
+    city: '',
+  });
 
   const { data: business, isLoading, refetch } = useVendorBusinessDetail(businessId);
   const { data: services = [], isLoading: loadingServices } = useVendorServices(
@@ -195,6 +210,55 @@ export default function VendorBusinessManagePage() {
     );
   };
 
+  const openEditDetails = () => {
+    if (!business) return;
+    setEditName(business.businessName || '');
+    setEditDesc(business.description || '');
+    setEditAddress(business.address || '');
+    setEditGeo({
+      countryIso2: '',
+      countryName: business.country || 'India',
+      stateCode: '',
+      stateName: business.state || '',
+      city: business.city || '',
+      lat: business.latitude,
+      lng: business.longitude,
+    });
+    setEditDetailsOpen(true);
+  };
+
+  const handleSaveDetails = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!business) return;
+    if (!editName.trim() || !editAddress.trim() || !editGeo.city.trim()) {
+      showToast.warning('Missing Info', 'Business name, street address, and city are required.');
+      return;
+    }
+    updateBusiness.mutate(
+      {
+        id: business.id,
+        data: {
+          businessName: editName.trim(),
+          description: editDesc.trim() || undefined,
+          address: editAddress.trim(),
+          city: editGeo.city.trim(),
+          state: editGeo.stateName.trim() || undefined,
+          country: editGeo.countryName.trim() || business.country || 'India',
+          ...(typeof editGeo.lat === 'number' ? { latitude: editGeo.lat } : {}),
+          ...(typeof editGeo.lng === 'number' ? { longitude: editGeo.lng } : {}),
+        },
+      },
+      {
+        onSuccess: () => {
+          setEditDetailsOpen(false);
+          showToast.success('Updated', 'Listing location & details saved.');
+          void refetch();
+        },
+        onError: (err) => showToast.fromError(err, 'Update Failed'),
+      },
+    );
+  };
+
   const verified = String(business.verificationStatus || '').toUpperCase() === 'VERIFIED';
   const currentlyOpen = business.isOpen !== false && business.status !== 'inactive';
 
@@ -286,11 +350,16 @@ export default function VendorBusinessManagePage() {
         <div className="space-y-3">
           <KpiStrip items={kpis} ariaLabel="Listing summary metrics" />
           <Card variant="outlined" padding="md" className="space-y-2">
-            <Typography variant="h3" weight="bold" color="textPrimary">
-              Listing Details
-            </Typography>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <Typography variant="h3" weight="bold" color="textPrimary">
+                Listing Details
+              </Typography>
+              <Button size="sm" variant="outline" onClick={openEditDetails}>
+                Edit Location &amp; Info
+              </Button>
+            </div>
             <Typography variant="caption" color="textSecondary">
-              Address: {business.address || '—'}, {business.city}, {business.country}
+              Address: {[business.address, business.city, business.state, business.country].filter(Boolean).join(', ') || '—'}
             </Typography>
             {business.description ? (
               <Typography variant="body" color="textPrimary">
@@ -594,6 +663,40 @@ export default function VendorBusinessManagePage() {
             </Button>
             <Button type="submit" variant="primary" isLoading={replyReview.isPending}>
               Post Reply
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        isOpen={editDetailsOpen}
+        onClose={() => setEditDetailsOpen(false)}
+        title="Edit Listing Location & Info"
+        size="lg"
+      >
+        <form onSubmit={handleSaveDetails} className="space-y-4">
+          <Input
+            label="Business Name *"
+            value={editName}
+            onChangeText={setEditName}
+          />
+          <Input
+            label="Street Address *"
+            value={editAddress}
+            onChangeText={setEditAddress}
+          />
+          <GeoCascadingSelects value={editGeo} onChange={setEditGeo} />
+          <Input
+            label="Description"
+            value={editDesc}
+            onChangeText={setEditDesc}
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setEditDetailsOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" isLoading={updateBusiness.isPending}>
+              Save Details
             </Button>
           </div>
         </form>

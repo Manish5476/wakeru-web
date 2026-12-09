@@ -851,6 +851,10 @@ export interface MasterBootstrapPayload {
 }
 
 export interface MasterCountry {
+  id?: string;
+  slug?: string;
+  isActive?: boolean;
+  source?: 'db' | 'curated';
   iso2: string;
   iso3?: string;
   name: string;
@@ -863,12 +867,20 @@ export interface MasterCountry {
 }
 
 export interface MasterState {
+  id?: string;
+  slug?: string;
+  isActive?: boolean;
+  source?: 'db' | 'curated';
   countryIso2: string;
   stateCode: string;
   name: string;
 }
 
 export interface MasterCity {
+  id?: string;
+  slug?: string;
+  isActive?: boolean;
+  source?: 'db' | 'curated';
   countryIso2: string;
   stateCode: string;
   stateName?: string;
@@ -1089,6 +1101,7 @@ export interface RegionLaunchConfig {
 export interface PlatformFlags {
   adsEnabled: boolean;
   marketplaceEnabled: boolean;
+  vendorRegistrationEnabled?: boolean;
   regions?: Record<
     string,
     {

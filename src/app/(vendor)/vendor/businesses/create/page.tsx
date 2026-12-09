@@ -5,10 +5,12 @@ import { useRouter } from 'next/navigation';
 import {
   useCreateVendorBusiness,
   useMasterBootstrap,
-  useMasterCities,
   useMasterCountries,
-  useMasterStates,
 } from '@/hooks/useLocal';
+import {
+  GeoCascadingSelects,
+  type GeoLocationSelection,
+} from '@/features/vendor/GeoCascadingSelects';
 import { useTranslation } from '@/lib/i18n';
 import { getDefaultCountryIsoForRegion } from '@/lib/phone';
 import { useRegionStore } from '@/stores/region.store';
@@ -79,22 +81,18 @@ export default function VendorBusinessCreatePage() {
   const countriesQuery = useMasterCountries();
   const countries = useMemo(() => countriesQuery.data || [], [countriesQuery.data]);
   const defaultIso = getDefaultCountryIsoForRegion(regionCode);
-  const [selectedCountryIso2, setSelectedCountryIso2] = useState(defaultIso);
-
-  const statesQuery = useMasterStates(selectedCountryIso2);
-  const states = useMemo(() => statesQuery.data || [], [statesQuery.data]);
-  const [selectedStateCode, setSelectedStateCode] = useState('');
-
-  const citiesQuery = useMasterCities(selectedCountryIso2, selectedStateCode);
-  const cities = useMemo(() => citiesQuery.data || [], [citiesQuery.data]);
+  const [geo, setGeo] = useState<GeoLocationSelection>(() => ({
+    countryIso2: defaultIso,
+    countryName: 'India',
+    stateCode: '',
+    stateName: '',
+    city: '',
+  }));
 
   const [businessName, setBusinessName] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
-  const [stateName, setStateName] = useState('');
-  const [customCountryName, setCustomCountryName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [googleMapsUrl, setGoogleMapsUrl] = useState('');
@@ -105,20 +103,15 @@ export default function VendorBusinessCreatePage() {
       : categoryOptions[0]?.key || 'hotel';
 
   const resolvedCountryObj = useMemo(
-    () => countries.find((c) => c.iso2 === selectedCountryIso2),
-    [countries, selectedCountryIso2],
+    () => countries.find((c) => c.iso2 === geo.countryIso2),
+    [countries, geo.countryIso2],
   );
   const effectiveCountryName =
-    customCountryName.trim() || resolvedCountryObj?.name || 'India';
-
-  const matchedMasterCity = useMemo(
-    () => cities.find((c) => c.name.toLowerCase() === city.trim().toLowerCase()),
-    [cities, city],
-  );
+    geo.countryName.trim() || resolvedCountryObj?.name || 'India';
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!businessName.trim() || !address.trim() || !city.trim()) {
+    if (!businessName.trim() || !address.trim() || !geo.city.trim()) {
       showToast.warning(
         'Missing Required Fields',
         'Business name, street address, and city are required.',
@@ -129,8 +122,8 @@ export default function VendorBusinessCreatePage() {
     const extracted = googleMapsUrl.trim()
       ? extractCoordsFromGoogleMapsUrl(googleMapsUrl)
       : {};
-    const lat = extracted.lat ?? matchedMasterCity?.lat;
-    const lng = extracted.lng ?? matchedMasterCity?.lng;
+    const lat = extracted.lat ?? geo.lat;
+    const lng = extracted.lng ?? geo.lng;
 
     createBusiness.mutate(
       {
@@ -138,8 +131,8 @@ export default function VendorBusinessCreatePage() {
         category: effectiveCategory,
         description: description.trim() || undefined,
         address: address.trim(),
-        city: city.trim(),
-        state: stateName.trim() || undefined,
+        city: geo.city.trim(),
+        state: geo.stateName.trim() || undefined,
         country: effectiveCountryName,
         phone: phone.trim() || undefined,
         email: email.trim() || undefined,
@@ -244,99 +237,7 @@ export default function VendorBusinessCreatePage() {
           onChangeText={setAddress}
         />
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-text-secondary">
-              Country *
-            </label>
-            {countries.length > 0 ? (
-              <select
-                value={selectedCountryIso2}
-                onChange={(e) => {
-                  const nextIso = e.target.value;
-                  setSelectedCountryIso2(nextIso);
-                  setSelectedStateCode('');
-                  setStateName('');
-                  setCity('');
-                  const matched = countries.find((c) => c.iso2 === nextIso);
-                  if (matched) setCustomCountryName(matched.name);
-                }}
-                className="w-full rounded-xl border px-3 py-2 text-sm"
-                style={selectStyle}
-              >
-                {countries.map((c) => (
-                  <option key={c.iso2} value={c.iso2}>
-                    {c.emoji ? `${c.emoji} ` : ''}
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Input value={effectiveCountryName} onChangeText={setCustomCountryName} />
-            )}
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-xs font-semibold text-text-secondary">
-              State / Region
-            </label>
-            {states.length > 0 ? (
-              <select
-                value={selectedStateCode}
-                onChange={(e) => {
-                  const code = e.target.value;
-                  setSelectedStateCode(code);
-                  const matched = states.find((s) => s.stateCode === code);
-                  setStateName(matched?.name || code);
-                  setCity('');
-                }}
-                className="w-full rounded-xl border px-3 py-2 text-sm"
-                style={selectStyle}
-              >
-                <option value="">Select state...</option>
-                {states.map((st) => (
-                  <option key={st.stateCode} value={st.stateCode}>
-                    {st.name}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <Input placeholder="State / Province" value={stateName} onChangeText={setStateName} />
-            )}
-          </div>
-
-          <div className="space-y-1">
-            {cities.length > 0 ? (
-              <>
-                <label className="block text-xs font-semibold text-text-secondary">
-                  City *
-                </label>
-                <select
-                  value={cities.some((c) => c.name === city) ? city : '__custom__'}
-                  onChange={(e) => {
-                    const v = e.target.value;
-                    setCity(v === '__custom__' ? '' : v);
-                  }}
-                  className="w-full rounded-xl border px-3 py-2 text-sm"
-                  style={selectStyle}
-                >
-                  <option value="">Select city...</option>
-                  {cities.map((c) => (
-                    <option key={c.name} value={c.name}>
-                      {c.name}
-                    </option>
-                  ))}
-                  <option value="__custom__">Other city...</option>
-                </select>
-                {!cities.some((c) => c.name === city) ? (
-                  <Input placeholder="Enter city name" value={city} onChangeText={setCity} />
-                ) : null}
-              </>
-            ) : (
-              <Input label="City *" placeholder="City" value={city} onChangeText={setCity} />
-            )}
-          </div>
-        </div>
+        <GeoCascadingSelects value={geo} onChange={setGeo} />
 
         <Input
           label="Map / Location Link (Optional — OpenStreetMap or Google Maps URL)"
@@ -350,7 +251,7 @@ export default function VendorBusinessCreatePage() {
             label="Phone (Optional)"
             value={phone}
             onChange={setPhone}
-            defaultIso2={selectedCountryIso2}
+            defaultIso2={geo.countryIso2}
           />
           <Input label="Contact Email (Optional)" type="email" value={email} onChangeText={setEmail} />
         </div>

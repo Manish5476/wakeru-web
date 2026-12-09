@@ -205,7 +205,9 @@ export function invalidateAllMasterCaches(queryClient: QueryClient): void {
       const k = window.localStorage.key(i);
       if (
         k &&
-        (k.startsWith('wakeru_master_bootstrap_') ||
+        (k.startsWith('wakeru:master_bootstrap:') ||
+          k.startsWith('wakeru:geo:') ||
+          k.startsWith('wakeru_master_bootstrap_') ||
           k.startsWith('wakeru_geo_'))
       ) {
         keysToRemove.push(k);
@@ -214,6 +216,8 @@ export function invalidateAllMasterCaches(queryClient: QueryClient): void {
     keysToRemove.forEach((k) => window.localStorage.removeItem(k));
   }
   void queryClient.invalidateQueries({ queryKey: ['local', 'master'] });
+  void queryClient.invalidateQueries({ queryKey: queryKeys.local.geoCountries });
+  void queryClient.invalidateQueries({ queryKey: ['local', 'geo'] });
   void queryClient.invalidateQueries({ queryKey: queryKeys.masterAdmin.all });
   void queryClient.invalidateQueries({ queryKey: queryKeys.regions.all });
   void queryClient.invalidateQueries({ queryKey: ['admin', 'platform-flags'] });

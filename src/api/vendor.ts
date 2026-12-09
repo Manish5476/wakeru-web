@@ -83,6 +83,7 @@ export const localVendorApi = {
         hasVendorAccount: boolean;
         vendor: VendorProfile | null;
         token?: string | null;
+        vendorRegistrationEnabled?: boolean;
       };
     }>('/vendor/session'),
 

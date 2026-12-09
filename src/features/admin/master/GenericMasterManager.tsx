@@ -361,6 +361,19 @@ export function GenericMasterManager() {
     },
   });
 
+  const deleteItemMutation = useMutation({
+    mutationFn: async (item: MasterItem) => masterAdminApi.deleteItem(item.id),
+    onSuccess: (_res, item) => {
+      syncAfterMutation();
+      showToast.success('Deleted', `"${item.name}" was permanently deleted.`);
+    },
+    onError: (err: unknown) => {
+      const parsed = extractErrorMessage(err, 'Failed to delete item.');
+      if (parsed.isForbidden) setPermissionWarning(parsed.message);
+      showToast.error('Delete Failed', parsed.message);
+    },
+  });
+
   const bulkStatusMutation = useMutation({
     mutationFn: async (nextActive: boolean) => {
       await Promise.all(checkedIds.map((id) => masterAdminApi.setItemStatus(id, nextActive)));
@@ -597,10 +610,25 @@ export function GenericMasterManager() {
             </Button>
             <Button
               size="sm"
-              variant={isActiveItem ? 'danger' : 'primary'}
+              variant={isActiveItem ? 'outline' : 'primary'}
               onClick={() => toggleStatusMutation.mutate({ item, nextActive: !isActiveItem })}
             >
               {isActiveItem ? 'Deactivate' : 'Activate'}
+            </Button>
+            <Button
+              size="sm"
+              variant="danger"
+              onClick={() =>
+                showConfirmDialog({
+                  title: `Delete "${item.name}"?`,
+                  message: 'Permanently delete this master list item?',
+                  confirmLabel: 'Delete',
+                  destructive: true,
+                  onConfirm: () => deleteItemMutation.mutate(item),
+                })
+              }
+            >
+              Delete
             </Button>
           </div>
         );
@@ -932,12 +960,27 @@ export function GenericMasterManager() {
                     </Button>
                     <Button
                       size="sm"
-                      variant={isActiveItem ? 'danger' : 'primary'}
+                      variant={isActiveItem ? 'outline' : 'primary'}
                       onClick={() =>
                         toggleStatusMutation.mutate({ item, nextActive: !isActiveItem })
                       }
                     >
                       {isActiveItem ? 'Disable' : 'Enable'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() =>
+                        showConfirmDialog({
+                          title: `Delete "${item.name}"?`,
+                          message: 'Permanently delete this master list item?',
+                          confirmLabel: 'Delete',
+                          destructive: true,
+                          onConfirm: () => deleteItemMutation.mutate(item),
+                        })
+                      }
+                    >
+                      Delete
                     </Button>
                   </>
                 ),

@@ -105,7 +105,7 @@ export const financeApi = {
 
   getTransactionById: (
     id: string,
-  ): Promise<ApiResponse<{ transaction: Transaction }>> => {
+  ): Promise<ApiResponse<Transaction | { transaction: Transaction }>> => {
     return apiClient.get(`/finance/transactions/${id}`);
   },
 
@@ -134,14 +134,14 @@ export const financeApi = {
     personName?: string;
     personPhone?: string;
     personUserId?: string;
-  }): Promise<ApiResponse<{ transaction: Transaction }>> => {
+  }): Promise<ApiResponse<Transaction | { transaction: Transaction }>> => {
     return apiClient.post('/finance/transactions', data);
   },
 
   updateTransaction: (
     id: string,
     data: Partial<Transaction> & Record<string, unknown>,
-  ): Promise<ApiResponse<{ transaction: Transaction }>> => {
+  ): Promise<ApiResponse<Transaction | { transaction: Transaction }>> => {
     return apiClient.put(`/finance/transactions/${id}`, data);
   },
 
@@ -156,7 +156,7 @@ export const financeApi = {
 
   restoreTransaction: (
     id: string,
-  ): Promise<ApiResponse<{ transaction: Transaction }>> => {
+  ): Promise<ApiResponse<Transaction | { transaction: Transaction }>> => {
     return apiClient.post(`/finance/transactions/${id}/restore`);
   },
 

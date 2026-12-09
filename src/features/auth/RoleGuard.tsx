@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import type { UserRole } from '@/server/types';
 import type { IUser } from '@/types/user.types';
 import { useAuth } from './AuthContext';
+import { usePlatformFlags } from '@/hooks/usePlatformFlags';
 import { Button } from '@/design-system/components/Button';
 import {
   Card,
@@ -61,6 +62,7 @@ export function RoleGuard({
   const router = useRouter();
   const pathname = usePathname();
   const { user, hasVendorAccount, loading, isInitialized, switchToVendorSession } = useAuth();
+  const { vendorRegistrationEnabled } = usePlatformFlags();
   const [switching, setSwitching] = useState(false);
   const [switchError, setSwitchError] = useState<string | null>(null);
 
@@ -110,17 +112,23 @@ export function RoleGuard({
   const hasAccess = allowedRoles.some((r) => resolvedRoles.includes(r));
 
   if (!hasAccess) {
-    const canActivateVendor =
-      allowedRoles.includes('VENDOR') && !allowedRoles.includes('ADMIN');
+    const wantsVendorPortal = allowedRoles.includes('VENDOR');
+    const canActivateVendor = wantsVendorPortal && vendorRegistrationEnabled;
     return (
       <div className="min-h-dvh flex items-center justify-center p-6">
         <Card className="max-w-md w-full border border-semantic-status-warning-border bg-semantic-status-warning-surface">
           <CardHeader className="text-center pb-2">
             <CardTitle className="text-xl font-bold">
-              {portalName} Access Required
+              {wantsVendorPortal && !vendorRegistrationEnabled
+                ? 'Vendor Registration Paused'
+                : `${portalName} Access Required`}
             </CardTitle>
             <p className="text-xs text-semantic-text-secondary mt-1">
-              Signed in as {user.email}. Required role: {allowedRoles.join(', ')}.
+              {wantsVendorPortal && !vendorRegistrationEnabled
+                ? `Signed in as ${user.email}. New vendor onboarding is currently disabled by the project administrator.`
+                : canActivateVendor
+                  ? `Signed in as ${user.email}. Activate your partner profile to open ${portalName}.`
+                  : `Signed in as ${user.email}. Required role: ${allowedRoles.join(', ')}.`}
             </p>
           </CardHeader>
           <CardContent className="space-y-3 pt-2">
@@ -135,6 +143,7 @@ export function RoleGuard({
                     setSwitchError(null);
                     try {
                       await switchToVendorSession();
+                      router.refresh();
                     } catch (err) {
                       setSwitchError(
                         err instanceof Error

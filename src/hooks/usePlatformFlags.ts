@@ -11,6 +11,7 @@ const STORAGE_KEY = 'wakeru_platform_flags_v1';
 const DEFAULT_FLAGS: PlatformFlags = {
   adsEnabled: false,
   marketplaceEnabled: false,
+  vendorRegistrationEnabled: true,
 };
 
 export function getCachedPlatformFlags(): PlatformFlags {
@@ -23,6 +24,10 @@ export function getCachedPlatformFlags(): PlatformFlags {
       return {
         adsEnabled: stored.adsEnabled,
         marketplaceEnabled: Boolean(stored.marketplaceEnabled),
+        vendorRegistrationEnabled:
+          typeof stored.vendorRegistrationEnabled === 'boolean'
+            ? stored.vendorRegistrationEnabled
+            : true,
         updatedAt: stored.updatedAt,
       };
     }
@@ -40,6 +45,10 @@ export function setCachedPlatformFlags(flags: PlatformFlags): void {
       JSON.stringify({
         adsEnabled: Boolean(flags.adsEnabled),
         marketplaceEnabled: Boolean(flags.marketplaceEnabled),
+        vendorRegistrationEnabled:
+          typeof flags.vendorRegistrationEnabled === 'boolean'
+            ? flags.vendorRegistrationEnabled
+            : true,
         updatedAt: flags.updatedAt,
       }),
     );
@@ -80,6 +89,7 @@ export function usePlatformFlags() {
     flags,
     adsEnabled: Boolean(flags.adsEnabled),
     marketplaceEnabled: Boolean(flags.marketplaceEnabled),
+    vendorRegistrationEnabled: flags.vendorRegistrationEnabled !== false,
     isLoading,
     refetch,
   };
@@ -92,6 +102,7 @@ export function useAdminUpdatePlatformFlags() {
     mutationFn: async (updates: {
       adsEnabled?: boolean;
       marketplaceEnabled?: boolean;
+      vendorRegistrationEnabled?: boolean;
     }) => {
       const res = await configApi.adminUpdatePlatformFlags(updates);
       return res.data;

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/features/auth/AuthContext';
@@ -25,7 +25,16 @@ export function ModeSwitch({
   const { user, hasVendorAccount, switchActiveMode } = useAuth();
   const [switchingTo, setSwitchingTo] = useState<'customer' | 'vendor' | null>(null);
   const activeMode = getUserActiveMode(user);
-  const { marketplaceEnabled } = usePlatformFlags();
+  const { marketplaceEnabled, vendorRegistrationEnabled } = usePlatformFlags();
+  const isAdminUser = useMemo(() => {
+    const r = String(user?.role || '').toLowerCase();
+    if (r === 'admin' || r === 'superadmin') return true;
+    const rolesArr = Array.isArray(user?.roles) ? user.roles : [];
+    return rolesArr.some((item) => {
+      const n = String(item).toLowerCase();
+      return n === 'admin' || n === 'superadmin';
+    });
+  }, [user?.role, user?.roles]);
 
   useEffect(() => {
     if (!marketplaceEnabled || !hasVendorAccount) return;
@@ -38,6 +47,9 @@ export function ModeSwitch({
   }
 
   if (!hasVendorAccount) {
+    if (!vendorRegistrationEnabled && !isAdminUser) {
+      return null;
+    }
     return (
       <Link
         href="/vendor"

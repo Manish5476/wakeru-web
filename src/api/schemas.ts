@@ -251,6 +251,7 @@ export const PlatformFlagsSchema = z
   .object({
     adsEnabled: z.boolean().default(false),
     marketplaceEnabled: z.boolean().default(false),
+    vendorRegistrationEnabled: z.boolean().default(true),
     regions: z.array(z.record(z.string(), z.unknown())).optional(),
     updatedAt: z.string().optional(),
   })

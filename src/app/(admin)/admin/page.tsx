@@ -151,10 +151,14 @@ export default function AdminDashboardPage() {
   });
 
   const toggleFlagMutation = useMutation({
-    mutationFn: (payload: { marketplaceEnabled?: boolean; adsEnabled?: boolean }) =>
-      adminApi.updateFlags(payload),
+    mutationFn: (payload: {
+      marketplaceEnabled?: boolean;
+      adsEnabled?: boolean;
+      vendorRegistrationEnabled?: boolean;
+    }) => adminApi.updateFlags(payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'overview', 'controls'] });
+      void queryClient.invalidateQueries({ queryKey: ['platform', 'flags'] });
       showToast.success('Flag Updated', 'Runtime platform flag saved.');
     },
     onError: (err: unknown) => {
@@ -713,13 +717,24 @@ export default function AdminDashboardPage() {
               <Typography variant="h3" weight="bold" color="textPrimary">
                 Runtime Feature Flags
               </Typography>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                {(['marketplaceEnabled', 'adsEnabled'] as const).map((flagKey) => {
-                  const enabled = Boolean(flags?.[flagKey]);
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                {(
+                  [
+                    'marketplaceEnabled',
+                    'vendorRegistrationEnabled',
+                    'adsEnabled',
+                  ] as const
+                ).map((flagKey) => {
+                  const enabled =
+                    flagKey === 'vendorRegistrationEnabled'
+                      ? flags?.vendorRegistrationEnabled !== false
+                      : Boolean(flags?.[flagKey]);
                   const label =
                     flagKey === 'marketplaceEnabled'
                       ? 'Marketplace Discovery & Booking Live'
-                      : 'Promoted Vendor Ad Campaigns';
+                      : flagKey === 'vendorRegistrationEnabled'
+                        ? 'Allow New Vendor Registrations'
+                        : 'Promoted Vendor Ad Campaigns';
                   return (
                     <div
                       key={flagKey}

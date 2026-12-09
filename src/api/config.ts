@@ -13,6 +13,7 @@ export const configApi = {
   adminUpdatePlatformFlags: async (updates: {
     adsEnabled?: boolean;
     marketplaceEnabled?: boolean;
+    vendorRegistrationEnabled?: boolean;
   }): Promise<ApiResponse<PlatformFlags>> => {
     return apiClient.patch('/admin/flags', updates);
   },
