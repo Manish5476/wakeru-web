@@ -1,5 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { usersApi } from '@/api/users';
+import {
+  usersApi,
+  type IUpdateUserConsentPayload,
+} from '@/api/users';
 import {
   normalizeBackgroundPattern,
   type BackgroundPatternPreferences,
@@ -364,6 +367,44 @@ export function useValidateContrast() {
     }) => {
       const response = await usersApi.validateContrast(color1, color2);
       return response.data ?? null;
+    },
+  });
+}
+
+export function useUserConsent(enabled = true) {
+  return useQuery({
+    queryKey: ['users', 'consent'],
+    enabled,
+    queryFn: async () => {
+      const response = await usersApi.getConsent();
+      return response.data?.consent ?? null;
+    },
+  });
+}
+
+export function useUpdateUserConsent() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (payload: IUpdateUserConsentPayload) => {
+      const response = await usersApi.updateConsent(payload);
+      return response.data?.consent ?? null;
+    },
+    onSuccess: (consent) => {
+      if (consent) {
+        queryClient.setQueryData(['users', 'consent'], consent);
+      }
+      void queryClient.invalidateQueries({ queryKey: ['users', 'consent'] });
+      void queryClient.invalidateQueries({ queryKey: ['users', 'preferences'] });
+    },
+  });
+}
+
+export function useExportUserData() {
+  return useMutation({
+    mutationFn: async () => {
+      const response = await usersApi.exportMyData();
+      return response.data?.archive ?? null;
     },
   });
 }

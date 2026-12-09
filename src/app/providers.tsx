@@ -9,6 +9,7 @@ import { PwaInstallButton, ServiceWorkerRegister } from '@/components/pwa/PwaSup
 import { AppDialogHost } from '@/design-system/components/AppDialogHost';
 import { AppErrorBoundary } from '@/design-system/components/AppErrorBoundary';
 import { ToastHost } from '@/design-system/components/ToastHost';
+import { ConsentBanner } from '@/components/privacy/ConsentBanner';
 import { useRegionStore } from '@/stores/region.store';
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -39,6 +40,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
             <AppErrorBoundary>
               <ServiceWorkerRegister />
               {children}
+              <ConsentBanner />
               <AppDialogHost />
               <ToastHost />
             </AppErrorBoundary>

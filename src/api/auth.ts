@@ -23,11 +23,19 @@ export const authApi = {
   },
 
   forgotPassword: async (email: string): Promise<ApiResponse<void>> => {
-    return apiClient.post('/auth/send-password-reset', { email });
+    return apiClient.post(
+      '/auth/send-password-reset',
+      { email },
+      { signal: AbortSignal.timeout(26_000) },
+    );
   },
 
   sendVerificationEmail: async (email: string): Promise<ApiResponse<void>> => {
-    return apiClient.post('/auth/send-verification-email', { email });
+    return apiClient.post(
+      '/auth/send-verification-email',
+      { email },
+      { signal: AbortSignal.timeout(26_000) },
+    );
   },
 
   refreshToken: async (

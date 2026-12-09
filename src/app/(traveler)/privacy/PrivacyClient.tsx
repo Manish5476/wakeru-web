@@ -446,6 +446,18 @@ export function PrivacyClient() {
         </Typography>
         <div className="flex flex-wrap gap-3">
           <Button
+            variant="primary"
+            onClick={() => router.push('/settings/privacy')}
+          >
+            Granular Consent &amp; Data Export
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push('/privacy-policy')}
+          >
+            Read Privacy Policy
+          </Button>
+          <Button
             variant="outline"
             isLoading={isReactivating}
             onClick={() =>
