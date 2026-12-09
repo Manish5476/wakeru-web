@@ -16,6 +16,7 @@ export * from './components/GlobalBackground';
 export * from './components/GlobalHeader';
 export * from './components/Input';
 export * from './components/Layout';
+export * from './components/LedgerPaginationFooter';
 export * from './components/Modal';
 export * from './components/ModeSwitch';
 export * from './components/PageHeroBanner';

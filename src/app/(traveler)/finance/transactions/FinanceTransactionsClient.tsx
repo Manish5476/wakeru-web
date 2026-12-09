@@ -21,6 +21,7 @@ import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { EmptyState, RetryErrorState, Skeleton } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
+import { LedgerPaginationFooter } from '@/design-system/components/LedgerPaginationFooter';
 import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import {
@@ -335,9 +336,20 @@ export function FinanceTransactionsClient() {
     }
   };
 
+  const totalTransactionsCount = (
+    data?.pages?.[0] as { pagination?: { total?: number } } | undefined
+  )?.pagination?.total;
+  const paginationSummary =
+    typeof totalTransactionsCount === 'number' && totalTransactionsCount > 0
+      ? `Showing ${transactions.length} of ${totalTransactionsCount} transactions`
+      : transactions.length > 0
+        ? `${transactions.length} transaction${transactions.length === 1 ? '' : 's'} loaded`
+        : undefined;
+
   return (
-    <div className="w-full min-w-0 space-y-6">
+    <div className="w-full min-w-0 space-y-4 lg:flex lg:h-[calc(100dvh-7.5rem)] lg:flex-col lg:overflow-hidden">
       <PageHeroBanner
+        className="shrink-0"
         eyebrow="FINANCE LEDGER"
         title="All Transactions"
         subtitle="Unified ledger spanning regular expenses, trip splits, income, and lending."
@@ -378,7 +390,7 @@ export function FinanceTransactionsClient() {
         }
       />
 
-      <Card variant="outlined" padding="md" className="min-w-0 space-y-4">
+      <Card variant="outlined" padding="md" className="min-w-0 shrink-0 space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
             <Input
@@ -553,7 +565,7 @@ export function FinanceTransactionsClient() {
       )}
 
       {selectMode && transactions.length > 0 && (
-        <Card variant="outlined" padding="sm" className="flex flex-wrap items-center justify-between gap-3">
+        <Card variant="outlined" padding="sm" className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleSelectAllLoaded}>
               {selectedIds.length === transactions.length
@@ -576,7 +588,7 @@ export function FinanceTransactionsClient() {
       )}
 
       {transactions.length > 0 && (
-        <Card variant="outlined" padding="md">
+        <Card variant="outlined" padding="md" className="shrink-0">
           <div className="grid grid-cols-1 gap-3 text-center tabular-nums sm:grid-cols-3">
             <div className="min-w-0 py-2 sm:py-0">
               <Typography variant="caption" color="textSecondary">
@@ -614,33 +626,37 @@ export function FinanceTransactionsClient() {
         </Card>
       )}
 
-      {isLoading && !hasCached ? (
-        <div className="space-y-3">
-          <Skeleton height={88} />
-          <Skeleton height={88} />
-          <Skeleton height={88} />
-        </div>
-      ) : isError && !data ? (
-        <RetryErrorState
-          title="Unable to Load Transactions"
-          message="Could not load transaction history."
-          onRetry={() => void refetch()}
-        />
-      ) : transactions.length === 0 ? (
-        <Card variant="outlined" padding="lg">
-          <EmptyState
-            icon="layers"
-            title="No Transactions Found"
-            description="No entries match your active filters."
-            actionLabel="Add Transaction"
-            onAction={() => router.push('/finance/add')}
+      <div className="w-full min-w-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
+        {isLoading && !hasCached ? (
+          <div className="space-y-3">
+            <Skeleton height={88} />
+            <Skeleton height={88} />
+            <Skeleton height={88} />
+          </div>
+        ) : isError && !data ? (
+          <RetryErrorState
+            title="Unable to Load Transactions"
+            message="Could not load transaction history."
+            onRetry={() => void refetch()}
           />
-        </Card>
-      ) : viewMode === 'table' ? (
-        <div className="space-y-3">
-          <Card variant="outlined" padding="none" className="overflow-hidden">
-            <Table containerClassName="border-0 rounded-none">
-              <TableHeader>
+        ) : transactions.length === 0 ? (
+          <Card variant="outlined" padding="lg">
+            <EmptyState
+              icon="layers"
+              title="No Transactions Found"
+              description="No entries match your active filters."
+              actionLabel="Add Transaction"
+              onAction={() => router.push('/finance/add')}
+            />
+          </Card>
+        ) : viewMode === 'table' ? (
+          <Card
+            variant="outlined"
+            padding="none"
+            className="flex w-full flex-col overflow-hidden lg:min-h-0 lg:flex-1"
+          >
+            <Table containerClassName="border-0 rounded-none lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+              <TableHeader className="sticky top-0 z-10">
                 <TableRow>
                   {selectMode ? <TableHead className="w-10" /> : null}
                   <TableHead>Date</TableHead>
@@ -727,84 +743,74 @@ export function FinanceTransactionsClient() {
                 })}
               </TableBody>
             </Table>
+            <LedgerPaginationFooter
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={() => void fetchNextPage()}
+              summaryLabel={paginationSummary}
+            />
           </Card>
-          {hasNextPage ? (
-            <div className="flex justify-center pt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                loading={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load More
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : selectMode ? (
-        <div className="space-y-2">
-          {transactions.map((tx, idx) => {
-            const id = tx._id || tx.id || '';
-            const checked = Boolean(id && selectedIds.includes(id));
-            return (
-              <Card
-                key={id || `row-${idx}`}
-                variant="outlined"
-                padding="md"
-                className="flex items-center justify-between gap-3 cursor-pointer"
-                onClick={() => id && handleToggleSelect(id)}
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => id && handleToggleSelect(id)}
-                    aria-label={`Select ${tx.title || 'transaction'}`}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                  <div className="min-w-0">
-                    <Typography variant="bodySm" weight="semibold" color="textPrimary" className="truncate">
-                      {tx.title || tx.personName || tx.category || 'Transaction'}
-                    </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      {tx.category || tx.type}
-                    </Typography>
+        ) : selectMode ? (
+          <div className="space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto pr-1">
+            {transactions.map((tx, idx) => {
+              const id = tx._id || tx.id || '';
+              const checked = Boolean(id && selectedIds.includes(id));
+              return (
+                <Card
+                  key={id || `row-${idx}`}
+                  variant="outlined"
+                  padding="md"
+                  className="flex items-center justify-between gap-3 cursor-pointer"
+                  onClick={() => id && handleToggleSelect(id)}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => id && handleToggleSelect(id)}
+                      aria-label={`Select ${tx.title || 'transaction'}`}
+                      onClick={(e) => e.stopPropagation()}
+                    />
+                    <div className="min-w-0">
+                      <Typography variant="bodySm" weight="semibold" color="textPrimary" className="truncate">
+                        {tx.title || tx.personName || tx.category || 'Transaction'}
+                      </Typography>
+                      <Typography variant="caption" color="textSecondary">
+                        {tx.category || tx.type}
+                      </Typography>
+                    </div>
                   </div>
-                </div>
-                <Typography variant="bodySm" weight="bold" color="textPrimary" className="tabular-nums">
-                  {formatCurrency(
-                    tx.myShare ?? tx.amount ?? 0,
-                    tx.localCurrency || tx.currency || regionCurrency,
-                  )}
-                </Typography>
-              </Card>
-            );
-          })}
-          {hasNextPage ? (
-            <div className="flex justify-center pt-2">
-              <Button
-                variant="outline"
-                size="sm"
-                loading={isFetchingNextPage}
-                onClick={() => void fetchNextPage()}
-              >
-                Load More
-              </Button>
-            </div>
-          ) : null}
-        </div>
-      ) : (
-        <TransactionTimeline
-          items={timelineItems}
-          newestFirst
-          hasNextPage={Boolean(hasNextPage)}
-          isFetchingNextPage={isFetchingNextPage}
-          onItemClick={(transaction) =>
-            router.push(`/finance/transaction/${transaction._id || transaction.id}`)
-          }
-          onLoadMore={() => void fetchNextPage()}
-        />
-      )}
+                  <Typography variant="bodySm" weight="bold" color="textPrimary" className="tabular-nums">
+                    {formatCurrency(
+                      tx.myShare ?? tx.amount ?? 0,
+                      tx.localCurrency || tx.currency || regionCurrency,
+                    )}
+                  </Typography>
+                </Card>
+              );
+            })}
+            <LedgerPaginationFooter
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={() => void fetchNextPage()}
+              summaryLabel={paginationSummary}
+            />
+          </div>
+        ) : (
+          <TransactionTimeline
+            items={timelineItems}
+            newestFirst
+            containerClassName="lg:flex-1 lg:min-h-0 lg:overflow-y-auto"
+            footerNote={paginationSummary}
+            hasNextPage={Boolean(hasNextPage)}
+            isFetchingNextPage={isFetchingNextPage}
+            onItemClick={(transaction) =>
+              router.push(`/finance/transaction/${transaction._id || transaction.id}`)
+            }
+            onLoadMore={() => void fetchNextPage()}
+          />
+        )}
+      </div>
     </div>
   );
 }

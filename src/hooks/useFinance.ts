@@ -145,8 +145,11 @@ export function useInfiniteTransactions(params?: TransactionsQueryParams) {
     getNextPageParam: (lastPage) => {
       const p = lastPage?.pagination;
       if (!p) return undefined;
-      const totalPages = p.pages ?? 1;
-      if (p.page < totalPages) return p.page + 1;
+      const totalPages =
+        p.totalPages ??
+        p.pages ??
+        (p.total && p.limit ? Math.ceil(p.total / p.limit) : 1);
+      if (p.hasMore === true || p.page < totalPages) return p.page + 1;
       return undefined;
     },
   });

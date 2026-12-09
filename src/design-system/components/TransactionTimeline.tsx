@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { formatCurrency, getCategoryMeta } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
 import { Badge, type BadgeVariant } from './Badge';
-import { Button } from './Button';
+import { LedgerPaginationFooter } from './LedgerPaginationFooter';
 
 export interface TransactionTimelineItem<T> {
   id: string;
@@ -33,6 +33,8 @@ interface TransactionTimelineProps<T> {
   isFetchingNextPage?: boolean;
   scrollFocusEffect?: boolean;
   contained?: boolean;
+  containerClassName?: string;
+  footerNote?: string;
   onItemClick: (item: T) => void;
   onLoadMore?: () => void;
 }
@@ -121,6 +123,8 @@ export function TransactionTimeline<T>({
   isFetchingNextPage = false,
   scrollFocusEffect = false,
   contained = true,
+  containerClassName = '',
+  footerNote,
   onItemClick,
   onLoadMore,
 }: TransactionTimelineProps<T>) {
@@ -346,18 +350,12 @@ export function TransactionTimeline<T>({
         </section>
       ))}
 
-      {hasNextPage && onLoadMore ? (
-        <div className="flex justify-center pt-2">
-          <Button
-            variant="outline"
-            size="sm"
-            loading={isFetchingNextPage}
-            onClick={onLoadMore}
-          >
-            Load more
-          </Button>
-        </div>
-      ) : null}
+      <LedgerPaginationFooter
+        hasNextPage={hasNextPage}
+        isFetchingNextPage={isFetchingNextPage}
+        onLoadMore={onLoadMore}
+        summaryLabel={footerNote}
+      />
     </div>
   );
 
@@ -367,7 +365,7 @@ export function TransactionTimeline<T>({
 
   return (
     <div
-      className={`relative w-full rounded-2xl border p-4 sm:p-5 backdrop-blur-md${scrollFocusEffect ? ' expense-scroll-focus' : ''}`}
+      className={`relative w-full rounded-2xl border p-4 sm:p-5 backdrop-blur-md${scrollFocusEffect ? ' expense-scroll-focus' : ''} ${containerClassName}`}
       style={{
         backgroundColor: 'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 86%, transparent)',
         borderColor: 'var(--token-semantic-colors-border-subtle)',

@@ -89,7 +89,14 @@ export const financeApi = {
   }): Promise<
     ApiResponse<{
       transactions: Transaction[];
-      pagination?: { total?: number; page: number; limit: number; pages?: number };
+      pagination?: {
+        total?: number;
+        page: number;
+        limit: number;
+        pages?: number;
+        totalPages?: number;
+        hasMore?: boolean;
+      };
       totalAmount?: number;
     }>
   > => {
@@ -308,7 +315,14 @@ export const financeApi = {
   }): Promise<
     ApiResponse<{
       lending: LendingRecord[];
-      pagination?: { total?: number; page: number; limit: number; pages?: number };
+      pagination?: {
+        total?: number;
+        page: number;
+        limit: number;
+        pages?: number;
+        totalPages?: number;
+        hasMore?: boolean;
+      };
     }>
   > => {
     return apiClient.get('/finance/lending', { params });

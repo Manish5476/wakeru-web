@@ -14,6 +14,8 @@ interface TripExpenseTimelineProps {
   hasNextPage?: boolean;
   isFetchingNextPage?: boolean;
   scrollFocusEffect?: boolean;
+  containerClassName?: string;
+  footerNote?: string;
   onExpenseClick: (expense: IExpense) => void;
   onLoadMore?: () => void;
 }
@@ -40,6 +42,8 @@ export function TripExpenseTimeline({
   hasNextPage = false,
   isFetchingNextPage = false,
   scrollFocusEffect = false,
+  containerClassName,
+  footerNote,
   onExpenseClick,
   onLoadMore,
 }: TripExpenseTimelineProps) {
@@ -79,6 +83,8 @@ export function TripExpenseTimeline({
       hasNextPage={hasNextPage}
       isFetchingNextPage={isFetchingNextPage}
       scrollFocusEffect={scrollFocusEffect}
+      containerClassName={containerClassName}
+      footerNote={footerNote}
       onItemClick={onExpenseClick}
       onLoadMore={onLoadMore}
     />

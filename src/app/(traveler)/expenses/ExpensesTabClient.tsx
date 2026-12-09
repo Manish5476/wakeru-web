@@ -22,6 +22,7 @@ import {
 } from '@/design-system/components/Feedback';
 import { GlassCard } from '@/design-system/components/GlassCard';
 import { Input } from '@/design-system/components/Input';
+import { LedgerPaginationFooter } from '@/design-system/components/LedgerPaginationFooter';
 import { Modal } from '@/design-system/components/Modal';
 import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import {
@@ -254,14 +255,23 @@ export function ExpensesTabClient() {
         );
   const unsettledCount = allExpenses.filter((e) => !e.isSettled).length;
   const baseCurrency = balances?.baseCurrency || 'INR';
+  const totalExpensesCount = (
+    data?.pages?.[0] as { pagination?: { total?: number } } | undefined
+  )?.pagination?.total;
+  const paginationSummary =
+    typeof totalExpensesCount === 'number' && totalExpensesCount > 0
+      ? `Showing ${filteredExpenses.length} of ${totalExpensesCount} expenses`
+      : filteredExpenses.length > 0
+        ? `${filteredExpenses.length} expense${filteredExpenses.length === 1 ? '' : 's'} loaded`
+        : undefined;
 
   const selectedId = selectedExpense?._id || selectedExpense?.id || '';
 
   return (
-    <div className="space-y-5">
+    <div className="w-full min-w-0 space-y-4 lg:flex lg:h-[calc(100dvh-7.5rem)] lg:flex-col lg:overflow-hidden">
       {/* Atmospheric Expenses Hero Header */}
       <section
-        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="relative isolate shrink-0 overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
           backgroundColor:
@@ -345,7 +355,7 @@ export function ExpensesTabClient() {
       </section>
 
       {/* 3 Bento Summary Cards */}
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div className="grid shrink-0 grid-cols-3 gap-2.5 sm:gap-3">
         <GlassCard
           variant={filterType === 'all' ? 'prominent' : 'medium'}
           padding="sm"
@@ -444,7 +454,7 @@ export function ExpensesTabClient() {
       </div>
 
       {/* Search + Compact Filters & Sort */}
-      <div className="space-y-3">
+      <div className="shrink-0 space-y-3">
         <div className="grid grid-cols-1 items-center gap-2.5 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Input
@@ -527,7 +537,7 @@ export function ExpensesTabClient() {
       </div>
 
       {/* Expense List */}
-      <div className={viewMode === 'table' ? 'w-full' : 'max-w-5xl'}>
+      <div className="w-full min-w-0 lg:flex lg:min-h-0 lg:flex-1 lg:flex-col">
         {isLoading ? (
           <div className="space-y-3">
             <Skeleton height={86} />
@@ -563,99 +573,97 @@ export function ExpensesTabClient() {
             }
           />
         ) : viewMode === 'table' ? (
-          <div className="space-y-3">
-            <Card variant="outlined" padding="none" className="overflow-hidden">
-              <Table containerClassName="border-0 rounded-none">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Description</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Paid By</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Amount</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredExpenses.map((exp, idx) => {
-                    const rowId = exp._id || exp.id || `exp-${idx}`;
-                    const payerId = getPayerId(exp);
-                    const isYouPaid = Boolean(payerId && identityIds.has(payerId));
-                    const rawPayer = getPayerName(exp);
-                    const payerLabel = isYouPaid
-                      ? 'You'
-                      : rawPayer && rawPayer !== payerId
-                        ? rawPayer
-                        : 'Member';
-                    const tripLabel = getTripLabel(exp);
-                    const categoryLabel = (exp.category || 'General')
-                      .replace(/[_-]+/g, ' ')
-                      .replace(/\b\w/g, (c) => c.toUpperCase());
-                    const currency = exp.localCurrency || exp.currency || baseCurrency;
-                    const amount = exp.amountLocal ?? exp.amountBase ?? exp.amount ?? 0;
+          <Card
+            variant="outlined"
+            padding="none"
+            className="flex w-full flex-col overflow-hidden lg:min-h-0 lg:flex-1"
+          >
+            <Table containerClassName="border-0 rounded-none lg:flex-1 lg:min-h-0 lg:overflow-y-auto">
+              <TableHeader className="sticky top-0 z-10">
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Paid By</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredExpenses.map((exp, idx) => {
+                  const rowId = exp._id || exp.id || `exp-${idx}`;
+                  const payerId = getPayerId(exp);
+                  const isYouPaid = Boolean(payerId && identityIds.has(payerId));
+                  const rawPayer = getPayerName(exp);
+                  const payerLabel = isYouPaid
+                    ? 'You'
+                    : rawPayer && rawPayer !== payerId
+                      ? rawPayer
+                      : 'Member';
+                  const tripLabel = getTripLabel(exp);
+                  const categoryLabel = (exp.category || 'General')
+                    .replace(/[_-]+/g, ' ')
+                    .replace(/\b\w/g, (c) => c.toUpperCase());
+                  const currency = exp.localCurrency || exp.currency || baseCurrency;
+                  const amount = exp.amountLocal ?? exp.amountBase ?? exp.amount ?? 0;
 
-                    return (
-                      <TableRow
-                        key={rowId}
-                        onClick={() => setSelectedExpense(exp)}
-                        className="cursor-pointer hover:bg-black/[0.025]"
-                      >
-                        <TableCell className="whitespace-nowrap text-xs text-text-secondary">
-                          {exp.date ? formatDate(exp.date) : '—'}
-                        </TableCell>
-                        <TableCell className="max-w-[260px]">
-                          <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
-                            {exp.title || exp.description || 'Expense'}
+                  return (
+                    <TableRow
+                      key={rowId}
+                      onClick={() => setSelectedExpense(exp)}
+                      className="cursor-pointer hover:bg-black/[0.025]"
+                    >
+                      <TableCell className="whitespace-nowrap text-xs text-text-secondary">
+                        {exp.date ? formatDate(exp.date) : '—'}
+                      </TableCell>
+                      <TableCell className="max-w-[260px]">
+                        <Typography variant="bodySm" weight="semibold" color="textPrimary" truncate>
+                          {exp.title || exp.description || 'Expense'}
+                        </Typography>
+                        {tripLabel ? (
+                          <Typography variant="caption" color="textSecondary" truncate>
+                            {tripLabel}
                           </Typography>
-                          {tripLabel ? (
-                            <Typography variant="caption" color="textSecondary" truncate>
-                              {tripLabel}
-                            </Typography>
-                          ) : null}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs">
-                          <Badge variant="default" size="sm">
-                            {categoryLabel}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-xs text-text-secondary">
-                          {payerLabel}
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap">
-                          <Badge
-                            variant={exp.isSettled ? 'success' : 'warning'}
-                            size="sm"
-                          >
-                            {exp.isSettled ? 'Settled' : 'Unsettled'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="whitespace-nowrap text-right font-bold tabular-nums">
-                          {formatCurrency(amount, currency)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
-            {hasNextPage ? (
-              <div className="flex justify-center pt-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  loading={isFetchingNextPage}
-                  onClick={() => void fetchNextPage()}
-                >
-                  Load More
-                </Button>
-              </div>
-            ) : null}
-          </div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs">
+                        <Badge variant="default" size="sm">
+                          {categoryLabel}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-xs text-text-secondary">
+                        {payerLabel}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <Badge
+                          variant={exp.isSettled ? 'success' : 'warning'}
+                          size="sm"
+                        >
+                          {exp.isSettled ? 'Settled' : 'Unsettled'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right font-bold tabular-nums">
+                        {formatCurrency(amount, currency)}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+            <LedgerPaginationFooter
+              hasNextPage={Boolean(hasNextPage)}
+              isFetchingNextPage={isFetchingNextPage}
+              onLoadMore={() => void fetchNextPage()}
+              summaryLabel={paginationSummary}
+            />
+          </Card>
         ) : (
           <TripExpenseTimeline
             expenses={filteredExpenses}
             newestFirst
             scrollFocusEffect
+            containerClassName="lg:flex-1 lg:min-h-0 lg:overflow-y-auto"
+            footerNote={paginationSummary}
             hasNextPage={Boolean(hasNextPage)}
             isFetchingNextPage={isFetchingNextPage}
             onExpenseClick={setSelectedExpense}
