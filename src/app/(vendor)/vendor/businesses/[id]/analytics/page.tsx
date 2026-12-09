@@ -19,8 +19,18 @@ interface FeederMarketItem {
   count?: number;
 }
 
+interface DailyTrendPoint {
+  date: string;
+  impressions: number;
+  clicks: number;
+  spendMinor?: number;
+}
+
 interface AnalyticsPayload {
+  impressions?: number;
   views?: number;
+  clicks?: number;
+  ctr?: number;
   uniqueVisitors?: number;
   inquiries?: number;
   leadsCount?: number;
@@ -28,11 +38,13 @@ interface AnalyticsPayload {
   bookingsCount?: number;
   revenueMinor?: number;
   revenue?: number;
+  totalSpentMinor?: number;
   currency?: string;
   avgStayDurationNights?: number;
   growthPct?: number;
   feederCities?: FeederMarketItem[];
   topCities?: FeederMarketItem[];
+  dailyTrend?: DailyTrendPoint[];
 }
 
 export default function BusinessAnalyticsPage({
@@ -74,6 +86,33 @@ export default function BusinessAnalyticsPage({
   const inquiryPct = views > 0 ? Math.min(100, Math.round((inquiries / views) * 100)) : 0;
   const bookingPct = views > 0 ? Math.min(100, Math.round((bookings / views) * 100)) : 0;
   const feederList = data?.feederCities || data?.topCities || [];
+  const dailyTrend = data?.dailyTrend || [];
+  const maxTrendImpressions = Math.max(1, ...dailyTrend.map((d) => d.impressions || 0));
+  const ctrPct = Number(data?.ctr ?? 0);
+  const adSpendMajor = Number(data?.totalSpentMinor ?? 0) / 100;
+
+  const handleExportCsv = () => {
+    const rows = [
+      ['Metric', 'Value'],
+      ['Timeframe', timeframe],
+      ['Views', String(views)],
+      ['Unique Visitors', String(visitors)],
+      ['Inquiries & Leads', String(inquiries)],
+      ['Confirmed Bookings', String(bookings)],
+      ['Conversion Rate (%)', conversionRate],
+      ['CTR (%)', ctrPct.toFixed(2)],
+      [`Revenue (${currency})`, revenueMajor.toFixed(2)],
+      [`Ad Spend (${currency})`, adSpendMajor.toFixed(2)],
+    ];
+    const csv = rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `wakeru-analytics-${id}-${timeframe}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
@@ -92,27 +131,32 @@ export default function BusinessAnalyticsPage({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-control border border-default bg-surface-muted p-1">
-          {(['7d', '30d', '90d', '1y'] as const).map((tf) => (
-            <button
-              key={tf}
-              type="button"
-              onClick={() => setTimeframe(tf)}
-              className={`rounded px-3 py-1 text-xs font-semibold transition-all ${
-                timeframe === tf
-                  ? 'bg-primary text-inverse shadow-xs'
-                  : 'text-secondary hover:text-primary'
-              }`}
-            >
-              {tf === '7d'
-                ? '7 Days'
-                : tf === '30d'
-                  ? '30 Days'
-                  : tf === '90d'
-                    ? '3 Months'
-                    : '1 Year'}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" onClick={handleExportCsv}>
+            Export CSV
+          </Button>
+          <div className="flex items-center gap-1.5 rounded-control border border-default bg-surface-muted p-1">
+            {(['7d', '30d', '90d', '1y'] as const).map((tf) => (
+              <button
+                key={tf}
+                type="button"
+                onClick={() => setTimeframe(tf)}
+                className={`rounded px-3 py-1 text-xs font-semibold transition-all ${
+                  timeframe === tf
+                    ? 'bg-primary text-inverse shadow-xs'
+                    : 'text-secondary hover:text-primary'
+                }`}
+              >
+                {tf === '7d'
+                  ? '7 Days'
+                  : tf === '30d'
+                    ? '30 Days'
+                    : tf === '90d'
+                      ? '3 Months'
+                      : '1 Year'}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -304,6 +348,47 @@ export default function BusinessAnalyticsPage({
               </CardContent>
             </Card>
           </div>
+
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base">Daily Visibility &amp; Ad Performance</CardTitle>
+                <div className="flex items-center gap-2 text-xs text-secondary tabular-nums">
+                  <span>CTR: <strong className="text-primary">{ctrPct.toFixed(2)}%</strong></span>
+                  <span>·</span>
+                  <span>Ad Spend: <strong className="text-primary">{formatCurrency(adSpendMajor, currency)}</strong></span>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {dailyTrend.length === 0 ? (
+                <EmptyState
+                  icon="bar-chart"
+                  title="No Daily Event History Yet"
+                  description="Daily discovery views and clicks appear as travelers interact with your listing."
+                />
+              ) : (
+                <div className="space-y-2">
+                  {dailyTrend.map((point) => {
+                    const widthPct = Math.max(4, Math.round((point.impressions / maxTrendImpressions) * 100));
+                    return (
+                      <div key={point.date} className="grid grid-cols-12 items-center gap-2 text-xs">
+                        <span className="col-span-3 sm:col-span-2 font-mono text-secondary">
+                          {point.date.slice(5)}
+                        </span>
+                        <div className="col-span-6 sm:col-span-8 h-2.5 rounded-full bg-surface-muted overflow-hidden">
+                          <div className="h-full rounded-full bg-primary" style={{ width: `${widthPct}%` }} />
+                        </div>
+                        <span className="col-span-3 sm:col-span-2 text-right font-mono text-primary tabular-nums">
+                          {point.impressions} / {point.clicks}c
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </>
       )}
     </div>

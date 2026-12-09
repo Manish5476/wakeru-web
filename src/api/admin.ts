@@ -17,6 +17,11 @@ import type {
   Reservation,
   VendorProfile,
   AdminServiceQueueItem,
+  AdminPayoutAccountRecord,
+  AdminPayoutBatchRecord,
+  VendorInvoice,
+  SupportTicket,
+  SupportTicketMessage,
 } from '@/types/local.types';
 
 function unwrap<T>(res: { data?: T } | T): T {
@@ -464,6 +469,97 @@ export const localAdminApi = {
   getStats: () =>
     apiClient.get<{ success: boolean; data: Record<string, unknown> }>(
       '/admin/stats',
+    ),
+
+  getPayoutAccounts: (params?: { kycStatus?: string; search?: string; page?: number; limit?: number; signal?: AbortSignal }) =>
+    apiClient.get<{
+      success: boolean;
+      data: AdminPayoutAccountRecord[];
+      pagination?: AdminPagination;
+    }>('/admin/payouts/accounts', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        ...(params?.kycStatus && params.kycStatus !== 'ALL' ? { kycStatus: params.kycStatus } : {}),
+        ...(params?.search ? { search: params.search } : {}),
+      },
+      ...(params?.signal ? { signal: params.signal } : {}),
+    }),
+
+  reviewPayoutAccountKyc: (
+    accountId: string,
+    data: { status: 'VERIFIED' | 'REJECTED'; payoutsEnabled?: boolean; reason?: string },
+  ) =>
+    apiClient.patch<{ success: boolean; data: AdminPayoutAccountRecord }>(
+      `/admin/payouts/accounts/${accountId}/kyc`,
+      data,
+    ),
+
+  getPayoutBatches: (params?: { status?: string; vendorAccountId?: string; page?: number; limit?: number; signal?: AbortSignal }) =>
+    apiClient.get<{
+      success: boolean;
+      data: AdminPayoutBatchRecord[];
+      pagination?: AdminPagination;
+    }>('/admin/payouts/batches', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        ...(params?.status && params.status !== 'ALL' ? { status: params.status } : {}),
+        ...(params?.vendorAccountId ? { vendorAccountId: params.vendorAccountId } : {}),
+      },
+      ...(params?.signal ? { signal: params.signal } : {}),
+    }),
+
+  updatePayoutBatchStatus: (
+    batchId: string,
+    data: { status: 'PROCESSING' | 'PAID_OUT' | 'FAILED'; providerPayoutId?: string },
+  ) =>
+    apiClient.patch<{ success: boolean; data: AdminPayoutBatchRecord }>(
+      `/admin/payouts/batches/${batchId}/status`,
+      data,
+    ),
+
+  generatePayoutBatchInvoice: (batchId: string) =>
+    apiClient.post<{ success: boolean; data: VendorInvoice }>(
+      `/admin/payouts/batches/${batchId}/invoice`,
+      {},
+    ),
+
+  listSupportTickets: (params?: { status?: string; priority?: string; category?: string; search?: string; page?: number; limit?: number; signal?: AbortSignal }) =>
+    apiClient.get<{
+      success: boolean;
+      data: SupportTicket[];
+      pagination?: AdminPagination;
+    }>('/admin/support/tickets', {
+      params: {
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+        ...(params?.status && params.status !== 'ALL' ? { status: params.status } : {}),
+        ...(params?.priority && params.priority !== 'ALL' ? { priority: params.priority } : {}),
+        ...(params?.category && params.category !== 'ALL' ? { category: params.category } : {}),
+        ...(params?.search ? { search: params.search } : {}),
+      },
+      ...(params?.signal ? { signal: params.signal } : {}),
+    }),
+
+  getSupportTicketDetail: (ticketId: string) =>
+    apiClient.get<{ success: boolean; data: SupportTicket }>(
+      `/admin/support/tickets/${ticketId}`,
+    ),
+
+  replySupportTicket: (ticketId: string, body: string, isInternal = false) =>
+    apiClient.post<{ success: boolean; data: SupportTicketMessage }>(
+      `/admin/support/tickets/${ticketId}/messages`,
+      { body, isInternal },
+    ),
+
+  updateSupportTicketStatus: (
+    ticketId: string,
+    data: { status: string; resolutionNote?: string },
+  ) =>
+    apiClient.patch<{ success: boolean; data: SupportTicket }>(
+      `/admin/support/tickets/${ticketId}/status`,
+      data,
     ),
 
   getFlags: async (): Promise<PlatformFlags> => {

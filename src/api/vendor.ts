@@ -37,6 +37,11 @@ import type {
   VendorSetupChecklistSummary,
   PhoneOtpSendResponse,
   PhoneOtpVerifyResponse,
+  BusinessTeamRoster,
+  BusinessMemberRecord,
+  SupportTicket,
+  SupportTicketMessage,
+  VendorInvoice,
 } from '@/types/local.types';
 
 function unwrap<T>(res: { data?: T } | T): T {
@@ -717,6 +722,80 @@ export const localVendorApi = {
     apiClient.get<{ success: boolean; data: VendorGstStatement }>(
       '/vendor/gst-statements',
       params ? { params } : undefined,
+    ),
+
+  getInvoices: () =>
+    apiClient.get<{ success: boolean; data: VendorInvoice[] }>('/vendor/invoices'),
+
+  getInvoiceDetail: (invoiceId: string) =>
+    apiClient.get<{ success: boolean; data: VendorInvoice }>(
+      `/vendor/invoices/${invoiceId}`,
+    ),
+
+  getBusinessMembers: (businessId: string) =>
+    apiClient.get<{ success: boolean; data: BusinessTeamRoster }>(
+      `/vendor/businesses/${businessId}/members`,
+    ),
+
+  inviteBusinessMember: (
+    businessId: string,
+    data: { email: string; role: 'manager' | 'staff' },
+  ) =>
+    apiClient.post<{ success: boolean; data: BusinessMemberRecord }>(
+      `/vendor/businesses/${businessId}/members`,
+      data,
+    ),
+
+  updateBusinessMember: (
+    businessId: string,
+    memberId: string,
+    data: { role?: 'manager' | 'staff'; status?: 'active' | 'suspended' },
+  ) =>
+    apiClient.patch<{ success: boolean; data: BusinessMemberRecord }>(
+      `/vendor/businesses/${businessId}/members/${memberId}`,
+      data,
+    ),
+
+  removeBusinessMember: (businessId: string, memberId: string) =>
+    apiClient.delete<{ success: boolean; data: BusinessMemberRecord }>(
+      `/vendor/businesses/${businessId}/members/${memberId}`,
+    ),
+
+  listSupportTickets: (params?: { status?: string; page?: number; limit?: number }) =>
+    apiClient.get<{
+      success: boolean;
+      data: SupportTicket[];
+      pagination?: NormalizedPagination;
+    }>('/vendor/support/tickets', params ? { params } : undefined),
+
+  createSupportTicket: (data: {
+    businessId?: string;
+    bookingRequestId?: string;
+    category?: string;
+    priority?: string;
+    subject: string;
+    description: string;
+  }) =>
+    apiClient.post<{ success: boolean; data: SupportTicket }>(
+      '/vendor/support/tickets',
+      data,
+    ),
+
+  getSupportTicketDetail: (ticketId: string) =>
+    apiClient.get<{ success: boolean; data: SupportTicket }>(
+      `/vendor/support/tickets/${ticketId}`,
+    ),
+
+  replySupportTicket: (ticketId: string, body: string) =>
+    apiClient.post<{ success: boolean; data: SupportTicketMessage }>(
+      `/vendor/support/tickets/${ticketId}/messages`,
+      { body },
+    ),
+
+  closeSupportTicket: (ticketId: string) =>
+    apiClient.patch<{ success: boolean; data: SupportTicket }>(
+      `/vendor/support/tickets/${ticketId}/close`,
+      {},
     ),
 
   getAvailabilityOverrides: (

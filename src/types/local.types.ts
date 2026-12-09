@@ -1203,3 +1203,143 @@ export interface AdminServiceQueueItem extends BusinessService {
     vendorId: string;
   } | null;
 }
+
+
+export type VendorMemberRole = 'owner' | 'manager' | 'staff';
+
+export interface BusinessMemberRecord {
+  id: string;
+  businessId: string;
+  vendorAccountId?: string | null;
+  mongoUserId?: string | null;
+  email?: string | null;
+  role: VendorMemberRole | string;
+  permissions?: string[] | null;
+  status: 'active' | 'invited' | 'suspended' | 'removed' | string;
+  invitedBy?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface BusinessTeamRoster {
+  businessId: string;
+  businessName: string;
+  actorRole: VendorMemberRole;
+  actorPermissions: string[];
+  members: BusinessMemberRecord[];
+}
+
+export type SupportTicketStatus =
+  | 'open'
+  | 'in_progress'
+  | 'awaiting_user'
+  | 'resolved'
+  | 'closed';
+
+export type SupportTicketCategory =
+  | 'kyc'
+  | 'payout'
+  | 'booking_dispute'
+  | 'listing'
+  | 'technical'
+  | 'other';
+
+export interface SupportTicketMessage {
+  id: string;
+  ticketId: string;
+  senderType: 'vendor' | 'traveler' | 'admin' | 'system' | string;
+  senderId: string;
+  senderName?: string | null;
+  body: string;
+  isInternal?: boolean;
+  createdAt: string;
+}
+
+export interface SupportTicket {
+  id: string;
+  regionCode?: string;
+  ticketNumber: string;
+  reporterType: 'vendor' | 'traveler' | string;
+  reporterVendorId?: string | null;
+  reporterUserId?: string | null;
+  reporterEmail?: string | null;
+  businessId?: string | null;
+  bookingRequestId?: string | null;
+  category: SupportTicketCategory | string;
+  priority: 'low' | 'normal' | 'high' | 'urgent' | string;
+  subject: string;
+  description: string;
+  status: SupportTicketStatus | string;
+  assignedAdminId?: string | null;
+  resolutionNote?: string | null;
+  resolvedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messages?: SupportTicketMessage[];
+  _count?: { messages?: number };
+}
+
+export interface VendorInvoice {
+  id: string;
+  regionCode?: string;
+  invoiceNumber: string;
+  vendorAccountId: string;
+  payoutBatchId?: string | null;
+  businessId?: string | null;
+  grossAmountMinor: string;
+  platformFeeMinor: string;
+  taxMinor: string;
+  netPayoutMinor: string;
+  currency: string;
+  gstin?: string | null;
+  sacHsnCode: string;
+  status: 'issued' | 'paid' | 'cancelled' | string;
+  lineItemsJson?: Array<{
+    description?: string;
+    sacHsnCode?: string;
+    grossMinor?: string;
+    platformFeeMinor?: string;
+    gst18Minor?: string;
+    netPayoutMinor?: string;
+  }>;
+  issuedAt: string;
+  payoutBatch?: {
+    id: string;
+    status: string;
+    providerPayoutId?: string | null;
+    processedAt?: string | null;
+  } | null;
+}
+
+export interface AdminPayoutAccountRecord extends VendorPayoutAccount {
+  vendorAccount?: {
+    id: string;
+    email: string;
+    status: string;
+    isVerified: boolean;
+  } | null;
+}
+
+export interface AdminPayoutBatchRecord {
+  id: string;
+  regionCode?: string;
+  vendorAccountId: string;
+  payoutAccountId: string;
+  totalAmountMinor: string;
+  currency: string;
+  status: 'PENDING' | 'PROCESSING' | 'PAID_OUT' | 'FAILED' | string;
+  providerPayoutId?: string | null;
+  entriesCount?: number;
+  processedAt?: string | null;
+  createdAt: string;
+  vendorAccount?: { id: string; email: string } | null;
+  payoutAccount?: {
+    id: string;
+    accountHolderName?: string | null;
+    upiId?: string | null;
+    bankName?: string | null;
+    accountNumberLast4?: string | null;
+    kycStatus?: string;
+  } | null;
+  invoices?: Array<{ id: string; invoiceNumber: string; status: string }>;
+}

@@ -31,6 +31,7 @@ const VENDOR_NAV_LINKS: VendorNavLink[] = [
   { href: '/vendor/inbox', label: 'Inbox & Leads', shortLabel: 'Inbox', icon: 'mail' },
   { href: '/vendor/payouts', label: 'Payouts & Tax', shortLabel: 'Payouts', icon: 'credit-card' },
   { href: '/vendor/organization', label: 'Organization', shortLabel: 'Org', icon: 'award' },
+  { href: '/vendor/support', label: 'Support', shortLabel: 'Support', icon: 'help-circle' },
   { href: '/vendor/account', label: 'Account', shortLabel: 'Account', icon: 'user' },
 ];
 

@@ -19,7 +19,8 @@ export type BusinessTabKey =
   | 'inbox'
   | 'reviews'
   | 'campaigns'
-  | 'analytics';
+  | 'analytics'
+  | 'team';
 
 interface BusinessNavTabsProps {
   businessId: string;
@@ -47,6 +48,7 @@ const TABS: {
   { key: 'reviews', label: 'Reviews', href: (id) => `/vendor/businesses/${id}/reviews`, icon: 'star' },
   { key: 'campaigns', label: 'Campaigns', href: (id) => `/vendor/businesses/${id}/campaigns`, icon: 'trending-up' },
   { key: 'analytics', label: 'Analytics', href: (id) => `/vendor/businesses/${id}/analytics`, icon: 'pie-chart' },
+  { key: 'team', label: 'Team & Roles', href: (id) => `/vendor/businesses/${id}/team`, icon: 'users' },
 ];
 
 export function BusinessNavTabs({ businessId, activeTab }: BusinessNavTabsProps) {

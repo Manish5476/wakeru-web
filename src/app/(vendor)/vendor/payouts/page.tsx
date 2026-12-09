@@ -7,6 +7,7 @@ import {
   useCreateVendorPayoutBatch,
   useUpdateVendorPayouts,
   useVendorGstStatements,
+  useVendorInvoices,
   useVendorLedger,
   useVendorPayouts,
   useVendorWallet,
@@ -14,7 +15,7 @@ import {
 import { formatCurrency, formatDate } from '@/lib/formatters';
 import { getRegionMeta, useRegionStore } from '@/stores/region.store';
 import { showToast } from '@/stores/toast.store';
-import type { VendorGstStatement } from '@/types/local.types';
+import type { VendorGstStatement, VendorInvoice } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -251,6 +252,8 @@ export default function VendorPayoutsPage() {
   const { data: walletData } = useVendorWallet();
   const { data: ledgerData } = useVendorLedger(ledgerPage, 20);
   const { data: gstData } = useVendorGstStatements();
+  const { data: invoices = [] } = useVendorInvoices();
+  const [selectedInvoice, setSelectedInvoice] = useState<VendorInvoice | null>(null);
 
   const updatePayouts = useUpdateVendorPayouts();
   const createPayoutBatch = useCreateVendorPayoutBatch();
@@ -497,6 +500,53 @@ export default function VendorPayoutsPage() {
         </div>
       </Card>
 
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Typography variant="h3" weight="bold" color="textPrimary">
+            GST Settlement Invoices ({invoices.length})
+          </Typography>
+          <Badge variant="neutral" size="sm">
+            SAC 998559
+          </Badge>
+        </div>
+        {invoices.length === 0 ? (
+          <Typography variant="caption" color="textSecondary">
+            Settlement GST invoices are generated once payout batches are processed.
+          </Typography>
+        ) : (
+          <div className="space-y-2">
+            {invoices.map((inv) => (
+              <div
+                key={inv.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+              >
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-primary">
+                      {inv.invoiceNumber}
+                    </span>
+                    <Badge variant={inv.status === 'paid' ? 'success' : 'warning'} size="sm">
+                      {inv.status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-secondary tabular-nums">
+                    Issued {formatDate(inv.issuedAt)} · Net Payout:{' '}
+                    <strong className="text-primary">
+                      {formatCurrency(minorToMajorSafe(inv.netPayoutMinor), inv.currency || displayCurrency)}
+                    </strong>{' '}
+                    (Tax: {formatCurrency(minorToMajorSafe(inv.taxMinor), inv.currency || displayCurrency)})
+                  </p>
+                </div>
+                <Button size="sm" variant="outline" onClick={() => setSelectedInvoice(inv)}>
+                  View &amp; Print
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       <div className="space-y-2">
         <Typography variant="h3" weight="bold" color="textPrimary">
           Wallet Ledger
@@ -586,6 +636,69 @@ export default function VendorPayoutsPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal
+        isOpen={Boolean(selectedInvoice)}
+        onClose={() => setSelectedInvoice(null)}
+        title={selectedInvoice ? `Tax Invoice · ${selectedInvoice.invoiceNumber}` : 'Tax Invoice'}
+        size="lg"
+      >
+        {selectedInvoice ? (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3 border-default">
+              <div>
+                <p className="font-mono text-sm font-bold text-primary">
+                  {selectedInvoice.invoiceNumber}
+                </p>
+                <p className="text-xs text-secondary">
+                  Issued {formatDate(selectedInvoice.issuedAt)} · SAC/HSN {selectedInvoice.sacHsnCode}
+                </p>
+              </div>
+              <Button size="sm" variant="primary" onClick={() => window.print()}>
+                Print / Save PDF
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs tabular-nums">
+              <div className="rounded-lg border p-2.5 border-default">
+                <p className="text-secondary">Gross Volume</p>
+                <p className="font-bold text-primary mt-0.5">
+                  {formatCurrency(minorToMajorSafe(selectedInvoice.grossAmountMinor), selectedInvoice.currency)}
+                </p>
+              </div>
+              <div className="rounded-lg border p-2.5 border-default">
+                <p className="text-secondary">Platform Fee</p>
+                <p className="font-bold text-primary mt-0.5">
+                  {formatCurrency(minorToMajorSafe(selectedInvoice.platformFeeMinor), selectedInvoice.currency)}
+                </p>
+              </div>
+              <div className="rounded-lg border p-2.5 border-default">
+                <p className="text-secondary">GST (18%)</p>
+                <p className="font-bold text-primary mt-0.5">
+                  {formatCurrency(minorToMajorSafe(selectedInvoice.taxMinor), selectedInvoice.currency)}
+                </p>
+              </div>
+              <div className="rounded-lg border p-2.5 border-default">
+                <p className="text-secondary">Net Payout</p>
+                <p className="font-bold text-success mt-0.5">
+                  {formatCurrency(minorToMajorSafe(selectedInvoice.netPayoutMinor), selectedInvoice.currency)}
+                </p>
+              </div>
+            </div>
+
+            {(selectedInvoice.lineItemsJson ?? []).length > 0 ? (
+              <div className="space-y-1.5">
+                {selectedInvoice.lineItemsJson!.map((li, idx) => (
+                  <div key={idx} className="rounded-lg border p-2.5 text-xs border-default flex justify-between gap-2">
+                    <span className="text-primary">{li.description || 'Settlement payout batch'}</span>
+                    <span className="font-mono text-secondary">SAC {li.sacHsnCode || '998559'}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

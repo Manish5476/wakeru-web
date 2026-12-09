@@ -148,7 +148,22 @@ export const queryKeys = {
       ['local', 'vendor', 'business', businessId, 'campaigns'] as const,
     vendorAnalytics: (businessId: string, timeframe?: string) =>
       ['local', 'vendor', 'business', businessId, 'analytics', timeframe] as const,
+    vendorMembers: (businessId: string) =>
+      ['local', 'vendor', 'business', businessId, 'members'] as const,
+    vendorInvoices: ['local', 'vendor', 'invoices'] as const,
+    vendorSupportTickets: (filters?: Record<string, unknown>) =>
+      ['local', 'vendor', 'support-tickets', filters ?? {}] as const,
+    vendorSupportTicketDetail: (id: string) =>
+      ['local', 'vendor', 'support-ticket', id] as const,
     adminOverview: ['local', 'admin', 'overview'] as const,
+    adminPayoutAccounts: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'payout-accounts', filters ?? {}] as const,
+    adminPayoutBatches: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'payout-batches', filters ?? {}] as const,
+    adminSupportTickets: (filters?: Record<string, unknown>) =>
+      ['local', 'admin', 'support-tickets', filters ?? {}] as const,
+    adminSupportTicketDetail: (id: string) =>
+      ['local', 'admin', 'support-ticket', id] as const,
     adminBusinesses: (page?: number, filters?: Record<string, unknown>) =>
       ['local', 'admin', 'businesses', page, filters ?? {}] as const,
     adminBusiness: (id: string) => ['local', 'admin', 'business', id] as const,

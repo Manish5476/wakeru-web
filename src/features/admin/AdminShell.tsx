@@ -37,6 +37,8 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     items: [
       { href: '/admin/bookings', label: 'Booking queue', shortLabel: 'Queue', icon: 'calendar' },
       { href: '/admin/reservations', label: 'Reservations', shortLabel: 'Vouchers', icon: 'ticket' },
+      { href: '/admin/payouts', label: 'Payouts & KYC', shortLabel: 'Payouts', icon: 'banknote' },
+      { href: '/admin/support', label: 'Support tickets', shortLabel: 'Support', icon: 'help-circle' },
       { href: '/admin/demand', label: 'Demand insights', shortLabel: 'Demand', icon: 'trending-up' },
       { href: '/admin/reviews/reports', label: 'Reported reviews', shortLabel: 'Reports', icon: 'alert-circle' },
     ],

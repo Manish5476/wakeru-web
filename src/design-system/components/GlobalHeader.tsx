@@ -47,8 +47,11 @@ const ROUTE_MAP: Record<string, RouteInfo> = {
   '/vendor/inbox': { title: 'Inbox & Leads', icon: 'mail', section: 'Business' },
   '/vendor/payouts': { title: 'Payouts & Tax', icon: 'credit-card', section: 'Business' },
   '/vendor/organization': { title: 'Organization', icon: 'award', section: 'Business' },
+  '/vendor/support': { title: 'Partner Support', icon: 'help-circle', section: 'Business' },
   '/vendor/account': { title: 'Partner Account', icon: 'user', section: 'Business' },
   '/vendor': { title: 'Partner Hub', icon: 'store', section: 'Business' },
+  '/admin/payouts': { title: 'Payouts & KYC', icon: 'banknote', section: 'Platform' },
+  '/admin/support': { title: 'Support Tickets', icon: 'help-circle', section: 'Platform' },
   '/admin': { title: 'Admin Console', icon: 'shield-check', section: 'Platform' },
 };
 

@@ -43,6 +43,7 @@ const BUSINESS_PRIMARY: NavItem[] = [
   { id: 'vendor-businesses', label: 'My Listings', icon: 'store', route: '/vendor/businesses' },
   { id: 'vendor-inbox', label: 'Guest Inbox', icon: 'mail', route: '/vendor/inbox' },
   { id: 'vendor-payouts', label: 'Payouts', icon: 'banknote', route: '/vendor/payouts' },
+  { id: 'vendor-support', label: 'Support', icon: 'help-circle', route: '/vendor/support' },
 ];
 
 const TRAVELER_SECTIONS: NavSection[] = [
