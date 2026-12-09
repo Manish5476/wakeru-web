@@ -190,7 +190,7 @@ export function AuthSplitShell({
         <div className="landing-auth-modal w-full overflow-hidden rounded-[1.75rem] lg:grid lg:grid-cols-[0.96fr_1.04fr] lg:rounded-[2rem]">
           {/* Desktop left editorial frosted column */}
           <section
-            aria-label="TripSplit highlights"
+            aria-label="Wakeru highlights"
             className="hidden border-r border-white/75 p-8 xl:p-9 lg:flex lg:flex-col lg:justify-between"
             style={{
               background:
@@ -210,7 +210,7 @@ export function AuthSplitShell({
                   <AppIcon name="plane" size={19} />
                 </span>
                 <span className="font-display text-lg font-extrabold tracking-tight text-ink">
-                  TripSplit
+                  Wakeru
                 </span>
                 <span
                   className="rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-widest"
@@ -261,7 +261,7 @@ export function AuthSplitShell({
                   } as React.CSSProperties
                 }
                 role="region"
-                aria-label="TripSplit features"
+                aria-label="Wakeru features"
                 aria-roledescription="carousel"
                 onKeyDown={handleCarouselKeyDown}
                 onMouseEnter={() => setIsFeaturePaused(true)}
@@ -377,7 +377,7 @@ export function AuthSplitShell({
                   <AppIcon name="plane" size={15} />
                 </span>
                 <span className="truncate font-display text-[0.95rem] font-extrabold tracking-tight text-ink">
-                  TripSplit
+                  Wakeru
                 </span>
                 <span
                   className="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[9px] font-semibold uppercase tracking-widest"

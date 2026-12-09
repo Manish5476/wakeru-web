@@ -235,13 +235,24 @@ test('Auth Recovery Parity: registration defers backend creation until verificat
     path.resolve(process.cwd(), 'src/features/auth/AuthContext.tsx'),
     'utf-8',
   );
+  const firebaseAuthSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/lib/firebaseAuth.ts'),
+    'utf-8',
+  );
   const actionPageExists = fs.existsSync(
     path.resolve(process.cwd(), 'src/app/auth/action/AuthActionClient.tsx'),
   );
   assert.equal(actionPageExists, true);
   assert.equal(authContextSource.includes('PENDING_REG_KEY'), true);
   assert.equal(authContextSource.includes('EMAIL_NOT_VERIFIED'), true);
+  assert.equal(authContextSource.includes('authApi.forgotPassword'), true);
   assert.equal(authContextSource.includes('firebaseSendPasswordReset'), true);
+  assert.equal(
+    authContextSource.indexOf('authApi.forgotPassword') <
+      authContextSource.indexOf('firebaseSendPasswordReset(trimmedEmail)'),
+    true,
+  );
   assert.equal(authContextSource.includes('authApi.register(idToken'), true);
   assert.equal(authContextSource.includes('isCredentialMiss'), true);
+  assert.equal(firebaseAuthSource.includes('/auth/action'), true);
 });

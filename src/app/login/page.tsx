@@ -4,9 +4,9 @@ import { LoginClient } from './LoginClient';
 
 export function generateMetadata(): Metadata {
   return {
-    title: 'Log In | TripSplit',
+    title: 'Log In | Wakeru',
     description:
-      'Sign in to your TripSplit account to track shared travel expenses, live multi-currency splits, and instant settlements.',
+      'Sign in to your Wakeru account to track shared travel expenses, live multi-currency splits, and instant settlements.',
   };
 }
 

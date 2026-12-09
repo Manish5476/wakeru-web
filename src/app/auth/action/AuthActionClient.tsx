@@ -18,6 +18,24 @@ import { Typography } from '@/design-system/components/Typography';
 
 type ActionState = 'verifying' | 'reset_form' | 'success' | 'error';
 
+const ACTION_SECURITY_FEATURES = [
+  {
+    icon: 'shield-check' as const,
+    title: 'Encrypted One-Time Link',
+    desc: 'Action links expire automatically and can only be redeemed once.',
+  },
+  {
+    icon: 'lock' as const,
+    title: 'Direct Account Recovery',
+    desc: 'Set a new password right inside Wakeru with instant verification.',
+  },
+  {
+    icon: 'circle-check' as const,
+    title: 'Zero Data Disruption',
+    desc: 'Your trips, expense splits, and settlement history remain intact.',
+  },
+];
+
 export function AuthActionClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -149,12 +167,18 @@ export function AuthActionClient() {
     ? `/login?email=${encodeURIComponent(targetEmail)}`
     : '/login';
 
+  const passwordsMatch =
+    confirmPassword.length === 0 || newPassword === confirmPassword;
+
   return (
     <AuthSplitShell
       headlineAccent="Account Security."
       headlineMain="Verified Access."
       subheadline="Complete email verification or reset your password safely so you can jump back into your group trips."
       badgeLabel="SECURE"
+      pattern="rings"
+      formPattern="sun"
+      features={ACTION_SECURITY_FEATURES}
     >
       {state === 'verifying' ? (
         <div className="space-y-4 py-6 text-center">
@@ -172,7 +196,20 @@ export function AuthActionClient() {
 
       {state === 'reset_form' ? (
         <div className="space-y-6">
-          <div className="space-y-1.5">
+          <div className="space-y-2">
+            {targetEmail ? (
+              <div
+                className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium"
+                style={{
+                  borderColor: 'var(--token-semantic-colors-border-default)',
+                  backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                <AppIcon name="mail" size={14} />
+                <span>{targetEmail}</span>
+              </div>
+            ) : null}
             <Typography variant="h2" weight="bold" color="textPrimary">
               {statusTitle}
             </Typography>
@@ -213,6 +250,7 @@ export function AuthActionClient() {
               placeholder="Repeat your new password"
               value={confirmPassword}
               onChangeText={setConfirmPassword}
+              error={passwordsMatch ? undefined : 'Passwords do not match yet.'}
               leftIcon={<AppIcon name="shield-check" size={18} />}
               required
             />
@@ -228,6 +266,17 @@ export function AuthActionClient() {
               Reset Password
             </Button>
           </form>
+
+          <Button
+            type="button"
+            variant="ghost"
+            size="md"
+            fullWidth
+            onClick={() => router.replace(loginHref)}
+            leftIcon={<AppIcon name="arrow-left" size={16} />}
+          >
+            Back to Log In
+          </Button>
         </div>
       ) : null}
 

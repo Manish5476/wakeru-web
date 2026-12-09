@@ -571,9 +571,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const sendVerificationBestEffort = async (email: string): Promise<void> => {
     try {
-      await firebaseSendVerificationEmailCurrent();
-    } catch {
       await authApi.sendVerificationEmail(email);
+    } catch {
+      await firebaseSendVerificationEmailCurrent();
     }
   };
 
@@ -815,10 +815,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      if (isFirebaseConfigured()) {
-        await firebaseSendPasswordReset(trimmedEmail);
-      } else {
+      try {
         await authApi.forgotPassword(trimmedEmail);
+      } catch (apiErr) {
+        if (!isFirebaseConfigured()) {
+          throw apiErr;
+        }
+        await firebaseSendPasswordReset(trimmedEmail);
       }
     } catch (err) {
       const normalized = normalizeApiError(err);

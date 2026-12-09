@@ -4,9 +4,9 @@ import { ForgotPasswordClient } from './ForgotPasswordClient';
 
 export function generateMetadata(): Metadata {
   return {
-    title: 'Forgot Password | TripSplit',
+    title: 'Forgot Password | Wakeru',
     description:
-      'Reset your TripSplit password securely with a verification link sent to your email address.',
+      'Reset your Wakeru password securely with a verification link sent to your email address.',
   };
 }
 

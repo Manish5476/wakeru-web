@@ -18,6 +18,7 @@ import {
   signOut,
   updateProfile,
   verifyPasswordResetCode,
+  type ActionCodeSettings,
   type Auth,
 } from 'firebase/auth';
 import { getFirebaseWebConfig, publicEnv } from '@/env/public';
@@ -251,10 +252,48 @@ export async function firebaseGetFreshIdToken(
   return firebaseReauthenticateWithGoogle();
 }
 
+function getWebAuthActionSettings(): ActionCodeSettings {
+  const fallbackBase = publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    const host = window.location.hostname.toLowerCase();
+    const isAuthorizedOrigin =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host.endsWith('wakeru.net') ||
+      host.endsWith('firebaseapp.com') ||
+      host.endsWith('web.app');
+    const origin = isAuthorizedOrigin ? window.location.origin : fallbackBase;
+    return {
+      url: `${origin}/auth/action`,
+      handleCodeInApp: false,
+    };
+  }
+  return {
+    url: `${fallbackBase}/auth/action`,
+    handleCodeInApp: false,
+  };
+}
+
 export async function firebaseSendPasswordReset(email: string): Promise<void> {
   try {
     const auth = await getPersistentAuth();
-    await sendPasswordResetEmail(auth, email);
+    const actionSettings = getWebAuthActionSettings();
+    try {
+      await sendPasswordResetEmail(auth, email, actionSettings);
+    } catch (innerErr) {
+      const code =
+        innerErr && typeof innerErr === 'object' && 'code' in innerErr
+          ? String(innerErr.code)
+          : '';
+      if (
+        code === 'auth/unauthorized-continue-uri' ||
+        code === 'auth/invalid-continue-uri'
+      ) {
+        await sendPasswordResetEmail(auth, email);
+      } else {
+        throw innerErr;
+      }
+    }
   } catch (error) {
     const code =
       error && typeof error === 'object' && 'code' in error
@@ -329,7 +368,23 @@ export async function firebaseApplyRecoverEmailCode(oobCode: string): Promise<st
 export async function firebaseSendVerificationEmailCurrent(): Promise<void> {
   const auth = await getPersistentAuth();
   if (auth.currentUser) {
-    await sendEmailVerification(auth.currentUser);
+    const actionSettings = getWebAuthActionSettings();
+    try {
+      await sendEmailVerification(auth.currentUser, actionSettings);
+    } catch (innerErr) {
+      const code =
+        innerErr && typeof innerErr === 'object' && 'code' in innerErr
+          ? String(innerErr.code)
+          : '';
+      if (
+        code === 'auth/unauthorized-continue-uri' ||
+        code === 'auth/invalid-continue-uri'
+      ) {
+        await sendEmailVerification(auth.currentUser);
+      } else {
+        throw innerErr;
+      }
+    }
   } else {
     throw new Error('No active signed-in Firebase user.');
   }

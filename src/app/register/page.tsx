@@ -4,9 +4,9 @@ import { RegisterClient } from './RegisterClient';
 
 export function generateMetadata(): Metadata {
   return {
-    title: 'Create Account | TripSplit',
+    title: 'Create Account | Wakeru',
     description:
-      'Create a TripSplit account to plan collaborative group trips, track shared expenses, and settle balances effortlessly.',
+      'Create a Wakeru account to plan collaborative group trips, track shared expenses, and settle balances effortlessly.',
   };
 }
 
