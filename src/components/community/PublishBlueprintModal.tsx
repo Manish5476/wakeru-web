@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { usePublishTripBlueprint } from '@/hooks/useCommunity';
 import { normalizeApiError } from '@/lib/error';
@@ -35,11 +35,65 @@ export interface PublishBlueprintModalProps {
   trip: ITrip;
 }
 
+function getInitialTips(trip: ITrip): Record<string, string> {
+  const initialTips: Record<string, string> = {};
+  for (const stop of trip.stops ?? []) {
+    const stopKey = String(stop._id || stop.id || stop.name || '');
+    if (stopKey && stop.notes) {
+      initialTips[stopKey] = stop.notes;
+    }
+  }
+  return initialTips;
+}
+
 export function PublishBlueprintModal({
   isOpen,
   onClose,
   trip,
 }: PublishBlueprintModalProps) {
+  const [publishedBlueprint, setPublishedBlueprint] =
+    useState<CommunityBlueprint | null>(null);
+
+  const handleClose = () => {
+    setPublishedBlueprint(null);
+    onClose();
+  };
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title={publishedBlueprint ? 'Blueprint Ready to Share' : 'Share Trip Plan'}
+      description={
+        publishedBlueprint
+          ? 'Friends can preview and clone this itinerary into their own trip.'
+          : 'Turn this trip into a sanitized, cloneable template.'
+      }
+      size="lg"
+    >
+      {isOpen ? (
+        <PublishBlueprintContent
+          trip={trip}
+          onClose={handleClose}
+          publishedBlueprint={publishedBlueprint}
+          onPublished={setPublishedBlueprint}
+        />
+      ) : null}
+    </Modal>
+  );
+}
+
+function PublishBlueprintContent({
+  trip,
+  onClose,
+  publishedBlueprint,
+  onPublished,
+}: {
+  trip: ITrip;
+  onClose: () => void;
+  publishedBlueprint: CommunityBlueprint | null;
+  onPublished: (bp: CommunityBlueprint | null) => void;
+}) {
   const router = useRouter();
   const tripId = trip._id || trip.id || '';
   const summaryId = useId();
@@ -54,28 +108,8 @@ export function PublishBlueprintModal({
   const [selectedTags, setSelectedTags] = useState<string[]>(['weekend']);
   const [creatorTipsByStopId, setCreatorTipsByStopId] = useState<
     Record<string, string>
-  >({});
-  const [publishedBlueprint, setPublishedBlueprint] =
-    useState<CommunityBlueprint | null>(null);
+  >(() => getInitialTips(trip));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setTitle(trip.title || '');
-    setSummary(
-      trip.description || `Curated itinerary for ${trip.title || 'this trip'}`,
-    );
-    const initialTips: Record<string, string> = {};
-    for (const stop of trip.stops ?? []) {
-      const stopKey = String(stop._id || stop.id || stop.name || '');
-      if (stopKey && stop.notes) {
-        initialTips[stopKey] = stop.notes;
-      }
-    }
-    setCreatorTipsByStopId(initialTips);
-    setPublishedBlueprint(null);
-    setErrorMessage(null);
-  }, [isOpen, trip.title, trip.description, trip.stops]);
 
   const toggleTag = (tag: string) => {
     setSelectedTags((prev) => {
@@ -115,7 +149,7 @@ export function PublishBlueprintModal({
           Object.keys(cleanedTips).length > 0 ? cleanedTips : undefined,
       });
       if (bp) {
-        setPublishedBlueprint(bp);
+        onPublished(bp);
         showToast.success('Blueprint Published', 'Share link is ready!');
       }
     } catch (err: unknown) {
@@ -148,17 +182,6 @@ export function PublishBlueprintModal({
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={publishedBlueprint ? 'Blueprint Ready to Share' : 'Share Trip Plan'}
-      description={
-        publishedBlueprint
-          ? 'Friends can preview and clone this itinerary into their own trip.'
-          : 'Turn this trip into a sanitized, cloneable template.'
-      }
-      size="lg"
-    >
       <div className="space-y-4">
         {/* Privacy & Safety Shield */}
         <div
@@ -247,7 +270,7 @@ export function PublishBlueprintModal({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setPublishedBlueprint(null)}
+                onClick={() => onPublished(null)}
               >
                 Edit &amp; Republish
               </Button>
@@ -432,6 +455,5 @@ export function PublishBlueprintModal({
           </form>
         )}
       </div>
-    </Modal>
   );
 }
