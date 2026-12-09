@@ -52,7 +52,7 @@ export function Testimonials() {
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           kicker="Built for real workflows"
-          title={[<>Travelers focus on the trip.</>, <>TripSplit handles the coordination.</>]}
+          title={[<>Travelers focus on the trip.</>, <>Wakeru handles the coordination.</>]}
         />
         <div className="mt-12 grid md:grid-cols-3 gap-6 max-w-6xl mx-auto">
           {CREW_SCENARIOS.map((s, i) => (
@@ -116,7 +116,7 @@ export function FeatureGrid() {
         <SectionHead
           dark={false}
           kicker="The full toolkit"
-          title={[<>Fifteen things you can stop</>, <>juggling between apps.</>]}
+          title={[<>24 tools you can stop</>, <>juggling between apps.</>]}
         />
         <div className="mt-12 grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           {FEATURES.map((f, i) => (
@@ -228,28 +228,28 @@ export function Pricing() {
 
 /* ================= FAQ ================= */
 const FAQS = [
-  { q: "What is TripSplit?", a: "TripSplit is a travel companion for groups — one app that combines trip planning, shared expense tracking, fair splitting, settlements, travel insights, friends, reminders, achievements and trip memories." },
-  { q: "Is TripSplit only for splitting expenses?", a: "No. Splitting is one part of the journey. TripSplit covers the whole arc: plan the itinerary, track spending, manage budgets, settle up, then relive the trip through stories, insights and your year in review." },
-  { q: "Can I plan my entire trip in TripSplit?", a: "Yes — destinations, stops, dates, travel segments, bookings and budget live on one itinerary timeline that your whole crew can see and edit." },
+  { q: "What is Wakeru?", a: "Wakeru is a travel companion for groups — one app that combines trip planning, shared expense tracking, fair splitting, settlements, travel insights, friends, reminders, achievements and trip memories." },
+  { q: "Is Wakeru only for splitting expenses?", a: "No. Splitting is one part of the journey. Wakeru covers the whole arc: plan the itinerary, track spending, manage budgets, settle up, then relive the trip through stories, insights and your year in review." },
+  { q: "Can I plan my entire trip in Wakeru?", a: "Yes — destinations, stops, dates, travel segments, bookings and budget live on one itinerary timeline that your whole crew can see and edit." },
   { q: "Can multiple people add expenses?", a: "Absolutely. Everyone in the trip can add expenses in real time. Each one is timestamped, categorized and attributed to the person who paid." },
-  { q: "Can expenses be split differently?", a: "Yes. Split equally, by custom amounts, or by weighted shares — TripSplit recalculates everyone's share instantly and always balances to the exact rupee." },
-  { q: "How does TripSplit calculate settlements?", a: "It uses a greedy min-cash-flow algorithm that works out each person's net balance, then simplifies the group into the fewest possible payments — so three transfers can replace six." },
+  { q: "Can expenses be split differently?", a: "Yes. Split equally, by custom amounts, or by weighted shares — Wakeru recalculates everyone's share instantly and always balances to the exact rupee." },
+  { q: "How does Wakeru calculate settlements?", a: "It uses a greedy min-cash-flow algorithm that works out each person's net balance, then simplifies the group into the fewest possible payments — so three transfers can replace six." },
   { q: "Can I track a trip budget?", a: "Yes. Set a budget, watch spend against it in real time, and see burn-per-day, category breakdowns and what's left." },
   { q: "Can I invite friends?", a: "Yes — share an invite link, manage your crew, and keep a history of shared trips and activity with each friend." },
   { q: "Can I track receipts?", a: "Yes. Attach receipt photos to expenses, or use the AI OCR scanner that reads the bill in 4 stages — contrast, OCR, dish parsing, and tax verification — then assigns each line item to specific travelers." },
-  { q: "Does TripSplit work for couples and families?", a: "Very well. It works for any group size from two upwards — honeymoons, family reunions, festivals, road trips." },
+  { q: "Does Wakeru work for couples and families?", a: "Very well. It works for any group size from two upwards — honeymoons, family reunions, festivals, road trips." },
   { q: "Can I see my travel history?", a: "Yes. Completed trips become stories with stats, stops and memories, and everything feeds your personal travel history." },
-  { q: "What are TripSplit achievements?", a: "Milestones you earn by traveling — trips completed, destinations visited, budgets honored, streaks kept. Fun, lightly competitive, never naggy." },
-  { q: "Can I see my year in review?", a: "Yes. At year-end TripSplit wraps your trips, cities, friends, spending and achievements into a personal travel recap." },
-  { q: "Does TripSplit support multiple currencies?", a: "Yes. Live conversion between INR, USD, EUR, GBP, JPY, AED and THB — with a budget health gauge that tracks spend against your group's total in real time." },
+  { q: "What are Wakeru achievements?", a: "Milestones you earn by traveling — trips completed, destinations visited, budgets honored, streaks kept. Fun, lightly competitive, never naggy." },
+  { q: "Can I see my year in review?", a: "Yes. At year-end Wakeru wraps your trips, cities, friends, spending and achievements into a personal travel recap." },
+  { q: "Does Wakeru support multiple currencies?", a: "Yes. Live conversion between INR, USD, EUR, GBP, JPY, AED and THB — with a budget health gauge that tracks spend against your group's total in real time." },
   { q: "Can I share the settlement on WhatsApp?", a: "Yes. One tap generates a beautifully formatted settlement summary, copies it to your clipboard, and opens WhatsApp with the message pre-filled — ready to send to the group." },
   { q: "Is there a day-by-day itinerary planner?", a: "Yes. Organize each day into 4 segments — morning, afternoon, sunset and stay — with a group packing checklist that tracks progress in real time." },
   { q: "Can I discover and compare venues?", a: "Yes. The Discover Directory lets you search verified stays, dining and adventures, then compare up to 4 venues side-by-side on price, capacity, ratings and amenities." },
   { q: "Can vendors and hosts list their properties?", a: "Yes. Wakeru Local equips boutique villas, beach clubs, dive schools and dining lounges with GPS capture, smart keys, CRM leads, flash offers, verified reviews, and a 5-stage conversion funnel." },
   { q: "What is the IoT smart key?", a: "Every confirmed booking auto-generates a digital pass — a 6-digit PIN for the physical lock, Wi-Fi credentials, and a validity window that expires on checkout. No keys to lose, no queues to stand in." },
   { q: "Is there an admin console for platform operators?", a: "Yes. One console shows platform KPIs, partner verification queue, regional demand velocity intelligence, and immutable audit logs — everything trust & safety and investors need." },
-  { q: "Can I book stays, guides, and experiences directly on TripSplit?", a: "Yes. TripSplit × Wakeru is designed to connect travelers directly with verified local hosts — boutique villas, local guides, activity providers, and dining venues — with transparent pricing and trip-expense linking." },
-  { q: "How does TripSplit differ from standalone aggregators?", a: "Instead of treating planning, booking, group splitting, and settlement as separate apps, TripSplit unites direct local host discovery with group expense splitting and automated min-cash-flow settlements." },
+  { q: "Can I book stays, guides, and experiences directly on Wakeru?", a: "Yes. Wakeru is designed to connect travelers directly with verified local hosts — boutique villas, local guides, activity providers, and dining venues — with transparent pricing and trip-expense linking." },
+  { q: "How does Wakeru differ from standalone aggregators?", a: "Instead of treating planning, booking, group splitting, and settlement as separate apps, Wakeru unites direct local host discovery with group expense splitting and automated min-cash-flow settlements." },
 ];
 
 export function Faq() {
@@ -336,7 +336,7 @@ export function FinalCta() {
               <IconArrow size={17} className="transition-transform duration-300 group-hover:translate-x-1.5" />
             </a>
             <a href="#features" className="inline-flex items-center gap-2 rounded-full border border-ink/20 hover:border-ink/40 hover:bg-ink/5 px-8 py-4 font-semibold text-ink transition-all duration-300">
-              Explore TripSplit
+              Explore Wakeru
             </a>
           </div>
         </Reveal>
@@ -364,7 +364,7 @@ const FOOT = [
   },
   {
     h: "Company",
-    links: [["About", "#top"], ["Contact", "mailto:hello@tripsplit.app"], ["Careers", "mailto:careers@tripsplit.app"], ["Help Center", "#faq"], ["Privacy", "#security"], ["Terms", "#security"]],
+    links: [["About", "#top"], ["Contact", "mailto:hello@wakeru.net"], ["Careers", "mailto:careers@wakeru.net"], ["Help Center", "#faq"], ["Privacy", "/privacy"], ["Terms", "#security"]],
   },
 ];
 
@@ -381,7 +381,7 @@ export function Footer() {
           <div>
             <a href="#top" className="flex items-center gap-2.5 w-fit group">
               <span className="transition-transform duration-500 group-hover:rotate-[14deg]"><Logo size={34} /></span>
-              <span className="font-display font-bold text-[1.5rem] tracking-tight text-ink">Trip<span className="text-sky2">Split</span></span>
+              <span className="font-display font-bold text-[1.5rem] tracking-tight text-ink">Wak<span className="text-sky2">eru</span></span>
             </a>
             <p className="mt-4 font-display font-bold text-[1.1rem] text-ink/85">Travel together. Split smarter.</p>
             <p className="mt-2 text-[0.9rem] text-ink/65 max-w-xs leading-relaxed">
@@ -389,9 +389,9 @@ export function Footer() {
             </p>
             <div className="mt-6 flex gap-3">
               {[
-                { icon: <IconInstagram size={18} />, label: "Instagram", href: "https://instagram.com" },
-                { icon: <IconXSocial size={16} />, label: "X", href: "https://x.com" },
-                { icon: <IconLinkedIn size={18} />, label: "LinkedIn", href: "https://linkedin.com" },
+                { icon: <IconInstagram size={18} />, label: "Instagram", href: "https://instagram.com/wakeru.app" },
+                { icon: <IconXSocial size={16} />, label: "X", href: "https://x.com/wakeruapp" },
+                { icon: <IconLinkedIn size={18} />, label: "LinkedIn", href: "https://linkedin.com/company/wakeru" },
               ].map((s) => (
                 <a key={s.label} href={s.href} target="_blank" rel="noreferrer" aria-label={s.label} className="grid place-items-center h-10 w-10 rounded-full border border-ink/15 text-ink/70 transition-all duration-300 hover:border-coral hover:text-coral2 hover:-translate-y-1">
                   {s.icon}

@@ -124,7 +124,8 @@ export function CountUp({
 }) {
   const { ref, on } = useInView<HTMLSpanElement>(0.4);
   const reduced = usePrefersReduced();
-  const [val, setVal] = useState(immediate ? to : 0);
+  // Initialize to `to` so SSR / initial crawls never render 0 or 0% before intersection triggers.
+  const [val, setVal] = useState(to);
   const raf = useRef(0);
   useEffect(() => {
     if (immediate) return;
@@ -138,7 +139,7 @@ export function CountUp({
     raf.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf.current);
   }, [on, to, duration, reduced, immediate]);
-  const effectiveVal = immediate || (on && reduced) ? to : val;
+  const effectiveVal = immediate || reduced || !on ? to : val;
   const display = decimals
     ? effectiveVal.toFixed(decimals)
     : Math.round(effectiveVal).toLocaleString("en-IN");

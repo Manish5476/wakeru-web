@@ -2,15 +2,15 @@ import type { Metadata } from 'next';
 import { publicEnv } from '@/env/public';
 
 export const SITE_URL = publicEnv.NEXT_PUBLIC_SITE_URL.replace(/\/+$/, '');
-export const SITE_NAME = 'TripSplit × Wakeru';
+export const SITE_NAME = 'Wakeru';
 export const DEFAULT_DESCRIPTION =
-  'TripSplit by Wakeru: plan wanderlust itineraries, book boutique hotels and villas directly with zero middleman fees, scan receipts with AI OCR, split group expenses fairly, and settle balances effortlessly.';
+  'Wakeru: plan wanderlust itineraries, book boutique hotels and villas directly with zero middleman fees, scan receipts with AI OCR, split group expenses fairly, and settle balances effortlessly.';
 
 export const SEO_KEYWORDS: string[] = [
-  'TripSplit',
   'Wakeru',
+  'Wakeru travel',
   'Wakeru split',
-  'TripSplit expense splitter',
+  'Wakeru expense splitter',
   'group travel expense tracker',
   'split travel bills',
   'bill split app for trips',
@@ -99,11 +99,11 @@ export function buildLandingStructuredData(): Record<string, unknown> {
         '@type': 'Organization',
         '@id': `${SITE_URL}/#organization`,
         name: 'Wakeru',
-        alternateName: 'TripSplit × Wakeru',
+        alternateName: 'Wakeru Travel OS',
         url: SITE_URL,
         logo: `${SITE_URL}/icons/icon-512.png`,
         description:
-          'Wakeru builds TripSplit — combining wanderlust itinerary planning, group expense splitting, and commission-free direct hotel, villa, and local experience booking.',
+          'Wakeru combines wanderlust itinerary planning, group expense splitting, and commission-free direct hotel, villa, and local experience booking.',
       },
       {
         '@type': 'WebSite',
@@ -120,7 +120,7 @@ export function buildLandingStructuredData(): Record<string, unknown> {
       {
         '@type': 'SoftwareApplication',
         '@id': `${SITE_URL}/#software`,
-        name: 'TripSplit by Wakeru',
+        name: 'Wakeru',
         applicationCategory: 'TravelApplication',
         applicationSubCategory: 'Expense Splitting & Direct Hotel Booking',
         operatingSystem: 'Web, Android, iOS',
@@ -145,10 +145,10 @@ export function buildLandingStructuredData(): Record<string, unknown> {
         mainEntity: [
           {
             '@type': 'Question',
-            name: 'How does TripSplit handle group travel expense splitting and settlements?',
+            name: 'How does Wakeru handle group travel expense splitting and settlements?',
             acceptedAnswer: {
               '@type': 'Answer',
-              text: 'TripSplit calculates splits in exact minor units across equal, percentage, share, and line-item modes, then runs a min-cash-flow algorithm to reduce group settlements into the fewest transfers.',
+              text: 'Wakeru calculates splits in exact minor units across equal, percentage, share, and line-item modes, then runs a min-cash-flow algorithm to reduce group settlements into the fewest transfers.',
             },
           },
           {
@@ -161,7 +161,7 @@ export function buildLandingStructuredData(): Record<string, unknown> {
           },
           {
             '@type': 'Question',
-            name: 'How do wanderlust community itineraries work in TripSplit?',
+            name: 'How do wanderlust community itineraries work in Wakeru?',
             acceptedAnswer: {
               '@type': 'Answer',
               text: 'Browse community blueprints for curated destinations, inspect estimated budgets and day-by-day stops, and clone any itinerary into an active group trip in one click.',

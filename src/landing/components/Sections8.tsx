@@ -534,7 +534,7 @@ export function DirectBooking() {
               dark={false}
               kicker="Direct booking commerce"
               title={[<>Book the trip.</>, <><span className="underline-stroke">Don&apos;t just track it.</span></>]}
-              copy="TripSplit × Wakeru connects you directly with verified villas, local guides, dive schools, beach clubs and experiences. No middlemen. No 15% commission. No hidden convenience fees. The price you see is the price you pay."
+              copy="Wakeru connects you directly with verified villas, local guides, dive schools, beach clubs and experiences. No middlemen. No 15% commission. No hidden convenience fees. The price you see is the price you pay."
             />
 
             <Reveal delay={200}>

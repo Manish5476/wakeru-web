@@ -225,7 +225,7 @@ export function Settlement() {
           dark={false}
           kicker="Settlements"
           title={[<>At the end of the trip, everyone knows</>, <>exactly what they owe.</>]}
-          copy="TripSplit simplifies the group balance into the fewest possible payments — no more “wait, who pays whom?” group-chat archaeology."
+          copy="Wakeru simplifies the group balance into the fewest possible payments — no more “wait, who pays whom?” group-chat archaeology."
         />
 
         <div className="mt-14 grid lg:grid-cols-2 gap-6">
@@ -346,7 +346,7 @@ export function Receipts() {
         <SectionHead
           kicker="Receipts"
           title={[<>Never lose a receipt again.</>]}
-          copy="Snap it or upload it — TripSplit reads the receipt and files it under the right expense, category, payer and date. Watch ↓"
+          copy="Snap it or upload it — Wakeru reads the receipt and files it under the right expense, category, payer and date. Watch ↓"
         />
 
         <div className="mt-14 grid md:grid-cols-2 gap-10 items-center max-w-5xl">

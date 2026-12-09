@@ -22,7 +22,7 @@ export function Insights() {
           dark={false}
           kicker="Travel insights"
           title={[<>Your trips tell a story.</>, <>Your spending does too.</>]}
-          copy="After every trip, TripSplit turns raw expenses into patterns you'll actually use on the next adventure."
+          copy="After every trip, Wakeru turns raw expenses into patterns you'll actually use on the next adventure."
         />
 
         <div className="mt-14 grid lg:grid-cols-[1.05fr_0.95fr] gap-6">
@@ -230,7 +230,7 @@ export function Story() {
           dark={false}
           kicker="Trip stories"
           title={[<>Don&apos;t just finish the trip.</>, <>Remember it.</>]}
-          copy="When a trip ends, TripSplit wraps it into a story — the stats, the stops, the moments — ready to rewatch with the crew."
+          copy="When a trip ends, Wakeru wraps it into a story — the stats, the stops, the moments — ready to rewatch with the crew."
         />
 
         <Reveal delay={150}>

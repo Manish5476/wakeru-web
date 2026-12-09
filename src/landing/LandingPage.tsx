@@ -20,6 +20,7 @@ export default function LandingPage() {
         <Hero />
         <Problem />
         <ValueModules />
+        <Comparison />
         <Planner />
         <ExpeditionSchedule />
         <Splitter />
@@ -42,7 +43,6 @@ export default function LandingPage() {
         <SmartKey />
         <AdminConsole />
         <DirectBooking />
-        <Comparison />
         <HowItWorks />
         <Mobile />
         <Security />

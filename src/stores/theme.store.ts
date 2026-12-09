@@ -161,6 +161,17 @@ export function isSafeFontColor(
   return isDarkSurface ? lum >= 0.45 : lum <= 0.5;
 }
 
+export function isSafeBackgroundColor(
+  bgHex: string | null | undefined,
+  isDarkSurface: boolean,
+): boolean {
+  if (!bgHex || typeof bgHex !== 'string') return false;
+  const clean = bgHex.trim().replace('#', '');
+  if (clean.length !== 6) return false;
+  const lum = getLuminance(bgHex);
+  return isDarkSurface ? lum <= 0.45 : lum >= 0.25;
+}
+
 function readStr(key: string): string | null {
   if (typeof window === 'undefined') return null;
   try {
@@ -381,7 +392,7 @@ function getInitialSnapshot() {
     fontPreset,
     cardStyle,
     backgroundType,
-    backgroundColor,
+    backgroundColor: isSafeBackgroundColor(backgroundColor, isDark) ? backgroundColor : null,
     fontColor,
     backgroundImage,
     backgroundVideo,
@@ -412,7 +423,8 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     const newPreset: ThemePreset = isDark ? 'dark' : 'light';
     writeStr('themePreset', newPreset);
     writeStr('fontColor', null);
-    set({ mode, preset: newPreset, isDark, fontColor: null });
+    writeStr('backgroundColor', null);
+    set({ mode, preset: newPreset, isDark, fontColor: null, backgroundColor: null });
     applyThemeToDom({
       mode,
       preset: newPreset,
@@ -431,7 +443,14 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     const newMode: ThemeMode = isDarkPreset ? 'dark' : 'light';
     writeStr('themeMode', newMode);
     writeStr('fontColor', null);
-    set({ preset, mode: newMode, isDark: isDarkPreset, fontColor: null });
+    writeStr('backgroundColor', null);
+    set({
+      preset,
+      mode: newMode,
+      isDark: isDarkPreset,
+      fontColor: null,
+      backgroundColor: null,
+    });
     applyThemeToDom({
       mode: newMode,
       preset,
@@ -474,7 +493,8 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
     const newPreset: ThemePreset = isDark ? 'light' : 'dark';
     writeStr('themeMode', newPreset);
     writeStr('themePreset', newPreset);
-    set({ mode: newPreset, preset: newPreset, isDark: !isDark });
+    writeStr('backgroundColor', null);
+    set({ mode: newPreset, preset: newPreset, isDark: !isDark, backgroundColor: null });
     applyThemeToDom({
       mode: newPreset,
       preset: newPreset,
@@ -722,8 +742,12 @@ export const useThemeStore = create<ThemeStore>((set, get) => ({
         hasUpdates = true;
       }
       if (appearance.backgroundColor !== undefined) {
-        updates.backgroundColor = appearance.backgroundColor;
-        writeStr('backgroundColor', appearance.backgroundColor);
+        const nextIsDark = resolveIsDark(currentMode, currentPreset);
+        const safeBg = isSafeBackgroundColor(appearance.backgroundColor, nextIsDark)
+          ? appearance.backgroundColor
+          : null;
+        updates.backgroundColor = safeBg;
+        writeStr('backgroundColor', safeBg);
         hasUpdates = true;
       }
       if (appearance.fontColor !== undefined) {

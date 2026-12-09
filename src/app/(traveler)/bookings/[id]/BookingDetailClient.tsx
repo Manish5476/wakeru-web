@@ -154,10 +154,11 @@ export function BookingDetailClient({ bookingId }: { bookingId: string }) {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
-          variant="ghost"
+          variant="glass"
           size="sm"
           onClick={() => router.back()}
           leftIcon={<AppIcon name="arrow-left" size={18} />}
+          style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
         >
           Bookings
         </Button>

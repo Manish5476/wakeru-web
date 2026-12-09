@@ -102,7 +102,7 @@ export function Problem() {
           <MaskLines
             as="h3"
             className="font-display font-bold tracking-tight text-ink mt-3 text-[clamp(1.85rem,4.4vw,3.1rem)]"
-            lines={[<>TripSplit fixes <span className="underline-stroke">all of it.</span></>]}
+            lines={[<>Wakeru fixes <span className="underline-stroke">all of it.</span></>]}
           />
         </div>
       </div>
@@ -434,7 +434,7 @@ export function ValueModules() {
   //           <MaskLines
   //             as="h3"
   //             className="font-display font-bold tracking-tight text-ink mt-4 text-[clamp(2rem,5vw,3.6rem)]"
-  //             lines={[<>TripSplit fixes <span className="underline-stroke">all of it.</span></>]}
+  //             lines={[<>Wakeru fixes <span className="underline-stroke">all of it.</span></>]}
   //           />
   //         </div>
   //       </div>

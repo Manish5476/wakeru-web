@@ -413,7 +413,7 @@ export function Splitter() {
                   </span>
                 </div>
                 <p className="mt-4 text-center font-display font-bold text-ink text-[1rem]">
-                  TripSplit handles the math <span className="text-coral">automatically.</span>
+                  Wakeru handles the math <span className="text-coral">automatically.</span>
                 </p>
               </div>
             </div>

@@ -23,6 +23,7 @@ import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { GlassCard } from '@/design-system/components/GlassCard';
+import { PageHeroBanner } from '@/design-system/components/PageHeroBanner';
 import { Typography } from '@/design-system/components/Typography';
 
 function PrivacySwitchRow({
@@ -138,7 +139,7 @@ export function PrivacyClient() {
   };
 
   const persistToggle = (
-    key: string,
+    key: 'discoverableByEmail' | 'analyticsOptIn' | 'marketingEmails' | 'notifications',
     nextValue: boolean,
     customPayload?: Record<string, unknown>,
   ) => {
@@ -149,6 +150,12 @@ export function PrivacyClient() {
           showToast.success('Saved', 'Privacy preference updated.');
         },
         onError: (err: unknown) => {
+          // Roll back optimistic override on API validation or network error
+          if (key === 'discoverableByEmail') setDiscoverableOverride(null);
+          else if (key === 'analyticsOptIn') setAnalyticsOverride(null);
+          else if (key === 'marketingEmails') setMarketingOverride(null);
+          else if (key === 'notifications') setPushOverride(null);
+
           showToast.error(
             'Update Failed',
             err instanceof Error ? err.message : 'Unable to save privacy setting.',
@@ -208,24 +215,11 @@ export function PrivacyClient() {
 
   return (
     <div className="w-full space-y-5">
-      <div className="flex items-start gap-2 sm:items-center sm:gap-3">
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => router.back()}
-          leftIcon={<AppIcon name="arrow-left" size={18} />}
-        >
-          Back
-        </Button>
-        <div className="min-w-0">
-          <Typography variant="h1" weight="bold" color="textPrimary">
-            Privacy & Security
-          </Typography>
-          <Typography variant="caption" color="textSecondary">
-            Manage authentication protection, discoverability, and account data controls.
-          </Typography>
-        </div>
-      </div>
+      <PageHeroBanner
+        eyebrow="ACCOUNT & PRIVACY"
+        title="Privacy & Security"
+        subtitle="Manage authentication protection, discoverability, and account data controls."
+      />
 
       {/* Active Session Identity Hero */}
       <GlassCard variant="prominent" padding="lg">

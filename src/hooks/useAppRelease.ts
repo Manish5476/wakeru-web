@@ -8,7 +8,7 @@ const FALLBACK_RELEASE: IAppReleaseData = {
   version: '2.1.0',
   buildNumber: 21,
   downloadUrl: 'https://github.com/wakeru-app/releases/latest',
-  displayLabel: 'TripSplit Web (v2.1.0)',
+  displayLabel: 'Wakeru Web (v2.1.0)',
   releaseNotes:
     'Multi-currency live FX engine, instant settlement, and trip planning.',
   isActive: true,
@@ -36,7 +36,7 @@ export function useAppRelease(platform = 'web') {
     release,
     downloadUrl: release.downloadUrl,
     version: release.version,
-    displayLabel: release.displayLabel || `TripSplit (${release.version})`,
+    displayLabel: release.displayLabel || `Wakeru (${release.version})`,
     releaseNotes: release.releaseNotes,
     isLoading: query.isLoading,
     isError: query.isError,

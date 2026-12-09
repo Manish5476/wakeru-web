@@ -47,12 +47,12 @@ export default function Nav() {
           }`}
           aria-label="Main"
         >
-          <a href="#top" className="flex items-center gap-2.5 group" aria-label="TripSplit home">
+          <a href="#top" className="flex items-center gap-2.5 group" aria-label="Wakeru home">
             <span className="transition-transform duration-500 group-hover:rotate-[14deg] group-hover:-translate-y-0.5">
               <Logo size={32} />
             </span>
             <span className="font-display font-bold text-[1.32rem] tracking-tight text-ink">
-              Trip<span className="text-coral">Split</span>
+              Wak<span className="text-coral">eru</span>
             </span>
           </a>
 
@@ -149,9 +149,9 @@ export default function Nav() {
               Log in
             </a>
             <div className="flex items-center justify-center gap-4 pt-3 text-ink/65">
-              <a href="https://instagram.com" target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-coral transition-colors"><IconInstagram size={19} /></a>
-              <a href="https://x.com" target="_blank" rel="noreferrer" aria-label="X" className="hover:text-coral transition-colors"><IconXSocial size={17} /></a>
-              <a href="https://linkedin.com" target="_blank" rel="noreferrer" aria-label="LinkedIn" className="hover:text-coral transition-colors"><IconLinkedIn size={19} /></a>
+              <a href="https://instagram.com/wakeru.app" target="_blank" rel="noreferrer" aria-label="Instagram" className="hover:text-coral transition-colors"><IconInstagram size={19} /></a>
+              <a href="https://x.com/wakeruapp" target="_blank" rel="noreferrer" aria-label="X" className="hover:text-coral transition-colors"><IconXSocial size={17} /></a>
+              <a href="https://linkedin.com/company/wakeru" target="_blank" rel="noreferrer" aria-label="LinkedIn" className="hover:text-coral transition-colors"><IconLinkedIn size={19} /></a>
             </div>
           </div>
         </div>

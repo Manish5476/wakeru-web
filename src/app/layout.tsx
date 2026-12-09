@@ -100,8 +100,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: 'TripSplit × Wakeru — Group Travel Splitting, Direct Hotel Bookings & Wanderlust OS',
-    template: '%s | TripSplit × Wakeru',
+    default: 'Wakeru — Group Travel Splitting, Direct Hotel Bookings & Travel OS',
+    template: '%s | Wakeru',
   },
   description: DEFAULT_DESCRIPTION,
   applicationName: SITE_NAME,
@@ -124,7 +124,7 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'TripSplit × Wakeru — Split Travel Bills, Book Hotels Directly & Explore',
+    title: 'Wakeru — Split Travel Bills, Book Hotels Directly & Explore',
     description: DEFAULT_DESCRIPTION,
     url: SITE_URL,
     siteName: SITE_NAME,
@@ -135,13 +135,13 @@ export const metadata: Metadata = {
         url: '/opengraph-image',
         width: 1200,
         height: 630,
-        alt: 'TripSplit × Wakeru — Wanderlust Travel & Expense OS',
+        alt: 'Wakeru — Wanderlust Travel & Expense OS',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'TripSplit × Wakeru — Group Travel & Direct Stay OS',
+    title: 'Wakeru — Group Travel & Direct Stay OS',
     description: DEFAULT_DESCRIPTION,
     images: ['/opengraph-image'],
   },
@@ -149,7 +149,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'TripSplit',
+    title: 'Wakeru',
   },
   formatDetection: {
     telephone: false,

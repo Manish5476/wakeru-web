@@ -185,7 +185,7 @@ export function Friends() {
         <SectionHead
           kicker="Friends & crew"
           title={[<>Trips are better</>, <>with <span className="text-coral">your people.</span></>]}
-          copy="Invite friends, manage groups, follow shared trips and activity — TripSplit feels like traveling together, not filing invoices."
+          copy="Invite friends, manage groups, follow shared trips and activity — Wakeru feels like traveling together, not filing invoices."
         />
 
         <div className="mt-14 grid lg:grid-cols-[0.95fr_1.05fr] gap-6">
@@ -221,7 +221,7 @@ export function Friends() {
                 <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-coral">Invite a friend</p>
                 <div className="mt-2.5 flex gap-2">
                   <code className="flex-1 truncate rounded-lg bg-paper border border-ink/10 px-3.5 py-2.5 font-mono text-[11.5px] text-ink/65">
-                    tripsplit.app/i/goa-8k2
+                    wakeru.net/i/goa-8k2
                   </code>
                   <button
                     onClick={() => {

@@ -442,7 +442,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Add Expense
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
@@ -452,7 +452,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Route Map
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
@@ -462,7 +462,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Settle Up ({pendingSettlementsCount})
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
@@ -472,7 +472,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Analytics
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
@@ -482,7 +482,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Insights
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
@@ -492,7 +492,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Leaderboard
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
@@ -501,7 +501,7 @@ export function TripDetailsClient({ tripId }: { tripId: string }) {
           Story
         </Button>
         <Button
-          variant="outline"
+          variant="glass"
           size="sm"
           className="shrink-0"
           style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}

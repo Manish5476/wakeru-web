@@ -339,8 +339,8 @@ export default function VendorBusinessCreatePage() {
         </div>
 
         <Input
-          label="Google Maps URL (Optional — auto-extracts pin)"
-          placeholder="https://maps.google.com/?q=15.2993,74.1240"
+          label="Map / Location Link (Optional — OpenStreetMap or Google Maps URL)"
+          placeholder="https://www.openstreetmap.org/?mlat=15.2993&mlon=74.1240"
           value={googleMapsUrl}
           onChangeText={setGoogleMapsUrl}
         />

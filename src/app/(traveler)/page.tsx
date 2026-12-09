@@ -7,11 +7,11 @@ import {
 } from '@/lib/seo';
 
 export const metadata: Metadata = buildPageMetadata({
-  title: 'TripSplit × Wakeru — Split Group Travel Expenses, Book Hotels Direct & Curate Wanderlust',
+  title: 'Wakeru — Split Group Travel Expenses, Book Hotels Direct & Curate Wanderlust',
   description: DEFAULT_DESCRIPTION,
   path: '/',
   keywords: [
-    'TripSplit by Wakeru',
+    'Wakeru',
     'group trip expense splitter',
     'direct hotel and villa booking',
     'wanderlust itinerary planner',

@@ -57,6 +57,36 @@ export function GlobalBackground({
     return BACKGROUND_IMAGE_MAP[backgroundImage] || backgroundImage;
   }, [isHydrated, disableWallpaper, activeBackgroundType, backgroundImage]);
 
+  const isDark = useThemeStore((s) => s.isDark);
+
+  const compatibleCustomBg = useMemo(() => {
+    if (
+      !isHydrated ||
+      disableWallpaper ||
+      activeBackgroundType !== 'color' ||
+      !customBackgroundColor
+    ) {
+      return null;
+    }
+    const clean = customBackgroundColor.trim().replace('#', '');
+    if (!/^[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/.test(clean)) return null;
+    const full =
+      clean.length === 3
+        ? clean
+            .split('')
+            .map((c) => c + c)
+            .join('')
+        : clean;
+    const r = parseInt(full.slice(0, 2), 16) / 255;
+    const g = parseInt(full.slice(2, 4), 16) / 255;
+    const b = parseInt(full.slice(4, 6), 16) / 255;
+    const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    // Prevent stale light colors (e.g. #FFFFFF) from washing out dark presets, or dark colors over light presets
+    if (isDark && luminance > 0.45) return null;
+    if (!isDark && luminance < 0.25) return null;
+    return customBackgroundColor;
+  }, [isHydrated, disableWallpaper, activeBackgroundType, customBackgroundColor, isDark]);
+
   const resolvedVideoUri = useMemo(() => {
     if (
       !isHydrated ||
@@ -93,12 +123,7 @@ export function GlobalBackground({
       className={`relative min-h-dvh w-full transition-colors ${className}`}
       style={{
         backgroundColor:
-          isHydrated &&
-          !disableWallpaper &&
-          activeBackgroundType === 'color' &&
-          customBackgroundColor
-            ? customBackgroundColor
-            : 'var(--token-semantic-colors-surface-background)',
+          compatibleCustomBg || 'var(--token-semantic-colors-surface-background)',
         transitionDuration: 'var(--token-semantic-motion-duration-normal)',
       }}
     >
@@ -124,7 +149,7 @@ export function GlobalBackground({
             className="absolute inset-0"
             style={{
               backgroundColor:
-                'color-mix(in oklab, var(--token-semantic-colors-surface-background) 78%, var(--token-semantic-colors-surface-scrim))',
+                'color-mix(in oklab, var(--token-semantic-colors-surface-background) 32%, transparent)',
             }}
           />
         </div>
@@ -147,7 +172,7 @@ export function GlobalBackground({
             className="absolute inset-0"
             style={{
               backgroundColor:
-                'color-mix(in oklab, var(--token-semantic-colors-surface-background) 78%, var(--token-semantic-colors-surface-scrim))',
+                'color-mix(in oklab, var(--token-semantic-colors-surface-background) 34%, transparent)',
             }}
           />
         </div>
@@ -163,7 +188,7 @@ export function GlobalBackground({
         />
       )}
 
-      {!disableWallpaper ? (
+      {!disableWallpaper && !resolvedImageUri && !resolvedVideoUri ? (
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0"
@@ -171,7 +196,7 @@ export function GlobalBackground({
         >
           <BackgroundPattern
             variant="canvas"
-            density={resolvedImageUri || resolvedVideoUri ? 'subtle' : 'balanced'}
+            density="balanced"
             className="h-full w-full"
           />
         </div>

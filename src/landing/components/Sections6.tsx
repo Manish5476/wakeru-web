@@ -15,9 +15,9 @@ export function Comparison() {
       <div className="relative z-10 mx-auto max-w-[90rem] px-5 sm:px-8 py-12 lg:py-16">
         <SectionHead
           dark={false}
-          kicker="Why TripSplit"
+          kicker="Why Wakeru"
           title={[<>Not just an</>, <>expense splitter.</>]}
-          copy="Splitting the bill is one scene of the trip. TripSplit is the whole movie."
+          copy="Splitting the bill is one scene of the trip. Wakeru is the whole movie."
         />
 
         <div className="mt-14 grid md:grid-cols-2 gap-6 max-w-4xl mx-auto items-stretch">
@@ -46,7 +46,7 @@ export function Comparison() {
               <CardPattern kind="sun" />
               <div className="relative z-10">
                 <span className="stamp absolute right-0 top-0 text-ink text-[9px] px-3 py-2 uppercase">All-in-one</span>
-                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">TripSplit</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-coral">Wakeru</p>
                 <h3 className="mt-2 font-display font-bold text-[1.5rem] text-ink">The whole journey</h3>
                 <ul className="mt-6 grid sm:grid-cols-2 gap-x-4 gap-y-3">
                   {TRIPSPLIT_DOES.map((t, i) => (
