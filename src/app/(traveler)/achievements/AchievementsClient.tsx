@@ -136,6 +136,15 @@ export function AchievementsClient() {
     });
   }, [achievements, selectedCategory, searchQuery]);
 
+  const badgeById = useMemo(() => {
+    const map = new Map<string, AchievementItem>();
+    for (const a of achievements) {
+      const idKey = a.achievementId || a._id || a.id || a.key;
+      if (idKey) map.set(String(idKey), a);
+    }
+    return map;
+  }, [achievements]);
+
   const hasCached = Boolean(data);
 
   if (isLoading && !hasCached) {
@@ -162,15 +171,6 @@ export function AchievementsClient() {
     ? achievementAlerts
     : achievementAlerts.slice(0, 3);
   const hiddenAlertsCount = Math.max(0, achievementAlerts.length - 3);
-
-  const badgeById = useMemo(() => {
-    const map = new Map<string, AchievementItem>();
-    for (const a of achievements) {
-      const idKey = a.achievementId || a._id || a.id || a.key;
-      if (idKey) map.set(String(idKey), a);
-    }
-    return map;
-  }, [achievements]);
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">

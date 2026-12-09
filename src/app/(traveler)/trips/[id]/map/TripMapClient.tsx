@@ -15,7 +15,6 @@ import { copyToClipboard } from '@/lib/share';
 import { useThemeStore } from '@/stores/theme.store';
 import { showToast } from '@/stores/toast.store';
 import { AppIcon } from '@/design-system/components/AppIcon';
-import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { Skeleton } from '@/design-system/components/Feedback';
