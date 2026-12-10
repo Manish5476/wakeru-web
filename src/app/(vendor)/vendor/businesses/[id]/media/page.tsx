@@ -14,6 +14,8 @@ import { normalizeApiError } from '@/lib/error';
 import type { BusinessMedia } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
 import { Button } from '@/design-system/components/Button';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
@@ -139,15 +141,22 @@ export default function BusinessMediaPage() {
     }
   };
 
-  const handleDeleteMedia = async (mediaId: string) => {
-    if (!confirm('Are you sure you want to delete this media item?')) return;
-    try {
-      await vendorApi.deleteMedia(mediaId);
-      await reloadMedia();
-    } catch (err: unknown) {
-      console.error(err);
-      setError(extractErrMessage(err, 'Failed to delete media item.'));
-    }
+  const handleDeleteMedia = (mediaId: string) => {
+    showConfirmDialog({
+      title: 'Delete Media Item',
+      message: 'Are you sure you want to remove this photo or video from your listing?',
+      confirmLabel: 'Delete Media',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await vendorApi.deleteMedia(mediaId);
+          await reloadMedia();
+        } catch (err: unknown) {
+          console.error(err);
+          setError(extractErrMessage(err, 'Failed to delete media item.'));
+        }
+      },
+    });
   };
 
   const handleSetCover = async (mediaId: string) => {
@@ -184,23 +193,25 @@ export default function BusinessMediaPage() {
   };
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Businesses
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Gallery & Cover"
+        title="Media Management"
+        subtitle="Upload cover photos, interior shots, and clips. Reorder or pick your primary hero."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <Button variant="primary" size="sm" onClick={() => setShowAddForm(!showAddForm)}>
+            {showAddForm ? 'Close Form' : '+ Add Photo / Media'}
           </Button>
-          <h1 className="text-3xl font-bold text-primary">Media Management</h1>
-        </div>
-        <Button variant="primary" onClick={() => setShowAddForm(!showAddForm)}>
-          {showAddForm ? 'Close Form' : '+ Add Photo / Media'}
-        </Button>
-      </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="media" />
 
       {error && (
-        <div className="p-3 bg-error/10 text-error rounded-md border border-error/20">
+        <div className="p-3 bg-feedback-error text-error rounded-md border border-feedback-error">
           {error}
         </div>
       )}

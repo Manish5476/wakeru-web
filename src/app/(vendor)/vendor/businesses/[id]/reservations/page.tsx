@@ -6,6 +6,7 @@ import { vendorApi } from '@/api/vendor';
 import { useVendorReservationDetail } from '@/hooks/useLocal';
 import type { Reservation } from '@/types/api';
 import { Card, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Table, TableHeader, TableRow, TableHead, TableBody, TableCell } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
@@ -73,22 +74,15 @@ export default function VendorReservationsPage({ params }: { params: Promise<{ i
   };
 
   return (
-    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Back
-          </Button>
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-primary">
-              Confirmed Reservations &amp; Keys
-            </h1>
-            <p className="text-xs text-secondary mt-0.5">
-              Active guest vouchers, digital smart keycards, and check-in status.
-            </p>
-          </div>
-        </div>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Check-In Passes"
+        title="Confirmed Reservations & Keys"
+        subtitle="Active guest vouchers, digital smart keycards, and check-in status."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+      />
 
       <BusinessNavTabs businessId={id} activeTab="reservations" />
 

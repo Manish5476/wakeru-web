@@ -95,7 +95,7 @@ export default function VendorSupportPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-4">
       <PageHeader
         pattern
         eyebrow="Partner Support & Disputes"
@@ -314,7 +314,7 @@ export default function VendorSupportPage() {
             </div>
 
             {activeTicket.resolutionNote ? (
-              <div className="rounded-lg border border-success/30 bg-success/10 p-3 text-xs text-primary">
+              <div className="rounded-lg border border-feedback-success bg-feedback-success p-3 text-xs text-primary">
                 <strong>Resolution Summary:</strong> {activeTicket.resolutionNote}
               </div>
             ) : null}

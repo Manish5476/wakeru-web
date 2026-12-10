@@ -261,7 +261,7 @@ export default function BusinessVerificationPage() {
 
   if (isLoading && !verificationRaw) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 p-4 sm:p-6">
+      <div className="mx-auto max-w-7xl space-y-4">
         <Skeleton height={48} />
         <Skeleton height={160} />
       </div>
@@ -269,8 +269,9 @@ export default function BusinessVerificationPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-4">
       <PageHeader
+        pattern
         eyebrow={business?.category ? String(business.category).toUpperCase() : 'KYB / KYC'}
         title="KYC & Verification Documents"
         subtitle="Upload private verification files matching your category requirements. Stored privately using signed access links."

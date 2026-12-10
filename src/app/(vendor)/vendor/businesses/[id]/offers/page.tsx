@@ -9,6 +9,8 @@ import {
 } from '@/hooks/useLocal';
 import type { BusinessOffer } from '@/types/api';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
@@ -118,17 +120,24 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
     }
   };
 
-  const handleDelete = async (offerId: string) => {
-    if (!confirm('Are you sure you want to delete this special offer?')) return;
-    try {
-      await vendorApi.deleteOffer(offerId);
-      setSelectedOfferId(null);
-      await reloadOffers();
-      showToast.info('Offer deleted', 'The offer has been removed.');
-    } catch (error) {
-      console.error(error);
-      setError(error instanceof Error ? error.message : 'Could not delete offer.');
-    }
+  const handleDelete = (offerId: string) => {
+    showConfirmDialog({
+      title: 'Delete Offer',
+      message: 'Are you sure you want to delete this special offer?',
+      confirmLabel: 'Delete Offer',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          await vendorApi.deleteOffer(offerId);
+          setSelectedOfferId(null);
+          await reloadOffers();
+          showToast.info('Offer deleted', 'The offer has been removed.');
+        } catch (error) {
+          console.error(error);
+          setError(error instanceof Error ? error.message : 'Could not delete offer.');
+        }
+      },
+    });
   };
 
   const handleToggleStatus = async (offerId: string, currentStatus: string) => {
@@ -144,33 +153,30 @@ export default function OffersPage({ params }: { params: Promise<{ id: string }>
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Back
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Promotions"
+        title="Offers & Discounts"
+        subtitle="Review seasonal promotions, discount values, and availability."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setShowForm(!showForm)}
+            className="text-xs font-semibold gap-1.5"
+          >
+            <span>{showForm ? 'Close Form' : '+ Add Special Offer'}</span>
           </Button>
-          <div>
-            <h1 className="text-xl font-bold text-primary">Offers &amp; discounts</h1>
-            <p className="mt-1 text-xs text-secondary">
-              Review promotions, discount values, and availability.
-            </p>
-          </div>
-        </div>
-
-        <Button
-          variant="primary"
-          onClick={() => setShowForm(!showForm)}
-          className="text-xs font-semibold gap-1.5"
-        >
-          <span>{showForm ? 'Close Form' : '+ Add Special Offer'}</span>
-        </Button>
-      </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="offers" />
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-xs text-error">
+        <p role="alert" className="rounded-lg border border-feedback-error bg-feedback-error px-3 py-2 text-xs text-error">
           {error}
         </p>
       ) : null}

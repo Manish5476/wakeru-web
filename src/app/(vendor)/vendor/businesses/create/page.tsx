@@ -59,7 +59,7 @@ function extractCoordsFromGoogleMapsUrl(url: string): { lat?: number; lng?: numb
 
 const selectStyle: React.CSSProperties = {
   minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-  borderColor: 'var(--token-semantic-colors-border)',
+  borderColor: 'var(--token-semantic-colors-border-default)',
   backgroundColor: 'var(--token-semantic-colors-surface)',
   color: 'var(--token-semantic-colors-text-primary)',
 };

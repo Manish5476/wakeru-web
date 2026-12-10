@@ -986,7 +986,7 @@ export function MasterBlueprintsPanel({
                 }
                 className="w-full rounded-xl border px-3 py-2.5 text-sm"
                 style={{
-                  borderColor: 'var(--token-semantic-colors-border)',
+                  borderColor: 'var(--token-semantic-colors-border-default)',
                   backgroundColor: 'var(--token-semantic-colors-surface)',
                   color: 'var(--token-semantic-colors-text-primary)',
                 }}
@@ -1014,7 +1014,7 @@ export function MasterBlueprintsPanel({
                 }
                 className="w-full rounded-xl border px-3 py-2.5 text-sm"
                 style={{
-                  borderColor: 'var(--token-semantic-colors-border)',
+                  borderColor: 'var(--token-semantic-colors-border-default)',
                   backgroundColor: 'var(--token-semantic-colors-surface)',
                   color: 'var(--token-semantic-colors-text-primary)',
                 }}
@@ -1454,7 +1454,7 @@ export function MasterRegionsFxPanel() {
             className="rounded-xl border px-3 py-2 text-sm"
             style={{
               minHeight: 'var(--token-semantic-sizes-touch-target-min)',
-              borderColor: 'var(--token-semantic-colors-border)',
+              borderColor: 'var(--token-semantic-colors-border-default)',
               backgroundColor: 'var(--token-semantic-colors-surface)',
               color: 'var(--token-semantic-colors-text-primary)',
             }}

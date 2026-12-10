@@ -6,6 +6,7 @@ import { useVendorAnalytics } from '@/hooks/useLocal';
 import { formatCurrency } from '@/lib/formatters';
 import { useRegionStore } from '@/stores/region.store';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
@@ -115,50 +116,44 @@ export default function BusinessAnalyticsPage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Back
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold text-primary sm:text-3xl">
-              Performance &amp; Analytics
-            </h1>
-            <p className="mt-0.5 text-xs text-secondary">
-              Discovery impressions, group booking conversions, and live revenue velocity.
-            </p>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Insights"
+        title="Performance & Analytics"
+        subtitle="Discovery impressions, group booking conversions, and live revenue velocity."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" onClick={handleExportCsv}>
+              Export CSV
+            </Button>
+            <div className="flex items-center gap-1.5 rounded-control border border-default bg-surface-muted p-1">
+              {(['7d', '30d', '90d', '1y'] as const).map((tf) => (
+                <button
+                  key={tf}
+                  type="button"
+                  onClick={() => setTimeframe(tf)}
+                  className={`rounded px-3 py-1 text-xs font-semibold transition-all ${
+                    timeframe === tf
+                      ? 'bg-primary text-inverse shadow-xs'
+                      : 'text-secondary hover:text-primary'
+                  }`}
+                >
+                  {tf === '7d'
+                    ? '7 Days'
+                    : tf === '30d'
+                      ? '30 Days'
+                      : tf === '90d'
+                        ? '3 Months'
+                        : '1 Year'}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" variant="outline" onClick={handleExportCsv}>
-            Export CSV
-          </Button>
-          <div className="flex items-center gap-1.5 rounded-control border border-default bg-surface-muted p-1">
-            {(['7d', '30d', '90d', '1y'] as const).map((tf) => (
-              <button
-                key={tf}
-                type="button"
-                onClick={() => setTimeframe(tf)}
-                className={`rounded px-3 py-1 text-xs font-semibold transition-all ${
-                  timeframe === tf
-                    ? 'bg-primary text-inverse shadow-xs'
-                    : 'text-secondary hover:text-primary'
-                }`}
-              >
-                {tf === '7d'
-                  ? '7 Days'
-                  : tf === '30d'
-                    ? '30 Days'
-                    : tf === '90d'
-                      ? '3 Months'
-                      : '1 Year'}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="analytics" />
 

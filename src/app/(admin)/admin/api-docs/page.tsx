@@ -32,17 +32,24 @@ export default async function AdminApiDocsPage() {
         subtitle="Swagger is served from the backend host root, separately from the versioned API."
       />
       <section
-        className={`rounded-lg border p-4 ${
-          docsAvailable
-            ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-            : 'border-amber-300 bg-amber-50 text-amber-950'
-        }`}
+        className="rounded-xl border p-4"
+        style={{
+          borderColor: docsAvailable
+            ? 'var(--token-semantic-colors-feedback-success-border)'
+            : 'var(--token-semantic-colors-feedback-warning-border)',
+          backgroundColor: docsAvailable
+            ? 'var(--token-semantic-colors-feedback-success-background)'
+            : 'var(--token-semantic-colors-feedback-warning-background)',
+          color: docsAvailable
+            ? 'var(--token-semantic-colors-feedback-success-text)'
+            : 'var(--token-semantic-colors-feedback-warning-text)',
+        }}
         aria-live="polite"
       >
         <p className="text-sm font-semibold">
           {docsAvailable ? 'Swagger UI is available' : 'Swagger UI is not available'}
         </p>
-        <p className="mt-1 text-sm">
+        <p className="mt-1 text-sm text-primary">
           {docsAvailable
             ? 'The backend responded with a Swagger page. Open it directly or browse it below.'
             : docsStatus === null
@@ -91,7 +98,7 @@ export default async function AdminApiDocsPage() {
           <iframe
             title="Backend Swagger documentation"
             src="/api-docs/"
-            className="min-h-[32rem] w-full flex-1 bg-white"
+            className="min-h-[32rem] w-full flex-1 bg-surface-raised"
           />
         </section>
       ) : (

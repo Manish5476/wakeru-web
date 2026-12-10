@@ -43,6 +43,7 @@ const ROUTE_MAP: Record<string, RouteInfo> = {
   '/profile': { title: 'Profile & Settings', icon: 'user' },
   '/notifications': { title: 'Notifications', icon: 'bell' },
   '/vendor/bookings': { title: 'Bookings', icon: 'calendar', section: 'Business' },
+  '/vendor/businesses/create': { title: 'New Listing', icon: 'plus', section: 'Business' },
   '/vendor/businesses': { title: 'My Listings', icon: 'store', section: 'Business' },
   '/vendor/inbox': { title: 'Inbox & Leads', icon: 'mail', section: 'Business' },
   '/vendor/payouts': { title: 'Payouts & Tax', icon: 'credit-card', section: 'Business' },
@@ -50,8 +51,20 @@ const ROUTE_MAP: Record<string, RouteInfo> = {
   '/vendor/support': { title: 'Partner Support', icon: 'help-circle', section: 'Business' },
   '/vendor/account': { title: 'Partner Account', icon: 'user', section: 'Business' },
   '/vendor': { title: 'Partner Hub', icon: 'store', section: 'Business' },
+  '/admin/master': { title: 'Master Data', icon: 'layers', section: 'Platform' },
+  '/admin/businesses': { title: 'Businesses & KYC', icon: 'building', section: 'Platform' },
+  '/admin/vendors': { title: 'Vendor Partners', icon: 'store', section: 'Platform' },
+  '/admin/campaigns': { title: 'Ad Campaigns', icon: 'tag', section: 'Platform' },
+  '/admin/media': { title: 'Media Moderation', icon: 'image', section: 'Platform' },
+  '/admin/bookings': { title: 'Booking Queue', icon: 'calendar', section: 'Platform' },
+  '/admin/reservations': { title: 'Reservations', icon: 'ticket', section: 'Platform' },
   '/admin/payouts': { title: 'Payouts & KYC', icon: 'banknote', section: 'Platform' },
   '/admin/support': { title: 'Support Tickets', icon: 'help-circle', section: 'Platform' },
+  '/admin/demand': { title: 'Demand Insights', icon: 'trending-up', section: 'Platform' },
+  '/admin/reviews/reports': { title: 'Reported Reviews', icon: 'alert-circle', section: 'Platform' },
+  '/admin/plans': { title: 'Plans & Entitlements', icon: 'credit-card', section: 'Platform' },
+  '/admin/audit-logs': { title: 'Audit Logs', icon: 'file-text', section: 'Platform' },
+  '/admin/api-docs': { title: 'API Documentation', icon: 'globe', section: 'Platform' },
   '/admin': { title: 'Admin Console', icon: 'shield-check', section: 'Platform' },
 };
 
@@ -63,7 +76,7 @@ function getRouteInfo(pathname: string): RouteInfo {
   for (const [key, info] of sortedEntries) {
     if (pathname.startsWith(`${key}/`)) return info;
   }
-  return { title: 'TripSplit', icon: 'plane' };
+  return { title: 'Wakeru', icon: 'plane' };
 }
 
 export interface GlobalHeaderProps {

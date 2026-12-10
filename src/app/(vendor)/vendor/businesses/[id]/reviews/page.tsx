@@ -10,6 +10,7 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Skeleton } from '@/design-system/components/Feedback';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { formatDate } from '@/lib/formatters';
@@ -104,38 +105,35 @@ export default function VendorReviewsPage({ params }: { params: Promise<{ id: st
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-secondary">
-            <button type="button" onClick={() => router.push('/vendor')} className="cursor-pointer hover:underline">
-              Businesses
-            </button>
-            <AppIcon name="chevron-right" size={12} />
-            <span>Customer feedback</span>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Customer Feedback"
+        title="Guest Reviews"
+        subtitle="Read customer feedback and respond to reviews that need attention."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <div
+            className="flex items-center gap-3 rounded-xl border px-3 py-1.5"
+            style={{
+              borderColor: 'var(--token-semantic-colors-border-default)',
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+            }}
+          >
+            <div>
+              <p className="text-[10px] uppercase tracking-wide text-tertiary">Average rating</p>
+              <p className="text-sm font-bold text-primary">
+                <span className="text-warning">★</span> {averageRating} / 5
+              </p>
+            </div>
+            <div className="border-l pl-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
+              <p className="text-[10px] uppercase tracking-wide text-tertiary">Reviews</p>
+              <p className="text-sm font-bold tabular-nums text-primary">{reviews.length}</p>
+            </div>
           </div>
-          <h1 className="text-xl font-bold text-primary">Reviews</h1>
-          <p className="mt-1 text-xs text-secondary">
-            Read customer feedback and respond to reviews that need attention.
-          </p>
-        </div>
-        <div className="flex items-center gap-3 rounded-xl border px-3 py-2"
-          style={{
-            borderColor: 'var(--token-semantic-colors-border-default)',
-            backgroundColor: 'var(--token-semantic-colors-surface-raised)',
-          }}>
-          <div>
-            <p className="text-[10px] uppercase tracking-wide text-tertiary">Average rating</p>
-            <p className="text-sm font-bold text-primary">
-              <span className="text-warning">★</span> {averageRating} / 5
-            </p>
-          </div>
-          <div className="border-l pl-3" style={{ borderColor: 'var(--token-semantic-colors-border-subtle)' }}>
-            <p className="text-[10px] uppercase tracking-wide text-tertiary">Reviews</p>
-            <p className="text-sm font-bold tabular-nums text-primary">{reviews.length}</p>
-          </div>
-        </div>
-      </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="reviews" />
 

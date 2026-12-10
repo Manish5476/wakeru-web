@@ -15,7 +15,7 @@ html {
   --token-semantic-colors-interaction-on-primary: var(--token-semantic-colors-business-on-accent);
 }
 
-[data-shell="admin-command-center"] {
+:root:not([data-theme="dark"], [data-theme="midnight"], [data-theme="obsidian"], [data-theme="emerald"], [data-theme="amethyst"]) [data-shell="admin-command-center"] {
   --admin-accent: var(--landing-accent-primary, #087f70);
   --admin-accent-hover: var(--landing-accent-hover, #066758);
   --admin-accent-soft: color-mix(in oklab, var(--admin-accent) 12%, transparent);
@@ -156,60 +156,104 @@ html {
   border-radius: var(--token-semantic-radii-card);
 }
 
-.admin-command-center .text-primary,
-.admin-command-center .text-text-primary {
-  color: var(--token-semantic-colors-text-primary);
-}
+@layer utilities {
+  .text-primary,
+  .text-text-primary {
+    color: var(--token-semantic-colors-text-primary);
+  }
 
-.admin-command-center .text-secondary {
-  color: var(--token-semantic-colors-text-secondary);
-}
+  .text-secondary,
+  .text-text-secondary {
+    color: var(--token-semantic-colors-text-secondary);
+  }
 
-.admin-command-center .text-tertiary,
-.admin-command-center .text-muted {
-  color: var(--token-semantic-colors-text-tertiary);
-}
+  .text-tertiary,
+  .text-muted {
+    color: var(--token-semantic-colors-text-tertiary);
+  }
 
-.admin-command-center .text-accent,
-.admin-command-center .text-brand {
-  color: var(--token-semantic-colors-interaction-primary-default);
-}
+  .text-accent,
+  .text-brand {
+    color: var(--token-semantic-colors-interaction-primary-default);
+  }
 
-.admin-command-center .text-inverse {
-  color: var(--token-semantic-colors-interaction-on-primary);
-}
+  .text-inverse {
+    color: var(--token-semantic-colors-interaction-on-primary);
+  }
 
-.admin-command-center .bg-primary {
-  background-color: var(--token-semantic-colors-interaction-primary-default);
-}
+  .text-link {
+    color: var(--token-semantic-colors-text-link);
+  }
 
-.admin-command-center .bg-primary-soft {
-  background-color: var(--token-semantic-colors-interaction-primary-soft);
-}
+  .text-success {
+    color: var(--token-semantic-colors-feedback-success-text);
+  }
 
-.admin-command-center .bg-surface-muted,
-.admin-command-center .bg-surface-sunken {
-  background-color: var(--token-semantic-colors-surface-sunken);
-}
+  .text-warning {
+    color: var(--token-semantic-colors-feedback-warning-text);
+  }
 
-.admin-command-center .bg-surface-raised {
-  background-color: var(--token-semantic-colors-surface-raised);
-}
+  .text-error {
+    color: var(--token-semantic-colors-feedback-error-text);
+  }
 
-.admin-command-center .text-link {
-  color: var(--token-semantic-colors-text-link);
-}
+  .bg-primary {
+    background-color: var(--token-semantic-colors-interaction-primary-default);
+  }
 
-.admin-command-center .border-default {
-  border-color: var(--token-semantic-colors-border-default);
-}
+  .bg-primary-soft {
+    background-color: var(--token-semantic-colors-interaction-primary-soft);
+  }
 
-.admin-command-center .border-subtle {
-  border-color: var(--token-semantic-colors-border-subtle);
-}
+  .bg-surface {
+    background-color: var(--token-semantic-colors-surface);
+  }
 
-.admin-command-center .border-strong {
-  border-color: var(--token-semantic-colors-border-strong);
+  .bg-surface-muted,
+  .bg-surface-sunken {
+    background-color: var(--token-semantic-colors-surface-sunken);
+  }
+
+  .bg-surface-raised,
+  .bg-card {
+    background-color: var(--token-semantic-colors-surface-raised);
+  }
+
+  .bg-feedback-success {
+    background-color: var(--token-semantic-colors-feedback-success-background);
+  }
+
+  .bg-feedback-warning {
+    background-color: var(--token-semantic-colors-feedback-warning-background);
+  }
+
+  .bg-feedback-error {
+    background-color: var(--token-semantic-colors-feedback-error-background);
+  }
+
+  .border-default {
+    border-color: var(--token-semantic-colors-border-default);
+  }
+
+  .border-subtle {
+    border-color: var(--token-semantic-colors-border-subtle);
+  }
+
+  .border-strong {
+    border-color: var(--token-semantic-colors-border-strong);
+  }
+
+  .border-feedback-success {
+    border-color: var(--token-semantic-colors-feedback-success-border);
+  }
+
+  .border-feedback-warning {
+    border-color: var(--token-semantic-colors-feedback-warning-border);
+  }
+
+  .border-feedback-error {
+    border-color: var(--token-semantic-colors-feedback-error-border);
+  }
 }
 
 [data-density="compact"] table thead th {

@@ -18,7 +18,9 @@ import {
   resolveUnifiedBusinessLifecycle,
 } from '@/features/vendor/statusModel';
 import { showToast } from '@/stores/toast.store';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
@@ -152,30 +154,37 @@ export default function OverviewPage() {
   const offersCount = overview.counts?.offers ?? 0;
 
   return (
-    <div className="p-8 max-w-5xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Businesses
-          </Button>
-          <h1 className="text-3xl font-bold text-primary">
-            Business Overview
-          </h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/vendor/businesses/${id}/preview`)}
-          >
-            Preview Listing
-          </Button>
-          {isVerified ? (
-            <Button variant="secondary" onClick={() => window.open(`/discover/business/${id}`, '_blank')}>
-              View Public Page
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Business Workspace"
+        title="Business Overview"
+        subtitle="Profile completeness, freshness checks, amenities, and quick operational links."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => router.push(`/vendor/businesses/${id}/preview`)}
+              leftIcon={<AppIcon name="eye" size={14} />}
+            >
+              Preview Listing
             </Button>
-          ) : null}
-        </div>
-      </div>
+            {isVerified ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => window.open(`/discover/business/${id}`, '_blank')}
+                leftIcon={<AppIcon name="external-link" size={14} />}
+              >
+                View Public Page
+              </Button>
+            ) : null}
+          </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="overview" />
 
@@ -184,10 +193,10 @@ export default function OverviewPage() {
       <div
         className={`p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3 ${
           isVerified
-            ? 'bg-success/10 border-success/30 text-primary'
+            ? 'bg-feedback-success border-feedback-success text-primary'
             : isRejected || isSuspended
-              ? 'bg-error/10 border-error/30 text-primary'
-              : 'bg-warning/10 border-warning/30 text-primary'
+              ? 'bg-feedback-error border-feedback-error text-primary'
+              : 'bg-feedback-warning border-feedback-warning text-primary'
         }`}
       >
         <div className="flex items-center gap-3">

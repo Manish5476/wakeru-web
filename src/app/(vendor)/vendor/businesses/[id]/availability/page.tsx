@@ -1,6 +1,7 @@
 'use client';
 
 import React, { use, useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { vendorApi, formatMinorBigIntToMajor } from '@/api/vendor';
 import type {
   BusinessService,
@@ -8,6 +9,7 @@ import type {
   ServiceTimeSlot,
 } from '@/types/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
@@ -18,6 +20,7 @@ export default function BusinessAvailabilityPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const router = useRouter();
   const { id } = use(params);
   const [services, setServices] = useState<BusinessService[]>([]);
   const [overrides, setOverrides] = useState<ServiceAvailabilityOverride[]>([]);
@@ -170,15 +173,15 @@ export default function BusinessAvailabilityPage({
   const fieldCls = 'rounded-lg border border-default bg-surface px-3 py-2 text-sm text-primary';
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-primary">
-          Availability &amp; Time Slots
-        </h1>
-        <p className="text-xs text-secondary mt-1">
-          Configure bulk date-range blocks, rate overrides, and recurring scheduled slots.
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Schedule & Inventory"
+        title="Availability & Time Slots"
+        subtitle="Configure bulk date-range blocks, rate overrides, and recurring scheduled slots."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+      />
 
       <BusinessNavTabs businessId={id} activeTab="availability" />
 

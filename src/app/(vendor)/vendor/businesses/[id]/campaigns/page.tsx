@@ -11,6 +11,7 @@ import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
 import { Card, CardHeader, CardTitle, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
 
 interface CampaignItem {
@@ -139,30 +140,25 @@ export default function VendorCampaignsPage({
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 p-4 sm:p-8">
-      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Back
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Growth"
+        title="Advertising & Promoted Placements"
+        subtitle="Target active traveler search sessions, itinerary recommendations, and destination guides."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => setShowForm(!showForm)}
+            className="gap-1.5 text-xs font-semibold"
+          >
+            <span>{showForm ? 'Close Form' : '+ New Ad Campaign'}</span>
           </Button>
-          <div>
-            <h1 className="text-2xl font-bold text-primary sm:text-3xl">
-              Advertising &amp; Promoted Placements
-            </h1>
-            <p className="mt-0.5 text-xs text-secondary">
-              Target active traveler search sessions, itinerary recommendations, and destination guides.
-            </p>
-          </div>
-        </div>
-
-        <Button
-          variant="primary"
-          onClick={() => setShowForm(!showForm)}
-          className="gap-1.5 text-xs font-semibold"
-        >
-          <span>{showForm ? 'Close Form' : '+ New Ad Campaign'}</span>
-        </Button>
-      </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="campaigns" />
 

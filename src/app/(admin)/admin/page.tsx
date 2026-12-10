@@ -89,22 +89,33 @@ export default function AdminDashboardPage() {
     enabled: activeTab === 'insights',
   });
 
-  const controlsQuery = useQuery({
-    queryKey: ['admin', 'overview', 'controls'],
+  const releasesQuery = useQuery({
+    queryKey: ['admin', 'overview', 'releases-and-broadcast'],
     queryFn: async () => {
-      const [flags, regions, broadcastPerm, latestWebRelease, allReleases] = await Promise.all([
-        configApi.adminGetPlatformFlags().then((r) => r.data ?? null).catch(() => adminApi.getFlags().catch(() => null)),
-        adminApi.getRegions().catch(() => [] as RegionLaunchConfig[]),
+      const [broadcastPerm, latestWebRelease, allReleases] = await Promise.all([
         notificationsApi.checkAdminPermission().then((r) => r.data ?? null).catch(() => null),
         appReleaseApi.getLatestRelease('web').then((r) => r.data ?? null).catch(() => null),
         appReleaseApi.adminListReleases().then((r) => (Array.isArray(r.data) ? r.data : [])).catch(() => [] as IAppReleaseData[]),
       ]);
       return {
-        flags,
-        regions: Array.isArray(regions) ? regions : [],
         broadcastPerm,
         latestWebRelease,
         allReleases,
+      };
+    },
+    enabled: activeTab === 'overview' || activeTab === 'controls',
+  });
+
+  const controlsQuery = useQuery({
+    queryKey: ['admin', 'overview', 'controls'],
+    queryFn: async () => {
+      const [flags, regions] = await Promise.all([
+        configApi.adminGetPlatformFlags().then((r) => r.data ?? null).catch(() => adminApi.getFlags().catch(() => null)),
+        adminApi.getRegions().catch(() => [] as RegionLaunchConfig[]),
+      ]);
+      return {
+        flags,
+        regions: Array.isArray(regions) ? regions : [],
       };
     },
     enabled: activeTab === 'controls',
@@ -142,7 +153,7 @@ export default function AdminDashboardPage() {
       showToast.success('Release Published', 'App release entry is now live.');
       setReleaseVersion('');
       setReleaseNotes('');
-      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview', 'controls'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'overview', 'releases-and-broadcast'] });
       void queryClient.invalidateQueries({ queryKey: ['appRelease', 'latest'] });
     },
     onError: (err: unknown) => {
@@ -223,9 +234,145 @@ export default function AdminDashboardPage() {
 
   const flags = controlsQuery.data?.flags;
   const regions = controlsQuery.data?.regions ?? [];
-  const broadcastPerm = controlsQuery.data?.broadcastPerm;
-  const latestWebRelease = controlsQuery.data?.latestWebRelease;
-  const allReleases = controlsQuery.data?.allReleases ?? [];
+  const broadcastPerm = releasesQuery.data?.broadcastPerm;
+  const latestWebRelease = releasesQuery.data?.latestWebRelease;
+  const allReleases = releasesQuery.data?.allReleases ?? [];
+
+  const releaseAndBroadcastSection = (
+    <>
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              App Releases
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              {latestWebRelease
+                ? `Current Web Build: v${latestWebRelease.version}`
+                : 'Publish & inspect client builds across Android, iOS, and Web.'}
+            </Typography>
+          </div>
+          <Badge variant="info" size="sm">
+            {allReleases.length} releases
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
+          <select
+            aria-label="Release Platform"
+            value={releasePlatform}
+            onChange={(e) => setReleasePlatform(e.target.value as 'web' | 'android' | 'ios')}
+            className="rounded-xl border border-default bg-surface-raised px-3 py-2 text-xs text-primary"
+          >
+            <option value="web">Web</option>
+            <option value="android">Android</option>
+            <option value="ios">iOS</option>
+          </select>
+          <Input
+            placeholder="Version (e.g. 2.2.0)"
+            value={releaseVersion}
+            onChangeText={setReleaseVersion}
+          />
+          <Input
+            placeholder="Download / Release URL"
+            value={releaseUrl}
+            onChangeText={setReleaseUrl}
+          />
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={!releaseVersion.trim() || !releaseUrl.trim() || publishReleaseMutation.isPending}
+            onClick={() => publishReleaseMutation.mutate()}
+          >
+            {publishReleaseMutation.isPending ? 'Publishing...' : 'Publish Release'}
+          </Button>
+        </div>
+
+        <Input
+          placeholder="Release notes summary (optional)"
+          value={releaseNotes}
+          onChangeText={setReleaseNotes}
+        />
+
+        {allReleases.length > 0 ? (
+          <div className="space-y-1.5 border-t border-default pt-2.5">
+            {allReleases.slice(0, 5).map((rel, idx) => (
+              <div
+                key={String(rel._id || rel.id || `${rel.platform}-${rel.version}-${idx}`)}
+                className="flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <span className="font-semibold text-primary">
+                  {rel.platform.toUpperCase()} v{rel.version}
+                </span>
+                <span className="text-secondary truncate max-w-md">
+                  {rel.releaseNotes || rel.downloadUrl}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+
+      <Card variant="outlined" padding="md" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <Typography variant="h3" weight="bold" color="textPrimary">
+              Admin Update Broadcast
+            </Typography>
+            <Typography variant="caption" color="textSecondary">
+              Send push &amp; in-app release announcements to active users.
+            </Typography>
+          </div>
+          <Badge
+            variant={broadcastPerm?.canBroadcast ? 'success' : 'neutral'}
+            size="sm"
+          >
+            {broadcastPerm?.canBroadcast ? 'Broadcast Authorized' : 'Read-Only Role'}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <Input
+            placeholder="Announcement title"
+            value={broadcastTitle}
+            onChangeText={setBroadcastTitle}
+          />
+          <Input
+            placeholder="Target version (e.g. 2.2.0)"
+            value={broadcastVersion}
+            onChangeText={setBroadcastVersion}
+          />
+          <Input
+            placeholder="Action link (/notifications)"
+            value={broadcastLink}
+            onChangeText={setBroadcastLink}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex-1 min-w-60">
+            <Input
+              placeholder="Release announcement message..."
+              value={broadcastMessage}
+              onChangeText={setBroadcastMessage}
+            />
+          </div>
+          <Button
+            size="sm"
+            variant="primary"
+            disabled={
+              !broadcastPerm?.canBroadcast ||
+              !broadcastLink.trim() ||
+              broadcastMutation.isPending
+            }
+            onClick={() => broadcastMutation.mutate()}
+          >
+            {broadcastMutation.isPending ? 'Broadcasting...' : 'Send Broadcast'}
+          </Button>
+        </div>
+      </Card>
+    </>
+  );
 
   return (
     <div className="w-full min-w-0 space-y-5">
@@ -324,137 +471,7 @@ export default function AdminDashboardPage() {
                 </Link>
               ))}
             </div>
-            <Card variant="outlined" padding="md" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    App Releases
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    {latestWebRelease
-                      ? `Current Web Build: v${latestWebRelease.version}`
-                      : 'Publish & inspect client builds across Android, iOS, and Web.'}
-                  </Typography>
-                </div>
-                <Badge variant="info" size="sm">
-                  {allReleases.length} releases
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <select
-                  aria-label="Release Platform"
-                  value={releasePlatform}
-                  onChange={(e) => setReleasePlatform(e.target.value as 'web' | 'android' | 'ios')}
-                  className="rounded-xl border border-default bg-surface-raised px-3 py-2 text-xs text-primary"
-                >
-                  <option value="web">Web</option>
-                  <option value="android">Android</option>
-                  <option value="ios">iOS</option>
-                </select>
-                <Input
-                  placeholder="Version (e.g. 2.2.0)"
-                  value={releaseVersion}
-                  onChangeText={setReleaseVersion}
-                />
-                <Input
-                  placeholder="Download / Release URL"
-                  value={releaseUrl}
-                  onChangeText={setReleaseUrl}
-                />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={!releaseVersion.trim() || !releaseUrl.trim() || publishReleaseMutation.isPending}
-                  onClick={() => publishReleaseMutation.mutate()}
-                >
-                  {publishReleaseMutation.isPending ? 'Publishing...' : 'Publish Release'}
-                </Button>
-              </div>
-
-              <Input
-                placeholder="Release notes summary (optional)"
-                value={releaseNotes}
-                onChangeText={setReleaseNotes}
-              />
-
-              {allReleases.length > 0 ? (
-                <div className="space-y-1.5 border-t border-default pt-2.5">
-                  {allReleases.slice(0, 5).map((rel, idx) => (
-                    <div
-                      key={String(rel._id || rel.id || `${rel.platform}-${rel.version}-${idx}`)}
-                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="font-semibold text-primary">
-                        {rel.platform.toUpperCase()} v{rel.version}
-                      </span>
-                      <span className="text-secondary truncate max-w-md">
-                        {rel.releaseNotes || rel.downloadUrl}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </Card>
-
-            <Card variant="outlined" padding="md" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    Admin Update Broadcast
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Send push &amp; in-app release announcements to active users.
-                  </Typography>
-                </div>
-                <Badge
-                  variant={broadcastPerm?.canBroadcast ? 'success' : 'neutral'}
-                  size="sm"
-                >
-                  {broadcastPerm?.canBroadcast ? 'Broadcast Authorized' : 'Read-Only Role'}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Input
-                  placeholder="Announcement title"
-                  value={broadcastTitle}
-                  onChangeText={setBroadcastTitle}
-                />
-                <Input
-                  placeholder="Target version (e.g. 2.2.0)"
-                  value={broadcastVersion}
-                  onChangeText={setBroadcastVersion}
-                />
-                <Input
-                  placeholder="Action link (/notifications)"
-                  value={broadcastLink}
-                  onChangeText={setBroadcastLink}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex-1 min-w-60">
-                  <Input
-                    placeholder="Release announcement message..."
-                    value={broadcastMessage}
-                    onChangeText={setBroadcastMessage}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={
-                    !broadcastPerm?.canBroadcast ||
-                    !broadcastLink.trim() ||
-                    broadcastMutation.isPending
-                  }
-                  onClick={() => broadcastMutation.mutate()}
-                >
-                  {broadcastMutation.isPending ? 'Broadcasting...' : 'Send Broadcast'}
-                </Button>
-              </div>
-            </Card>
+            {releaseAndBroadcastSection}
           </section>
         )
       ) : null}
@@ -572,137 +589,6 @@ export default function AdminDashboardPage() {
                   description="Admin compliance actions are logged here."
                 />
               )}
-            </Card>
-            <Card variant="outlined" padding="md" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    App Releases
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    {latestWebRelease
-                      ? `Current Web Build: v${latestWebRelease.version}`
-                      : 'Publish & inspect client builds across Android, iOS, and Web.'}
-                  </Typography>
-                </div>
-                <Badge variant="info" size="sm">
-                  {allReleases.length} releases
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <select
-                  aria-label="Release Platform"
-                  value={releasePlatform}
-                  onChange={(e) => setReleasePlatform(e.target.value as 'web' | 'android' | 'ios')}
-                  className="rounded-xl border border-default bg-surface-raised px-3 py-2 text-xs text-primary"
-                >
-                  <option value="web">Web</option>
-                  <option value="android">Android</option>
-                  <option value="ios">iOS</option>
-                </select>
-                <Input
-                  placeholder="Version (e.g. 2.2.0)"
-                  value={releaseVersion}
-                  onChangeText={setReleaseVersion}
-                />
-                <Input
-                  placeholder="Download / Release URL"
-                  value={releaseUrl}
-                  onChangeText={setReleaseUrl}
-                />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={!releaseVersion.trim() || !releaseUrl.trim() || publishReleaseMutation.isPending}
-                  onClick={() => publishReleaseMutation.mutate()}
-                >
-                  {publishReleaseMutation.isPending ? 'Publishing...' : 'Publish Release'}
-                </Button>
-              </div>
-
-              <Input
-                placeholder="Release notes summary (optional)"
-                value={releaseNotes}
-                onChangeText={setReleaseNotes}
-              />
-
-              {allReleases.length > 0 ? (
-                <div className="space-y-1.5 border-t border-default pt-2.5">
-                  {allReleases.slice(0, 5).map((rel, idx) => (
-                    <div
-                      key={String(rel._id || rel.id || `${rel.platform}-${rel.version}-${idx}`)}
-                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="font-semibold text-primary">
-                        {rel.platform.toUpperCase()} v{rel.version}
-                      </span>
-                      <span className="text-secondary truncate max-w-md">
-                        {rel.releaseNotes || rel.downloadUrl}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </Card>
-
-            <Card variant="outlined" padding="md" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    Admin Update Broadcast
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Send push &amp; in-app release announcements to active users.
-                  </Typography>
-                </div>
-                <Badge
-                  variant={broadcastPerm?.canBroadcast ? 'success' : 'neutral'}
-                  size="sm"
-                >
-                  {broadcastPerm?.canBroadcast ? 'Broadcast Authorized' : 'Read-Only Role'}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Input
-                  placeholder="Announcement title"
-                  value={broadcastTitle}
-                  onChangeText={setBroadcastTitle}
-                />
-                <Input
-                  placeholder="Target version (e.g. 2.2.0)"
-                  value={broadcastVersion}
-                  onChangeText={setBroadcastVersion}
-                />
-                <Input
-                  placeholder="Action link (/notifications)"
-                  value={broadcastLink}
-                  onChangeText={setBroadcastLink}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex-1 min-w-60">
-                  <Input
-                    placeholder="Release announcement message..."
-                    value={broadcastMessage}
-                    onChangeText={setBroadcastMessage}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={
-                    !broadcastPerm?.canBroadcast ||
-                    !broadcastLink.trim() ||
-                    broadcastMutation.isPending
-                  }
-                  onClick={() => broadcastMutation.mutate()}
-                >
-                  {broadcastMutation.isPending ? 'Broadcasting...' : 'Send Broadcast'}
-                </Button>
-              </div>
             </Card>
           </section>
         )
@@ -836,137 +722,7 @@ export default function AdminDashboardPage() {
                 </div>
               )}
             </Card>
-            <Card variant="outlined" padding="md" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    App Releases
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    {latestWebRelease
-                      ? `Current Web Build: v${latestWebRelease.version}`
-                      : 'Publish & inspect client builds across Android, iOS, and Web.'}
-                  </Typography>
-                </div>
-                <Badge variant="info" size="sm">
-                  {allReleases.length} releases
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <select
-                  aria-label="Release Platform"
-                  value={releasePlatform}
-                  onChange={(e) => setReleasePlatform(e.target.value as 'web' | 'android' | 'ios')}
-                  className="rounded-xl border border-default bg-surface-raised px-3 py-2 text-xs text-primary"
-                >
-                  <option value="web">Web</option>
-                  <option value="android">Android</option>
-                  <option value="ios">iOS</option>
-                </select>
-                <Input
-                  placeholder="Version (e.g. 2.2.0)"
-                  value={releaseVersion}
-                  onChangeText={setReleaseVersion}
-                />
-                <Input
-                  placeholder="Download / Release URL"
-                  value={releaseUrl}
-                  onChangeText={setReleaseUrl}
-                />
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={!releaseVersion.trim() || !releaseUrl.trim() || publishReleaseMutation.isPending}
-                  onClick={() => publishReleaseMutation.mutate()}
-                >
-                  {publishReleaseMutation.isPending ? 'Publishing...' : 'Publish Release'}
-                </Button>
-              </div>
-
-              <Input
-                placeholder="Release notes summary (optional)"
-                value={releaseNotes}
-                onChangeText={setReleaseNotes}
-              />
-
-              {allReleases.length > 0 ? (
-                <div className="space-y-1.5 border-t border-default pt-2.5">
-                  {allReleases.slice(0, 5).map((rel, idx) => (
-                    <div
-                      key={String(rel._id || rel.id || `${rel.platform}-${rel.version}-${idx}`)}
-                      className="flex flex-wrap items-center justify-between gap-2 text-xs"
-                    >
-                      <span className="font-semibold text-primary">
-                        {rel.platform.toUpperCase()} v{rel.version}
-                      </span>
-                      <span className="text-secondary truncate max-w-md">
-                        {rel.releaseNotes || rel.downloadUrl}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </Card>
-
-            <Card variant="outlined" padding="md" className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <Typography variant="h3" weight="bold" color="textPrimary">
-                    Admin Update Broadcast
-                  </Typography>
-                  <Typography variant="caption" color="textSecondary">
-                    Send push &amp; in-app release announcements to active users.
-                  </Typography>
-                </div>
-                <Badge
-                  variant={broadcastPerm?.canBroadcast ? 'success' : 'neutral'}
-                  size="sm"
-                >
-                  {broadcastPerm?.canBroadcast ? 'Broadcast Authorized' : 'Read-Only Role'}
-                </Badge>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                <Input
-                  placeholder="Announcement title"
-                  value={broadcastTitle}
-                  onChangeText={setBroadcastTitle}
-                />
-                <Input
-                  placeholder="Target version (e.g. 2.2.0)"
-                  value={broadcastVersion}
-                  onChangeText={setBroadcastVersion}
-                />
-                <Input
-                  placeholder="Action link (/notifications)"
-                  value={broadcastLink}
-                  onChangeText={setBroadcastLink}
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex-1 min-w-60">
-                  <Input
-                    placeholder="Release announcement message..."
-                    value={broadcastMessage}
-                    onChangeText={setBroadcastMessage}
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  variant="primary"
-                  disabled={
-                    !broadcastPerm?.canBroadcast ||
-                    !broadcastLink.trim() ||
-                    broadcastMutation.isPending
-                  }
-                  onClick={() => broadcastMutation.mutate()}
-                >
-                  {broadcastMutation.isPending ? 'Broadcasting...' : 'Send Broadcast'}
-                </Button>
-              </div>
-            </Card>
+            {releaseAndBroadcastSection}
           </section>
         )
       ) : null}

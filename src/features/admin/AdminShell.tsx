@@ -1,15 +1,19 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { RoleGuard } from '@/features/auth/RoleGuard';
 import { useAuth } from '@/features/auth/AuthContext';
+import { useTheme } from '@/features/appearance/ThemeProvider';
+import { useUnreadCount } from '@/hooks/useNotifications';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
-import { getUserActiveMode } from '@/lib/roleHelpers';
 import { BackgroundPattern } from '@/components/background-patterns';
+import { GlobalBackground } from '@/design-system/components/GlobalBackground';
+import { Modal } from '@/design-system/components/Modal';
+import { getUserActiveMode } from '@/lib/roleHelpers';
 import { showToast } from '@/stores/toast.store';
 
 const REGIONS: RegionCode[] = ['IN', 'US', 'EU', 'SEA'];
@@ -63,8 +67,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, regionCode, setRegionCode, logout, switchActiveMode } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
+  const { data: unreadCount = 0 } = useUnreadCount();
   const regionSelectId = useId();
-  const drawerRef = useRef<HTMLDialogElement>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
@@ -87,16 +92,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       );
     }
   };
-
-  useEffect(() => {
-    const dlg = drawerRef.current;
-    if (!dlg) return;
-    if (mobileMenuOpen && !dlg.open) {
-      dlg.showModal();
-    } else if (!mobileMenuOpen && dlg.open) {
-      dlg.close();
-    }
-  }, [mobileMenuOpen]);
 
   const renderSidebarContent = (isMobile: boolean, collapsed: boolean) => {
     return (
@@ -143,7 +138,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                       letterSpacing: 'var(--token-primitive-letter-spacing-label)',
                     }}
                   >
-                    TripSplit Admin
+                    Wakeru Admin
                   </p>
                   <p
                     className="truncate text-tertiary"
@@ -356,11 +351,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <RoleGuard allowedRoles={['ADMIN']} portalName="Admin Operations Console">
-      <div
-        data-shell="admin-command-center"
-        data-density="compact"
-        className="admin-command-center relative isolate flex h-dvh flex-col overflow-hidden"
-      >
+      <GlobalBackground disableWallpaper>
+        <div
+          data-shell="admin-command-center"
+          data-density="compact"
+          className="admin-command-center relative isolate flex min-h-dvh flex-col md:h-dvh md:overflow-hidden"
+        >
         <BackgroundPattern
           variant="canvas"
           density="subtle"
@@ -424,6 +420,41 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex shrink-0 items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                title={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+                className="inline-flex shrink-0 items-center justify-center rounded-lg border border-default bg-surface-raised text-secondary cursor-pointer hover:bg-surface-muted hover:text-primary"
+                style={{
+                  width: 'var(--token-semantic-sizes-touch-target-min)',
+                  height: 'var(--token-semantic-sizes-touch-target-min)',
+                }}
+              >
+                <AppIcon name={isDark ? 'sun' : 'moon'} size={16} />
+              </button>
+              <Link
+                href="/notifications"
+                aria-label="Notifications"
+                className="relative inline-flex shrink-0 items-center justify-center rounded-lg border border-default bg-surface-raised text-secondary hover:bg-surface-muted hover:text-primary"
+                style={{
+                  width: 'var(--token-semantic-sizes-touch-target-min)',
+                  height: 'var(--token-semantic-sizes-touch-target-min)',
+                }}
+              >
+                <AppIcon name="bell" size={16} />
+                {unreadCount > 0 ? (
+                  <span
+                    className="absolute -top-1 -right-1 inline-flex min-w-4 h-4 items-center justify-center rounded-full px-1 text-[10px] font-bold"
+                    style={{
+                      backgroundColor: 'var(--token-semantic-colors-feedback-danger)',
+                      color: 'var(--token-semantic-colors-text-inverse)',
+                    }}
+                  >
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                ) : null}
+              </Link>
               <label htmlFor={regionSelectId} className="sr-only">
                 Admin region
               </label>
@@ -481,17 +512,77 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             {renderSidebarContent(false, sidebarCollapsed)}
           </aside>
 
-          <dialog
-            ref={drawerRef}
-            closedby="any"
-            aria-label="Admin mobile drawer"
-            onCancel={() => setMobileMenuOpen(false)}
+          <Modal
+            isOpen={mobileMenuOpen}
             onClose={() => setMobileMenuOpen(false)}
-            className="admin-mobile-drawer m-0 mr-auto h-dvh max-h-dvh w-72 border-r border-default bg-surface-raised p-0 safe-pt safe-pb open:flex open:flex-col md:hidden"
-            style={{ maxWidth: '85vw' }}
+            variant="drawer"
+            size="sm"
+            title="Wakeru Admin"
+            description={isSuperAdmin ? 'Super admin console' : 'Operations console'}
           >
-            {renderSidebarContent(true, false)}
-          </dialog>
+            <div className="flex min-h-0 flex-col space-y-3">
+              {ADMIN_NAV_GROUPS.map((group) => (
+                <div key={group.label}>
+                  <p
+                    className="px-1 pb-1 font-mono font-bold uppercase text-tertiary"
+                    style={{
+                      fontSize: 'var(--token-semantic-typography-overline-size)',
+                      letterSpacing: 'var(--token-primitive-letter-spacing-label)',
+                    }}
+                  >
+                    {group.label}
+                  </p>
+                  <div className="space-y-1">
+                    {group.items.map((item) => {
+                      const active = isNavActive(pathname, item.href);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setMobileMenuOpen(false)}
+                          aria-current={active ? 'page' : undefined}
+                          className={`flex items-center gap-2.5 rounded-lg px-3 py-2 font-medium transition-colors ${
+                            active ? 'bg-primary-soft text-accent' : 'text-secondary hover:bg-surface-muted hover:text-primary'
+                          }`}
+                          style={{ minHeight: 'var(--token-semantic-sizes-touch-target-min)' }}
+                        >
+                          <AppIcon name={item.icon} size={17} />
+                          <span>{item.label}</span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+              <div className="grid grid-cols-3 gap-2 border-t border-subtle pt-3">
+                <button
+                  type="button"
+                  onClick={() => void openTravelerWorkspace()}
+                  className="rounded-lg border border-default px-2 py-2 text-xs font-semibold text-secondary hover:bg-surface-muted"
+                >
+                  Traveler
+                </button>
+                <Link
+                  href="/vendor"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex items-center justify-center rounded-lg border border-default px-2 py-2 text-xs font-semibold text-secondary hover:bg-surface-muted"
+                >
+                  Vendor
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    setMobileMenuOpen(false);
+                    await logout();
+                    router.push('/login');
+                  }}
+                  className="rounded-lg border border-feedback-error px-2 py-2 text-xs font-semibold text-error"
+                >
+                  Sign out
+                </button>
+              </div>
+            </div>
+          </Modal>
 
           <main
             className="min-w-0 flex-1 overflow-y-auto overflow-x-clip safe-pb px-3 py-4 sm:px-6 sm:py-6 lg:px-8"
@@ -500,7 +591,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 'calc(var(--token-semantic-sizes-bottom-bar-height) + var(--token-semantic-spacing-safe-bottom) + var(--token-primitive-spacing-4))',
             }}
           >
-            {children}
+            <div className="mx-auto w-full max-w-7xl">{children}</div>
           </main>
         </div>
 
@@ -551,7 +642,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             <span className="max-w-full truncate">More</span>
           </button>
         </nav>
-      </div>
+        </div>
+      </GlobalBackground>
     </RoleGuard>
   );
 }

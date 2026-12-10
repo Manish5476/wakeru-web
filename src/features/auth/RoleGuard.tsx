@@ -7,13 +7,11 @@ import type { UserRole } from '@/server/types';
 import type { IUser } from '@/types/user.types';
 import { useAuth } from './AuthContext';
 import { usePlatformFlags } from '@/hooks/usePlatformFlags';
+import { AppIcon } from '@/design-system/components/AppIcon';
 import { Button } from '@/design-system/components/Button';
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/components/Card';
+import { GlobalBackground } from '@/design-system/components/GlobalBackground';
+import { GlassCard } from '@/design-system/components/GlassCard';
+import { Typography } from '@/design-system/components/Typography';
 
 interface RoleGuardProps {
   children: React.ReactNode;
@@ -78,33 +76,57 @@ export function RoleGuard({
 
   if (loading || !isInitialized) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-6 text-sm text-semantic-text-secondary">
-        Verifying {portalName} session...
-      </div>
+      <GlobalBackground>
+        <div className="min-h-dvh flex items-center justify-center p-6">
+          <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle" className="max-w-sm w-full text-center">
+            <div
+              className="mx-auto mb-4 grid h-12 w-12 place-items-center rounded-2xl"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                color: 'var(--token-semantic-colors-interaction-primary-default)',
+              }}
+            >
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+            </div>
+            <Typography variant="body" weight="semibold" color="textPrimary">
+              Verifying {portalName} session…
+            </Typography>
+          </GlassCard>
+        </div>
+      </GlobalBackground>
     );
   }
 
   if (!user) {
     return (
-      <div className="min-h-dvh flex items-center justify-center p-6">
-        <Card className="max-w-md w-full border border-semantic-border-default">
-          <CardHeader className="text-center pb-2">
-            <CardTitle className="text-xl font-bold">
-              Sign in to access {portalName}
-            </CardTitle>
-            <p className="text-xs text-semantic-text-secondary mt-1">
-              Your session is protected by HTTP-only authentication cookies.
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3 pt-2">
+      <GlobalBackground>
+        <div className="min-h-dvh flex items-center justify-center p-6">
+          <GlassCard variant="prominent" padding="lg" pattern="hero" patternDensity="subtle" className="max-w-md w-full space-y-5 text-center">
+            <div
+              className="mx-auto grid h-14 w-14 place-items-center rounded-2xl"
+              style={{
+                backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                color: 'var(--token-semantic-colors-interaction-primary-default)',
+              }}
+            >
+              <AppIcon name="lock" size={24} />
+            </div>
+            <div className="space-y-1.5">
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                Sign in to access {portalName}
+              </Typography>
+              <Typography variant="bodySm" color="textSecondary">
+                Your session is protected by HTTP-only authentication cookies.
+              </Typography>
+            </div>
             <Link href="/login" className="block">
-              <Button variant="primary" className="w-full text-xs">
+              <Button variant="primary" className="w-full">
                 Sign In
               </Button>
             </Link>
-          </CardContent>
-        </Card>
-      </div>
+          </GlassCard>
+        </div>
+      </GlobalBackground>
     );
   }
 
@@ -115,63 +137,87 @@ export function RoleGuard({
     const wantsVendorPortal = allowedRoles.includes('VENDOR');
     const canActivateVendor = wantsVendorPortal && vendorRegistrationEnabled;
     return (
-      <div className="min-h-dvh flex items-center justify-center p-6">
-        <Card className="max-w-md w-full border border-semantic-status-warning-border bg-semantic-status-warning-surface">
-          <CardHeader className="text-center pb-2">
-            <CardTitle className="text-xl font-bold">
-              {wantsVendorPortal && !vendorRegistrationEnabled
-                ? 'Vendor Registration Paused'
-                : `${portalName} Access Required`}
-            </CardTitle>
-            <p className="text-xs text-semantic-text-secondary mt-1">
-              {wantsVendorPortal && !vendorRegistrationEnabled
-                ? `Signed in as ${user.email}. New vendor onboarding is currently disabled by the project administrator.`
-                : canActivateVendor
-                  ? `Signed in as ${user.email}. Activate your partner profile to open ${portalName}.`
-                  : `Signed in as ${user.email}. Required role: ${allowedRoles.join(', ')}.`}
-            </p>
-          </CardHeader>
-          <CardContent className="space-y-3 pt-2">
-            {canActivateVendor ? (
-              <>
-                <Button
-                  variant="primary"
-                  className="w-full text-xs"
-                  disabled={switching}
-                  onClick={async () => {
-                    setSwitching(true);
-                    setSwitchError(null);
-                    try {
-                      await switchToVendorSession();
-                      router.refresh();
-                    } catch (err) {
-                      setSwitchError(
-                        err instanceof Error
-                          ? err.message
-                          : 'Failed to activate vendor mode',
-                      );
-                    } finally {
-                      setSwitching(false);
-                    }
-                  }}
-                >
-                  {switching ? 'Enabling Vendor Mode...' : 'Activate Vendor Partner Mode'}
+      <GlobalBackground>
+        <div className="min-h-dvh flex items-center justify-center p-6">
+          <GlassCard
+            variant="prominent"
+            padding="lg"
+            pattern="hero"
+            patternDensity="subtle"
+            className="max-w-md w-full space-y-5 text-center"
+          >
+            <div
+              className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border"
+              style={{
+                backgroundColor: canActivateVendor
+                  ? 'var(--token-semantic-colors-interaction-primary-soft)'
+                  : 'var(--token-semantic-colors-feedback-warning-background)',
+                borderColor: canActivateVendor
+                  ? 'var(--token-semantic-colors-border-subtle)'
+                  : 'var(--token-semantic-colors-feedback-warning-border)',
+                color: canActivateVendor
+                  ? 'var(--token-semantic-colors-interaction-primary-default)'
+                  : 'var(--token-semantic-colors-feedback-warning-text)',
+              }}
+            >
+              <AppIcon name={canActivateVendor ? 'store' : 'shield-alert'} size={26} />
+            </div>
+            <div className="space-y-1.5">
+              <Typography variant="h2" weight="bold" color="textPrimary">
+                {wantsVendorPortal && !vendorRegistrationEnabled
+                  ? 'Vendor Registration Paused'
+                  : `${portalName} Access Required`}
+              </Typography>
+              <Typography variant="bodySm" color="textSecondary">
+                {wantsVendorPortal && !vendorRegistrationEnabled
+                  ? `Signed in as ${user.email}. New vendor onboarding is currently disabled by the platform administrator.`
+                  : canActivateVendor
+                    ? `Signed in as ${user.email}. Activate your partner profile to open ${portalName}.`
+                    : `Signed in as ${user.email}. Required role: ${allowedRoles.join(', ')}.`}
+              </Typography>
+            </div>
+            <div className="space-y-2.5">
+              {canActivateVendor ? (
+                <>
+                  <Button
+                    variant="primary"
+                    className="w-full"
+                    isLoading={switching}
+                    onClick={async () => {
+                      setSwitching(true);
+                      setSwitchError(null);
+                      try {
+                        await switchToVendorSession();
+                        router.refresh();
+                      } catch (err) {
+                        setSwitchError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to activate vendor mode',
+                        );
+                      } finally {
+                        setSwitching(false);
+                      }
+                    }}
+                  >
+                    {switching ? 'Enabling Vendor Mode…' : 'Activate Vendor Partner Mode'}
+                  </Button>
+                  {switchError ? (
+                    <Typography variant="caption" className="text-error text-center">
+                      {switchError}
+                    </Typography>
+                  ) : null}
+                </>
+              ) : null}
+              <Link href="/dashboard" className="block">
+                <Button variant="outline" className="w-full">
+                  Return to Traveler Hub
                 </Button>
-                {switchError ? (
-                  <p className="text-xs text-semantic-status-error-text text-center">
-                    {switchError}
-                  </p>
-                ) : null}
-              </>
-            ) : null}
-            <Link href="/trips" className="block">
-              <Button variant="outline" className="w-full text-xs">
-                Return to Traveler Hub
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
+              </Link>
+            </div>
+          </GlassCard>
+        </div>
+      </GlobalBackground>
     );
   }
 

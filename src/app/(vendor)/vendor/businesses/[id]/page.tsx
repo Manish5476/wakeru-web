@@ -8,10 +8,6 @@ import {
   type GeoLocationSelection,
 } from '@/features/vendor/GeoCascadingSelects';
 import {
-  useCreateVendorOffer,
-  useDuplicateVendorService,
-  useReplyToReview,
-  useUpdateBookingRequestStatus,
   useUpdateVendorBusiness,
   useVendorBookingRequests,
   useVendorBusinessDetail,
@@ -20,33 +16,22 @@ import {
   useVendorReviews,
   useVendorServices,
 } from '@/hooks/useLocal';
-import { formatCurrency, formatDate } from '@/lib/formatters';
 import { showToast } from '@/stores/toast.store';
-import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card } from '@/design-system/components/Card';
 import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
-import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
+import { Skeleton } from '@/design-system/components/Feedback';
+import { EmptyState } from '@/design-system/components/Feedback';
 import { Input } from '@/design-system/components/Input';
 import { Modal } from '@/design-system/components/Modal';
-import { ScrollableTabs } from '@/design-system/components/SegmentedControl';
 import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard';
 import { Typography } from '@/design-system/components/Typography';
-
-type PortalTab = 'overview' | 'services' | 'offers' | 'bookings' | 'reviews' | 'leads';
 
 export default function VendorBusinessManagePage() {
   const params = useParams();
   const router = useRouter();
   const businessId = typeof params.id === 'string' ? params.id : '';
 
-  const [tab, setTab] = useState<PortalTab>('overview');
-  const [offerModalOpen, setOfferModalOpen] = useState(false);
-  const [offerTitle, setOfferTitle] = useState('');
-  const [offerDiscount, setOfferDiscount] = useState('15');
-
-  const [replyReviewId, setReplyReviewId] = useState<string | null>(null);
-  const [replyText, setReplyText] = useState('');
   const [editDetailsOpen, setEditDetailsOpen] = useState(false);
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
@@ -60,32 +45,13 @@ export default function VendorBusinessManagePage() {
   });
 
   const { data: business, isLoading, refetch } = useVendorBusinessDetail(businessId);
-  const { data: services = [], isLoading: loadingServices } = useVendorServices(
-    businessId,
-    tab === 'services' || tab === 'overview',
-  );
-  const { data: offers = [], isLoading: loadingOffers } = useVendorOffers(
-    businessId,
-    tab === 'offers',
-  );
-  const { data: bookings = [], isLoading: loadingBookings } = useVendorBookingRequests(
-    businessId,
-    tab === 'bookings',
-  );
-  const { data: reviews = [], isLoading: loadingReviews } = useVendorReviews(
-    businessId,
-    tab === 'reviews',
-  );
-  const { data: leads = [], isLoading: loadingLeads } = useVendorLeads(
-    businessId,
-    tab === 'leads',
-  );
+  const { data: services = [] } = useVendorServices(businessId, true);
+  const { data: offers = [] } = useVendorOffers(businessId, true);
+  const { data: bookings = [] } = useVendorBookingRequests(businessId, true);
+  const { data: reviews = [] } = useVendorReviews(businessId, true);
+  const { data: leads = [] } = useVendorLeads(businessId, true);
 
   const updateBusiness = useUpdateVendorBusiness();
-  const duplicateService = useDuplicateVendorService();
-  const createOffer = useCreateVendorOffer();
-  const replyReview = useReplyToReview();
-  const updateBooking = useUpdateBookingRequestStatus();
 
   const kpis = useMemo<KpiStripItem[]>(() => {
     const verified = String(business?.verificationStatus || '').toUpperCase() === 'VERIFIED';
@@ -137,42 +103,6 @@ export default function VendorBusinessManagePage() {
       </Card>
     );
   }
-
-  const handleAddOffer = (e: React.FormEvent) => {
-    e.preventDefault();
-    createOffer.mutate(
-      {
-        businessId,
-        data: {
-          title: offerTitle.trim(),
-          discountType: 'PERCENTAGE',
-          discountValue: Number.parseFloat(offerDiscount || '10') || 10,
-        },
-      },
-      {
-        onSuccess: () => {
-          setOfferModalOpen(false);
-          setOfferTitle('');
-          showToast.success('Offer Created', 'Promotional deal is active.');
-        },
-      },
-    );
-  };
-
-  const handleReplyReview = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!replyReviewId || !replyText.trim()) return;
-    replyReview.mutate(
-      { reviewId: replyReviewId, reply: replyText.trim() },
-      {
-        onSuccess: () => {
-          setReplyReviewId(null);
-          setReplyText('');
-          showToast.success('Replied', 'Host response posted publicly.');
-        },
-      },
-    );
-  };
 
   const openEditDetails = () => {
     if (!business) return;
@@ -290,324 +220,81 @@ export default function VendorBusinessManagePage() {
 
       <BusinessNavTabs businessId={businessId} activeTab="details" />
 
-      <ScrollableTabs<PortalTab>
-        tabs={[
-          { key: 'overview', label: 'Overview' },
-          { key: 'services', label: 'Services' },
-          { key: 'offers', label: 'Offers' },
-          { key: 'bookings', label: 'Bookings' },
-          { key: 'reviews', label: 'Reviews' },
-          { key: 'leads', label: 'Leads' },
-        ]}
-        activeKey={tab}
-        onChange={setTab}
-      />
-
-      {tab === 'overview' ? (
-        <div className="space-y-3">
-          <KpiStrip items={kpis} ariaLabel="Listing summary metrics" />
-          <Card variant="outlined" padding="md" className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-4">
+        <KpiStrip items={kpis} ariaLabel="Listing summary metrics" />
+        <Card variant="outlined" padding="md" className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
               <Typography variant="h3" weight="bold" color="textPrimary">
-                Listing Details
+                Listing Details &amp; Location
               </Typography>
-              <Button size="sm" variant="outline" onClick={openEditDetails}>
-                Edit Location &amp; Info
-              </Button>
+              <Typography variant="caption" color="textSecondary">
+                Update public address, coordinates, or listing description.
+              </Typography>
             </div>
-            <Typography variant="caption" color="textSecondary">
-              Address: {[business.address, business.city, business.state, business.country].filter(Boolean).join(', ') || '—'}
-            </Typography>
-            {business.description ? (
-              <Typography variant="body" color="textPrimary">
-                {business.description}
-              </Typography>
-            ) : null}
-          </Card>
-        </div>
-      ) : null}
-
-      {tab === 'services' ? (
-        <Card variant="outlined" padding="md" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Typography variant="h3" weight="bold" color="textPrimary">
-              Bookable Services ({services.length})
-            </Typography>
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => router.push(`/vendor/businesses/${businessId}/services?create=1`)}
-            >
-              + Add Service
+            <Button size="sm" variant="outline" onClick={openEditDetails}>
+              Edit Location &amp; Info
             </Button>
           </div>
-          {loadingServices ? (
-            <Skeleton height={120} />
-          ) : services.length === 0 ? (
-            <EmptyState
-              compact
-              contained={false}
-              icon="tag"
-              title="No Services Published"
-              description="Add rooms, menus, rentals, or tour packages for travelers to book."
-              actionLabel="Add Service"
-              onAction={() => router.push(`/vendor/businesses/${businessId}/services?create=1`)}
-            />
-          ) : (
-            <div className="space-y-2">
-              {services.map((svc) => (
-                <div
-                  key={svc.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
-                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
-                >
-                  <div className="min-w-0">
-                    <Typography variant="body" weight="bold" color="textPrimary">
-                      {svc.name || svc.serviceName}
-                    </Typography>
-                    {svc.description ? (
-                      <Typography variant="caption" color="textSecondary">
-                        {svc.description}
-                      </Typography>
-                    ) : null}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
-                      {formatCurrency(
-                        (svc.basePriceMinor ?? svc.priceMinor ?? 0) / 100,
-                        svc.currency || 'INR',
-                      )}
-                    </Typography>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      isLoading={duplicateService.isPending}
-                      onClick={() =>
-                        duplicateService.mutate(
-                          { businessId, serviceId: svc.id },
-                          {
-                            onSuccess: () =>
-                              showToast.success('Duplicated', 'Service copy created.'),
-                          },
-                        )
-                      }
-                    >
-                      Duplicate
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      ) : null}
-
-      {tab === 'offers' ? (
-        <Card variant="outlined" padding="md" className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Typography variant="h3" weight="bold" color="textPrimary">
-              Promotional Offers ({offers.length})
+          <Typography variant="caption" color="textSecondary">
+            Address: {[business.address, business.city, business.state, business.country].filter(Boolean).join(', ') || '—'}
+          </Typography>
+          {business.description ? (
+            <Typography variant="body" color="textPrimary">
+              {business.description}
             </Typography>
-            <Button variant="primary" size="sm" onClick={() => setOfferModalOpen(true)}>
-              + New Offer
-            </Button>
-          </div>
-          {loadingOffers ? (
-            <Skeleton height={120} />
-          ) : offers.length === 0 ? (
-            <EmptyState
-              compact
-              contained={false}
-              icon="tag"
-              title="No Active Offers"
-              description="Create seasonal discounts or promotional packages."
-              actionLabel="New Offer"
-              onAction={() => setOfferModalOpen(true)}
-            />
-          ) : (
-            <div className="space-y-2">
-              {offers.map((off) => (
-                <div
-                  key={off.id}
-                  className="flex items-center justify-between rounded-lg border p-3"
-                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
-                >
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {off.title}
-                  </Typography>
-                  <Badge variant="success" size="sm">
-                    {off.discountValue}% OFF
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
+          ) : null}
         </Card>
-      ) : null}
 
-      {tab === 'bookings' ? (
-        loadingBookings ? (
-          <Skeleton height={140} />
-        ) : bookings.length === 0 ? (
-          <Card variant="outlined" padding="md">
-            <EmptyState
-              compact
-              contained={false}
-              icon="calendar"
-              title="No Booking Requests"
-              description="Incoming booking inquiries for this listing appear here."
-            />
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {bookings.map((bk) => (
-              <Card key={bk.id} variant="outlined" padding="sm">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <Typography variant="body" weight="bold" color="textPrimary">
-                      Ref #{bk.bookingReference || bk.id.slice(-6)} · {bk.guestCount ?? 1} guests
-                    </Typography>
-                    <Typography variant="caption" color="textSecondary">
-                      {bk.bookingDate ? formatDate(bk.bookingDate) : ''} · Status: {bk.status}
-                    </Typography>
-                  </div>
-                  {bk.status === 'REQUESTED' || bk.status === 'PENDING' ? (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        onClick={() => updateBooking.mutate({ requestId: bk.id, status: 'DECLINED' })}
-                      >
-                        Decline
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => updateBooking.mutate({ requestId: bk.id, status: 'ACCEPTED' })}
-                      >
-                        Accept
-                      </Button>
-                    </div>
-                  ) : null}
-                </div>
-              </Card>
-            ))}
-          </div>
-        )
-      ) : null}
-
-      {tab === 'reviews' ? (
-        loadingReviews ? (
-          <Skeleton height={140} />
-        ) : reviews.length === 0 ? (
-          <Card variant="outlined" padding="md">
-            <EmptyState
-              compact
-              contained={false}
-              icon="message-circle"
-              title="No Reviews Yet"
-              description="Traveler feedback after stays appears here."
-            />
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {reviews.map((rev) => (
-              <Card key={rev.id} variant="outlined" padding="sm" className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Badge variant="success" size="sm">
-                    {rev.rating} / 5 ★
-                  </Badge>
-                  {!rev.vendorReply ? (
-                    <Button size="sm" variant="outline" onClick={() => setReplyReviewId(rev.id)}>
-                      Reply
-                    </Button>
-                  ) : null}
-                </div>
-                {rev.comment ? (
-                  <Typography variant="body" color="textPrimary">
-                    {rev.comment}
-                  </Typography>
-                ) : null}
-              </Card>
-            ))}
-          </div>
-        )
-      ) : null}
-
-      {tab === 'leads' ? (
-        loadingLeads ? (
-          <Skeleton height={140} />
-        ) : leads.length === 0 ? (
-          <Card variant="outlined" padding="md">
-            <EmptyState
-              compact
-              contained={false}
-              icon="users"
-              title="No Leads Yet"
-              description="Traveler inquiries and callback requests appear here."
-            />
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {leads.map((lead, idx) => (
-              <Card key={lead.id || idx} variant="outlined" padding="sm">
-                <Typography variant="body" weight="semibold" color="textPrimary">
-                  Traveler Inquiry · {lead.status}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            {
+              title: 'Bookable Services',
+              value: `${services.length} listed`,
+              cta: 'Manage Services',
+              href: `/vendor/businesses/${businessId}/services`,
+            },
+            {
+              title: 'Promotional Offers',
+              value: `${offers.length} active`,
+              cta: 'Manage Offers',
+              href: `/vendor/businesses/${businessId}/offers`,
+            },
+            {
+              title: 'Booking Requests',
+              value: `${bookings.length} recent`,
+              cta: 'Open Queue',
+              href: `/vendor/businesses/${businessId}/bookings`,
+            },
+            {
+              title: 'Guest Reviews',
+              value: `${reviews.length} reviews`,
+              cta: 'Reply to Reviews',
+              href: `/vendor/businesses/${businessId}/reviews`,
+            },
+            {
+              title: 'Traveler Leads',
+              value: `${leads.length} inquiries`,
+              cta: 'View Leads',
+              href: `/vendor/businesses/${businessId}/leads`,
+            },
+          ].map((panel) => (
+            <Card key={panel.href} variant="outlined" padding="sm" className="flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <Typography variant="caption" color="textSecondary">
+                  {panel.title}
                 </Typography>
-              </Card>
-            ))}
-          </div>
-        )
-      ) : null}
-
-      <Modal
-        isOpen={offerModalOpen}
-        onClose={() => setOfferModalOpen(false)}
-        title="Create Offer"
-      >
-        <form onSubmit={handleAddOffer} className="space-y-4">
-          <Input label="Offer Title" value={offerTitle} onChangeText={setOfferTitle} />
-          <Input
-            label="Discount (%)"
-            type="number"
-            min="1"
-            max="90"
-            value={offerDiscount}
-            onChangeText={setOfferDiscount}
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setOfferModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" isLoading={createOffer.isPending}>
-              Publish Offer
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal
-        isOpen={Boolean(replyReviewId)}
-        onClose={() => setReplyReviewId(null)}
-        title="Reply to Review"
-      >
-        <form onSubmit={handleReplyReview} className="space-y-4">
-          <Input
-            label="Host Response"
-            placeholder="Thank you for staying with us..."
-            value={replyText}
-            onChangeText={setReplyText}
-          />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setReplyReviewId(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" isLoading={replyReview.isPending}>
-              Post Reply
-            </Button>
-          </div>
-        </form>
-      </Modal>
+                <Typography variant="body" weight="bold" color="textPrimary">
+                  {panel.value}
+                </Typography>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => router.push(panel.href)}>
+                {panel.cta}
+              </Button>
+            </Card>
+          ))}
+        </div>
+      </div>
 
       <Modal
         isOpen={editDetailsOpen}

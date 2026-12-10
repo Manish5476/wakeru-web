@@ -44,7 +44,7 @@ export default function BusinessListingPreviewPage() {
 
   if (loadingBiz && !business) {
     return (
-      <div className="mx-auto max-w-5xl space-y-4 p-6">
+      <div className="mx-auto max-w-7xl space-y-4">
         <Skeleton height={56} />
         <Skeleton height={240} />
         <Skeleton height={180} />
@@ -54,7 +54,7 @@ export default function BusinessListingPreviewPage() {
 
   if (!business) {
     return (
-      <div className="mx-auto max-w-4xl p-6">
+      <div className="mx-auto max-w-7xl">
         <EmptyState
           icon="building"
           title="Listing Not Found"
@@ -77,7 +77,7 @@ export default function BusinessListingPreviewPage() {
   const activeServices = services.filter((s) => s.status !== 'archived');
 
   return (
-    <div className="mx-auto max-w-5xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-7xl space-y-4">
       <PageHeader
         pattern
         eyebrow="Customer View Simulation"

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { use, useCallback, useEffect, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
 import type { BookingRequest } from '@/types/api';
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
@@ -9,6 +10,7 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { EmptyState, Skeleton } from '@/design-system/components/Feedback';
 import { Modal } from '@/design-system/components/Modal';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
@@ -55,6 +57,7 @@ function displayValue(value: unknown): string {
 }
 
 export default function BusinessBookingsPage({ params }: { params: Promise<{ id: string }> }) {
+  const router = useRouter();
   const { id } = use(params);
   const [bookings, setBookings] = useState<BookingRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -239,22 +242,21 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
   ) : null;
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-secondary">
-            Customer requests
-          </p>
-          <h1 className="text-xl font-bold text-primary">Booking requests</h1>
-          <p className="mt-1 text-xs text-secondary">
-            Review customer details and booking requirements before responding.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void loadBookings()} isLoading={loading}>
-          <AppIcon name="refresh-cw" size={14} />
-          Refresh
-        </Button>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Customer Requests"
+        title="Booking Requests"
+        subtitle="Review customer details and booking requirements before responding."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <Button variant="outline" size="sm" onClick={() => void loadBookings()} isLoading={loading}>
+            <AppIcon name="refresh-cw" size={14} />
+            Refresh
+          </Button>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="bookings" />
 

@@ -1,8 +1,10 @@
 'use client';
 
 import React, { use, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { vendorApi } from '@/api/vendor';
 import { Card, CardContent, CardHeader, CardTitle } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Button } from '@/design-system/components/Button';
 import { Badge } from '@/design-system/components/Badge';
 import { BusinessNavTabs } from '@/features/vendor/BusinessNavTabs';
@@ -26,6 +28,7 @@ export default function BusinessInboxPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const router = useRouter();
   const { id } = use(params);
   const [conversations, setConversations] = useState<InboxConversation[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -86,15 +89,15 @@ export default function BusinessInboxPage({
   };
 
   return (
-    <div className="p-6 sm:p-8 max-w-7xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-primary">
-          Guest Inbox &amp; Dispatch Chat
-        </h1>
-        <p className="text-xs text-secondary mt-1">
-          Two-way traveler conversations scoped to your business.
-        </p>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Guest Messaging"
+        title="Guest Inbox & Dispatch Chat"
+        subtitle="Two-way traveler conversations scoped to your business."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+      />
 
       <BusinessNavTabs businessId={id} activeTab="inbox" />
 

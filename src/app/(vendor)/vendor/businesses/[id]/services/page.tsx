@@ -35,6 +35,8 @@ import { DynamicSchemaForm, validateWebSchemaForm } from '@/features/vendor/Dyna
 import { BusinessDetailDrawer } from '@/features/vendor/BusinessDetailDrawer';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { Button } from '@/design-system/components/Button';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
+import { showConfirmDialog } from '@/stores/dialog.store';
 import { Badge } from '@/design-system/components/Badge';
 import { Input } from '@/design-system/components/Input';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -381,41 +383,45 @@ export default function ServicesPage() {
     }
   };
 
-  const handleDelete = async (serviceId: string) => {
-    if (!confirm('Are you sure you want to delete this service?')) return;
-    setError(null);
-    try {
-      await deleteVendorServiceMutation.mutateAsync({ serviceId, businessId: id });
-      setSelectedServiceId(null);
-      setSuccess('Service removed cleanly.');
-    } catch (err: unknown) {
-      setError(normalizeApiError(err).message);
-    }
+  const handleDelete = (serviceId: string) => {
+    showConfirmDialog({
+      title: 'Delete Service',
+      message: 'Remove this service from your catalog? Existing bookings are preserved.',
+      confirmLabel: 'Delete Service',
+      destructive: true,
+      onConfirm: async () => {
+        setError(null);
+        try {
+          await deleteVendorServiceMutation.mutateAsync({ serviceId, businessId: id });
+          setSelectedServiceId(null);
+          setSuccess('Service removed cleanly.');
+        } catch (err: unknown) {
+          setError(normalizeApiError(err).message);
+        }
+      },
+    });
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" onClick={() => router.push('/vendor')}>
-            &larr; Businesses
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Catalog"
+        title="Services & Pricing"
+        subtitle="Configure bookable offerings, master billing units, and capacity."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => setShowCreateForm((open) => !open)}
+            leftIcon={<AppIcon name={showCreateForm ? 'x' : 'plus'} size={14} />}
+          >
+            {showCreateForm ? 'Close form' : 'Add service'}
           </Button>
-          <div>
-            <h1 className="text-xl font-bold text-primary">Services &amp; pricing</h1>
-            <p className="mt-1 text-xs text-secondary">
-              Review the services travelers can book and their current prices.
-            </p>
-          </div>
-        </div>
-        <Button
-          variant="primary"
-          size="sm"
-          onClick={() => setShowCreateForm((open) => !open)}
-          leftIcon={<AppIcon name={showCreateForm ? 'x' : 'plus'} size={14} />}
-        >
-          {showCreateForm ? 'Close form' : 'Add service'}
-        </Button>
-      </div>
+        }
+      />
 
       <BusinessNavTabs businessId={id} activeTab="services" />
 

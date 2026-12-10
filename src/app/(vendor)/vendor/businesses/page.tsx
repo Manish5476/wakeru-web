@@ -3,6 +3,10 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useVendorBusinesses } from '@/hooks/useLocal';
+import {
+  lifecycleToneToBadgeVariant,
+  resolveUnifiedBusinessLifecycle,
+} from '@/features/vendor/statusModel';
 import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
@@ -26,9 +30,9 @@ export default function VendorBusinessesDirectoryPage() {
   const filteredBusinesses = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return businesses.filter((biz) => {
-      const verStatus = String(biz.verificationStatus || 'PENDING').toUpperCase();
-      if (statusFilter === 'VERIFIED' && verStatus !== 'VERIFIED') return false;
-      if (statusFilter === 'PENDING' && verStatus === 'VERIFIED') return false;
+      const lifecycle = resolveUnifiedBusinessLifecycle(biz);
+      if (statusFilter === 'VERIFIED' && !lifecycle.isLiveOrApproved) return false;
+      if (statusFilter === 'PENDING' && lifecycle.isLiveOrApproved) return false;
       if (!q) return true;
       return (
         (biz.businessName || '').toLowerCase().includes(q) ||
@@ -39,9 +43,7 @@ export default function VendorBusinessesDirectoryPage() {
   }, [businesses, searchQuery, statusFilter]);
 
   const verifiedCount = useMemo(
-    () =>
-      businesses.filter((b) => String(b.verificationStatus).toUpperCase() === 'VERIFIED')
-        .length,
+    () => businesses.filter((b) => resolveUnifiedBusinessLifecycle(b).isLiveOrApproved).length,
     [businesses],
   );
 
@@ -120,8 +122,10 @@ export default function VendorBusinessesDirectoryPage() {
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredBusinesses.map((biz) => {
-            const verified =
-              String(biz.verificationStatus || '').toUpperCase() === 'VERIFIED';
+            const lifecycle = resolveUnifiedBusinessLifecycle(biz);
+            const categoryLabel = String(biz.category || 'venue')
+              .replace(/_/g, ' ')
+              .replace(/\b\w/g, (l) => l.toUpperCase());
             return (
               <Card
                 key={biz.id}
@@ -132,17 +136,17 @@ export default function VendorBusinessesDirectoryPage() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="default" size="sm">
-                      {String(biz.category).toUpperCase()}
+                      {categoryLabel}
                     </Badge>
-                    <Badge variant={verified ? 'success' : 'warning'} size="sm">
-                      {biz.verificationStatus || 'PENDING'}
+                    <Badge variant={lifecycleToneToBadgeVariant(lifecycle.tone)} size="sm">
+                      {lifecycle.label}
                     </Badge>
                   </div>
                   <Typography variant="h3" weight="bold" color="textPrimary">
                     {biz.businessName}
                   </Typography>
                   <Typography variant="caption" color="textSecondary">
-                    {biz.city}, {biz.country}
+                    {[biz.city, biz.state, biz.country].filter(Boolean).join(', ') || 'Location not set'}
                   </Typography>
                 </div>
 

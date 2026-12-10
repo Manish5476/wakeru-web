@@ -10,6 +10,7 @@ import { AppIcon } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
 import { Card, CardContent } from '@/design-system/components/Card';
+import { PageHeader } from '@/design-system/components/CompactShellPrimitives';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/design-system/components/Table';
 import { formatDate } from '@/lib/formatters';
 import { showToast } from '@/stores/toast.store';
@@ -135,23 +136,16 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
   };
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-4 sm:p-7">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="mb-2 flex items-center gap-2 font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-tertiary">
-            <button type="button" onClick={() => router.push('/vendor')} className="cursor-pointer hover:underline">
-              Workspace
-            </button>
-            <AppIcon name="chevron-right" size={12} />
-            <span className="text-accent">Customer inquiries</span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary sm:text-3xl">Inquiries</h1>
-          <p className="mt-1.5 max-w-xl text-sm text-secondary">
-            Every customer request, contact detail, and follow-up in one place.
-          </p>
-        </div>
-        <Badge variant="secondary">{counts.NEW || 0} new to review</Badge>
-      </div>
+    <div className="mx-auto max-w-7xl space-y-4">
+      <PageHeader
+        pattern
+        eyebrow="Customer Inquiries"
+        title="Traveler Leads"
+        subtitle="Every customer request, contact detail, and follow-up in one place."
+        backLabel="Businesses"
+        onBack={() => router.push('/vendor')}
+        actions={<Badge variant="secondary">{counts.NEW || 0} new to review</Badge>}
+      />
 
       <BusinessNavTabs businessId={id} activeTab="leads" />
 
