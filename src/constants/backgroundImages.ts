@@ -1,3 +1,6 @@
+const pexels = (id: number, w = 1920) =>
+  `https://images.pexels.com/photos/${id}/pexels-photo-${id}.jpeg?auto=compress&cs=tinysrgb&w=${w}`;
+
 export const BACKGROUND_IMAGE_MAP: Record<string, string> = {
   cover_1: 'https://i.pinimg.com/1200x/9e/f5/5f/9ef55f04aeae4fedfb720cc428659782.jpg',
   cover_2: 'https://i.pinimg.com/736x/da/d0/be/dad0be0a43fd47d48dc52b0a9b3adf3c.jpg',
@@ -30,4 +33,29 @@ export const BACKGROUND_IMAGE_MAP: Record<string, string> = {
   cover_29: 'https://images.pexels.com/photos/38247462/pexels-photo-38247462.jpeg',
   cover_80:
     'https://images.pexels.com/photos/2832081/pexels-photo-2832081.jpeg?auto=compress&cs=tinysrgb&w=1200',
+   // Abstract / gradient / tech
+  cover_81: pexels(29586678), // abstract blue digital landscape
+  cover_82: pexels(29652321), // purple 3D shapes with particles
+  cover_83: pexels(29506605), // pastel translucent sphere
+  cover_84: pexels(29579756), // geometric shapes, fluid motion
+  cover_85: pexels(29419773), // fiery geometric on blue
+  cover_86: pexels(29419771), // vivid fluid patterns
+  cover_87: pexels(12489187), // purple and blue light streaks
+  cover_88: pexels(2763927),  // pink and blue gradient droplets
+  cover_89: pexels(2387819),  // dark black sand texture
+
+  // Moody / dark / city lights
+  cover_90: pexels(21560022), // raindrops with city lights
+  cover_91: pexels(9488161),  // raindrops on glass, blue and orange
+  cover_92: pexels(18469764), // rippled water, blue and orange
+  cover_93: pexels(40500207), // water droplets, rainbow spectrum
+
+  // Nature / landscape
+  cover_94: pexels(1323550),  // sunrise over misty mountains
+  cover_95: pexels(35733830), // autumn road through forest
+  cover_96: pexels(10972751), // path with leafless trees
+  cover_97: pexels(14866434), // aerial river gorge
+  cover_98: pexels(11371382), // coastal road, Norway
+  cover_99: pexels(814499),   // Rakotz Bridge reflection
+  cover_100: pexels(40526384), // 4K landscape
 };
