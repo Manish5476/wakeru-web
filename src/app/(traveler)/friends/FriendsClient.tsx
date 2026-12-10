@@ -56,10 +56,24 @@ export interface TripInviteItem {
   tripId?: string;
   tripTitle?: string;
   destination?: string;
+  tripDestination?: string;
+  invitedBy?: string;
   invitedByName?: string;
   invitedByPhotoURL?: string;
+  fromUserId?: string;
+  fromName?: string;
+  isSentToMe?: boolean;
+  isSentByMe?: boolean;
+  respondedAt?: string;
+  sentTo?: {
+    userId?: string;
+    displayName?: string;
+    photoURL?: string;
+  };
   startDate?: string;
+  tripStartDate?: string;
   endDate?: string;
+  tripEndDate?: string;
   createdAt?: string;
   status?: string;
 }
@@ -122,20 +136,21 @@ const friendsService = {
       apiClient.get('/friends/suggestions'),
     ),
   sendRequest: (payload: { toUserId?: string; email?: string; message?: string }) =>
-    apiClient.post('/friends/requests', payload),
+    apiClient.post('/friends/request', payload),
   acceptRequest: (requestId: string) =>
-    apiClient.post(`/friends/requests/${requestId}/accept`),
+    apiClient.post(`/friends/request/${requestId}/accept`),
   declineRequest: (requestId: string) =>
-    apiClient.post(`/friends/requests/${requestId}/decline`),
+    apiClient.post(`/friends/request/${requestId}/decline`),
   cancelRequest: (requestId: string) =>
-    apiClient.delete(`/friends/requests/${requestId}`),
+    apiClient.delete(`/friends/request/${requestId}`),
   toggleMute: (userId: string, isMuted: boolean) =>
-    apiClient.patch(`/friends/${userId}/mute`, { isMuted }),
+    apiClient.post(`/friends/${userId}/mute`, { mute: isMuted }),
   removeFriend: (userId: string) => apiClient.delete(`/friends/${userId}`),
-  acceptTripInvite: (inviteId: string) =>
-    apiClient.post(`/friends/trip-invites/${inviteId}/accept`),
-  declineTripInvite: (inviteId: string) =>
-    apiClient.post(`/friends/trip-invites/${inviteId}/decline`),
+  respondTripInvite: (payload: {
+    tripId: string;
+    response: 'interested' | 'going' | 'maybe' | 'declined';
+    inviterUid: string;
+  }) => apiClient.post('/friends/trip-invite/respond', payload),
 };
 
 /* -------------------------------------------------------------------------- */
@@ -330,11 +345,19 @@ export function FriendsClient() {
   });
 
   const acceptInviteMutation = useMutation({
-    mutationFn: friendsService.acceptTripInvite,
+    mutationFn: ({ tripId, inviterUid }: { tripId: string; inviterUid: string }) =>
+      friendsService.respondTripInvite({
+        tripId,
+        response: 'going',
+        inviterUid,
+      }),
     onSuccess: () => {
       invalidateFriends();
+      void queryClient.invalidateQueries({ queryKey: ['trips'] });
+      void queryClient.invalidateQueries({ queryKey: ['joinRequests'] });
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       setBusyActionId(null);
-      showToast.success('Trip Joined', 'You have been added to the trip.');
+      showToast.success('Request Sent', 'Marked as going — trip join request submitted.');
     },
     onError: (err) => {
       setBusyActionId(null);
@@ -343,9 +366,15 @@ export function FriendsClient() {
   });
 
   const declineInviteMutation = useMutation({
-    mutationFn: friendsService.declineTripInvite,
+    mutationFn: ({ tripId, inviterUid }: { tripId: string; inviterUid: string }) =>
+      friendsService.respondTripInvite({
+        tripId,
+        response: 'declined',
+        inviterUid,
+      }),
     onSuccess: () => {
       invalidateFriends();
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] });
       setBusyActionId(null);
       showToast.success('Trip Invite Declined');
     },
@@ -358,13 +387,23 @@ export function FriendsClient() {
   // Normalized lists
   const friends = useMemo(() => friendsQuery.data?.friends ?? [], [friendsQuery.data]);
   const requests = useMemo(() => requestsQuery.data?.requests ?? [], [requestsQuery.data]);
-  const invites = useMemo(() => invitesQuery.data?.invites ?? [], [invitesQuery.data]);
+  const invites = useMemo(
+    () =>
+      (invitesQuery.data?.invites ?? []).filter(
+        (invite) =>
+          !invite.isSentByMe &&
+          !invite.respondedAt &&
+          (invite.status || 'interested') === 'interested',
+      ),
+    [invitesQuery.data],
+  );
   const suggestions = useMemo(
     () => suggestionsQuery.data?.suggestions ?? [],
     [suggestionsQuery.data],
   );
 
   // Split incoming vs sent requests cleanly
+  const userNameLower = user?.name?.toLowerCase();
   const { incomingRequests, sentRequests, pendingTargetIds } = useMemo(() => {
     const incoming: FriendRequestItem[] = [];
     const sent: FriendRequestItem[] = [];
@@ -374,7 +413,7 @@ export function FriendsClient() {
       const isOutgoing =
         currentUserIds.size > 0
           ? currentUserIds.has(req.fromUserId)
-          : Boolean(user?.name && req.fromName.toLowerCase() === user.name.toLowerCase());
+          : Boolean(userNameLower && req.fromName.toLowerCase() === userNameLower);
 
       if (isOutgoing) {
         sent.push(req);
@@ -386,7 +425,7 @@ export function FriendsClient() {
     });
 
     return { incomingRequests: incoming, sentRequests: sent, pendingTargetIds: targetIds };
-  }, [requests, currentUserIds, user?.name]);
+  }, [requests, currentUserIds, userNameLower]);
 
   const friendUserIds = useMemo(
     () => new Set(friends.map((f) => f.userId)),
@@ -1149,6 +1188,9 @@ export function FriendsClient() {
                 <div className="space-y-2.5">
                   {invites.map((invite, idx) => {
                     const inviteId = invite._id || invite.id || `invite-${idx}`;
+                    const targetTripId = String(invite.tripId || '');
+                    const inviterUid = String(invite.invitedBy || invite.fromUserId || '');
+                    const canRespond = Boolean(targetTripId && inviterUid);
                     const isRowBusy = busyActionId === inviteId;
                     return (
                       <article
@@ -1186,9 +1228,9 @@ export function FriendsClient() {
                               style={{ color: 'var(--token-semantic-colors-text-secondary)' }}
                             >
                               {[
-                                invite.destination,
-                                invite.invitedByName
-                                  ? `Invited by ${invite.invitedByName}`
+                                invite.tripDestination || invite.destination,
+                                invite.invitedByName || invite.fromName
+                                  ? `Invited by ${invite.invitedByName || invite.fromName}`
                                   : null,
                               ]
                                 .filter(Boolean)
@@ -1201,10 +1243,14 @@ export function FriendsClient() {
                           <Button
                             variant="outline"
                             size="sm"
-                            disabled={isRowBusy}
+                            disabled={isRowBusy || !canRespond}
                             onClick={() => {
+                              if (!canRespond) return;
                               setBusyActionId(inviteId);
-                              declineInviteMutation.mutate(inviteId);
+                              declineInviteMutation.mutate({
+                                tripId: targetTripId,
+                                inviterUid,
+                              });
                             }}
                           >
                             Decline
@@ -1212,10 +1258,15 @@ export function FriendsClient() {
                           <Button
                             variant="primary"
                             size="sm"
+                            disabled={!canRespond}
                             isLoading={isRowBusy && acceptInviteMutation.isPending}
                             onClick={() => {
+                              if (!canRespond) return;
                               setBusyActionId(inviteId);
-                              acceptInviteMutation.mutate(inviteId);
+                              acceptInviteMutation.mutate({
+                                tripId: targetTripId,
+                                inviterUid,
+                              });
                             }}
                           >
                             Join Trip

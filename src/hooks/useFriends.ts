@@ -57,17 +57,33 @@ export function useSendFriendRequest() {
   return useMutation({
     mutationFn: async ({
       toUserId,
+      email,
       message,
     }: {
-      toUserId: string;
+      toUserId?: string;
+      email?: string;
       message?: string;
     }) => {
-      const response = await friendsApi.sendRequest(toUserId, message);
+      const response = await friendsApi.sendRequest({ toUserId, email, message });
       return response.data;
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['friends'] });
       showToast.success('Request Sent', 'Friend request sent successfully.');
+    },
+  });
+}
+
+export function useCancelFriendRequest() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (requestId: string) => {
+      return friendsApi.cancelRequest(requestId);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['friends'] });
+      showToast.success('Request Cancelled', 'Pending invitation withdrawn.');
     },
   });
 }

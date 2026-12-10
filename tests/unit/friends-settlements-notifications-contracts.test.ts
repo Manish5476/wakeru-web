@@ -1,0 +1,236 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import ts from 'typescript';
+
+const nodeRequire = createRequire(import.meta.url);
+const moduleCache = new Map<string, unknown>();
+
+function loadTsWithAliases<T>(relPathFromRoot: string): T {
+  const absPath = path.resolve(process.cwd(), relPathFromRoot);
+  if (moduleCache.has(absPath)) {
+    return moduleCache.get(absPath) as T;
+  }
+
+  const source = fs.readFileSync(absPath, 'utf-8');
+  const transpiled = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.CommonJS,
+      target: ts.ScriptTarget.ES2020,
+      esModuleInterop: true,
+    },
+    fileName: absPath,
+  });
+
+  const mod: { exports: Record<string, unknown> } = { exports: {} };
+  moduleCache.set(absPath, mod.exports);
+
+  const localRequire = (specifier: string) => {
+    const resolveBase = (base: string) => {
+      for (const candidate of [`${base}.ts`, `${base}.tsx`, path.join(base, 'index.ts')]) {
+        if (fs.existsSync(candidate)) {
+          return loadTsWithAliases<Record<string, unknown>>(
+            path.relative(process.cwd(), candidate),
+          );
+        }
+      }
+      return undefined;
+    };
+
+    if (specifier.startsWith('@/')) {
+      const resolved = resolveBase(path.resolve(process.cwd(), 'src', specifier.slice(2)));
+      if (resolved) return resolved;
+    }
+    if (specifier.startsWith('.')) {
+      const resolved = resolveBase(path.resolve(path.dirname(absPath), specifier));
+      if (resolved) return resolved;
+    }
+    return nodeRequire(specifier);
+  };
+
+  vm.runInNewContext(transpiled.outputText, {
+    module: mod,
+    exports: mod.exports,
+    require: localRequire,
+    __filename: absPath,
+    __dirname: path.dirname(absPath),
+    process,
+    console,
+    fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+    Headers,
+    Request,
+    Response,
+    URL,
+    URLSearchParams,
+    crypto: globalThis.crypto,
+    setTimeout,
+    clearTimeout,
+  });
+
+  return mod.exports as T;
+}
+
+interface RecordedCall {
+  method: string;
+  url: string;
+  body?: unknown;
+}
+
+async function withMockFetch(
+  fn: (calls: RecordedCall[]) => Promise<void>,
+): Promise<void> {
+  const calls: RecordedCall[] = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const rawBody = typeof init?.body === 'string' ? JSON.parse(init.body) : init?.body;
+    calls.push({
+      method: (init?.method || 'GET').toUpperCase(),
+      url: String(input),
+      body: rawBody,
+    });
+    return new Response(JSON.stringify({ success: true, data: {} }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    await fn(calls);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
+test('friendsApi supports toUserId or email, cancelRequest DELETE, mute POST, and trip-invite/respond', async () => {
+  const { friendsApi } = loadTsWithAliases<{
+    friendsApi: {
+      sendRequest: (
+        target: string | { toUserId?: string; email?: string; message?: string },
+        message?: string,
+      ) => Promise<unknown>;
+      cancelRequest: (requestId: string) => Promise<unknown>;
+      muteFriend: (friendUserId: string, mute?: boolean) => Promise<unknown>;
+      respondToTripInvite: (data: {
+        tripId: string;
+        response: 'interested' | 'going' | 'maybe' | 'declined';
+        inviterUid: string;
+      }) => Promise<unknown>;
+    };
+  }>('src/api/friends.ts');
+
+  await withMockFetch(async (calls) => {
+    await friendsApi.sendRequest({ email: 'traveler@example.com', message: 'Hi!' });
+    await friendsApi.sendRequest('uid-123', 'Let us split');
+    await friendsApi.cancelRequest('req-456');
+    await friendsApi.muteFriend('uid-123', true);
+    await friendsApi.respondToTripInvite({
+      tripId: '507f1f77bcf86cd799439011',
+      response: 'going',
+      inviterUid: 'uid-999',
+    });
+
+    assert.equal(calls.length, 5);
+    assert.deepEqual(
+      { method: calls[0].method, path: calls[0].url, body: calls[0].body },
+      {
+        method: 'POST',
+        path: '/api/v1/friends/request',
+        body: { email: 'traveler@example.com', message: 'Hi!' },
+      },
+    );
+    assert.deepEqual(
+      { method: calls[1].method, path: calls[1].url, body: calls[1].body },
+      {
+        method: 'POST',
+        path: '/api/v1/friends/request',
+        body: { toUserId: 'uid-123', message: 'Let us split' },
+      },
+    );
+    assert.deepEqual(
+      { method: calls[2].method, path: calls[2].url },
+      { method: 'DELETE', path: '/api/v1/friends/request/req-456' },
+    );
+    assert.deepEqual(
+      { method: calls[3].method, path: calls[3].url, body: calls[3].body },
+      {
+        method: 'POST',
+        path: '/api/v1/friends/uid-123/mute',
+        body: { mute: true },
+      },
+    );
+    assert.deepEqual(
+      { method: calls[4].method, path: calls[4].url, body: calls[4].body },
+      {
+        method: 'POST',
+        path: '/api/v1/friends/trip-invite/respond',
+        body: {
+          tripId: '507f1f77bcf86cd799439011',
+          response: 'going',
+          inviterUid: 'uid-999',
+        },
+      },
+    );
+  });
+
+  assert.throws(() => friendsApi.sendRequest({}), /toUserId or email is required/);
+});
+
+test('FriendsClient uses valid singular /friends/request, POST mute, and /friends/trip-invite/respond contracts', () => {
+  const source = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/friends/FriendsClient.tsx'),
+    'utf-8',
+  );
+  const activeSource = source.slice(0, source.indexOf('// \'use client\';'));
+
+  assert.equal(activeSource.includes("apiClient.post('/friends/requests'"), false);
+  assert.equal(activeSource.includes('`/friends/requests/'), false);
+  assert.equal(activeSource.includes('`/friends/trip-invites/'), false);
+  assert.equal(activeSource.includes('apiClient.patch(`/friends/'), false);
+
+  assert.equal(activeSource.includes("'/friends/request'"), true);
+  assert.equal(activeSource.includes('`/friends/request/${requestId}/accept`'), true);
+  assert.equal(activeSource.includes('`/friends/request/${requestId}/decline`'), true);
+  assert.equal(activeSource.includes('apiClient.delete(`/friends/request/${requestId}`)'), true);
+  assert.equal(activeSource.includes('apiClient.post(`/friends/${userId}/mute`, { mute: isMuted })'), true);
+  assert.equal(activeSource.includes("'/friends/trip-invite/respond'"), true);
+});
+
+test('Notifications hook does not swallow errors silently and NotificationsClient handles backend actionUrl & actionButtons', () => {
+  const hookSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/hooks/useNotifications.ts'),
+    'utf-8',
+  );
+  const useNotifBlock = hookSource.slice(
+    hookSource.indexOf('export function useNotifications('),
+    hookSource.indexOf('export function useUnreadCount('),
+  );
+  assert.equal(useNotifBlock.includes('catch {'), false);
+
+  const clientSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/notifications/NotificationsClient.tsx'),
+    'utf-8',
+  );
+  assert.equal(clientSource.includes('item.actionUrl || payload.actionUrl'), true);
+  assert.equal(clientSource.includes('/settlements/${settleMatch[1]}'), true);
+  assert.equal(clientSource.includes('/expenses/${expenseMatch[1]}'), true);
+  assert.equal(clientSource.includes("'accept_friend'"), true);
+  assert.equal(clientSource.includes("'decline_friend'"), true);
+  assert.equal(clientSource.includes("normalizedAction === 'confirm_payment'"), true);
+  assert.equal(clientSource.includes("normalizedAction === 'mark_paid'"), true);
+  assert.equal(clientSource.includes('friendsApi.respondToTripInvite'), true);
+});
+
+test('TripSettlementClient excludes confirmed transactions from owed/receivable totals and reads backend history fields', () => {
+  const source = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/settlements/[tripId]/TripSettlementClient.tsx'),
+    'utf-8',
+  );
+
+  assert.equal(source.includes(".filter((t) => (t.status || 'pending').toLowerCase() !== 'confirmed')"), true);
+  assert.equal(source.includes('entry.amount ?? entry.amountBase'), true);
+  assert.equal(source.includes('entry.timestamp || entry.createdAt'), true);
+  assert.equal(source.includes('entry.notes || entry.metadata?.notes || entry.metadata?.reason'), true);
+});

@@ -31,15 +31,36 @@ export interface FriendRequestItem {
   createdAt: string;
 }
 
+export interface SendFriendRequestPayload {
+  toUserId?: string;
+  email?: string;
+  message?: string;
+}
+
 export const friendsApi = {
   sendRequest: (
-    toUserId: string,
+    toUserIdOrPayload: string | SendFriendRequestPayload,
     message?: string,
   ): Promise<ApiResponse<{ request: FriendRequestItem }>> => {
-    if (!toUserId || toUserId === 'undefined') {
-      throw new Error('toUserId is required');
+    const payload: SendFriendRequestPayload =
+      typeof toUserIdOrPayload === 'string'
+        ? { toUserId: toUserIdOrPayload, message }
+        : toUserIdOrPayload;
+
+    if (
+      (!payload.toUserId || payload.toUserId === 'undefined') &&
+      !payload.email?.trim()
+    ) {
+      throw new Error('toUserId or email is required');
     }
-    return apiClient.post('/friends/request', { toUserId, message });
+    return apiClient.post('/friends/request', payload);
+  },
+
+  cancelRequest: (requestId: string): Promise<ApiResponse<void>> => {
+    if (!requestId || requestId === 'undefined') {
+      throw new Error('requestId is required');
+    }
+    return apiClient.delete(`/friends/request/${requestId}`);
   },
 
   acceptRequest: (requestId: string): Promise<ApiResponse<Record<string, unknown>>> => {

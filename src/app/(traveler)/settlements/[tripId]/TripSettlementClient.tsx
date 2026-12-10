@@ -59,11 +59,22 @@ interface TripSettlementTx {
 interface HistoryRecord {
   _id?: string;
   action?: string;
+  actorUid?: string;
+  transactionId?: string;
+  amount?: number;
   amountBase?: number;
   fromName?: string;
   toName?: string;
+  timestamp?: string;
   createdAt?: string;
   notes?: string;
+  metadata?: {
+    notes?: string;
+    reason?: string;
+    toName?: string;
+    rejectedBy?: string;
+    previousStatus?: string;
+  };
 }
 
 function getParticipantId(p: string | ParticipantRef | undefined): string {
@@ -171,8 +182,12 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
   const youReceive = transactions.filter((t) => isToMe(t));
   const otherTransfers = transactions.filter((t) => !isFromMe(t) && !isToMe(t));
 
-  const totalYouPay = youPay.reduce((sum, t) => sum + (t.amountBase || 0), 0);
-  const totalYouReceive = youReceive.reduce((sum, t) => sum + (t.amountBase || 0), 0);
+  const totalYouPay = youPay
+    .filter((t) => (t.status || 'pending').toLowerCase() !== 'confirmed')
+    .reduce((sum, t) => sum + (t.amountBase || 0), 0);
+  const totalYouReceive = youReceive
+    .filter((t) => (t.status || 'pending').toLowerCase() !== 'confirmed')
+    .reduce((sum, t) => sum + (t.amountBase || 0), 0);
   const netBalance = totalYouReceive - totalYouPay;
 
   const isTripAdmin = useMemo(() => {
@@ -919,27 +934,47 @@ export function TripSettlementClient({ tripId }: { tripId: string }) {
           </Typography>
         ) : (
           <div className="space-y-3">
-            {historyItems.map((entry, idx) => (
-              <div
-                key={entry._id || idx}
-                className="rounded-xl border p-3"
-                style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <Typography variant="body" weight="semibold" color="textPrimary">
-                    {entry.fromName || 'Member'} → {entry.toName || 'Member'}
-                  </Typography>
-                  <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
-                    {formatCurrency(entry.amountBase || 0, baseCurrency)}
+            {historyItems.map((entry, idx) => {
+              const linkedTx = entry.transactionId
+                ? transactions.find(
+                    (tx) => String(tx._id) === String(entry.transactionId),
+                  )
+                : undefined;
+              const fromLabel = entry.fromName || linkedTx?.fromName || 'Member';
+              const toLabel =
+                entry.toName ||
+                linkedTx?.toName ||
+                entry.metadata?.toName ||
+                'Member';
+              const displayAmount = Number(
+                entry.amount ?? entry.amountBase ?? linkedTx?.amountBase ?? 0,
+              );
+              const timestamp = entry.timestamp || entry.createdAt;
+              const detailNote =
+                entry.notes || entry.metadata?.notes || entry.metadata?.reason;
+
+              return (
+                <div
+                  key={entry._id || `${entry.action || 'evt'}-${idx}`}
+                  className="rounded-xl border p-3"
+                  style={{ borderColor: 'var(--token-semantic-colors-border-light)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <Typography variant="body" weight="semibold" color="textPrimary">
+                      {fromLabel} → {toLabel}
+                    </Typography>
+                    <Typography variant="body" weight="bold" color="textPrimary" className="tabular-nums">
+                      {formatCurrency(displayAmount, baseCurrency)}
+                    </Typography>
+                  </div>
+                  <Typography variant="caption" color="textSecondary">
+                    {(entry.action || 'UPDATED').replace(/_/g, ' ').toUpperCase()}
+                    {timestamp ? ` · ${formatDate(timestamp)}` : ''}
+                    {detailNote ? ` · ${detailNote}` : ''}
                   </Typography>
                 </div>
-                <Typography variant="caption" color="textSecondary">
-                  {(entry.action || 'UPDATED').toUpperCase()}
-                  {entry.createdAt ? ` · ${formatDate(entry.createdAt)}` : ''}
-                  {entry.notes ? ` · ${entry.notes}` : ''}
-                </Typography>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </Modal>

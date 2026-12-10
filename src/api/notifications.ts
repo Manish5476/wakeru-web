@@ -1,5 +1,14 @@
 import apiClient, { ApiResponse } from './client';
 
+export interface NotificationActionButton {
+  label?: string;
+  action?: string;
+  value?: string;
+  actionUrl?: string;
+  icon?: string;
+  style?: 'primary' | 'secondary' | 'danger' | string;
+}
+
 export interface NotificationItem {
   _id: string;
   id?: string;
@@ -8,6 +17,12 @@ export interface NotificationItem {
   title: string;
   message: string;
   data?: Record<string, unknown>;
+  actionUrl?: string;
+  deepLink?: string;
+  isActionable?: boolean;
+  actionButtons?: NotificationActionButton[];
+  category?: string;
+  priority?: string;
   isRead: boolean;
   read?: boolean;
   createdAt: string;

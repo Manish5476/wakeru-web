@@ -54,20 +54,13 @@ export function useNotifications(filters?: {
     refetchOnWindowFocus: false,
     retry: false,
     queryFn: async (): Promise<NotificationsListPayload> => {
-      try {
-        const response = await notificationsApi.getNotifications(filters);
-        return (
-          response.data || {
-            notifications: [],
-            pagination: { total: 0, page: 1, limit: 20, pages: 1 },
-          }
-        );
-      } catch {
-        return {
+      const response = await notificationsApi.getNotifications(filters);
+      return (
+        response.data || {
           notifications: [],
           pagination: { total: 0, page: 1, limit: 20, pages: 1 },
-        };
-      }
+        }
+      );
     },
   });
 }

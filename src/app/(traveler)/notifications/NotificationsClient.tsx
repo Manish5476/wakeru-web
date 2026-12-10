@@ -4,9 +4,12 @@ import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { formatShortDate } from '@/lib/formatters';
+import { friendsApi } from '@/api/friends';
 import { invitationsApi } from '@/api/invitations';
 import { joinRequestsApi } from '@/api/joinRequests';
 import type { NotificationItem } from '@/api/notifications';
+import { settlementsApi } from '@/api/settlements';
+import { queryKeys } from '@/hooks/queryKeys';
 import {
   useAcceptFriendRequest,
   useDeclineFriendRequest,
@@ -62,13 +65,34 @@ const TYPE_ICONS: Record<string, AppIconName> = {
   TRIP_JOINED: 'user-check',
   FRIEND_REQUEST: 'user-plus',
   FRIEND_ACCEPTED: 'user-check',
+  FRIEND_DECLINED: 'x',
   TRIP_FRIEND_INVITE: 'users',
+  TRIP_INVITE: 'users',
+  PAYMENT_REVERSED: 'refresh-cw',
+  SETTLEMENT_REVERTED: 'refresh-cw',
   BUDGET_WARNING: 'triangle-alert',
   BUDGET_EXCEEDED: 'circle-alert',
   BUDGET_ALERT: 'bell',
   ACHIEVEMENT_UNLOCKED: 'star',
 };
 
+function normalizeNotificationActionUrl(rawUrl?: string): string | null {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed.startsWith('/')) return null;
+
+  const settleMatch = trimmed.match(/^\/trips\/([^/]+)\/settle(?:\/.*)?$/);
+  if (settleMatch?.[1]) {
+    return `/settlements/${settleMatch[1]}`;
+  }
+
+  const expenseMatch = trimmed.match(/^\/trips\/[^/]+\/expenses\/([^/]+)$/);
+  if (expenseMatch?.[1]) {
+    return `/expenses/${expenseMatch[1]}`;
+  }
+
+  return trimmed;
+}
 function getCategoryName(type: string): 'Finance' | 'Trip' | 'General' {
   if (
     type.includes('EXPENSE') ||
@@ -137,14 +161,14 @@ export function NotificationsClient() {
   const unreadCount = data?.unreadCount ?? 0;
 
   const isActionableItem = (item: NotificationItem): boolean => {
-    const buttons = (item as NotificationItem & { actionButtons?: unknown[] })
-      .actionButtons;
+    const buttons = item.actionButtons;
     return (
       [
         'TRIP_INVITATION',
         'TRIP_JOIN_REQUEST',
         'FRIEND_REQUEST',
         'TRIP_FRIEND_INVITE',
+        'TRIP_INVITE',
       ].includes(item.type) ||
       Boolean(Array.isArray(buttons) && buttons.length > 0)
     );
@@ -193,16 +217,112 @@ export function NotificationsClient() {
     }
   };
 
-  const handleAction = async (item: NotificationItem, action: string) => {
+  const handleAction = async (
+    item: NotificationItem,
+    action: string,
+    buttonValue?: string,
+  ) => {
     const payload = (item.data || {}) as Record<string, string | undefined>;
     const invitationId = payload.invitationId;
     const requestId = payload.requestId;
     const tripId = payload.tripId;
-    const isAccept = action === 'accept' || action === 'accept_invitation';
-    const isDecline = action === 'decline' || action === 'decline_invitation';
+    const transactionId =
+      payload.transactionId ||
+      (action === 'confirm_payment' || action === 'mark_paid'
+        ? buttonValue
+        : undefined);
+    const inviterUid =
+      payload.inviterUid || payload.invitedBy || payload.fromUserId;
+
+    const normalizedAction = action.toLowerCase();
+    const normalizedValue = (buttonValue || '').toLowerCase();
+    const isAccept =
+      [
+        'accept',
+        'accept_invitation',
+        'accept_friend',
+        'approve',
+        'approve_join',
+      ].includes(normalizedAction) || normalizedValue === 'going';
+    const isDecline =
+      [
+        'decline',
+        'decline_invitation',
+        'decline_friend',
+        'reject',
+        'reject_join',
+      ].includes(normalizedAction) || normalizedValue === 'declined';
 
     setActionInProgressId(item._id);
     const done = () => setActionInProgressId(null);
+
+    if (normalizedAction === 'create_trip') {
+      if (!item.isRead) markAsRead(item._id);
+      done();
+      router.push('/trips/create');
+      return;
+    }
+
+    if (normalizedAction === 'add_friends') {
+      if (!item.isRead) markAsRead(item._id);
+      done();
+      router.push('/friends');
+      return;
+    }
+
+    if (
+      normalizedAction === 'open_upi' ||
+      normalizedAction === 'view_settlement' ||
+      normalizedAction === 'reject_payment'
+    ) {
+      if (!item.isRead) markAsRead(item._id);
+      done();
+      router.push(tripId ? `/settlements/${tripId}` : '/settlements');
+      return;
+    }
+
+    if (normalizedAction === 'confirm_payment') {
+      if (!tripId || !transactionId) {
+        done();
+        router.push(tripId ? `/settlements/${tripId}` : '/settlements');
+        return;
+      }
+      try {
+        await settlementsApi.confirmTransaction(tripId, transactionId);
+        if (!item.isRead) markAsRead(item._id);
+        void queryClient.invalidateQueries({ queryKey: ['settlements'] });
+        void queryClient.invalidateQueries({ queryKey: ['ledger'] });
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.trips.detail(tripId) });
+        showToast.success('Payment Confirmed', 'Transfer confirmed and settled.');
+      } catch (err) {
+        showToast.fromError(err, 'Confirmation Failed');
+      } finally {
+        done();
+      }
+      return;
+    }
+
+    if (normalizedAction === 'mark_paid') {
+      if (!tripId || !transactionId) {
+        done();
+        router.push(tripId ? `/settlements/${tripId}` : '/settlements');
+        return;
+      }
+      try {
+        await settlementsApi.settleSingle(tripId, transactionId);
+        if (!item.isRead) markAsRead(item._id);
+        void queryClient.invalidateQueries({ queryKey: ['settlements'] });
+        void queryClient.invalidateQueries({ queryKey: ['ledger'] });
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        showToast.success('Payment Marked Sent', 'Recipient notified to confirm.');
+      } catch (err) {
+        showToast.fromError(err, 'Action Failed');
+      } finally {
+        done();
+      }
+      return;
+    }
 
     if (item.type === 'FRIEND_REQUEST') {
       if (!requestId) {
@@ -234,6 +354,9 @@ export function NotificationsClient() {
             done();
           },
         });
+      } else {
+        done();
+        router.push('/friends');
       }
       return;
     }
@@ -265,7 +388,45 @@ export function NotificationsClient() {
       return;
     }
 
-    if (item.type === 'TRIP_INVITATION' || item.type === 'TRIP_FRIEND_INVITE') {
+    if (
+      item.type === 'TRIP_FRIEND_INVITE' ||
+      item.type === 'TRIP_INVITE' ||
+      normalizedAction === 'trip_interest'
+    ) {
+      if (!tripId || !inviterUid) {
+        done();
+        router.push('/friends');
+        return;
+      }
+      const allowedResponses = ['interested', 'going', 'maybe', 'declined'] as const;
+      const responseChoice = allowedResponses.includes(
+        normalizedValue as (typeof allowedResponses)[number],
+      )
+        ? (normalizedValue as (typeof allowedResponses)[number])
+        : isDecline
+          ? 'declined'
+          : 'going';
+      try {
+        await friendsApi.respondToTripInvite({
+          tripId,
+          response: responseChoice,
+          inviterUid,
+        });
+        if (!item.isRead) markAsRead(item._id);
+        void queryClient.invalidateQueries({ queryKey: ['friends'] });
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] });
+        void queryClient.invalidateQueries({ queryKey: ['trips'] });
+        void queryClient.invalidateQueries({ queryKey: ['joinRequests'] });
+        showToast.success('Response Saved', `Marked as ${responseChoice}.`);
+      } catch (err) {
+        showToast.fromError(err, 'Could not respond to trip invite');
+      } finally {
+        done();
+      }
+      return;
+    }
+
+    if (item.type === 'TRIP_INVITATION') {
       const targetInvitationId =
         invitationId || (tripId ? await resolveInvitationId(tripId) : null);
       if (!targetInvitationId) {
@@ -295,12 +456,20 @@ export function NotificationsClient() {
             done();
           },
         });
+      } else {
+        done();
+        router.push('/invitations');
       }
       return;
     }
 
     done();
-    if (tripId) {
+    const fallbackUrl = normalizeNotificationActionUrl(
+      item.actionUrl || payload.actionUrl || payload.url,
+    );
+    if (fallbackUrl) {
+      router.push(fallbackUrl);
+    } else if (tripId) {
       router.push(`/trips/${tripId}`);
     }
   };
@@ -310,13 +479,19 @@ export function NotificationsClient() {
       markAsRead(item._id);
     }
     const payload = (item.data || {}) as Record<string, string | undefined>;
-    const actionUrl = payload.actionUrl || payload.url;
-    if (typeof actionUrl === 'string' && actionUrl.startsWith('/')) {
+    const actionUrl = normalizeNotificationActionUrl(
+      item.actionUrl || payload.actionUrl || payload.url,
+    );
+    if (actionUrl) {
       router.push(actionUrl);
       return;
     }
-    if (payload.settlementId && payload.tripId) {
-      router.push(`/settlements/${payload.tripId}`);
+    if (
+      item.type.includes('SETTLEMENT') ||
+      item.type.includes('PAYMENT') ||
+      (payload.settlementId && payload.tripId)
+    ) {
+      router.push(payload.tripId ? `/settlements/${payload.tripId}` : '/settlements');
       return;
     }
     if (payload.expenseId) {
@@ -331,7 +506,13 @@ export function NotificationsClient() {
       router.push(`/trips/${payload.tripId}`);
       return;
     }
-    if (item.type === 'FRIEND_REQUEST' || item.type === 'FRIEND_ACCEPTED') {
+    if (
+      item.type === 'FRIEND_REQUEST' ||
+      item.type === 'FRIEND_ACCEPTED' ||
+      item.type === 'FRIEND_DECLINED' ||
+      item.type === 'TRIP_FRIEND_INVITE' ||
+      item.type === 'TRIP_INVITE'
+    ) {
       router.push('/friends');
     }
   };
@@ -498,15 +679,7 @@ export function NotificationsClient() {
           {filtered.map((item) => {
             const iconName = TYPE_ICONS[item.type] || 'bell';
             const busy = actionInProgressId === item._id;
-            const customButtons = (
-              item as NotificationItem & {
-                actionButtons?: Array<{
-                  label?: string;
-                  action?: string;
-                  actionUrl?: string;
-                }>;
-              }
-            ).actionButtons;
+            const customButtons = item.actionButtons;
 
             return (
               <Card
@@ -584,11 +757,18 @@ export function NotificationsClient() {
                         loading={busy}
                         disabled={busy}
                         onClick={() => {
-                          if (btn.actionUrl?.startsWith('/')) {
+                          const normalizedBtnUrl = normalizeNotificationActionUrl(
+                            btn.actionUrl,
+                          );
+                          if (normalizedBtnUrl) {
                             if (!item.isRead) markAsRead(item._id);
-                            router.push(btn.actionUrl);
+                            router.push(normalizedBtnUrl);
                           } else {
-                            void handleAction(item, btn.action || 'accept');
+                            void handleAction(
+                              item,
+                              btn.action || 'accept',
+                              btn.value,
+                            );
                           }
                         }}
                       >
