@@ -8,7 +8,6 @@ import { useAuth } from '@/features/auth/AuthContext';
 import type { RegionCode } from '@/api/client';
 import { PwaInstallButton } from '@/components/pwa/PwaSupport';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
-import { GlobalBackground } from '@/design-system/components/GlobalBackground';
 import { GlobalHeader } from '@/design-system/components/GlobalHeader';
 import { Modal } from '@/design-system/components/Modal';
 import { showToast } from '@/stores/toast.store';
@@ -83,26 +82,22 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
 
   return (
     <RoleGuard allowedRoles={['VENDOR', 'ADMIN']} portalName="Vendor Partner Portal">
-      <GlobalBackground>
-        <div
-          data-shell="business"
-          data-density="compact"
-          data-vendor-theme={isDark ? 'dark' : 'light'}
-          className="vendor-portal-theme flex min-h-dvh flex-col md:flex-row"
-        >
+      <div
+        data-shell="business"
+        data-density="compact"
+        data-vendor-theme={isDark ? 'dark' : 'light'}
+        className="vendor-portal-theme flex min-h-dvh flex-col md:flex-row"
+      >
           <aside
-            className="glass-panel hidden min-h-0 shrink-0 flex-col overflow-hidden border md:sticky md:flex"
+            className="vendor-sidebar hidden min-h-0 shrink-0 flex-col overflow-hidden border-r md:sticky md:flex"
             style={{
               width: sidebarCollapsed
                 ? 'var(--token-semantic-sizes-sidebar-collapsed)'
                 : 'var(--token-semantic-sizes-sidebar-expanded)',
-              height: 'calc(100dvh - var(--token-primitive-spacing-6))',
-              borderRadius: 'var(--token-semantic-radii-card)',
-              marginBlock: 'var(--token-primitive-spacing-3)',
-              marginInlineStart: 'var(--token-primitive-spacing-3)',
-              top: 'var(--token-primitive-spacing-3)',
+              height: '100dvh',
+              top: 0,
               borderColor: 'var(--token-semantic-colors-border-subtle)',
-              boxShadow: 'var(--token-semantic-shadows-trip-card)',
+              backgroundColor: 'var(--token-semantic-colors-surface-raised)',
               transitionProperty: 'width',
               transitionDuration: 'var(--token-semantic-motion-duration-normal)',
             }}
@@ -130,7 +125,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     }}
                   >
                     <AppIcon name="briefcase" size={18} />
-                    <span className="truncate">Partner Portal</span>
+                    <span className="truncate">TripSplit Partner Portal</span>
                   </Link>
                 ) : null}
                 <button
@@ -196,7 +191,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     title={sidebarCollapsed ? link.label : undefined}
                     className={`relative flex items-center rounded-xl font-semibold transition-colors ${
                       sidebarCollapsed ? 'justify-center' : ''
-                    }`}
+                    } ${link.href === '/vendor/businesses/create' ? 'vendor-new-listing' : ''}`}
                     style={{
                       minHeight: 'var(--token-semantic-sizes-touch-target-min)',
                       paddingInline: sidebarCollapsed
@@ -205,10 +200,10 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                       gap: 'var(--token-primitive-spacing-2)',
                       fontSize: 'var(--token-semantic-typography-caption-size)',
                       backgroundColor: active
-                        ? 'var(--token-semantic-colors-interaction-primary-soft)'
-                        : 'transparent',
+                        ? 'var(--token-semantic-colors-business-accent-soft, var(--token-semantic-colors-interaction-primary-soft))'
+                        : 'var(--token-semantic-colors-surface-raised)',
                       color: active
-                        ? 'var(--token-semantic-colors-interaction-primary-default)'
+                        ? 'var(--token-semantic-colors-business-accent)'
                         : 'var(--token-semantic-colors-text-secondary)',
                     }}
                   >
@@ -383,7 +378,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
 
           <nav
             aria-label="Business navigation"
-            className="glass-panel-prominent fixed inset-x-0 bottom-0 flex items-center justify-around border-t safe-pb safe-pl safe-pr md:hidden"
+            className="vendor-mobile-nav glass-panel-prominent fixed inset-x-0 bottom-0 flex items-center justify-around border-t safe-pb safe-pl safe-pr md:hidden"
             style={{
               zIndex: 'var(--token-semantic-z-index-overlay)',
               borderColor: 'var(--token-semantic-colors-border-subtle)',
@@ -403,10 +398,10 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     gap: 'var(--token-primitive-spacing-0-5)',
                     fontSize: 'var(--token-semantic-typography-overline-size)',
                     backgroundColor: active
-                      ? 'var(--token-semantic-colors-interaction-primary-soft)'
-                      : 'transparent',
+                      ? 'var(--token-semantic-colors-business-accent-soft, var(--token-semantic-colors-interaction-primary-soft))'
+                      : 'var(--token-semantic-colors-surface-raised)',
                     color: active
-                      ? 'var(--token-semantic-colors-interaction-primary-default)'
+                      ? 'var(--token-semantic-colors-business-accent)'
                       : 'var(--token-semantic-colors-text-secondary)',
                   }}
                 >
@@ -494,10 +489,10 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                           ? 'var(--token-semantic-colors-interaction-primary-default)'
                           : 'var(--token-semantic-colors-border-subtle)',
                         backgroundColor: active
-                          ? 'var(--token-semantic-colors-interaction-primary-soft)'
-                          : 'transparent',
+                          ? 'var(--token-semantic-colors-business-accent-soft, var(--token-semantic-colors-interaction-primary-soft))'
+                          : 'var(--token-semantic-colors-surface-raised)',
                         color: active
-                          ? 'var(--token-semantic-colors-interaction-primary-default)'
+                          ? 'var(--token-semantic-colors-business-accent)'
                           : 'var(--token-semantic-colors-text-primary)',
                         fontSize: 'var(--token-semantic-typography-body-size)',
                       }}
@@ -562,8 +557,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </Modal>
-        </div>
-      </GlobalBackground>
+      </div>
     </RoleGuard>
   );
 }

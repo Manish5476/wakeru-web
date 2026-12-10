@@ -421,7 +421,7 @@ export default function OverviewPage() {
                     onClick={() => toggleMasterItem(item.id)}
                     className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                       active
-                        ? 'border-accent bg-accent/15 text-primary'
+                        ? 'border-accent bg-interaction-primary-soft text-primary'
                         : 'border-default text-secondary hover:text-primary'
                     }`}
                   >

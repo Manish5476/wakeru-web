@@ -440,13 +440,13 @@ export default function ServicesPage() {
       ) : null}
 
       {(error || servicesLoadError) && (
-        <div role="alert" className="p-3 bg-error/10 text-error rounded-md border border-error/20 text-sm">
+        <div role="alert" className="p-3 bg-feedback-error-background text-feedback-error-text rounded-md border border-feedback-error-border text-sm">
           {error || normalizeApiError(servicesLoadError).message}
         </div>
       )}
 
       {success && (
-        <div className="p-3 bg-success/10 text-success rounded-md border border-success/20">
+        <div className="p-3 bg-feedback-success-background text-feedback-success-text rounded-md border border-feedback-success-border">
           {success}
         </div>
       )}
@@ -1050,7 +1050,7 @@ export default function ServicesPage() {
                   ) : null}
 
                   {selectedService.status === 'rejected' && selectedService.rejectionReason ? (
-                    <div role="alert" className="rounded-lg border border-error/30 bg-error/10 p-3 text-xs text-error">
+                    <div role="alert" className="rounded-lg border border-feedback-error-border bg-feedback-error-background p-3 text-xs text-feedback-error-text">
                       <strong>Changes Requested by Admin:</strong> {selectedService.rejectionReason}
                     </div>
                   ) : null}

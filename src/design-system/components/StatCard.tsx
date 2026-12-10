@@ -178,6 +178,8 @@ export interface KpiStripItem {
   value: string | number;
   detail?: string;
   hint?: string;
+  statusLabel?: string;
+  statusTone?: 'success' | 'warning' | 'neutral';
   icon?: React.ReactNode;
   variant?: StatCardVariant;
   tone?: KpiTone;
@@ -266,7 +268,35 @@ export function KpiStrip({
             >
               {item.value}
             </p>
-            {subtext ? (
+            {item.statusLabel ? (
+              <div
+                className="mt-2 flex items-center justify-between border-t"
+                style={{
+                  gap: 'var(--token-primitive-spacing-2)',
+                  borderColor: 'var(--token-semantic-colors-border-subtle)',
+                  paddingTop: 'var(--token-primitive-spacing-2)',
+                }}
+              >
+                {subtext ? (
+                  <p
+                    className="min-w-0 truncate"
+                    style={{
+                      color: 'var(--token-semantic-colors-text-secondary)',
+                      fontSize: 'var(--token-semantic-typography-caption-size)',
+                    }}
+                  >
+                    {subtext}
+                  </p>
+                ) : <span />}
+                {item.statusLabel ? (
+                  <span
+                    className={`vendor-kpi-status vendor-kpi-status-${item.statusTone ?? 'neutral'}`}
+                  >
+                    {item.statusLabel}
+                  </span>
+                ) : null}
+              </div>
+            ) : subtext ? (
               <p
                 className="truncate"
                 style={{

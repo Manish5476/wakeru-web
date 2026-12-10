@@ -27,7 +27,7 @@ export function SetupChecklistCard({ checklist, compact = false }: SetupChecklis
   } = checklist;
 
   return (
-    <Card variant="outlined" padding="md" pattern="section" patternDensity="subtle">
+    <Card className="vendor-checklist-card" variant="outlined" padding="md">
       <div className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
@@ -38,8 +38,8 @@ export function SetupChecklistCard({ checklist, compact = false }: SetupChecklis
               <Badge variant={lifecycleToneToBadgeVariant(lifecycle.tone)} size="sm">
                 {lifecycle.label}
               </Badge>
-              <Badge variant="neutral" size="sm">
-                {completedCount} of {totalCount} done
+              <Badge className="vendor-checklist-progress-badge" variant="neutral" size="sm">
+                {completedCount} of {totalCount} steps · {progressPercent}%
               </Badge>
             </div>
             <Typography variant="caption" color="textSecondary">
@@ -66,32 +66,39 @@ export function SetupChecklistCard({ checklist, compact = false }: SetupChecklis
           )}
         </div>
 
-        <div className="w-full h-2 rounded-full overflow-hidden bg-surface-muted">
-          <div
-            className="h-full transition-all duration-300"
-            style={{
-              width: `${progressPercent}%`,
-              backgroundColor: 'var(--token-semantic-colors-interaction-primary-default)',
-            }}
-          />
+        <div
+          className="vendor-checklist-progress"
+          role="progressbar"
+          aria-label="Listing setup progress"
+          aria-valuenow={progressPercent}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          {steps.map((step) => (
+            <span
+              key={step.key}
+              className={step.completed ? 'is-complete' : ''}
+              aria-hidden="true"
+            />
+          ))}
         </div>
 
         <div className={compact ? 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5' : 'grid grid-cols-1 md:grid-cols-2 gap-3'}>
-          {steps.map((step, index) => {
+          {steps.map((step) => {
             const isNext = nextStep?.key === step.key;
+            const needsAction = step.status === 'action_required' || step.status === 'in_review';
             return (
               <button
                 key={step.key}
                 type="button"
                 onClick={() => router.push(step.href)}
-                className="text-left rounded-xl border p-3 transition-colors hover:bg-surface-muted flex items-start justify-between gap-2.5"
+                className={`vendor-checklist-step text-left rounded-xl border p-3 transition-colors hover:bg-surface-muted flex items-start justify-between gap-2.5 ${
+                  step.completed ? 'is-complete' : needsAction ? 'needs-action' : 'is-pending'
+                }`}
                 style={{
                   borderColor: isNext
-                    ? 'var(--token-semantic-colors-interaction-primary-default)'
+                    ? 'var(--token-semantic-colors-feedback-warning-border)'
                     : 'var(--token-semantic-colors-border-light)',
-                  backgroundColor: isNext
-                    ? 'var(--token-semantic-colors-interaction-primary-soft)'
-                    : undefined,
                 }}
               >
                 <div className="flex items-start gap-2.5 min-w-0">
@@ -99,19 +106,23 @@ export function SetupChecklistCard({ checklist, compact = false }: SetupChecklis
                     className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold"
                     style={{
                       backgroundColor: step.completed
-                        ? 'var(--token-semantic-colors-status-success-bg)'
-                        : step.status === 'in_review'
-                          ? 'var(--token-semantic-colors-status-warning-bg)'
+                        ? 'var(--token-semantic-colors-feedback-success-background)'
+                        : needsAction
+                          ? 'var(--token-semantic-colors-feedback-warning-background)'
                           : 'var(--token-semantic-colors-surface-sunken)',
                       color: step.completed
                         ? 'var(--token-semantic-colors-status-success-text)'
-                        : 'var(--token-semantic-colors-text-primary)',
+                        : needsAction
+                          ? 'var(--token-semantic-colors-feedback-warning-text)'
+                          : 'var(--token-semantic-colors-text-secondary)',
                     }}
                   >
                     {step.completed ? (
                       <AppIcon name="check" size={14} />
+                    ) : needsAction ? (
+                      <AppIcon name="alert-circle" size={14} />
                     ) : (
-                      <span>{index + 1}</span>
+                      <AppIcon name="lock" size={13} />
                     )}
                   </div>
                   <div className="min-w-0">
@@ -123,7 +134,11 @@ export function SetupChecklistCard({ checklist, compact = false }: SetupChecklis
                     </p>
                   </div>
                 </div>
-                <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-tertiary)" />
+                {needsAction ? (
+                  <span className="vendor-checklist-step-action">{step.ctaLabel}</span>
+                ) : (
+                  <AppIcon name="chevron-right" size={14} color="var(--token-semantic-colors-text-tertiary)" />
+                )}
               </button>
             );
           })}

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/features/auth/AuthContext';
 import { usePlatformFlags } from '@/hooks/usePlatformFlags';
@@ -26,8 +26,6 @@ import {
   resolveUnifiedBusinessLifecycle,
 } from '@/features/vendor/statusModel';
 import { formatCurrency, formatDateRange } from '@/lib/formatters';
-import { HeroHorizonBackdrop } from '@/components/dashboard/DashboardArtwork';
-import { BackgroundPattern } from '@/components/background-patterns';
 import { showToast } from '@/stores/toast.store';
 import type { BookingRequest, Business } from '@/types/local.types';
 import { AppIcon } from '@/design-system/components/AppIcon';
@@ -47,6 +45,7 @@ import { KpiStrip, type KpiStripItem } from '@/design-system/components/StatCard
 import { Typography } from '@/design-system/components/Typography';
 
 type BizFilter = 'ALL' | 'VERIFIED' | 'PENDING';
+type BizSort = 'RECENT' | 'NAME' | 'LOCATION';
 
 function isVerified(business: Business) {
   const status = String(business.verificationStatus || '').toUpperCase();
@@ -59,11 +58,14 @@ function readableStatus(status: string) {
 
 export default function VendorDashboardPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const searchFromUrl = searchParams.get('search') ?? '';
   const queryClient = useQueryClient();
   const { hasVendorAccount: authHasVendor, user, refreshUser } = useAuth();
   const { vendorRegistrationEnabled: globalVendorRegEnabled } = usePlatformFlags();
   const [filter, setFilter] = useState<BizFilter>('ALL');
-  const [businessSearch, setBusinessSearch] = useState('');
+  const [businessSearch, setBusinessSearch] = useState(searchFromUrl);
+  const [businessSort, setBusinessSort] = useState<BizSort>('RECENT');
   const [page, setPage] = useState(1);
   const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
   const [showRegisterForm, setShowRegisterForm] = useState(false);
@@ -72,6 +74,16 @@ export default function VendorDashboardPage() {
   const [regPhone, setRegPhone] = useState('');
 
   const debouncedSearch = useDebouncedValue(businessSearch.trim(), 300);
+
+  useEffect(() => {
+    const handleVendorSearch = (event: Event) => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== 'string') return;
+      setBusinessSearch(event.detail);
+      setPage(1);
+    };
+    window.addEventListener('vendor-search', handleVendorSearch);
+    return () => window.removeEventListener('vendor-search', handleVendorSearch);
+  }, []);
 
   const { data: sessionData, isLoading: sessionLoading, refetch: refetchSession } = useVendorSession();
   const hasVendor = Boolean(
@@ -106,6 +118,14 @@ export default function VendorDashboardPage() {
   const updateStatus = useUpdateBookingRequestStatus();
 
   const businesses = useMemo(() => bizPage?.items ?? [], [bizPage?.items]);
+  const sortedBusinesses = useMemo(() => {
+    if (businessSort === 'RECENT') return businesses;
+    return [...businesses].sort((a, b) => {
+      const left = businessSort === 'NAME' ? a.businessName : a.city || '';
+      const right = businessSort === 'NAME' ? b.businessName : b.city || '';
+      return left.localeCompare(right);
+    });
+  }, [businessSort, businesses]);
   const primaryIncompleteBusiness = useMemo(
     () =>
       businesses.find(
@@ -121,6 +141,7 @@ export default function VendorDashboardPage() {
   const totalCount = dashSummary?.businessesCount ?? pagination?.total ?? businesses.length;
   const verifiedCount = dashSummary?.verifiedCount ?? businesses.filter(isVerified).length;
   const attentionCount = Math.max(0, totalCount - verifiedCount);
+  const newRequestCount = dashSummary?.pendingRequestsTotal ?? incomingBookings.length;
 
   const walletMinor = Number(wallet?.walletBalanceMinor ?? 0);
   const escrowMinor = Number(wallet?.pendingEscrowMinor ?? 0);
@@ -308,24 +329,32 @@ export default function VendorDashboardPage() {
       label: 'Listings',
       value: String(totalCount),
       detail: `${verifiedCount} verified`,
+      statusLabel: totalCount > 0 ? 'Active' : 'Set up',
+      statusTone: totalCount > 0 ? 'success' : 'warning',
       icon: <AppIcon name="briefcase" size={15} />,
     },
     {
       label: 'New requests',
-      value: String(dashSummary?.pendingRequestsTotal ?? incomingBookings.length),
+      value: String(newRequestCount),
       detail: 'Awaiting response',
+      statusLabel: newRequestCount > 0 ? 'Action needed' : 'Up to date',
+      statusTone: newRequestCount > 0 ? 'warning' : 'success',
       icon: <AppIcon name="calendar" size={15} />,
     },
     {
       label: 'Available wallet',
       value: formatCurrency(walletMinor / 100, wallet?.currency || 'INR'),
       detail: 'Ready to withdraw',
+      statusLabel: 'Available',
+      statusTone: 'success',
       icon: <AppIcon name="wallet" size={15} />,
     },
     {
       label: 'Pending escrow',
       value: formatCurrency(escrowMinor / 100, wallet?.currency || 'INR'),
       detail: `${dashSummary?.totalReviews ?? 0} reviews`,
+      statusLabel: escrowMinor > 0 ? 'In escrow' : 'Clear',
+      statusTone: 'neutral',
       icon: <AppIcon name="shield" size={15} />,
     },
   ];
@@ -416,15 +445,30 @@ export default function VendorDashboardPage() {
       key: 'business',
       header: 'Business',
       renderCell: (business) => (
-        <div className="max-w-64">
-          <p className="truncate font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
-            {business.businessName}
-          </p>
-          {business.description ? (
-            <p className="truncate" style={{ color: 'var(--token-semantic-colors-text-tertiary)' }}>
-              {business.description}
+        <div className="flex min-w-0 max-w-72 items-center gap-3">
+          <span
+            aria-hidden="true"
+            className="vendor-listing-thumbnail"
+            style={{
+              backgroundImage: business.coverImageUrl || business.logoUrl
+                ? `url(${JSON.stringify(business.coverImageUrl || business.logoUrl)})`
+                : undefined,
+            }}
+          >
+            {!business.coverImageUrl && !business.logoUrl ? (
+              <AppIcon name="store" size={16} />
+            ) : null}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-semibold" style={{ color: 'var(--token-semantic-colors-text-primary)' }}>
+              {business.businessName}
             </p>
-          ) : null}
+            {business.description ? (
+              <p className="truncate" style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+                {business.description}
+              </p>
+            ) : null}
+          </div>
         </div>
       ),
     },
@@ -496,47 +540,42 @@ export default function VendorDashboardPage() {
       style={{ gap: 'var(--token-semantic-spacing-layout-section)' }}
     >
       <section
-        className="relative isolate overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
+        className="vendor-workspace-banner relative overflow-hidden border px-4 py-4 sm:px-6 sm:py-5"
         style={{
           borderRadius: 'var(--token-semantic-radii-card)',
-          backgroundColor:
-            'color-mix(in oklab, var(--token-semantic-colors-surface-raised) 88%, transparent)',
+          backgroundColor: 'var(--token-semantic-colors-surface-raised)',
           borderColor: 'var(--token-semantic-colors-border-subtle)',
           boxShadow: 'var(--token-semantic-shadows-card)',
         }}
       >
-        <HeroHorizonBackdrop />
-        <BackgroundPattern
-          variant="hero"
-          density="subtle"
-          className="absolute inset-0 z-0"
+        <PageHeader
+          pattern={false}
+          eyebrow="Partner workspace"
+          title="Vendor hub"
+          subtitle={
+            org?.displayName
+              ? `${org.displayName} · Manage listings and incoming requests`
+              : 'Manage listings and incoming requests.'
+          }
+          actions={
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => router.push('/vendor/businesses/create')}
+              leftIcon={<AppIcon name="plus" size={15} />}
+              style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
+            >
+              Add listing
+            </Button>
+          }
         />
-        <div className="relative z-10">
-          <PageHeader
-            pattern={false}
-            eyebrow="Partner workspace"
-            title="Vendor hub"
-            subtitle={
-              org?.displayName
-                ? `${org.displayName} · Manage listings and incoming requests`
-                : 'Manage listings and incoming requests.'
-            }
-            actions={
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => router.push('/vendor/businesses/create')}
-                leftIcon={<AppIcon name="plus" size={15} />}
-                style={{ borderRadius: 'var(--token-semantic-radii-pill)' }}
-              >
-                Add listing
-              </Button>
-            }
-          />
-        </div>
       </section>
 
-      <KpiStrip items={kpiItems} ariaLabel="Vendor performance summary" />
+      <KpiStrip
+        items={kpiItems}
+        columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4"
+        ariaLabel="Vendor performance summary"
+      />
 
       {primaryChecklist && !primaryChecklist.lifecycle.isLiveOrApproved ? (
         <SetupChecklistCard checklist={primaryChecklist} compact />
@@ -597,7 +636,7 @@ export default function VendorDashboardPage() {
         </section>
       ) : null}
 
-      <section className="space-y-3">
+      <section className="vendor-listings-card space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2
             className="compact-section-title font-bold"
@@ -628,10 +667,46 @@ export default function VendorDashboardPage() {
             setPage(1);
           }}
           searchPlaceholder="Search listings by name, city, category…"
-        />
+          trailing={
+            <label className="vendor-select-control">
+              <span>Sort by</span>
+              <select
+                aria-label="Sort listings"
+                value={businessSort}
+                onChange={(event) => setBusinessSort(event.target.value as BizSort)}
+              >
+                <option value="RECENT">Default order</option>
+                <option value="NAME">Name A–Z</option>
+                <option value="LOCATION">Location A–Z</option>
+              </select>
+            </label>
+          }
+          sheetTitle="Filters"
+          onResetFilters={() => {
+            setFilter('ALL');
+            setPage(1);
+          }}
+          activeFilterCount={filter === 'ALL' ? 0 : 1}
+        >
+          <label className="vendor-select-control">
+            <span>Listing status</span>
+            <select
+              aria-label="Filter listings by verification"
+              value={filter}
+              onChange={(event) => {
+                setFilter(event.target.value as BizFilter);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All listings</option>
+              <option value="VERIFIED">Verified</option>
+              <option value="PENDING">Needs attention</option>
+            </select>
+          </label>
+        </FilterBar>
 
         <ResponsiveDataView
-          items={businesses}
+          items={sortedBusinesses}
           getRowKey={(b) => b.id}
           columns={businessColumns}
           tableAriaLabel="Vendor listings"
@@ -676,7 +751,7 @@ export default function VendorDashboardPage() {
                   size="sm"
                   onClick={() => router.push(`/vendor/businesses/${business.id}`)}
                 >
-                  Manage
+                  Manage Listing
                 </Button>
               ),
             };

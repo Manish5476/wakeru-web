@@ -52,17 +52,16 @@ export function BusinessDetailDrawer({
         type="button"
         aria-label="Close details"
         onClick={onClose}
-        className="absolute inset-0 cursor-default bg-black/35 backdrop-blur-md"
+        className="vendor-detail-drawer-backdrop absolute inset-0 cursor-default"
       />
       <aside
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="absolute inset-0 flex w-full flex-col overflow-hidden border shadow-2xl sm:inset-y-4 sm:left-4 sm:right-4 sm:w-auto sm:rounded-2xl lg:left-auto lg:right-4 lg:w-[min(1080px,76vw)]"
+        className="vendor-detail-drawer-panel absolute inset-0 flex w-full flex-col overflow-hidden border sm:inset-y-4 sm:left-4 sm:right-4 sm:w-auto sm:rounded-2xl lg:left-auto lg:right-4 lg:w-[min(1080px,76vw)]"
         style={{
           backgroundColor: 'var(--token-semantic-colors-surface-raised)',
           borderColor: 'var(--token-semantic-colors-border-default)',
-          boxShadow: '0 24px 80px rgb(0 0 0 / 28%)',
         }}
       >
         <header

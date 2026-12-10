@@ -221,7 +221,7 @@ export default function LeadsPage({ params }: { params: Promise<{ id: string }> 
             }}
             placeholder="Search customers or messages"
             aria-label="Search customer inquiries"
-            className="min-w-0 flex-1 bg-transparent text-xs text-primary outline-none placeholder:text-tertiary"
+            className="min-w-0 flex-1 bg-surface text-xs text-primary outline-none placeholder:text-tertiary"
           />
         </label>
       </div>
