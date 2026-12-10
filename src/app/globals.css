@@ -291,6 +291,8 @@ html {
   overflow-x: clip;
   accent-color: var(--token-semantic-colors-interaction-primary-default);
   font-family: var(--token-semantic-typography-body-family);
+  min-width: 0;
+  background-color: var(--token-semantic-colors-surface-background);
 }
 
 .chip-scroll-strip {
@@ -958,4 +960,304 @@ dialog::backdrop {
   .wakeru-pattern-layer {
     display: none;
   }
+}
+
+.vendor-portal-theme[data-vendor-theme="light"] {
+  --token-semantic-colors-surface-canvas: var(--token-primitive-colors-slate-50);
+  --token-semantic-colors-surface-background: var(--token-primitive-colors-slate-50);
+  --token-semantic-colors-surface-raised: var(--token-primitive-colors-white);
+  --token-semantic-colors-surface-sunken: var(--token-primitive-colors-slate-50);
+  --token-semantic-colors-surface-overlay: var(--token-primitive-colors-white);
+  --token-semantic-colors-text-primary: var(--token-primitive-colors-slate-900);
+  --token-semantic-colors-text-secondary: var(--token-primitive-colors-slate-600);
+  --token-semantic-colors-text-tertiary: var(--token-primitive-colors-slate-600);
+  --token-semantic-colors-border-subtle: var(--token-primitive-colors-slate-200);
+  --token-semantic-colors-border-light: var(--token-primitive-colors-slate-200);
+  --token-semantic-colors-border-default: var(--token-primitive-colors-slate-200);
+  --token-semantic-colors-border-strong: var(--token-primitive-colors-slate-300);
+  --token-semantic-colors-business-accent-soft: var(--token-primitive-colors-shell-vendor-light-brand-soft);
+  --token-semantic-colors-interaction-primary-default: var(--token-primitive-colors-theme-light-primary);
+  --token-semantic-colors-interaction-primary: var(--token-primitive-colors-theme-light-primary);
+  --token-semantic-colors-interaction-primary-hover: var(--token-primitive-colors-theme-light-primary-dark);
+  --token-semantic-colors-interaction-primary-active: var(--token-primitive-colors-theme-light-primary-dark);
+  --token-semantic-colors-interaction-on-primary: var(--token-primitive-colors-white);
+  --token-semantic-colors-interaction-primary-foreground: var(--token-primitive-colors-white);
+  --token-semantic-colors-interaction-primary-soft: var(--token-primitive-colors-shell-vendor-light-brand-soft);
+  --token-semantic-colors-feedback-success-background: var(--token-primitive-colors-success-soft);
+  --token-semantic-colors-feedback-warning-background: var(--token-primitive-colors-warning-soft);
+  --token-component-colors-button-primary-background: var(--token-primitive-colors-theme-light-primary);
+  --token-component-colors-button-primary-background-hover: var(--token-primitive-colors-theme-light-primary-dark);
+  --token-component-colors-button-primary-background-active: var(--token-primitive-colors-theme-light-primary-dark);
+  --token-component-colors-button-primary-text: var(--token-primitive-colors-white);
+  --token-component-colors-card-background: var(--token-primitive-colors-white);
+  --token-component-colors-card-border: var(--token-primitive-colors-slate-200);
+  --token-semantic-shadows-card: 0 2px 10px -4px rgb(15 23 42 / 10%);
+  --token-semantic-shadows-raised: 0 4px 14px -6px rgb(15 23 42 / 12%);
+
+  background-color: var(--token-semantic-colors-surface-background);
+}
+
+.vendor-portal-theme[data-vendor-theme="dark"] {
+  --token-semantic-colors-surface-raised: var(--token-primitive-colors-shell-vendor-dark-surface);
+  --token-semantic-colors-surface-overlay: var(--token-primitive-colors-shell-vendor-dark-surface-overlay);
+  --token-semantic-colors-business-accent-soft: var(--token-primitive-colors-shell-vendor-dark-brand-soft);
+  --token-semantic-colors-interaction-primary-default: var(--token-primitive-colors-theme-dark-primary);
+  --token-semantic-colors-interaction-primary: var(--token-primitive-colors-theme-dark-primary);
+  --token-semantic-colors-interaction-primary-hover: var(--token-primitive-colors-theme-dark-primary);
+  --token-semantic-colors-interaction-primary-active: var(--token-primitive-colors-theme-dark-primary);
+  --token-semantic-colors-interaction-on-primary: var(--token-primitive-colors-theme-dark-text-inverse);
+  --token-component-colors-button-primary-background: var(--token-primitive-colors-theme-dark-primary);
+  --token-component-colors-button-primary-background-hover: var(--token-primitive-colors-theme-dark-primary);
+  --token-component-colors-button-primary-background-active: var(--token-primitive-colors-theme-dark-primary);
+  --token-component-colors-button-primary-text: var(--token-primitive-colors-theme-dark-text-inverse);
+  --token-component-colors-card-background: var(--token-primitive-colors-shell-vendor-dark-surface);
+}
+
+.vendor-portal-theme .glass-panel,
+.vendor-portal-theme .glass-panel-subtle,
+.vendor-portal-theme .glass-panel-prominent,
+.vendor-portal-theme .glass-panel-warm,
+.vendor-portal-theme .glass-panel-soft {
+  background: var(--token-semantic-colors-surface-raised);
+  border-color: var(--token-semantic-colors-border-subtle);
+  box-shadow: var(--token-semantic-shadows-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.vendor-portal-theme .card-sheen::after {
+  display: none;
+}
+
+.vendor-sidebar {
+  border-top: 0;
+  border-bottom: 0;
+  border-left: 0;
+  box-shadow: none;
+}
+
+.vendor-new-listing {
+  border: 1px solid var(--token-semantic-colors-border-default);
+  background-color: var(--token-semantic-colors-surface-raised);
+  color: var(--token-semantic-colors-business-accent);
+}
+
+.vendor-new-listing:hover {
+  background-color: var(--token-semantic-colors-surface-sunken);
+}
+
+.vendor-sidebar a[aria-current="page"] > span[aria-hidden="true"] {
+  background-color: var(--token-semantic-colors-business-accent);
+}
+
+.vendor-global-header {
+  padding: 0;
+}
+
+.vendor-global-header-panel {
+  width: 100%;
+  max-width: none !important;
+  height: var(--token-semantic-sizes-header-height);
+  padding-inline: var(--token-primitive-spacing-4);
+  border: 0;
+  border-bottom: 1px solid var(--token-semantic-colors-border-subtle);
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.vendor-portal-search {
+  min-width: 12rem;
+  align-items: center;
+  gap: var(--token-primitive-spacing-2);
+  padding-inline: var(--token-primitive-spacing-3);
+  border: 1px solid var(--token-semantic-colors-border-default);
+  border-radius: var(--token-semantic-radii-control);
+  background-color: var(--token-semantic-colors-surface-raised);
+  color: var(--token-semantic-colors-text-tertiary);
+}
+
+.vendor-portal-search:focus-within {
+  border-color: var(--token-semantic-colors-border-focus);
+  box-shadow: 0 0 0 2px var(--token-semantic-colors-interaction-primary-soft);
+}
+
+.vendor-portal-search input {
+  min-width: 0;
+  width: 100%;
+  height: 2.5rem;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--token-semantic-colors-text-primary);
+  font-size: var(--token-semantic-typography-caption-size);
+}
+
+.vendor-mobile-nav {
+  border-right: 0;
+  border-bottom: 0;
+  border-left: 0;
+  box-shadow: 0 -2px 10px rgb(15 23 42 / 6%);
+}
+
+.vendor-workspace-banner {
+  isolation: isolate;
+}
+
+.vendor-listings-card {
+  min-width: 0;
+  padding: var(--token-semantic-spacing-card-padding);
+  border: 1px solid var(--token-semantic-colors-border-subtle);
+  border-radius: var(--token-semantic-radii-card);
+  background-color: var(--token-semantic-colors-surface-raised);
+  box-shadow: var(--token-semantic-shadows-card);
+}
+
+.vendor-listings-card .overflow-x-auto {
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+
+.vendor-listings-card [role="tablist"] {
+  border-color: var(--token-semantic-colors-border-subtle) !important;
+  background: var(--token-semantic-colors-surface-sunken) !important;
+  box-shadow: none !important;
+}
+
+.vendor-listings-card [role="tab"][aria-selected="true"] {
+  border-color: var(--token-semantic-colors-business-accent) !important;
+  background-color: var(--token-semantic-colors-business-accent) !important;
+  color: var(--token-semantic-colors-business-on-accent) !important;
+  box-shadow: none !important;
+}
+
+.vendor-listing-thumbnail {
+  display: flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid var(--token-semantic-colors-border-subtle);
+  border-radius: var(--token-semantic-radii-control);
+  background-color: var(--token-semantic-colors-surface-sunken);
+  background-position: center;
+  background-size: cover;
+  color: var(--token-semantic-colors-business-accent);
+}
+
+.vendor-select-control {
+  display: flex;
+  min-height: var(--token-semantic-sizes-touch-target-min);
+  align-items: center;
+  gap: var(--token-primitive-spacing-2);
+  padding-inline: var(--token-primitive-spacing-3);
+  border: 1px solid var(--token-semantic-colors-border-default);
+  border-radius: var(--token-semantic-radii-control);
+  background-color: var(--token-semantic-colors-surface-raised);
+  color: var(--token-semantic-colors-text-secondary);
+  font-size: var(--token-semantic-typography-caption-size);
+}
+
+.vendor-select-control select {
+  max-width: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--token-semantic-colors-text-primary);
+  font: inherit;
+}
+
+.vendor-kpi-status {
+  flex: 0 0 auto;
+  border-radius: var(--token-semantic-radii-pill);
+  padding: var(--token-primitive-spacing-0-5) var(--token-primitive-spacing-2);
+  font-size: var(--token-semantic-typography-2xs-size);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vendor-kpi-status-success {
+  background-color: var(--token-semantic-colors-feedback-success-background);
+  color: var(--token-semantic-colors-feedback-success-text);
+}
+
+.vendor-kpi-status-warning {
+  background-color: var(--token-semantic-colors-feedback-warning-background);
+  color: var(--token-semantic-colors-feedback-warning-text);
+}
+
+.vendor-kpi-status-neutral {
+  background-color: var(--token-semantic-colors-surface-sunken);
+  color: var(--token-semantic-colors-text-secondary);
+}
+
+.vendor-checklist-card {
+  border: 1px solid var(--token-semantic-colors-feedback-warning-border) !important;
+  background-color: var(--token-semantic-colors-surface-raised) !important;
+  box-shadow: var(--token-semantic-shadows-card);
+}
+
+.vendor-checklist-progress-badge {
+  color: var(--token-semantic-colors-text-secondary);
+}
+
+.vendor-checklist-progress {
+  display: flex;
+  height: 0.375rem;
+  gap: var(--token-primitive-spacing-1);
+}
+
+.vendor-portal-theme .vendor-checklist-progress span {
+  min-width: 0;
+  flex: 1;
+  border-radius: var(--token-semantic-radii-pill);
+  background-color: var(--token-semantic-colors-surface-sunken);
+}
+
+.vendor-portal-theme .vendor-checklist-progress span.is-complete {
+  background-color: var(--token-semantic-colors-feedback-success-text);
+}
+
+.vendor-checklist-step {
+  min-width: 0;
+  background-color: var(--token-semantic-colors-surface-raised);
+}
+
+.vendor-checklist-step.is-complete {
+  border-color: var(--token-semantic-colors-feedback-success-border) !important;
+  background-color: var(--token-semantic-colors-feedback-success-background);
+}
+
+.vendor-checklist-step.needs-action {
+  border-color: var(--token-semantic-colors-feedback-warning-border);
+  background-color: var(--token-semantic-colors-feedback-warning-background);
+}
+
+.vendor-checklist-step.is-pending {
+  color: var(--token-semantic-colors-text-secondary);
+}
+
+.vendor-checklist-step-action {
+  flex: 0 0 auto;
+  align-self: center;
+  color: var(--token-semantic-colors-feedback-warning-text);
+  font-size: var(--token-semantic-typography-2xs-size);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (width <= 639px) {
+  .vendor-global-header-panel {
+    padding-inline: var(--token-primitive-spacing-2);
+  }
+
+  .vendor-listings-card {
+    padding: var(--token-primitive-spacing-3);
+  }
+}
+
+.vendor-global-header-panel a[aria-label="Notifications"] > span {
+  background-color: var(--token-semantic-colors-business-accent) !important;
+  color: var(--token-semantic-colors-business-on-accent) !important;
 }

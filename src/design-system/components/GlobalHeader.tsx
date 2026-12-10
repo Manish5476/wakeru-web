@@ -90,6 +90,7 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
   const { user, isAuthenticated, hasVendorAccount, logout, switchActiveMode } = useAuth();
   const { data: unreadCount = 0 } = useUnreadCount();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [portalSearch, setPortalSearch] = useState('');
 
   useEffect(() => {
     if (!userDropdownOpen) return;
@@ -106,17 +107,22 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
   const showAdmin = isAdminUser(user);
   const activeMode = getUserActiveMode(user);
   const isBusinessMode = activeMode === 'vendor' || pathname.startsWith('/vendor');
+  const isVendorPortal = pathname.startsWith('/vendor');
   const displayName = user?.displayName || user?.name || user?.email || 'Traveler';
 
   return (
     <header
-      className="sticky top-0 w-full px-2 pt-3 safe-pt safe-pl safe-pr sm:px-4 sm:pt-4"
+      className={`sticky top-0 w-full px-2 pt-3 safe-pt safe-pl safe-pr sm:px-4 sm:pt-4 ${
+        isVendorPortal ? 'vendor-global-header' : ''
+      }`}
       style={{
         zIndex: 'var(--token-semantic-z-index-dropdown)',
       }}
     >
       <div
-        className="glass-panel-prominent mx-auto flex min-w-0 items-center justify-between gap-2 rounded-[22px] border sm:gap-3"
+        className={`glass-panel-prominent mx-auto flex min-w-0 items-center justify-between gap-2 rounded-[22px] border sm:gap-3 ${
+          isVendorPortal ? 'vendor-global-header-panel' : ''
+        }`}
         style={{
           maxWidth: 'var(--token-semantic-sizes-wide)',
           height: 'var(--token-semantic-sizes-header-height)',
@@ -191,7 +197,7 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           {isAuthenticated && !pathname.startsWith('/vendor') && !pathname.startsWith('/admin') ? (
             <button
               type="button"
@@ -207,6 +213,26 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
             >
               <AppIcon name="plus" size={18} />
             </button>
+          ) : null}
+          {isVendorPortal ? (
+            <form
+              className="vendor-portal-search hidden xl:flex"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const query = portalSearch.trim();
+                window.dispatchEvent(new CustomEvent<string>('vendor-search', { detail: query }));
+                router.push(query ? `/vendor?search=${encodeURIComponent(query)}` : '/vendor');
+              }}
+            >
+              <AppIcon name="search" size={15} />
+              <input
+                type="search"
+                aria-label="Search partner listings"
+                placeholder="Search dashboard"
+                value={portalSearch}
+                onChange={(event) => setPortalSearch(event.target.value)}
+              />
+            </form>
           ) : null}
           <Link
             href="/notifications"
@@ -236,7 +262,7 @@ export function GlobalHeader({ onMenuPress }: GlobalHeaderProps) {
           </Link>
 
           {isAuthenticated ? (
-            <div className="relative">
+            <div className="relative shrink-0">
               <button
                 type="button"
                 onClick={() => setUserDropdownOpen((o) => !o)}
