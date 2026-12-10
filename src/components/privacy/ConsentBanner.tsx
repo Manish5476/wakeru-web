@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { useUpdateUserConsent, useUserConsent } from '@/hooks/useUsers';
 import {
@@ -14,7 +14,10 @@ import {
   type ConsentToggleState,
 } from '@/lib/consent';
 import { AppIcon } from '@/design-system/components/AppIcon';
+import { Badge } from '@/design-system/components/Badge';
 import { Button } from '@/design-system/components/Button';
+
+type PendingBannerAction = 'accept' | 'reject' | null;
 
 function subscribeToAnonymousConsent(callback: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
@@ -38,6 +41,9 @@ function getServerDecisionSnapshot(): boolean {
 export function ConsentBanner() {
   const pathname = usePathname();
   const router = useRouter();
+  const headingId = useId();
+  const descId = useId();
+
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const isLoggedIn = Boolean(isAuthenticated && user);
 
@@ -47,6 +53,7 @@ export function ConsentBanner() {
     getServerDecisionSnapshot,
   );
   const syncedAnonymousRef = useRef<string | null>(null);
+  const [pendingAction, setPendingAction] = useState<PendingBannerAction>(null);
 
   const { data: serverConsent, isLoading: consentLoading } =
     useUserConsent(isLoggedIn);
@@ -105,12 +112,19 @@ export function ConsentBanner() {
     return null;
   }
 
-  // Wait briefly for server consent lookup on authenticated pages before popping the banner.
+  // Wait briefly for server consent lookup on authenticated pages before showing the banner.
   if (isLoggedIn && consentLoading) {
     return null;
   }
 
-  const saveBannerChoice = async (values: ConsentToggleState) => {
+  const isBusy = isSaving || pendingAction !== null;
+
+  const saveBannerChoice = async (
+    action: Exclude<PendingBannerAction, null>,
+    values: ConsentToggleState,
+  ) => {
+    if (isBusy) return;
+    setPendingAction(action);
     writeAnonymousConsent(values, 'banner');
 
     if (isLoggedIn) {
@@ -121,73 +135,312 @@ export function ConsentBanner() {
         });
       } catch {
         // Anonymous localStorage record already captured; banner remains dismissed.
+      } finally {
+        setPendingAction(null);
       }
+      return;
     }
+
+    setPendingAction(null);
   };
 
   return (
-    <aside
-      role="dialog"
-      aria-label="Privacy and consent preferences"
-      className="fixed inset-x-0 bottom-0 z-50 border-t px-4 py-3.5 shadow-2xl sm:px-6"
-      style={{
-        borderColor: 'var(--token-semantic-colors-border-default)',
-        backgroundColor: 'var(--token-semantic-colors-surface)',
-        color: 'var(--token-semantic-colors-text-primary)',
-      }}
+    <div
+      className="pointer-events-none fixed inset-x-0 bottom-0 px-3 pb-3 safe-pb safe-pl safe-pr sm:px-4 sm:pb-4"
+      style={{ zIndex: 'calc(var(--token-semantic-z-index-overlay) + 1)' }}
     >
-      <div className="mx-auto flex max-w-6xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-start gap-3">
-          <span
-            className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
-            style={{
-              borderColor: 'var(--token-semantic-colors-border-default)',
-              backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
-              color: 'var(--token-semantic-colors-interaction-primary-default)',
-            }}
-          >
-            <AppIcon name="shield-check" size={16} />
-          </span>
-          <div className="space-y-0.5 text-xs sm:text-sm">
-            <p className="font-bold">Your privacy under India&apos;s DPDP Act</p>
-            <p style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
-              Wakeru keeps optional permissions (Location, Camera/OCR, Contacts, Marketing, and
-              Analytics) off by default. Accept all optional features, reject non-essential
-              processing, or customize by category.{' '}
-              <Link href="/privacy-policy" className="font-semibold underline">
-                Privacy Policy
-              </Link>
-              .
-            </p>
+      <aside
+        role="dialog"
+        aria-modal="false"
+        aria-labelledby={headingId}
+        aria-describedby={descId}
+        className="pointer-events-auto mx-auto max-w-5xl border p-4 sm:px-5 sm:py-4"
+        style={{
+          borderRadius: 'var(--token-semantic-radii-card)',
+          borderColor: 'var(--token-semantic-colors-border-default)',
+          backgroundColor: 'var(--token-semantic-colors-surface-raised)',
+          color: 'var(--token-semantic-colors-text-primary)',
+          boxShadow: 'var(--token-semantic-shadows-raised)',
+        }}
+      >
+        <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-start gap-3">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center border"
+              style={{
+                borderRadius: 'var(--token-semantic-radii-control)',
+                borderColor: 'var(--token-semantic-colors-border-subtle)',
+                backgroundColor: 'var(--token-semantic-colors-interaction-primary-soft)',
+                color: 'var(--token-semantic-colors-interaction-primary-default)',
+              }}
+            >
+              <AppIcon name="shield-check" size={17} />
+            </span>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p
+                  id={headingId}
+                  className="font-bold"
+                  style={{
+                    fontSize: 'var(--token-semantic-typography-body-size)',
+                    color: 'var(--token-semantic-colors-text-primary)',
+                  }}
+                >
+                  Your privacy under India&apos;s DPDP Act
+                </p>
+                <Badge variant="neutral" size="sm" label="Optional Off by Default" />
+              </div>
+
+              <p
+                id={descId}
+                className="leading-relaxed"
+                style={{
+                  fontSize: 'var(--token-semantic-typography-caption-size)',
+                  color: 'var(--token-semantic-colors-text-secondary)',
+                }}
+              >
+                Wakeru keeps optional permissions (Location, Camera/OCR, Contacts, Marketing, and
+                Analytics) off until you opt in. Accept all optional features, reject non-essential
+                processing, or customize by category.{' '}
+                <Link
+                  href="/privacy-policy"
+                  className="font-semibold underline underline-offset-2 transition-opacity hover:opacity-80"
+                  style={{ color: 'var(--token-semantic-colors-text-link)' }}
+                >
+                  Privacy Policy
+                </Link>
+              </p>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2 lg:justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              isLoading={pendingAction === 'reject'}
+              onClick={() =>
+                void saveBannerChoice('reject', buildRejectNonEssentialConsent())
+              }
+            >
+              Reject non-essential
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isBusy}
+              onClick={() => router.push('/settings/privacy')}
+            >
+              Customize
+            </Button>
+            <Button
+              size="sm"
+              variant="primary"
+              disabled={isBusy}
+              isLoading={pendingAction === 'accept'}
+              onClick={() =>
+                void saveBannerChoice('accept', buildAcceptAllConsent())
+              }
+            >
+              Accept all
+            </Button>
           </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={isSaving}
-            onClick={() => void saveBannerChoice(buildRejectNonEssentialConsent())}
-          >
-            Reject non-essential
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => router.push('/settings/privacy')}
-          >
-            Customize
-          </Button>
-          <Button
-            size="sm"
-            variant="primary"
-            isLoading={isSaving}
-            onClick={() => void saveBannerChoice(buildAcceptAllConsent())}
-          >
-            Accept all
-          </Button>
-        </div>
-      </div>
-    </aside>
+      </aside>
+    </div>
   );
-}
+}// 'use client';
+
+// import Link from 'next/link';
+// import { usePathname, useRouter } from 'next/navigation';
+// import React, { useEffect, useRef, useSyncExternalStore } from 'react';
+// import { useAuth } from '@/features/auth/AuthContext';
+// import { useUpdateUserConsent, useUserConsent } from '@/hooks/useUsers';
+// import {
+//   buildAcceptAllConsent,
+//   buildRejectNonEssentialConsent,
+//   CONSENT_CHANGED_EVENT,
+//   readAnonymousConsent,
+//   writeAnonymousConsent,
+//   type ConsentToggleState,
+// } from '@/lib/consent';
+// import { AppIcon } from '@/design-system/components/AppIcon';
+// import { Button } from '@/design-system/components/Button';
+
+// function subscribeToAnonymousConsent(callback: () => void): () => void {
+//   if (typeof window === 'undefined') return () => {};
+//   window.addEventListener(CONSENT_CHANGED_EVENT, callback);
+//   window.addEventListener('storage', callback);
+//   return () => {
+//     window.removeEventListener(CONSENT_CHANGED_EVENT, callback);
+//     window.removeEventListener('storage', callback);
+//   };
+// }
+
+// function getClientDecisionSnapshot(): boolean {
+//   return Boolean(readAnonymousConsent()?.hasRecordedDecision);
+// }
+
+// // Keep SSR markup empty until client mounts and inspects localStorage/server consent.
+// function getServerDecisionSnapshot(): boolean {
+//   return true;
+// }
+
+// export function ConsentBanner() {
+//   const pathname = usePathname();
+//   const router = useRouter();
+//   const { user, isAuthenticated, loading: authLoading } = useAuth();
+//   const isLoggedIn = Boolean(isAuthenticated && user);
+
+//   const localDecisionRecorded = useSyncExternalStore(
+//     subscribeToAnonymousConsent,
+//     getClientDecisionSnapshot,
+//     getServerDecisionSnapshot,
+//   );
+//   const syncedAnonymousRef = useRef<string | null>(null);
+
+//   const { data: serverConsent, isLoading: consentLoading } =
+//     useUserConsent(isLoggedIn);
+//   const { mutateAsync: updateConsent, isPending: isSaving } =
+//     useUpdateUserConsent();
+
+//   // When an anonymous visitor already answered the banner and later signs in,
+//   // persist that decision server-side if the account has no saved record yet.
+//   useEffect(() => {
+//     if (!isLoggedIn || !user?._id || consentLoading || !serverConsent) {
+//       return;
+//     }
+//     if (serverConsent.hasRecordedDecision) {
+//       writeAnonymousConsent(
+//         {
+//           location: serverConsent.location,
+//           camera: serverConsent.camera,
+//           contacts: serverConsent.contacts,
+//           marketing: serverConsent.marketing,
+//           analytics: serverConsent.analytics,
+//         },
+//         serverConsent.source === 'banner' ? 'banner' : 'settings',
+//       );
+//       return;
+//     }
+
+//     const pendingLocal = readAnonymousConsent();
+//     if (!pendingLocal || syncedAnonymousRef.current === user._id) {
+//       return;
+//     }
+//     syncedAnonymousRef.current = user._id;
+
+//     void updateConsent({
+//       location: pendingLocal.location,
+//       camera: pendingLocal.camera,
+//       contacts: pendingLocal.contacts,
+//       marketing: pendingLocal.marketing,
+//       analytics: pendingLocal.analytics,
+//       source: pendingLocal.source,
+//     }).catch(() => {
+//       syncedAnonymousRef.current = null;
+//     });
+//   }, [consentLoading, isLoggedIn, serverConsent, updateConsent, user?._id]);
+
+//   if (authLoading) {
+//     return null;
+//   }
+
+//   // Do not clutter the dedicated consent customization page itself.
+//   if (pathname?.startsWith('/settings/privacy')) {
+//     return null;
+//   }
+
+//   const serverDecided = Boolean(isLoggedIn && serverConsent?.hasRecordedDecision);
+//   if (serverDecided || localDecisionRecorded) {
+//     return null;
+//   }
+
+//   // Wait briefly for server consent lookup on authenticated pages before popping the banner.
+//   if (isLoggedIn && consentLoading) {
+//     return null;
+//   }
+
+//   const saveBannerChoice = async (values: ConsentToggleState) => {
+//     writeAnonymousConsent(values, 'banner');
+
+//     if (isLoggedIn) {
+//       try {
+//         await updateConsent({
+//           ...values,
+//           source: 'banner',
+//         });
+//       } catch {
+//         // Anonymous localStorage record already captured; banner remains dismissed.
+//       }
+//     }
+//   };
+
+//   return (
+//     <aside
+//       role="dialog"
+//       aria-label="Privacy and consent preferences"
+//       className="fixed inset-x-0 bottom-0 z-50 border-t px-4 py-3.5 shadow-2xl sm:px-6"
+//       style={{
+//         borderColor: 'var(--token-semantic-colors-border-default)',
+//         backgroundColor: 'var(--token-semantic-colors-surface)',
+//         color: 'var(--token-semantic-colors-text-primary)',
+//       }}
+//     >
+//       <div className="mx-auto flex max-w-6xl flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+//         <div className="flex items-start gap-3">
+//           <span
+//             className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border"
+//             style={{
+//               borderColor: 'var(--token-semantic-colors-border-default)',
+//               backgroundColor: 'var(--token-semantic-colors-surface-sunken)',
+//               color: 'var(--token-semantic-colors-interaction-primary-default)',
+//             }}
+//           >
+//             <AppIcon name="shield-check" size={16} />
+//           </span>
+//           <div className="space-y-0.5 text-xs sm:text-sm">
+//             <p className="font-bold">Your privacy under India&apos;s DPDP Act</p>
+//             <p style={{ color: 'var(--token-semantic-colors-text-secondary)' }}>
+//               Wakeru keeps optional permissions (Location, Camera/OCR, Contacts, Marketing, and
+//               Analytics) off by default. Accept all optional features, reject non-essential
+//               processing, or customize by category.{' '}
+//               <Link href="/privacy-policy" className="font-semibold underline">
+//                 Privacy Policy
+//               </Link>
+//               .
+//             </p>
+//           </div>
+//         </div>
+
+//         <div className="flex flex-wrap items-center gap-2 shrink-0">
+//           <Button
+//             size="sm"
+//             variant="outline"
+//             disabled={isSaving}
+//             onClick={() => void saveBannerChoice(buildRejectNonEssentialConsent())}
+//           >
+//             Reject non-essential
+//           </Button>
+//           <Button
+//             size="sm"
+//             variant="outline"
+//             onClick={() => router.push('/settings/privacy')}
+//           >
+//             Customize
+//           </Button>
+//           <Button
+//             size="sm"
+//             variant="primary"
+//             isLoading={isSaving}
+//             onClick={() => void saveBannerChoice(buildAcceptAllConsent())}
+//           >
+//             Accept all
+//           </Button>
+//         </div>
+//       </div>
+//     </aside>
+//   );
+// }
