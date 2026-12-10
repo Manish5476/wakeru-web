@@ -24,32 +24,32 @@ export function PatternDefinitions({ ids }: { ids: PatternDefIds }) {
   return (
     <defs>
       <radialGradient id={ids.ambientGlowId} cx="50%" cy="50%" r="55%">
-        <stop offset="0%" stopColor={PATTERN_CSS_VARS.glowPrimary} stopOpacity="1" />
-        <stop offset="55%" stopColor={PATTERN_CSS_VARS.glowSecondary} stopOpacity="0.6" />
+        <stop offset="0%" stopColor={PATTERN_CSS_VARS.glowPrimary} stopOpacity="0.72" />
+        <stop offset="55%" stopColor={PATTERN_CSS_VARS.glowSecondary} stopOpacity="0.34" />
         <stop offset="100%" stopColor={PATTERN_CSS_VARS.glowSecondary} stopOpacity="0" />
       </radialGradient>
 
       <radialGradient id={ids.coreRadialId} cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor={PATTERN_CSS_VARS.fillCore} stopOpacity="1" />
-        <stop offset="72%" stopColor={PATTERN_CSS_VARS.fillMid} stopOpacity="0.88" />
-        <stop offset="100%" stopColor={PATTERN_CSS_VARS.fillOuter} stopOpacity="0.35" />
+        <stop offset="0%" stopColor={PATTERN_CSS_VARS.fillCore} stopOpacity="0.46" />
+        <stop offset="72%" stopColor={PATTERN_CSS_VARS.fillMid} stopOpacity="0.24" />
+        <stop offset="100%" stopColor={PATTERN_CSS_VARS.fillOuter} stopOpacity="0.06" />
       </radialGradient>
 
       <radialGradient id={ids.midRadialId} cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor={PATTERN_CSS_VARS.fillMid} stopOpacity="0.9" />
-        <stop offset="100%" stopColor={PATTERN_CSS_VARS.fillOuter} stopOpacity="0.18" />
+        <stop offset="0%" stopColor={PATTERN_CSS_VARS.fillMid} stopOpacity="0.28" />
+        <stop offset="100%" stopColor={PATTERN_CSS_VARS.fillOuter} stopOpacity="0.04" />
       </radialGradient>
 
       <linearGradient id={ids.orbitStrokeId} x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor={PATTERN_CSS_VARS.strokeSolid} stopOpacity="0.22" />
-        <stop offset="50%" stopColor={PATTERN_CSS_VARS.strokeSolid} stopOpacity="0.95" />
-        <stop offset="100%" stopColor={PATTERN_CSS_VARS.strokeDashed} stopOpacity="0.3" />
+        <stop offset="0%" stopColor={PATTERN_CSS_VARS.strokeSolid} stopOpacity="0.18" />
+        <stop offset="50%" stopColor={PATTERN_CSS_VARS.strokeSolid} stopOpacity="0.76" />
+        <stop offset="100%" stopColor={PATTERN_CSS_VARS.strokeDashed} stopOpacity="0.24" />
       </linearGradient>
 
       <linearGradient id={ids.rayStrokeId} x1="0%" y1="50%" x2="100%" y2="50%">
-        <stop offset="0%" stopColor={PATTERN_CSS_VARS.strokeHairline} stopOpacity="0.15" />
-        <stop offset="55%" stopColor={PATTERN_CSS_VARS.strokeHairline} stopOpacity="0.85" />
-        <stop offset="100%" stopColor={PATTERN_CSS_VARS.strokeHairline} stopOpacity="0.2" />
+        <stop offset="0%" stopColor={PATTERN_CSS_VARS.strokeHairline} stopOpacity="0.1" />
+        <stop offset="55%" stopColor={PATTERN_CSS_VARS.strokeHairline} stopOpacity="0.56" />
+        <stop offset="100%" stopColor={PATTERN_CSS_VARS.strokeHairline} stopOpacity="0.12" />
       </linearGradient>
     </defs>
   );

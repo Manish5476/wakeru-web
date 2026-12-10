@@ -549,9 +549,10 @@ export default function VendorDashboardPage() {
         }}
       >
         <PageHeader
-          pattern={false}
           eyebrow="Partner workspace"
           title="Vendor hub"
+          patternStyle="architectural-grid"
+          patternDensity="minimal"
           subtitle={
             org?.displayName
               ? `${org.displayName} · Manage listings and incoming requests`

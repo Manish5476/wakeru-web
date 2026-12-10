@@ -369,7 +369,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           }}
         >
           <div
-            className="glass-panel-prominent mx-auto flex min-w-0 items-center justify-between gap-2 rounded-[22px] border sm:gap-3"
+            className="glass-panel-prominent relative isolate mx-auto flex min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[22px] border sm:gap-3"
             style={{
               maxWidth: 'var(--token-semantic-sizes-wide)',
               height: 'var(--token-semantic-sizes-header-height)',
@@ -378,6 +378,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               boxShadow: 'var(--token-semantic-shadows-raised)',
             }}
           >
+            <BackgroundPattern
+              variant="header"
+              patternStyle="architectural-grid"
+              density="minimal"
+              className="absolute inset-0 -z-10"
+            />
             <div className="flex min-w-0 items-center" style={{ gap: 'var(--token-primitive-spacing-2)' }}>
               <button
                 type="button"

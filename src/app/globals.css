@@ -867,7 +867,7 @@ dialog::backdrop {
   }
 }
 
-/* Global Decorative Background Pattern System (Geometric Orbit — driven by Wakeru design tokens) */
+/* Token-driven Decorative Background Pattern System */
 :root {
   --pattern-glow-primary: color-mix(in oklab, var(--token-semantic-colors-pattern-primary) 14%, transparent);
   --pattern-glow-secondary: color-mix(in oklab, var(--token-semantic-colors-pattern-secondary) 14%, transparent);
@@ -1264,7 +1264,7 @@ dialog::backdrop {
   color: var(--token-semantic-colors-business-on-accent) !important;
 }
 
-.vendor-portal-theme .wakeru-pattern-layer {
+.vendor-portal-theme .wakeru-pattern-layer[data-pattern-variant="canvas"] {
   display: none !important;
 }
 

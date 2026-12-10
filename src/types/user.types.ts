@@ -1,3 +1,5 @@
+import type { BackgroundPatternStyle } from '@/components/background-patterns/PatternConfig';
+
 export interface IUserPreferences {
   defaultCurrency: string;
   language: string;
@@ -25,7 +27,7 @@ export interface IUserPreferences {
     backgroundImagePosition: { x: number; y: number; scale: number };
     backgroundPattern?: {
       enabled: boolean;
-      style: 'geometric-orbit';
+      style: BackgroundPatternStyle;
     };
   };
 }

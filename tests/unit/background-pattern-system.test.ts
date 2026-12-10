@@ -11,6 +11,7 @@ import {
   isValidPatternStyle,
   normalizeBackgroundPattern,
 } from '../../src/components/background-patterns/PatternConfig.ts';
+import { getDensityMultiplier } from '../../src/components/background-patterns/PatternTokens.ts';
 
 const nodeRequire = createRequire(import.meta.url);
 const moduleCache = new Map<string, unknown>();
@@ -145,6 +146,21 @@ test('PatternConfig defaults background patterns to OFF and normalizes malformed
     normalizeBackgroundPattern({ enabled: true, style: 'geometric-orbit' }),
     { enabled: true, style: 'geometric-orbit' },
   );
+});
+
+test('pattern styles and minimal density normalize and scale as expected', () => {
+  for (const style of ['geometric-orbit', 'architectural-grid', 'route-arcs'] as const) {
+    assert.equal(isValidPatternStyle(style), true);
+    assert.equal(BACKGROUND_PATTERN_STYLES[style].id, style);
+    assert.deepEqual(normalizeBackgroundPattern({ enabled: true, style }), {
+      enabled: true,
+      style,
+    });
+  }
+
+  assert.equal(getDensityMultiplier('minimal'), 0.42);
+  assert.equal(getDensityMultiplier('subtle'), 0.68);
+  assert.equal(getDensityMultiplier('balanced'), 1);
 });
 
 test('useThemeStore keeps pattern OFF by default and isolates account preferences across login/logout/switch', () => {
@@ -287,6 +303,11 @@ test('Global Background Pattern architecture, accessibility, rollback, and surfa
   assert.ok(bgComponentSrc.includes('aria-hidden="true"'));
   assert.ok(bgComponentSrc.includes('pointer-events-none'));
   assert.ok(bgComponentSrc.includes('useSyncExternalStore'));
+  assert.ok(bgComponentSrc.includes('React.memo(function BackgroundPattern'));
+  assert.ok(bgComponentSrc.includes('getPreserveAspectRatio(resolvedPlacement)'));
+  assert.ok(bgComponentSrc.includes('xMaxYMin slice'));
+  assert.ok(bgComponentSrc.includes('xMinYMin slice'));
+  assert.ok(bgComponentSrc.includes('xMaxYMax slice'));
   assert.ok(surfaceSrc.includes('isolate overflow-hidden'));
 
   // Portal & shell wiring + Appearance section copy
@@ -302,6 +323,11 @@ test('Global Background Pattern architecture, accessibility, rollback, and surfa
   assert.ok(globalsCssSrc.includes('--token-semantic-colors-pattern-secondary'));
   assert.ok(globalsCssSrc.includes('light-dark('));
   assert.ok(globalsCssSrc.includes('@media (forced-colors: active)'));
+  assert.ok(
+    globalsCssSrc.includes(
+      '.vendor-portal-theme .wakeru-pattern-layer[data-pattern-variant="canvas"]',
+    ),
+  );
 
   // All 14 presets match TripSplitNative light/dark polarity and design tokens
   const tokensJson = JSON.parse(readRel('src/design-system/tokens/tokens.json')) as {

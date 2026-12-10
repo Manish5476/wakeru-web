@@ -2,7 +2,11 @@
 
 import React, { useRef, useState } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { BackgroundPattern } from '@/components/background-patterns';
+import {
+  BackgroundPattern,
+  type BackgroundPatternStyle,
+  type PatternDensity,
+} from '@/components/background-patterns';
 import { AppIcon } from './AppIcon';
 import { Badge } from './Badge';
 import { Button } from './Button';
@@ -19,6 +23,8 @@ export interface PageHeaderProps {
   backLabel?: string;
   onBack?: () => void;
   pattern?: boolean;
+  patternStyle?: BackgroundPatternStyle;
+  patternDensity?: PatternDensity;
   className?: string;
 }
 
@@ -30,6 +36,8 @@ export function PageHeader({
   backLabel,
   onBack,
   pattern = true,
+  patternStyle,
+  patternDensity = 'subtle',
   className = '',
 }: PageHeaderProps) {
   return (
@@ -49,7 +57,8 @@ export function PageHeader({
       {pattern ? (
         <BackgroundPattern
           variant="header"
-          density="subtle"
+          density={patternDensity}
+          patternStyle={patternStyle}
           className="absolute inset-0 -z-10"
         />
       ) : null}

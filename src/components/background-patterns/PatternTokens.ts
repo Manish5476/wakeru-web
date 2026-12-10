@@ -82,5 +82,12 @@ export const PATTERN_VARIANT_SCALES: Record<
 };
 
 export function getDensityMultiplier(density: PatternDensity): number {
-  return density === 'subtle' ? 0.68 : 1;
+  switch (density) {
+    case 'minimal':
+      return 0.42;
+    case 'subtle':
+      return 0.68;
+    case 'balanced':
+      return 1;
+  }
 }

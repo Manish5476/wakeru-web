@@ -16,7 +16,7 @@ import { showToast } from '@/stores/toast.store';
 
 export function BackgroundPatternSettingsSection() {
   const switchId = useId();
-  const { enabled, style, isSaving, setEnabled } = useBackgroundPattern();
+  const { enabled, style, isSaving, setEnabled, setStyle } = useBackgroundPattern();
   const [localError, setLocalError] = useState<string | null>(null);
 
   const styleMeta = BACKGROUND_PATTERN_STYLES[style];
@@ -36,6 +36,24 @@ export function BackgroundPatternSettingsSection() {
         err instanceof Error
           ? err.message
           : 'Could not save your background pattern setting. Your previous setting was restored.';
+      setLocalError(msg);
+      showToast.error('Save Failed', msg);
+    }
+  };
+
+  const handleStyleChange = async (nextStyle: keyof typeof BACKGROUND_PATTERN_STYLES) => {
+    setLocalError(null);
+    try {
+      await setStyle(nextStyle);
+      showToast.success(
+        'Pattern Style Updated',
+        `${BACKGROUND_PATTERN_STYLES[nextStyle].name} is now selected.`,
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Could not save your pattern style. Your previous setting was restored.';
       setLocalError(msg);
       showToast.error('Save Failed', msg);
     }
@@ -77,7 +95,7 @@ export function BackgroundPatternSettingsSection() {
             ) : null}
           </div>
           <Typography variant="caption" color="textSecondary" className="block">
-            Add subtle decorative patterns and geometric elements throughout your Wakeru experience.
+            Choose a token-driven pattern style for your Wakeru surfaces.
           </Typography>
         </div>
       </div>
@@ -118,7 +136,7 @@ export function BackgroundPatternSettingsSection() {
               >
                 {enabled
                   ? 'Active across supported pages, heroes, overview cards, and portals.'
-                  : 'Off by default. Turn on for translucent concentric rings and dotted orbital accents.'}
+                  : 'Off by default. Choose a token-driven style, then turn patterns on when ready.'}
               </span>
             </label>
 
@@ -146,10 +164,34 @@ export function BackgroundPatternSettingsSection() {
               <Typography variant="caption" color="textSecondary" className="block">
                 {styleMeta.accentSummary}
               </Typography>
+              <Typography variant="caption" color="textSecondary" className="block">
+                {styleMeta.description}
+              </Typography>
             </div>
             <Badge variant={enabled ? 'info' : 'neutral'} size="sm">
               {enabled ? 'Theme-Adaptive' : 'Standby'}
             </Badge>
+          </div>
+
+          <div
+            role="group"
+            aria-label="Background pattern style"
+            className="flex flex-wrap gap-2"
+          >
+            {Object.values(BACKGROUND_PATTERN_STYLES).map((patternStyle) => (
+              <Button
+                key={patternStyle.id}
+                type="button"
+                size="sm"
+                variant={style === patternStyle.id ? 'primary' : 'outline'}
+                aria-pressed={style === patternStyle.id}
+                title={patternStyle.description}
+                disabled={isSaving}
+                onClick={() => void handleStyleChange(patternStyle.id)}
+              >
+                {patternStyle.name}
+              </Button>
+            ))}
           </div>
 
           {localError ? (
