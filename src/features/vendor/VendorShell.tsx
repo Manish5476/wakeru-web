@@ -201,7 +201,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                       fontSize: 'var(--token-semantic-typography-caption-size)',
                       backgroundColor: active
                         ? 'var(--token-semantic-colors-business-accent-soft, var(--token-semantic-colors-interaction-primary-soft))'
-                        : 'transparent',
+                        : 'var(--token-semantic-colors-surface-raised)',
                       color: active
                         ? 'var(--token-semantic-colors-business-accent)'
                         : 'var(--token-semantic-colors-text-secondary)',
@@ -399,7 +399,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                     fontSize: 'var(--token-semantic-typography-overline-size)',
                     backgroundColor: active
                       ? 'var(--token-semantic-colors-business-accent-soft, var(--token-semantic-colors-interaction-primary-soft))'
-                      : 'transparent',
+                      : 'var(--token-semantic-colors-surface-raised)',
                     color: active
                       ? 'var(--token-semantic-colors-business-accent)'
                       : 'var(--token-semantic-colors-text-secondary)',
@@ -490,7 +490,7 @@ export function VendorShell({ children }: { children: React.ReactNode }) {
                           : 'var(--token-semantic-colors-border-subtle)',
                         backgroundColor: active
                           ? 'var(--token-semantic-colors-business-accent-soft, var(--token-semantic-colors-interaction-primary-soft))'
-                          : 'transparent',
+                          : 'var(--token-semantic-colors-surface-raised)',
                         color: active
                           ? 'var(--token-semantic-colors-business-accent)'
                           : 'var(--token-semantic-colors-text-primary)',

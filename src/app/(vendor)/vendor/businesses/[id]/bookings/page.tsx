@@ -292,7 +292,7 @@ export default function BusinessBookingsPage({ params }: { params: Promise<{ id:
       </div>
 
       {error ? (
-        <p role="alert" className="rounded-lg border border-error/20 bg-error/10 px-3 py-2 text-xs text-error">
+        <p role="alert" className="rounded-lg border border-feedback-error-border bg-feedback-error-background px-3 py-2 text-xs text-feedback-error-text">
           {error}
         </p>
       ) : null}

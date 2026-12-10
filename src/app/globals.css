@@ -991,15 +991,15 @@ dialog::backdrop {
   --token-component-colors-button-primary-text: var(--token-primitive-colors-white);
   --token-component-colors-card-background: var(--token-primitive-colors-white);
   --token-component-colors-card-border: var(--token-primitive-colors-slate-200);
-  --token-semantic-shadows-card: 0 2px 10px -4px rgb(15 23 42 / 10%);
-  --token-semantic-shadows-raised: 0 4px 14px -6px rgb(15 23 42 / 12%);
+  --token-semantic-shadows-card: var(--token-primitive-shadow-sm);
+  --token-semantic-shadows-raised: var(--token-primitive-shadow-md);
 
   background-color: var(--token-semantic-colors-surface-background);
 }
 
 .vendor-portal-theme[data-vendor-theme="dark"] {
   --token-semantic-colors-surface-raised: var(--token-primitive-colors-shell-vendor-dark-surface);
-  --token-semantic-colors-surface-overlay: var(--token-primitive-colors-shell-vendor-dark-surface-overlay);
+  --token-semantic-colors-surface-overlay: var(--token-primitive-colors-shell-vendor-dark-surface);
   --token-semantic-colors-business-accent-soft: var(--token-primitive-colors-shell-vendor-dark-brand-soft);
   --token-semantic-colors-interaction-primary-default: var(--token-primitive-colors-theme-dark-primary);
   --token-semantic-colors-interaction-primary: var(--token-primitive-colors-theme-dark-primary);
@@ -1011,6 +1011,8 @@ dialog::backdrop {
   --token-component-colors-button-primary-background-active: var(--token-primitive-colors-theme-dark-primary);
   --token-component-colors-button-primary-text: var(--token-primitive-colors-theme-dark-text-inverse);
   --token-component-colors-card-background: var(--token-primitive-colors-shell-vendor-dark-surface);
+  --token-semantic-shadows-card: var(--token-primitive-shadow-sm);
+  --token-semantic-shadows-raised: var(--token-primitive-shadow-md);
 }
 
 .vendor-portal-theme .glass-panel,
@@ -1096,7 +1098,7 @@ dialog::backdrop {
   border-right: 0;
   border-bottom: 0;
   border-left: 0;
-  box-shadow: 0 -2px 10px rgb(15 23 42 / 6%);
+  box-shadow: var(--token-primitive-shadow-sm);
 }
 
 .vendor-workspace-banner {
@@ -1260,4 +1262,104 @@ dialog::backdrop {
 .vendor-global-header-panel a[aria-label="Notifications"] > span {
   background-color: var(--token-semantic-colors-business-accent) !important;
   color: var(--token-semantic-colors-business-on-accent) !important;
+}
+
+.vendor-portal-theme .wakeru-pattern-layer {
+  display: none !important;
+}
+
+.vendor-portal-theme .card-solid,
+.vendor-portal-theme .card-solid-elevated,
+.vendor-portal-theme .card-soft,
+.vendor-portal-theme .card-outlined,
+.vendor-portal-theme .glass-panel,
+.vendor-portal-theme .glass-panel-subtle,
+.vendor-portal-theme .glass-panel-prominent,
+.vendor-portal-theme .glass-panel-warm,
+.vendor-portal-theme .glass-panel-soft {
+  background-color: var(--token-semantic-colors-surface-raised);
+  background-image: none;
+  border-color: var(--token-semantic-colors-border-subtle);
+  box-shadow: var(--token-semantic-shadows-card);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.vendor-portal-theme [style*="blur("] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+.vendor-portal-theme .vendor-detail-drawer-backdrop {
+  background-color: var(--token-component-colors-modal-backdrop);
+}
+
+.vendor-portal-theme .vendor-detail-drawer-panel {
+  box-shadow: var(--token-semantic-shadows-raised);
+}
+
+.vendor-portal-theme dialog {
+  color: var(--token-semantic-colors-text-primary);
+}
+
+.vendor-portal-theme dialog::backdrop {
+  background-color: var(--token-component-colors-modal-backdrop);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.vendor-portal-theme input:not([type="checkbox"], [type="radio"], [type="file"]),
+.vendor-portal-theme select,
+.vendor-portal-theme textarea {
+  background-color: var(--token-component-colors-input-background);
+  border-color: var(--token-component-colors-input-border);
+  color: var(--token-component-colors-input-text);
+}
+
+.vendor-portal-theme input::placeholder,
+.vendor-portal-theme textarea::placeholder {
+  color: var(--token-semantic-colors-text-tertiary);
+}
+
+.vendor-portal-theme input:not([type="checkbox"], [type="radio"], [type="file"]):focus-visible,
+.vendor-portal-theme select:focus-visible,
+.vendor-portal-theme textarea:focus-visible {
+  border-color: var(--token-component-colors-input-focus);
+  outline: var(--token-semantic-borders-strong) solid var(--token-component-colors-input-focus);
+  outline-offset: var(--token-primitive-spacing-0-5);
+}
+
+.vendor-portal-theme input[type="checkbox"],
+.vendor-portal-theme input[type="radio"] {
+  accent-color: var(--token-semantic-colors-interaction-primary-default);
+}
+
+.vendor-portal-theme input[type="file"]::file-selector-button {
+  border: var(--token-semantic-borders-default) solid var(--token-semantic-colors-border-default);
+  border-radius: var(--token-semantic-radii-control);
+  background-color: var(--token-semantic-colors-surface-sunken);
+  color: var(--token-semantic-colors-text-primary);
+}
+
+.vendor-portal-theme table {
+  background-color: var(--token-semantic-colors-surface-raised);
+  color: var(--token-semantic-colors-text-primary);
+}
+
+.vendor-portal-theme thead {
+  background-color: var(--token-semantic-colors-surface-sunken);
+  color: var(--token-semantic-colors-text-secondary);
+}
+
+.vendor-portal-theme tbody tr:hover {
+  background-color: var(--token-semantic-colors-surface-sunken);
+}
+
+.vendor-portal-theme .shadow-xs,
+.vendor-portal-theme .shadow-sm,
+.vendor-portal-theme .shadow-md,
+.vendor-portal-theme .shadow-lg,
+.vendor-portal-theme .shadow-xl,
+.vendor-portal-theme .shadow-2xl {
+  box-shadow: var(--token-semantic-shadows-card);
 }

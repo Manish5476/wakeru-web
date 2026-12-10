@@ -310,7 +310,7 @@ export default function BusinessVerificationPage() {
       </Card>
 
       {formError ? (
-        <div role="alert" className="rounded-xl border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <div role="alert" className="rounded-xl border border-feedback-error-border bg-feedback-error-background p-3 text-sm text-feedback-error-text">
           {formError}
         </div>
       ) : null}
@@ -353,7 +353,7 @@ export default function BusinessVerificationPage() {
               </div>
 
               {existingRejected && existing?.rejectionNote ? (
-                <div className="rounded-lg border border-error/25 bg-error/10 px-3 py-2 text-xs text-error">
+                <div className="rounded-lg border border-feedback-error-border bg-feedback-error-background px-3 py-2 text-xs text-feedback-error-text">
                   Reviewer Note: {existing.rejectionNote}
                 </div>
               ) : null}
