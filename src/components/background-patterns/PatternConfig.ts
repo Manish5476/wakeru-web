@@ -1,4 +1,7 @@
-export type BackgroundPatternStyle = 'geometric-orbit';
+export type BackgroundPatternStyle =
+  | 'geometric-orbit'
+  | 'architectural-grid'
+  | 'route-arcs';
 
 export type PatternSurfaceVariant =
   | 'canvas'
@@ -15,7 +18,7 @@ export type PatternPlacement =
   | 'center'
   | 'full';
 
-export type PatternDensity = 'subtle' | 'balanced';
+export type PatternDensity = 'minimal' | 'subtle' | 'balanced';
 
 export interface BackgroundPatternPreferences {
   enabled: boolean;
@@ -42,15 +45,33 @@ export const BACKGROUND_PATTERN_STYLES: Record<
     id: 'geometric-orbit',
     name: 'Geometric Orbit',
     description:
-      'Translucent concentric circles, dotted orbital arcs, subtle curved lines, and soft mint-aqua highlights.',
+      'Offset orbit rings, segmented arcs, hollow nodes, and precise crosshair details.',
     accentSummary: 'Concentric rings · Dotted orbits · Geometric nodes',
+  },
+  'architectural-grid': {
+    id: 'architectural-grid',
+    name: 'Architectural Grid',
+    description:
+      'A quiet geometric grid with one sweeping arc and precise corner ticks.',
+    accentSummary: 'Fine grid · Sweeping arc · Corner ticks',
+  },
+  'route-arcs': {
+    id: 'route-arcs',
+    name: 'Route Arcs',
+    description:
+      'Curved travel trajectories with dashed legs and hollow waypoint markers.',
+    accentSummary: 'Curved routes · Dashed segments · Waypoint rings',
   },
 };
 
 export function isValidPatternStyle(
   value: unknown,
 ): value is BackgroundPatternStyle {
-  return value === 'geometric-orbit';
+  return (
+    value === 'geometric-orbit' ||
+    value === 'architectural-grid' ||
+    value === 'route-arcs'
+  );
 }
 
 export function normalizeBackgroundPattern(
