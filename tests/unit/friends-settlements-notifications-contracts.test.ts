@@ -339,3 +339,31 @@ test('expensesApi supports summary/full view mode and ExpensesTabClient fetches 
   );
   assert.equal(timelineSource.includes('expense.splitCount'), true);
 });
+
+test('tripsApi, useTrips, and receiptsApi pass summary/includeStats query params cleanly', async () => {
+  const { tripsApi } = loadTsWithAliases<{
+    tripsApi: {
+      getMyTrips: (params?: { view?: 'summary' | 'full'; includeStats?: 'true' | 'false'; limit?: number }) => Promise<unknown>;
+    };
+  }>('src/api/trips.ts');
+  const { receiptsApi } = loadTsWithAliases<{
+    receiptsApi: {
+      getReceipts: (params?: { view?: 'summary' | 'full' }) => Promise<unknown>;
+    };
+  }>('src/api/receipts.ts');
+
+  await withMockFetch(async (calls) => {
+    await tripsApi.getMyTrips({ limit: 1, includeStats: 'false' });
+    await receiptsApi.getReceipts({ view: 'summary' });
+
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, '/api/v1/trips?limit=1&includeStats=false');
+    assert.equal(calls[1].url, '/api/v1/receipts?view=summary');
+  });
+
+  const receiptClientSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/receipts/ReceiptsClient.tsx'),
+    'utf-8',
+  );
+  assert.equal(receiptClientSource.includes('receipt.lineItemCount'), true);
+});

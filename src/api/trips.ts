@@ -18,6 +18,8 @@ export interface TripsQueryParams {
   status?: string;
   search?: string;
   archived?: boolean;
+  view?: 'summary' | 'full';
+  includeStats?: 'true' | 'false';
   [key: string]: string | number | boolean | undefined;
 }
 
@@ -52,7 +54,7 @@ export const tripsApi = {
         page: number;
         limit: number;
       };
-      stats: {
+      stats?: {
         activeTripsCount: number;
         totalSpentBase: number;
         totalCountries: number;
