@@ -16,6 +16,7 @@ import { NewUserDashboard } from '@/components/dashboard/NewUserDashboard';
 import { TripCarousel } from '@/components/dashboard/TripCarousel';
 import { BalanceBreakdownModal } from '@/components/finance/BalanceBreakdownModal';
 import { useAuth } from '@/features/auth/AuthContext';
+import { dashboardApi } from '@/api/dashboard';
 import { queryKeys } from '@/hooks/queryKeys';
 import { useDashboard } from '@/hooks/useDashboard';
 import { useUserJourneyState } from '@/hooks/useUserJourneyState';
@@ -238,10 +239,18 @@ export function DashboardClient() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
+      try {
+        const fresh = await dashboardApi.getDashboard({ refresh: '1' });
+        queryClient.setQueryData(['dashboard', undefined], fresh.data);
+      } catch {
+        await refetch();
+      }
       await Promise.all([
-        refetch(),
         queryClient.invalidateQueries({ queryKey: queryKeys.trips.all }),
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        queryClient.invalidateQueries({ queryKey: ['ledger'] }),
+        queryClient.invalidateQueries({ queryKey: ['settlements'] }),
+        queryClient.invalidateQueries({ queryKey: ['friends'] }),
         queryClient.invalidateQueries({ queryKey: ['finance', 'overview'] }),
       ]);
     } finally {
@@ -377,12 +386,26 @@ export function DashboardClient() {
             <div className="flex flex-wrap gap-2.5">
               {pendingActions.map((action, i) => {
                 const isUrgent = action.priority === 'urgent';
-                const targetRoute =
-                  action.actionType === 'view_analytics'
-                    ? '/analytics'
-                    : action.actionType === 'view_you_owe'
-                      ? '/settlements?tab=payable'
-                      : '/settlements';
+                const getActionRoute = (actionType: string) => {
+                  switch (actionType) {
+                    case 'view_analytics':
+                      return '/analytics';
+                    case 'view_you_owe':
+                      return '/settlements?tab=payable';
+                    case 'view_friend_requests':
+                      return '/friends';
+                    case 'view_invitations':
+                      return '/invitations';
+                    case 'view_trips':
+                      return '/trips';
+                    case 'view_bills':
+                    case 'view_goals':
+                      return '/finance';
+                    default:
+                      return '/settlements';
+                  }
+                };
+                const targetRoute = getActionRoute(action.actionType);
                 return (
                   <button
                     key={`${action.actionType}-${i}`}

@@ -234,3 +234,44 @@ test('TripSettlementClient excludes confirmed transactions from owed/receivable 
   assert.equal(source.includes('entry.timestamp || entry.createdAt'), true);
   assert.equal(source.includes('entry.notes || entry.metadata?.notes || entry.metadata?.reason'), true);
 });
+
+test('dashboardApi exposes modular section endpoints alongside getDashboard', async () => {
+  const { dashboardApi } = loadTsWithAliases<{
+    dashboardApi: {
+      getDashboard: (params?: Record<string, unknown>) => Promise<unknown>;
+      getSummary: () => Promise<unknown>;
+      getBalances: () => Promise<unknown>;
+      getTrips: () => Promise<unknown>;
+      getAnalytics: () => Promise<unknown>;
+      getActions: () => Promise<unknown>;
+    };
+  }>('src/api/dashboard.ts');
+
+  await withMockFetch(async (calls) => {
+    await dashboardApi.getDashboard({ sections: 'summary,balances', refresh: '1' });
+    await dashboardApi.getSummary();
+    await dashboardApi.getBalances();
+    await dashboardApi.getTrips();
+    await dashboardApi.getAnalytics();
+    await dashboardApi.getActions();
+
+    assert.equal(calls.length, 6);
+    assert.equal(calls[0].url, '/api/v1/dashboard?sections=summary%2Cbalances&refresh=1');
+    assert.equal(calls[1].url, '/api/v1/dashboard/summary');
+    assert.equal(calls[2].url, '/api/v1/dashboard/balances');
+    assert.equal(calls[3].url, '/api/v1/dashboard/trips');
+    assert.equal(calls[4].url, '/api/v1/dashboard/analytics');
+    assert.equal(calls[5].url, '/api/v1/dashboard/actions');
+  });
+});
+
+test('NotificationsClient respects isActionable === false and handles inline reject_payment', () => {
+  const clientSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/notifications/NotificationsClient.tsx'),
+    'utf-8',
+  );
+  assert.equal(clientSource.includes('if (item.isActionable === false) return false;'), true);
+  assert.equal(clientSource.includes("normalizedAction === 'reject_payment'"), true);
+  assert.equal(clientSource.includes('settlementsApi.rejectPayment'), true);
+  assert.equal(clientSource.includes('resolveNotificationLocally'), true);
+});
