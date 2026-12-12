@@ -134,14 +134,17 @@ export function useTripStory(tripId: string) {
   });
 }
 
-export function useTripMembers(tripId: string) {
+export function useTripMembers(
+  tripId: string,
+  options?: { enabled?: boolean },
+) {
   return useQuery({
     queryKey: queryKeys.trips.members(tripId),
     queryFn: async () => {
       const response = await tripsApi.getMembers(tripId);
       return response.data;
     },
-    enabled: Boolean(tripId),
+    enabled: Boolean(tripId) && (options?.enabled ?? true),
     staleTime: 60_000,
   });
 }

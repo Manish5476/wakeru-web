@@ -275,3 +275,34 @@ test('NotificationsClient respects isActionable === false and handles inline rej
   assert.equal(clientSource.includes('settlementsApi.rejectPayment'), true);
   assert.equal(clientSource.includes('resolveNotificationLocally'), true);
 });
+
+test('tripsApi and financeApi support modular travelPlan & finance dashboard section endpoints', async () => {
+  const { tripsApi } = loadTsWithAliases<{
+    tripsApi: {
+      getTravelPlan: (tripId: string, params?: { sections?: string }) => Promise<unknown>;
+      getTravelPlanOverview: (tripId: string) => Promise<unknown>;
+      getTravelPlanSection: (tripId: string, section: string) => Promise<unknown>;
+    };
+  }>('src/api/trips.ts');
+  const { financeApi } = loadTsWithAliases<{
+    financeApi: {
+      getDashboard: (params?: { month?: string; sections?: string }) => Promise<unknown>;
+      getDashboardSection: (section: string, params?: { month?: string }) => Promise<unknown>;
+    };
+  }>('src/api/finance.ts');
+
+  await withMockFetch(async (calls) => {
+    await tripsApi.getTravelPlan('trip_1', { sections: 'overview,budget' });
+    await tripsApi.getTravelPlanOverview('trip_1');
+    await tripsApi.getTravelPlanSection('trip_1', 'itinerary');
+    await financeApi.getDashboard({ month: '2026-12', sections: 'budget,summary' });
+    await financeApi.getDashboardSection('budget', { month: '2026-12' });
+
+    assert.equal(calls.length, 5);
+    assert.equal(calls[0].url, '/api/v1/trips/trip_1/plan?sections=overview%2Cbudget');
+    assert.equal(calls[1].url, '/api/v1/trips/trip_1/plan/overview');
+    assert.equal(calls[2].url, '/api/v1/trips/trip_1/plan/section/itinerary');
+    assert.equal(calls[3].url, '/api/v1/finance/dashboard?month=2026-12&sections=budget%2Csummary');
+    assert.equal(calls[4].url, '/api/v1/finance/dashboard/budget?month=2026-12');
+  });
+});
