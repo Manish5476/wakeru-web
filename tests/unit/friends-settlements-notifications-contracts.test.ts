@@ -306,3 +306,36 @@ test('tripsApi and financeApi support modular travelPlan & finance dashboard sec
     assert.equal(calls[4].url, '/api/v1/finance/dashboard/budget?month=2026-12');
   });
 });
+
+test('expensesApi supports summary/full view mode and ExpensesTabClient fetches full expense details on click', async () => {
+  const { expensesApi } = loadTsWithAliases<{
+    expensesApi: {
+      getMyExpenses: (params?: { view?: 'summary' | 'full' }) => Promise<unknown>;
+      getTripExpenses: (tripId: string, params?: { view?: 'summary' | 'full' }) => Promise<unknown>;
+      getExpense: (expenseId: string) => Promise<unknown>;
+    };
+  }>('src/api/expenses.ts');
+
+  await withMockFetch(async (calls) => {
+    await expensesApi.getMyExpenses({ view: 'summary' });
+    await expensesApi.getTripExpenses('trip_1', { view: 'full' });
+    await expensesApi.getExpense('exp_1');
+
+    assert.equal(calls.length, 3);
+    assert.equal(calls[0].url, '/api/v1/expenses/mine?view=summary');
+    assert.equal(calls[1].url, '/api/v1/expenses/trip/trip_1?view=full');
+    assert.equal(calls[2].url, '/api/v1/expenses/exp_1');
+  });
+
+  const tabSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/expenses/ExpensesTabClient.tsx'),
+    'utf-8',
+  );
+  assert.equal(tabSource.includes('useExpense(selectedId)'), true);
+
+  const timelineSource = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/app/(traveler)/trips/[id]/TripExpenseTimeline.tsx'),
+    'utf-8',
+  );
+  assert.equal(timelineSource.includes('expense.splitCount'), true);
+});
