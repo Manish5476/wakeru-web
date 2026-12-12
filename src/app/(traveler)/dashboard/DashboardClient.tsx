@@ -18,7 +18,12 @@ import { BalanceBreakdownModal } from '@/components/finance/BalanceBreakdownModa
 import { useAuth } from '@/features/auth/AuthContext';
 import { dashboardApi } from '@/api/dashboard';
 import { queryKeys } from '@/hooks/queryKeys';
-import { useDashboard } from '@/hooks/useDashboard';
+import {
+  useDashboardActions,
+  useDashboardAnalytics,
+  useDashboardBalances,
+  useDashboardTrips,
+} from '@/hooks/useDashboard';
 import { useUserJourneyState } from '@/hooks/useUserJourneyState';
 import { AppIcon, type AppIconName } from '@/design-system/components/AppIcon';
 import { Badge } from '@/design-system/components/Badge';
@@ -121,20 +126,28 @@ export function DashboardClient() {
 
   const journey = useUserJourneyState();
   const greeting = isHydrated ? getGreeting() : { text: 'Welcome back' };
-  const { data, isPending, isLoading, isError, refetch } = useDashboard();
+  const balancesQuery = useDashboardBalances();
+  const tripsQuery = useDashboardTrips();
+  const analyticsQuery = useDashboardAnalytics();
+  const actionsQuery = useDashboardActions();
 
-  const balances = data?.balances;
-  const monthlyTrend = useMemo(() => data?.monthlyTrend ?? [], [data?.monthlyTrend]);
-  const categories = data?.categories ?? [];
-  const activeTrips = data?.activeTrips ?? [];
-  const recentlyCompleted = data?.recentlyCompleted ?? [];
-  const recentExpenses = data?.recentExpenses ?? [];
-  const pendingActions = data?.pendingActions ?? [];
-  const quickStats = data?.quickStats;
+  const balances = balancesQuery.data?.balances;
+  const rawMonthlyTrend = analyticsQuery.data?.monthlyTrend;
+  const categories = analyticsQuery.data?.categories ?? [];
+  const activeTrips = tripsQuery.data?.activeTrips ?? [];
+  const recentlyCompleted = tripsQuery.data?.recentlyCompleted ?? [];
+  const rawRecentExpenses = analyticsQuery.data?.recentExpenses;
+  const pendingActions = actionsQuery.data?.pendingActions ?? [];
+  const quickStats = tripsQuery.data?.quickStats;
+
+  const recentExpenses = useMemo(
+    () => rawRecentExpenses ?? [],
+    [rawRecentExpenses],
+  );
 
   const totalOwed = balances?.totalOwed ?? 0;
   const totalLent = balances?.totalLent ?? 0;
-  const netBalance = balances?.netBalance ?? data?.stats?.netBalance ?? 0;
+  const netBalance = balances?.netBalance ?? 0;
   const baseCurrency = balances?.baseCurrency ?? 'INR';
 
   const activityItems = useMemo(
@@ -169,11 +182,12 @@ export function DashboardClient() {
   );
 
   const trendChartData = useMemo(() => {
-    if (monthlyTrend.length === 0) return [];
+    const entries = rawMonthlyTrend ?? [];
+    if (entries.length === 0) return [];
     const byKey = new Map<string, { label: string; total: number }>();
     const parsedMonths: Array<{ year: number; month: number }> = [];
 
-    for (const entry of monthlyTrend) {
+    for (const entry of entries) {
       const raw = entry.month || '';
       const match = /^(\d{4})-(\d{2})/.exec(raw);
       const label = entry.monthName || (raw ? raw.slice(5) : '');
@@ -220,12 +234,12 @@ export function DashboardClient() {
       return filled;
     }
 
-    return monthlyTrend.slice(-6).map((month) => ({
+    return entries.slice(-6).map((month) => ({
       label: month.monthName || (month.month ? month.month.slice(5) : ''),
       value: month.total || 0,
       color: 'var(--token-semantic-colors-interaction-primary-default)',
     }));
-  }, [monthlyTrend]);
+  }, [rawMonthlyTrend]);
 
   const trendPeriodTotal = useMemo(
     () => trendChartData.reduce((sum, item) => sum + item.value, 0),
@@ -239,11 +253,23 @@ export function DashboardClient() {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      try {
-        const fresh = await dashboardApi.getDashboard({ refresh: '1' });
-        queryClient.setQueryData(['dashboard', undefined], fresh.data);
-      } catch {
-        await refetch();
+      const [balRes, tripsRes, actionsRes, analyticsRes] = await Promise.allSettled([
+        dashboardApi.getBalances({ refresh: '1' }),
+        dashboardApi.getTrips({ refresh: '1' }),
+        dashboardApi.getActions({ refresh: '1' }),
+        dashboardApi.getAnalytics({ refresh: '1' }),
+      ]);
+      if (balRes.status === 'fulfilled') {
+        queryClient.setQueryData(['dashboard', 'balances', undefined], balRes.value.data);
+      }
+      if (tripsRes.status === 'fulfilled') {
+        queryClient.setQueryData(['dashboard', 'trips', undefined], tripsRes.value.data);
+      }
+      if (actionsRes.status === 'fulfilled') {
+        queryClient.setQueryData(['dashboard', 'actions', undefined], actionsRes.value.data);
+      }
+      if (analyticsRes.status === 'fulfilled') {
+        queryClient.setQueryData(['dashboard', 'analytics', undefined], analyticsRes.value.data);
       }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.trips.all }),
@@ -258,8 +284,13 @@ export function DashboardClient() {
     }
   };
 
-  const hasCachedSummary = Boolean(data && (data.quickStats || data.balances));
-  if ((!isHydrated || isPending || isLoading) && !refreshing && !hasCachedSummary) {
+  const hasCachedSummary = Boolean(
+    balancesQuery.data?.balances || tripsQuery.data?.quickStats,
+  );
+  const criticalPending =
+    (balancesQuery.isPending || balancesQuery.isLoading) &&
+    (tripsQuery.isPending || tripsQuery.isLoading);
+  if ((!isHydrated || criticalPending) && !refreshing && !hasCachedSummary) {
     return (
       <div className="space-y-5">
         <Skeleton height={124} />
@@ -475,9 +506,9 @@ export function DashboardClient() {
             trips={tripsToDisplay.slice(0, 8)}
             isActiveList={activeTrips.length > 0}
             baseCurrency={baseCurrency}
-            isLoading={isPending && !hasCachedSummary}
-            isError={isError && !data}
-            onRetry={() => void refetch()}
+            isLoading={tripsQuery.isPending && !tripsQuery.data}
+            isError={tripsQuery.isError && !tripsQuery.data}
+            onRetry={() => void tripsQuery.refetch()}
             onOpenTrip={(id) => router.push(`/trips/${id}`)}
             onOpenFinance={() => router.push('/finance')}
             onCreateTrip={() => router.push('/trips/create')}

@@ -121,7 +121,9 @@ export const dashboardApi = {
   },
   getTrips: async (
     params?: DashboardQueryParams,
-  ): Promise<ApiResponse<Pick<DashboardData, 'activeTrips' | 'recentlyCompleted'>>> => {
+  ): Promise<
+    ApiResponse<Pick<DashboardData, 'activeTrips' | 'recentlyCompleted' | 'quickStats'>>
+  > => {
     return apiClient.get('/dashboard/trips', { params });
   },
   getAnalytics: async (
